@@ -1,6 +1,7 @@
 import type {
   BatchOperation,
   MSetEntry,
+  KeyPageOptions,
   ScanOptions,
   SSDiskDBClient
 } from "../index.ts";
@@ -11,14 +12,31 @@ export function scopedClient(client: SSDiskDBClient, serverId: string): SSDiskDB
   const scoped: Partial<SSDiskDBClient> = {
     set: (key, value, options) => client.set(scopeKey(key), value, options),
     get: (key) => client.get(scopeKey(key)),
+    setnx: (key, value, options) => client.setnx(scopeKey(key), value, options),
+    getset: (key, value, options) => client.getset(scopeKey(key), value, options),
+    append: (key, value) => client.append(scopeKey(key), value),
+    strlen: (key) => client.strlen(scopeKey(key)),
     del: (key) => client.del(scopeKey(key)),
+    unlink: (key) => client.unlink(scopeKey(key)),
     exists: (key) => client.exists(scopeKey(key)),
     expire: (key, ttl) => client.expire(scopeKey(key), ttl),
+    expireat: (key, timestampMs) => client.expireat(scopeKey(key), timestampMs),
+    pexpire: (key, ttl) => client.pexpire(scopeKey(key), ttl),
     ttl: (key) => client.ttl(scopeKey(key)),
+    pttl: (key) => client.pttl(scopeKey(key)),
     persist: (key) => client.persist(scopeKey(key)),
+    type: (key) => client.type(scopeKey(key)),
+    rename: (key, newKey) => client.rename(scopeKey(key), scopeKey(newKey)),
+    renamenx: (key, newKey) => client.renamenx(scopeKey(key), scopeKey(newKey)),
     incr: (key, num) => client.incr(scopeKey(key), num),
+    decr: (key, num) => client.decr(scopeKey(key), num),
+    incrby: (key, num) => client.incrby(scopeKey(key), num),
+    decrby: (key, num) => client.decrby(scopeKey(key), num),
     mget: (keys) => client.mget(keys.map(scopeKey)),
     mset: (entries: MSetEntry[]) => client.mset(entries.map((entry) => Array.isArray(entry)
+      ? [scopeKey(entry[0]), entry[1]]
+      : { ...entry, key: scopeKey(entry.key) })),
+    msetnx: (entries: MSetEntry[]) => client.msetnx(entries.map((entry) => Array.isArray(entry)
       ? [scopeKey(entry[0]), entry[1]]
       : { ...entry, key: scopeKey(entry.key) })),
     mdelete: (keys) => client.mdelete(keys.map(scopeKey)),
@@ -47,21 +65,92 @@ export function scopedClient(client: SSDiskDBClient, serverId: string): SSDiskDB
         };
       }
     },
+    keys: async (pattern = "*") => {
+      const keys = await client.keys(`${prefix}${pattern}`);
+      return keys.map((key) => key.startsWith(prefix) ? key.substring(prefix.length) : key);
+    },
+    randomkey: async () => {
+      const keys = await scoped.keys?.();
+      return keys?.length ? keys[Math.floor(Math.random() * keys.length)] : undefined;
+    },
+    dbsize: async () => (await client.keys(`${prefix}*`)).length,
+    flushall: () => flushNamespace(client, serverId),
     hset: (name, key, value, options) => client.hset(scopeKey(name), key, value, options),
     hget: (name, key) => client.hget(scopeKey(name), key),
     hdel: (name, key) => client.hdel(scopeKey(name), key),
     zset: (name, key, score, options) => client.zset(scopeKey(name), key, score, options),
     zget: (name, key) => client.zget(scopeKey(name), key),
     zdel: (name, key) => client.zdel(scopeKey(name), key),
+    hgetall: (name) => client.hgetall(scopeKey(name)),
+    hmget: (name, fields) => client.hmget(scopeKey(name), fields),
+    hmset: (name, values, options) => client.hmset(scopeKey(name), values, options),
+    hexists: (name, key) => client.hexists(scopeKey(name), key),
+    hlen: (name) => client.hlen(scopeKey(name)),
+    hkeys: (name) => client.hkeys(scopeKey(name)),
+    hvals: (name) => client.hvals(scopeKey(name)),
+    hincrby: (name, key, amount) => client.hincrby(scopeKey(name), key, amount),
+    zrem: (name, key) => client.zrem(scopeKey(name), key),
+    zrange: (name, start, stop) => client.zrange(scopeKey(name), start, stop),
+    zrank: (name, key) => client.zrank(scopeKey(name), key),
+    zscore: (name, key) => client.zscore(scopeKey(name), key),
+    zcard: (name) => client.zcard(scopeKey(name)),
+    lpush: (name, values) => client.lpush(scopeKey(name), values),
+    rpush: (name, values) => client.rpush(scopeKey(name), values),
+    lpop: (name) => client.lpop(scopeKey(name)),
+    rpop: (name) => client.rpop(scopeKey(name)),
+    lrange: (name, start, stop) => client.lrange(scopeKey(name), start, stop),
+    llen: (name) => client.llen(scopeKey(name)),
+    lindex: (name, index) => client.lindex(scopeKey(name), index),
+    sadd: (name, values) => client.sadd(scopeKey(name), values),
+    srem: (name, values) => client.srem(scopeKey(name), values),
+    smembers: (name) => client.smembers(scopeKey(name)),
+    sismember: (name, value) => client.sismember(scopeKey(name), value),
+    scard: (name) => client.scard(scopeKey(name)),
+    setbit: (key, offset, value) => client.setbit(scopeKey(key), offset, value),
+    getbit: (key, offset) => client.getbit(scopeKey(key), offset),
+    bitcount: (key) => client.bitcount(scopeKey(key)),
+    bitop: (operation, destination, keys) => client.bitop(operation, scopeKey(destination), keys.map(scopeKey)),
+    bitfield: (key, operations) => client.bitfield(scopeKey(key), operations),
+    pfadd: (key, values) => client.pfadd(scopeKey(key), values),
+    pfcount: (keys) => client.pfcount(keys.map(scopeKey)),
+    pfmerge: (destination, sources) => client.pfmerge(scopeKey(destination), sources.map(scopeKey)),
+    geoadd: (key, entries) => client.geoadd(scopeKey(key), entries),
+    geodist: (key, first, second, unit) => client.geodist(scopeKey(key), first, second, unit),
+    geosearch: (key, longitude, latitude, radius, unit) => client.geosearch(scopeKey(key), longitude, latitude, radius, unit),
+    xadd: (key, fields, id) => client.xadd(scopeKey(key), fields, id),
+    xrange: (key, start, end, count) => client.xrange(scopeKey(key), start, end, count),
+    xread: (streams, count) => client.xread(Object.fromEntries(Object.entries(streams).map(([key, id]) => [scopeKey(key), id])), count),
+    jsonset: (key, value, path) => client.jsonset(scopeKey(key), value, path),
+    jsonget: (key, path) => client.jsonget(scopeKey(key), path),
+    jsondel: (key, path) => client.jsondel(scopeKey(key), path),
     flush: () => flushNamespace(client, serverId),
     getAllKeys: async () => {
       const all = await client.getAllKeys();
+      const prefixes = ["s", "h", "z", "l", "st", "pf", "geo", "x", "json"];
       return all.flatMap((item) => {
-        if (item.key.startsWith(`s:${prefix}`)) return [{ ...item, key: `s:${item.key.substring(2 + prefix.length)}` }];
-        if (item.key.startsWith(`h:client:${serverId}:`)) return [{ ...item, key: `h:${item.key.substring(`h:client:${serverId}:`.length)}` }];
-        if (item.key.startsWith(`z:client:${serverId}:`)) return [{ ...item, key: `z:${item.key.substring(`z:client:${serverId}:`.length)}` }];
+        for (const kind of prefixes) {
+          const scopedPrefix = `${kind}:${prefix}`;
+          if (item.key.startsWith(scopedPrefix)) {
+            return [{ ...item, key: `${kind}:${item.key.substring(scopedPrefix.length)}` }];
+          }
+        }
         return [];
       });
+    },
+    getAllKeysPage: async (options: KeyPageOptions = {}) => {
+      const page = await client.getAllKeysPage({ ...options, namespace: serverId });
+      return {
+        ...page,
+        entries: page.entries.flatMap((item) => {
+          for (const kind of ["s", "h", "z", "l", "st", "pf", "geo", "x", "json"]) {
+            const scopedPrefix = `${kind}:${prefix}`;
+            if (item.key.startsWith(scopedPrefix)) {
+              return [{ ...item, key: `${kind}:${item.key.substring(scopedPrefix.length)}` }];
+            }
+          }
+          return [];
+        })
+      };
     },
     stats: () => client.stats(),
     close: async () => {},
@@ -83,7 +172,17 @@ async function flushNamespace(client: SSDiskDBClient, serverId: string): Promise
   if (core.flushNamespace) return core.flushNamespace(serverId);
   const db = (client as any).db;
   if (!db) throw new Error("Database storage is unavailable");
-  const prefixes = [`s:client:${serverId}:`, `h:client:${serverId}:`, `z:client:${serverId}:`];
+  const prefixes = [
+    `s:client:${serverId}:`,
+    `h:client:${serverId}:`,
+    `z:client:${serverId}:`,
+    `l:client:${serverId}:`,
+    `st:client:${serverId}:`,
+    `pf:client:${serverId}:`,
+    `geo:client:${serverId}:`,
+    `x:client:${serverId}:`,
+    `json:client:${serverId}:`
+  ];
   const dataKeys = new Set<string>();
   for (const prefix of prefixes) {
     for await (const key of db.keys({ gte: prefix, lte: `${prefix}\uffff` })) dataKeys.add(String(key));

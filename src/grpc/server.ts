@@ -3,7 +3,7 @@ import * as protoLoader from "@grpc/proto-loader";
 import fs from "node:fs";
 import path from "node:path";
 import { once } from "node:events";
-import type { SSDiskDBClient, BatchOperation, MSetEntry, ScanOptions } from "../index.ts";
+import type { SSDiskDBClient, BatchOperation, MSetEntry, KeyPageOptions, ScanOptions } from "../index.ts";
 import { validateApiKey } from "../core/auth.ts";
 import { scopedClient } from "../core/namespace.ts";
 import { decodeValue, encodeValue, ProtoValue } from "./value.ts";
@@ -194,6 +194,20 @@ export async function startGrpcServer(
     getAllKeys: unary(async (client) => ({
       entries: (await client.getAllKeys()).map((entry) => ({ key: entry.key, value: encodeValue(entry.value) }))
     })),
+    getAllKeysPage: unary(async (client, request) => {
+      const result = await client.getAllKeysPage({
+        cursor: request.cursor || undefined,
+        limit: request.limit || 100,
+        search: request.search || undefined,
+        type: request.type || undefined,
+        namespace: request.namespace || undefined
+      } as KeyPageOptions);
+      return {
+        cursor: result.cursor || "",
+        hasMore: result.cursor !== null,
+        entries: result.entries.map((entry) => ({ key: entry.key, value: encodeValue(entry.value) }))
+      };
+    }),
     stats: unary(async (client) => client.stats()),
     flush: unary(async (client) => {
       await client.flush();

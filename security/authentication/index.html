@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SSDiskDB Authentication and Access Control</title>
+  <meta name="description" content="Understand SSDiskDB dashboard roles and remote API-key/server-ID checks, how namespaces are selected, and which access-control features are absent.">
+  <meta name="keywords" content="SSDiskDB authentication, database API key access control, dashboard role-based access, server identity authorization, configure SSDiskDB API authentication, restrict remote database access by server ID">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://ssdiskdb.js.org/security/authentication/">
+  <meta name="theme-color" content="#f7f8f5">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="SSDiskDB">
+  <meta property="og:title" content="SSDiskDB Authentication and Access Control">
+  <meta property="og:description" content="Understand SSDiskDB dashboard roles and remote API-key/server-ID checks, how namespaces are selected, and which access-control features are absent.">
+  <meta property="og:url" content="https://ssdiskdb.js.org/security/authentication/">
+  <meta property="og:image" content="https://ssdiskdb.js.org/images/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SSDiskDB Authentication and Access Control">
+  <meta name="twitter:description" content="Understand SSDiskDB dashboard roles and remote API-key/server-ID checks, how namespaces are selected, and which access-control features are absent.">
+  <meta name="twitter:image" content="https://ssdiskdb.js.org/images/og-image.png">
+  <link rel="icon" href="/images/favicon.ico">
+  <link rel="stylesheet" href="/assets/seo-docs.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"SSDiskDB Authentication and Access Control","description":"Understand SSDiskDB dashboard roles and remote API-key/server-ID checks, how namespaces are selected, and which access-control features are absent.","dateModified":"2026-12-01","author":{"@type":"Organization","name":"SSDiskDB"},"publisher":{"@type":"Organization","name":"SSDiskDB","url":"https://ssdiskdb.js.org/"},"mainEntityOfPage":"https://ssdiskdb.js.org/security/authentication/","about":"SSDiskDB authentication"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://ssdiskdb.js.org/"},{"@type":"ListItem","position":2,"name":"Security","item":"https://ssdiskdb.js.org/security/"},{"@type":"ListItem","position":3,"name":"SSDiskDB Authentication and Access Control","item":"https://ssdiskdb.js.org/security/authentication/"}]}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="SSDiskDB documentation home"><img src="/images/logowithoutbg.png" alt="" width="34" height="34"><span>SSDiskDB</span></a>
+    <button class="menu-toggle" type="button" aria-controls="primary-nav" aria-expanded="false">Menu</button>
+    <nav id="primary-nav" class="primary-nav" aria-label="Main navigation">
+      <a href="/guides/how-to-install-ssdiskdb/">Get started</a>
+      <a href="/guides/">Guides</a>
+      <a href="/features/">Features</a>
+      <a href="/api/">API</a>
+      <a href="/protocols/">Protocols</a>
+      <a href="/security/">Security</a>
+      <a href="/questions/">Questions</a>
+      <a href="/developer-tools/">Tools</a>
+      <a href="/sdks/">SDKs</a>
+      <a href="/use-cases/">Use cases</a>
+      <a href="/troubleshooting/">Troubleshooting</a>
+    </nav>
+    <div class="search-wrap">
+      <label class="sr-only" for="doc-search">Search SSDiskDB documentation</label>
+      <input id="doc-search" type="search" placeholder="Search docs…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false">
+      <div id="search-results" class="search-results" role="status" aria-live="polite" hidden></div>
+    </div>
+  </header>
+  <div class="page-layout">
+    <aside class="page-sidebar" aria-label="Documentation sections">
+      <p class="sidebar-label">Security</p>
+      <a href="/">Documentation home</a>
+      <a href="/guides/how-to-install-ssdiskdb/">Getting started</a>
+      <a href="/features/">Feature directory</a>
+      <a href="/api/">API reference</a>
+      <a href="/protocols/">Protocols</a>
+      <a href="/security/">Security</a>
+      <a href="/cli/">CLI</a>
+      <a href="/dashboard/">Dashboard</a>
+      <a href="/architecture/">Architecture</a>
+      <a href="/monitoring/">Monitoring</a>
+    </aside>
+    <main id="main-content">
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Security</span><span aria-hidden="true">/</span><span aria-current="page">SSDiskDB Authentication and Access Control</span></nav>
+      <article>
+        <header class="article-header">
+          <p class="eyebrow">Security</p>
+          <h1>SSDiskDB Authentication and Access Control</h1>
+          <p class="lede">SSDiskDB separates dashboard login from application transport authorization. Dashboard users can have roles; remote HTTP and gRPC requests identify themselves with a registered server ID and API key.</p>
+          <p class="updated">Implementation-checked 2026-12-01 · SSDiskDB 0.3.0</p>
+        </header>
+        <nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#example">Example</a></li><li><a href="#limitations">Limitations and trade-offs</a></li><li><a href="#faq">Frequently asked questions</a></li></ul></nav>
+        
+        <div class="article-content">
+          <section id="how-it-works"><h2>How it works</h2><p>Register the expected caller in the database-owning server, retain its API key securely, then send the key and server ID with remote calls. A non-Local identity receives a namespace-scoped client; the special Local identity accesses the unscoped database and must be restricted.</p></section><section id="example"><h2>Example</h2><pre><code>const db = await connect({
+  grpcTarget: &quot;db.internal:8972&quot;,
+  apiKey: process.env.SSDISKDB_API_KEY,
+  serverId: &quot;orders-service&quot;,
+});</code></pre></section><section id="limitations"><h2>Limitations and trade-offs</h2><p>Dashboard role checks do not replace transport API-key validation. Password hashes are unsalted SHA-256, sessions are in memory, and rate limiting and persistent audit logs are absent. Plan network controls and secret rotation for deployment.</p></section><section id="faq"><h2>Frequently asked questions</h2><details id="faq-1"><summary>Are dashboard accounts the same as API-key identities?</summary><p>No. Dashboard login and application transport authorization are separate authentication surfaces.</p></details><details id="faq-2"><summary>What does the `Local` server identity mean?</summary><p>It is a special registered identity that accesses the unscoped database; keep its credentials restricted to trusted administrators.</p></details></section>
+        </div>
+        <section class="related"><h2>Related documentation</h2><ul><li><a href="/security/tls/">SSDiskDB TLS and HTTPS Configuration</a></li><li><a href="/rest-api/">SSDiskDB HTTP API</a></li><li><a href="/grpc/">SSDiskDB gRPC API</a></li><li><a href="/dashboard/">SSDiskDB Dashboard</a></li></ul><p><a href="/">Main documentation</a> · <a href="/guides/how-to-install-ssdiskdb/">Getting started</a> · <a href="https://github.com/manojgowdain/ssdiskdb/blob/main/readme.md">Full README and API reference</a></p></section>
+      </article>
+      <footer class="site-footer"><p>SSDiskDB 0.3.0 · LevelDB-backed Node.js storage · <a href="https://github.com/manojgowdain/ssdiskdb">Source repository</a></p></footer>
+    </main>
+  </div>
+  <script src="/assets/search-core.js"></script>
+  <script src="/assets/search.js"></script>
+  <script>
+    const menuButton = document.querySelector(".menu-toggle");
+    const nav = document.getElementById("primary-nav");
+    menuButton.addEventListener("click", () => {
+      const open = menuButton.getAttribute("aria-expanded") !== "true";
+      menuButton.setAttribute("aria-expanded", String(open));
+      nav.classList.toggle("open", open);
+    });
+  </script>
+</body>
+</html>

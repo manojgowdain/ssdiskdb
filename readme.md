@@ -13,7 +13,7 @@ string values, field-based Hash and Sorted Set APIs, persistent TTL, bulk
 operations, prefix scans, optional bounded caching, client-side encryption, a
 browser dashboard, authentication, namespaces, and a CLI.
 
-This guide describes the published `@manojgowdain/ssdiskdb@0.1.0` API. For
+This guide documents the `@manojgowdain/ssdiskdb@0.3.0` API. For
 current platform limitations and validation evidence, see
 [Validation report](docs/validation-report.md). No destructive migration is
 needed for existing LevelDB databases.
@@ -104,11 +104,11 @@ npx ssdiskdb --help
 ### Deno / JSR
 
 ```bash
-deno add jsr:@manojgowdain/ssdiskdb@0.1.0
+deno add jsr:@manojgowdain/ssdiskdb@0.3.0
 ```
 
 ```ts
-import { connect } from "jsr:@manojgowdain/ssdiskdb@0.1.0";
+import { connect } from "jsr:@manojgowdain/ssdiskdb@0.3.0";
 ```
 
 See [Deno and JSR](#deno-and-jsr) for the native LevelDB limitation observed on
@@ -188,6 +188,11 @@ are local-only; these differences are called out.
 | `del(key)`                  | Delete the key and its TTL index; resolves to `1`.                                                                               |
 | `exists(key)`               | `true` for a live key, otherwise `false`.                                                                                        |
 | `incr(key, amount?)`        | Add `amount` (default `1`) to the numeric value; a missing or non-numeric value starts at `0`. Resolves to the resulting number. |
+| `decr(key, amount?)`        | Subtract `amount` (default `1`) from the numeric value. |
+| `incrby(key, amount)` / `decrby(key, amount)` | Atomic numeric increment/decrement operations. |
+| `setnx(key, value, options?)` | Set a String only when the key is absent. |
+| `getset(key, value, options?)` | Replace a String and return the previous value. |
+| `append(key, value)` / `strlen(key)` | Append a UTF-8 String or return its byte length. |
 | `expire(key, ttlMs)`        | Set or replace a String key's TTL. Returns `false` if it does not exist and `true` if expiration was set.                        |
 | `ttl(key)`                  | Remaining milliseconds; `-2` means missing/expired, `-1` means no expiry, and `>= 0` is time remaining.                          |
 | `persist(key)`              | Remove expiration from a String key. Returns `false` if missing or already persistent; otherwise `true`.                         |
@@ -206,6 +211,66 @@ the key immediately expired.
 | `batch(operations)`    | Atomically apply String `set` and `delete` operations in one LevelDB batch. Returns the number of final unique-key operations.        |
 | `scan(options?)`       | Fetch one bounded page of String records matching a prefix; returns `{ entries, cursor }`.                                            |
 | `streamScan(options?)` | Async iterable of matching `{ key, value }` entries, fetched page by page.                                                            |
+| `getAllKeysPage(options?)` | Fetch a bounded page across recognized data prefixes, with search, type, and namespace filters.                                      |
+
+### Redis-like APIs (partial compatibility)
+
+The local API includes Redis-inspired method names, but it is not a drop-in
+Redis replacement. Method behavior, key typing, expiration, command return
+values, and transport coverage differ from Redis. See the [parity matrix](docs/REDIS_PARITY_MATRIX.md)
+before using these methods in a Redis migration.
+
+| Area | Methods |
+|---|---|
+| Keys | `type`, `unlink`, `rename`, `renamenx`, `expireat`, `pexpire`, `pttl`, `keys`, `randomkey`, `dbsize`, `flushall` |
+| Hashes | `hgetall`, `hmget`, `hmset`, `hexists`, `hlen`, `hkeys`, `hvals`, `hincrby` |
+| Lists | `lpush`, `rpush`, `lpop`, `rpop`, `lrange`, `llen`, `lindex` |
+| Sets | `sadd`, `srem`, `smembers`, `sismember`, `scard` |
+| Sorted sets | `zrem`, `zrange`, `zrank`, `zscore`, `zcard` |
+
+These are API-level conveniences backed by SSDiskDB's existing storage layout,
+not a promise of Redis command conformance. The gRPC transport does not expose
+most of these methods. Remote HTTP transactions and Pub/Sub are explicitly
+unsupported.
+
+### Advanced data types
+
+The client also provides experimental, partial implementations of:
+
+- `setbit`, `getbit`, `bitcount`, `bitop`, `bitfield`
+- `pfadd`, `pfcount`, `pfmerge`
+- `geoadd`, `geodist`, `geosearch`
+- `xadd`, `xrange`, `xread`
+- `jsonset`, `jsonget`, `jsondel`
+
+### RESP subset and Pub/Sub
+
+Start the limited RESP2 command listener alongside local storage. It is not
+compatible with the full Redis command set or RESP3. The listener binds to
+loopback by default. Non-loopback binds require both a password and TLS key
+and certificate:
+
+```ts
+const db = await connect({
+  storagePath: "./data",
+  startRespServer: true,
+  resp: { host: "127.0.0.1", port: 6379 }
+});
+```
+
+The CLI accepts `--resp-host`, `--resp-password`, `--resp-key`, and
+`--resp-cert` (or corresponding `SSDISKDB_RESP_*` environment variables).
+RESP is disabled in Docker Compose by default. The TCP server is single-process
+and does not implement Redis ACLs, database selection beyond database 0,
+client tracking, or the complete command semantics.
+
+In-process Pub/Sub is available locally through `publish`, `subscribe`,
+`unsubscribe`, `psubscribe`, `punsubscribe`, `pubsubChannels`, and
+`pubsubNumsub`. It does not work across remote HTTP or gRPC clients.
+
+`MULTI`/`EXEC`/`WATCH` are currently experimental and do not provide full Redis
+transaction guarantees. Do not use them for concurrent or correctness-critical
+workloads. Detailed limitations are in [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 
 ### Hash and Sorted Set methods
 
@@ -242,7 +307,8 @@ await db.zdel("leaderboard", "user:123");
 | Method                                                        | Behavior and availability                                                                                                                                  |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `stats()`                                                     | Snapshot runtime operation, byte, cache, expiration, and cleanup counters.                                                                                 |
-| `getAllKeys()`                                                | Return all non-expired records as `{ key, value }[]`, including internal type prefixes. Materializes the full result; prefer `scan()` for large keyspaces. |
+| `getAllKeys()`                                                | Return all non-expired records as `{ key, value }[]`, including internal type prefixes. Materializes the full result; prefer `getAllKeysPage()` for interactive browsing. |
+| `getAllKeysPage(options?)`                                    | Bounded all-type listing; limits are 1 to 500 and the cursor is opaque.                                                              |
 | `flush()`                                                     | Remove data and TTL-index records while retaining `config:` settings. This is destructive to stored application records.                                   |
 | `startDashboard(port?)`                                       | Start a dashboard HTTP server; defaults to port `8971`.                                                                                                    |
 | `startGrpcServer(options?)`                                   | Local client only. Start one gRPC server and return its bound address. Remote clients reject this method.                                                  |
@@ -253,7 +319,8 @@ await db.zdel("leaderboard", "user:123");
 
 The package root exports `connect`, `parseConnectionString`, `DatabaseCore`, and
 the declared public types `SSDiskDBClient`, `ConnectOptions`, `SetOptions`,
-`MSetEntry`, `BatchOperation`, `ScanOptions`, and `ScanResult`. `connect()`
+`MSetEntry`, `BatchOperation`, `ScanOptions`, `ScanResult`, `KeyPageOptions`,
+and `KeyPageResult`. `connect()`
 returns the client interface; its concrete local and remote client classes are
 internal and are not exported from the package root. The Node ESM/CommonJS
 package also has a default export object containing `connect`. The JSR/Deno
@@ -455,8 +522,12 @@ for await (const record of db.streamScan({ prefix: "user:", limit: 500 })) {
 The cursor is opaque; pass it back unchanged. A `null` cursor means there are no
 more pages. Scans use LevelDB ordered iterators and return logical String keys
 without the storage type prefix. `scan()` collects only one page; `streamScan()`
-fetches pages incrementally. `getAllKeys()` instead collects all records in
-memory.
+fetches pages incrementally. For all recognized storage types, use
+`getAllKeysPage({ cursor?, limit?, search?, type?, namespace? })`; it returns
+raw storage-prefixed keys and accepts limits from 1 to 500. Supported types are
+`string`, `hash`, `zset`, `list`, `set`, `exact-set`, `geospatial`, `stream`,
+and `json`. `namespace` accepts `Local`, a remote server ID, or `all`.
+`getAllKeys()` instead collects all records in memory.
 
 ## gRPC server and client
 
@@ -546,10 +617,11 @@ x-ssdiskdb-server-id: <SERVER_ID>
 
 The server validates the API key against the registered server identity or
 connecting peer address before performing an operation. Handshake uses the same
-authorization check. A non-`Local` server ID receives a scoped client: String
-keys are stored under `client:<serverId>:` and Hash/Sorted Set namespaces are
-scoped as well. `Local` is a special registered identity that accesses the
+authorization check. A non-`Local` server ID receives a scoped client; current
+HTTP RPC data operations and gRPC methods apply that identity to their supported
+key families. `Local` is a special registered identity that accesses the
 unscoped database. Keep its credentials restricted to trusted administrators.
+Runtime statistics are process-wide and are not namespace-isolated.
 
 Manage allowed server/client identities with:
 
@@ -667,11 +739,17 @@ credentials with:
 npx ssdiskdb credentials --username admin --password "use-a-unique-password" --path ./data
 ```
 
-The dashboard provides database inspection/search, key get/set/delete, flush,
-server registration, client/subaccount management, authentication, and RBAC. The
-browser communicates with the dashboard HTTP layer; it does not connect directly
-to LevelDB. Remote-mode dashboards proxy through the remote client. Dashboard
-administration is not the same transport as application gRPC.
+The dashboard provides a paginated key explorer with search and type/namespace
+filters, a JSON-argument Data Operations panel, runtime read/write counters,
+server registration, sub-account management, authentication, and role checks.
+The existing Add Key and direct Delete forms cover Strings, Hash fields, and
+Sorted Set members; other supported data methods are available through Data
+Operations. The browser communicates with the dashboard HTTP layer; it does not
+connect directly to LevelDB. Remote-mode dashboards proxy through the remote
+client, and available operations depend on the transport. Dashboard
+administration is not the same transport as application gRPC. See the
+[Dashboard guide](docs/DASHBOARD_GUIDE.md) and
+[Dashboard feature audit](docs/DASHBOARD_FEATURE_AUDIT.md).
 
 ## CLI reference
 
@@ -689,6 +767,8 @@ ssdiskdb server list [--path PATH]
 ssdiskdb subaccount create --username NAME --password PASSWORD [--role junior|senior] [--path PATH]
 ssdiskdb subaccount remove USERNAME [--path PATH]
 ssdiskdb subaccount list [--path PATH]
+ssdiskdb db methods [--json]
+ssdiskdb db call METHOD JSON_ARRAY [connection options] [--yes]
 ssdiskdb ttl KEY [--path PATH]
 ssdiskdb expire KEY MILLISECONDS [--path PATH]
 ssdiskdb persist KEY [--path PATH]
@@ -697,7 +777,9 @@ ssdiskdb persist KEY [--path PATH]
 `start` without a remote option opens the local database and launches the
 dashboard and gRPC listener. `--uri URI` or a positional
 `ssdiskdb://`/`ssdiskdb+grpc://` URI can also select remote mode. Use `--help`
-for the installed executable's complete usage text.
+for the installed executable's complete usage text. See the complete
+[CLI reference](docs/CLI_REFERENCE.md) and
+[CLI/dashboard parity matrix](docs/CLI_DASHBOARD_PARITY.md).
 
 ## Storage format and compatibility
 
@@ -750,8 +832,9 @@ correctness does not depend on it. Measure the workload before enabling it.
 ### Batching and scans
 
 Use `mset`, `mdelete`, or `batch` to apply multiple updates through one LevelDB
-batch. Use `mget` for multiple values. Use prefix `scan` or `streamScan` rather
-than `getAllKeys()` for large datasets. gRPC batch requests are one RPC and are
+batch. Use `mget` for multiple values. Use prefix `scan` or `streamScan` for
+String records and `getAllKeysPage()` for bounded all-type inspection rather
+than `getAllKeys()` on large datasets. gRPC batch requests are one RPC and are
 bounded by `maxBatchOperations`.
 
 ### Runtime statistics
@@ -785,7 +868,7 @@ concurrency, and LevelDB state.
 
 The package is published at [JSR](https://jsr.io/@manojgowdain/ssdiskdb). The
 source entrypoint passes `deno check`, and the published
-`jsr:@manojgowdain/ssdiskdb@0.1.0` entrypoint also passed a Deno type check in
+`jsr:@manojgowdain/ssdiskdb@0.3.0` entrypoint also passed a Deno type check in
 the validation environment.
 
 **Local Deno persistence has a known platform limitation:** on Windows with Deno
@@ -801,7 +884,7 @@ The Deno smoke test imports the public source and parses a gRPC URI. It uses
 variables:
 
 ```bash
-deno check jsr:@manojgowdain/ssdiskdb@0.1.0
+deno check jsr:@manojgowdain/ssdiskdb@0.3.0
 deno test --allow-env tests/deno_test.ts
 ```
 
@@ -900,6 +983,14 @@ result.
 
 - [Documentation website](https://ssdiskdb.js.org/) — full reference, guides, and examples.
 - [AI Agent Documentation](https://ssdiskdb.js.org/aiagents) — self-contained reference for code-generation agents.
+- [Documentation audit](docs/DOCUMENTATION_AUDIT.md) — implementation checks and validation scope.
+- [Documentation feature matrix](docs/DOCUMENTATION_FEATURE_MATRIX.md) — local and transport feature coverage, semantics, and unsupported capabilities.
+- [API reference](docs/API_REFERENCE.md) — public method families, pagination, and transport boundaries.
+- [Dashboard feature audit](docs/DASHBOARD_FEATURE_AUDIT.md) — implemented, partial, and missing dashboard capabilities.
+- [Dashboard guide](docs/DASHBOARD_GUIDE.md) — key explorer, Data Operations, roles, and operational limits.
+- [CLI reference](docs/CLI_REFERENCE.md) — commands, local/remote calls, and destructive-operation confirmation.
+- [CLI/dashboard parity](docs/CLI_DASHBOARD_PARITY.md) — feature access by interface.
+- [End-to-end testing guide](docs/END_TO_END_TESTING.md) — automated checks and manual dashboard smoke test.
 
 ## Links and license
 

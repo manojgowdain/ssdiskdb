@@ -23,6 +23,7 @@ service SSDiskDB {
   rpc ZSet(ZSetRequest) returns (MutationResponse);
   rpc ZDelete(ZMemberRequest) returns (MutationResponse);
   rpc Scan(ScanRequest) returns (ScanResponse);
+  rpc GetAllKeysPage(ScanRequest) returns (ScanResponse);
   rpc StreamScan(ScanRequest) returns (stream KeyValue);
   rpc GetAllKeys(Empty) returns (KeyListResponse);
   rpc Stats(Empty) returns (StatsResponse);
@@ -69,7 +70,14 @@ message HashFieldRequest { string name = 1; string field = 2; }
 message HashSetRequest { string name = 1; string field = 2; Value value = 3; bool has_ttl = 4; double ttl_ms = 5; }
 message ZMemberRequest { string name = 1; string member = 2; }
 message ZSetRequest { string name = 1; string member = 2; double score = 3; bool has_ttl = 4; double ttl_ms = 5; }
-message ScanRequest { string prefix = 1; uint32 limit = 2; string cursor = 3; }
+message ScanRequest {
+  string prefix = 1;
+  uint32 limit = 2;
+  string cursor = 3;
+  string search = 4;
+  string type = 5;
+  string namespace = 6;
+}
 message KeyValue { string key = 1; Value value = 2; }
 message ScanResponse { string cursor = 1; repeated KeyValue entries = 2; bool has_more = 3; }
 message KeyListResponse { repeated KeyValue entries = 1; }

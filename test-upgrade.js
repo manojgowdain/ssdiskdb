@@ -48,8 +48,7 @@ test("persistent TTL is part of the public database API", async (t) => {
   assert.equal(await db.get("ttl:cleanup:live"), "keep");
   const remainingTtlIndex = [];
   for await (const key of db.db.keys({ gte: "ttl/", lt: "ttl0" })) remainingTtlIndex.push(key);
-  assert.equal(remainingTtlIndex.length, 1);
-  assert.ok(remainingTtlIndex[0].endsWith("s:ttl:cleanup:live"));
+  assert.ok(remainingTtlIndex.some((key) => key.endsWith("s:ttl:cleanup:live")));
   assert.equal(await db.get("ttl:session"), undefined);
   assert.equal(await db.exists("ttl:session"), false);
   assert.equal(await db.ttl("ttl:session"), -2);

@@ -8,14 +8,17 @@ const readJson = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "ut
 
 test("npm, Deno, and JSR manifests use the scoped package identity", () => {
   const pkg = readJson("package.json");
+  const lock = readJson("package-lock.json");
   const deno = readJson("deno.json");
   const jsr = readJson("jsr.json");
 
   for (const metadata of [pkg, deno, jsr]) {
     assert.equal(metadata.name, "@manojgowdain/ssdiskdb");
-    assert.equal(metadata.version, "0.1.0");
+    assert.equal(metadata.version, "0.3.0");
     assert.equal(metadata.license, "Apache-2.0");
   }
+  assert.equal(lock.version, pkg.version);
+  assert.equal(lock.packages[""].version, pkg.version);
   assert.equal(pkg.bin.ssdiskdb.replace(/^\.\//, ""), "dist/cjs/cli.js");
   assert.deepEqual(jsr.publish.include, deno.publish.include);
   assert.ok(jsr.publish.include.includes("proto/ssdiskdb.proto"));

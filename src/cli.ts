@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 import { connect } from "./index.ts";
+import type { SSDiskDBClient } from "./index.ts";
 import crypto from "node:crypto";
 import readline from "node:readline";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { DATA_OPERATIONS, getDataOperation } from "./core/operation-catalog.ts";
 
 function getPackageVersion(): string {
   try {
@@ -29,6 +31,7 @@ Commands:
   credentials     Updates the admin username and password stored in the database
   server          Manages allowed servers list (VPC access control)
   subaccount      Manages sub-accounts (junior / senior developers) for the dashboard
+  db              Lists and runs supported data API operations
   ttl             Reads a key's remaining TTL in milliseconds
   expire          Sets a key's TTL in milliseconds
   persist         Removes a key's expiration
@@ -41,6 +44,12 @@ Options for 'start':
   --apiKey <key>    API key for remote client connection
   --serverId <id>   Server ID for remote client connection
   --grpc-port <n>   Local gRPC server port (default: 8972)
+  --resp-port <n>   RESP2 TCP listener port (default: disabled)
+  --resp-host <h>   RESP bind address (default: 127.0.0.1)
+  --resp-password <pw> RESP password (or SSDISKDB_RESP_PASSWORD)
+  --resp-key <file> RESP TLS private-key PEM file
+  --resp-cert <file> RESP TLS certificate PEM file
+  --resp-ca <file>  RESP client CA PEM file (for mutual TLS)
 
 Options for 'credentials':
   --username <un>  New admin username (required)
@@ -59,6 +68,13 @@ Options for 'subaccount':
   list                                                     List all sub-accounts
   --path <path>                                            Path to the LevelDB database folder (default: ./ssdb-local-db)
 
+Options for 'db':
+  methods                                                   Lists supported data operations
+  call <method> <JSON-array> [--yes]                       Calls a data method with JSON arguments
+  --remote <url> --apiKey <key> --serverId <id>             Call an authorized HTTP server
+  --grpc <target> --apiKey <key> --serverId <id>            Call an authorized gRPC server
+  --path <path>                                            Path to the LevelDB database folder (default: ./ssdb-local-db)
+
 Examples:
   npx ssdiskdb start --port 8971
   npx ssdiskdb start --remote http://localhost:8971 --apiKey mykey --serverId client-a
@@ -68,7 +84,27 @@ Examples:
   npx ssdiskdb server list
   npx ssdiskdb subaccount create --username junior_dev --password pass --role junior
   npx ssdiskdb subaccount list
+  npx ssdiskdb db call set '["session","active"]'
+  npx ssdiskdb db call hset '["profile","role","admin"]'
   `);
+}
+
+function installShutdownHandler(client: { close(): Promise<void> }, label: string) {
+  let stopping = false;
+  const shutdown = async () => {
+    if (stopping) return;
+    stopping = true;
+    console.log(`\n${label}`);
+    try {
+      await client.close();
+      process.exit(0);
+    } catch (error: any) {
+      console.error("Shutdown failed:", error.message);
+      process.exit(1);
+    }
+  };
+  process.once("SIGINT", () => { void shutdown(); });
+  process.once("SIGTERM", () => { void shutdown(); });
 }
 
 function promptPassword(query: string): Promise<string> {
@@ -135,12 +171,7 @@ async function main() {
         console.log(`Dashboard is running at: http://localhost:${port} (dedicated remote console)`);
         console.log(`Press Ctrl+C to disconnect...`);
 
-        // Keep process alive
-        process.on("SIGINT", async () => {
-          console.log("\nDisconnecting...");
-          await client.close();
-          process.exit(0);
-        });
+        installShutdownHandler(client, "Disconnecting...");
       } catch (err: any) {
         console.error("Failed to connect to remote server:", err.message);
         process.exit(1);
@@ -162,11 +193,7 @@ async function main() {
           console.log(`Connected successfully over gRPC.`);
           console.log(`Server ID: ${serverId}`);
           console.log(`Press Ctrl+C to disconnect...`);
-          process.on("SIGINT", async () => {
-            console.log("\nDisconnecting...");
-            await client.close();
-            process.exit(0);
-          });
+          installShutdownHandler(client, "Disconnecting...");
         } catch (err: any) {
           console.error("Failed to connect to gRPC server:", err.message);
           process.exit(1);
@@ -187,12 +214,7 @@ async function main() {
           console.log(`Server ID: ${serverId}`);
           console.log(`Press Ctrl+C to disconnect...`);
 
-          // Keep process alive
-          process.on("SIGINT", async () => {
-            console.log("\nDisconnecting...");
-            await client.close();
-            process.exit(0);
-          });
+          installShutdownHandler(client, "Disconnecting...");
         } catch (err: any) {
           console.error("Failed to connect to remote server:", err.message);
           process.exit(1);
@@ -220,6 +242,36 @@ async function main() {
             throw new Error("Invalid gRPC port specified");
           }
           const grpcAddress = await client.startGrpcServer({ host: "0.0.0.0", port: grpcPort });
+          const respPortValue = getFlagValue("--resp-port") || process.env.SSDISKDB_RESP_PORT;
+          let respAddress: string | undefined;
+          if (respPortValue) {
+            const respPort = parseInt(respPortValue, 10);
+            if (isNaN(respPort) || respPort < 0 || respPort > 65535) {
+              throw new Error("Invalid RESP port specified");
+            }
+            const respHost = getFlagValue("--resp-host") || process.env.SSDISKDB_RESP_HOST || "127.0.0.1";
+            const respPassword = getFlagValue("--resp-password") || process.env.SSDISKDB_RESP_PASSWORD;
+            const respKeyPath = getFlagValue("--resp-key") || process.env.SSDISKDB_RESP_KEY;
+            const respCertPath = getFlagValue("--resp-cert") || process.env.SSDISKDB_RESP_CERT;
+            const respCaPath = getFlagValue("--resp-ca") || process.env.SSDISKDB_RESP_CA;
+            if (Boolean(respKeyPath) !== Boolean(respCertPath)) {
+              throw new Error("RESP TLS requires both --resp-key and --resp-cert");
+            }
+            const respTls = respKeyPath && respCertPath ? {
+              key: readFileSync(respKeyPath),
+              cert: readFileSync(respCertPath),
+              ...(respCaPath ? {
+                ca: readFileSync(respCaPath),
+                requestClientCertificate: true
+              } : {})
+            } : undefined;
+            respAddress = await client.startRespServer({
+              host: respHost,
+              port: respPort,
+              password: respPassword,
+              tls: respTls
+            });
+          }
 
           // Optional environment-based initial credentials: only applied when the
           // database has never had credentials configured, so restarts never
@@ -239,6 +291,7 @@ async function main() {
           console.log(`SSDiskDB Local Engine started successfully.`);
           console.log(`Dashboard is running at: http://0.0.0.0:${port}`);
           console.log(`gRPC server is listening at: ${grpcAddress}`);
+          if (respAddress) console.log(`RESP server is listening at: ${respAddress}`);
 
           // Report the actual credential state instead of a hardcoded default.
           const creds = await (client as any).getCredentials();
@@ -250,17 +303,81 @@ async function main() {
           }
           console.log(`Press Ctrl+C to terminate...`);
 
-          // Keep process alive
-          process.on("SIGINT", async () => {
-            console.log("\nStopping server...");
-            await client.close();
-            process.exit(0);
-          });
+          installShutdownHandler(client, "Stopping server...");
         } catch (err: any) {
           console.error("Failed to start server:", err.message);
           process.exit(1);
         }
       }
+    }
+  } else if (command === "db") {
+    const subCommand = args[1];
+    if (subCommand === "methods") {
+      if (args.includes("--json")) {
+        console.log(JSON.stringify(DATA_OPERATIONS, null, 2));
+      } else {
+        for (const operation of DATA_OPERATIONS) {
+          const access = operation.readOnly ? "read" : "write";
+          const confirmation = operation.requiresConfirmation ? " (requires --yes)" : "";
+          console.log(`${operation.category.padEnd(22)} ${operation.name} [${access}]${confirmation}`);
+        }
+      }
+    } else if (subCommand === "call") {
+      const methodName = args[2];
+      const rawArguments = args[3];
+      const operation = methodName ? getDataOperation(methodName) : undefined;
+      if (!operation || rawArguments === undefined) {
+        throw new Error("Usage: ssdiskdb db call <method> '<JSON-array>' [--yes] [--path <path>]");
+      }
+      if (operation.requiresConfirmation && !args.includes("--yes")) {
+        throw new Error(`${methodName} requires --yes because it can change or remove data`);
+      }
+
+      let parsedArguments: unknown;
+      try {
+        parsedArguments = JSON.parse(rawArguments);
+      } catch {
+        throw new Error("Arguments must be valid JSON");
+      }
+      if (!Array.isArray(parsedArguments)) {
+        throw new Error("Arguments must be a JSON array");
+      }
+
+      const connectionUri = getFlagValue("--uri") || args.find((value) =>
+        value.startsWith("ssdiskdb://") ||
+        value.startsWith("ssdiskdb+encry://") ||
+        value.startsWith("ssdiskdb+grpc://") ||
+        value.startsWith("ssdiskdb+grpc+encry://")
+      );
+      const remoteUrl = getFlagValue("--remote") || getFlagValue("--remoteUrl");
+      const grpcTarget = getFlagValue("--grpc");
+      const apiKey = getFlagValue("--apiKey") || getFlagValue("--api-key");
+      const serverId = getFlagValue("--serverId") || getFlagValue("--server-id");
+      let client: SSDiskDBClient;
+      if (connectionUri) {
+        client = await connect(connectionUri);
+      } else if (grpcTarget || remoteUrl) {
+        if (!apiKey || !serverId) {
+          throw new Error("Remote database calls require both --apiKey and --serverId");
+        }
+        client = grpcTarget
+          ? await connect({ grpcTarget, apiKey, serverId })
+          : await connect({ remoteUrl, apiKey, serverId });
+      } else {
+        client = await connect({ storagePath: dbPath });
+      }
+      try {
+        const method = Reflect.get(client, operation.name);
+        if (typeof method !== "function") {
+          throw new Error(`Operation ${operation.name} is unavailable on this client`);
+        }
+        const result = await Reflect.apply(method, client, parsedArguments);
+        console.log(JSON.stringify(result, null, 2) ?? "undefined");
+      } finally {
+        await client.close();
+      }
+    } else {
+      throw new Error("Usage: ssdiskdb db <methods|call>");
     }
   } else if (["ttl", "expire", "persist"].includes(command)) {
     const key = args[1];

@@ -40,3 +40,29 @@ test("namespaces isolate the same logical key across tenants", async (t) => {
   assert.equal(await a.get("user:1"), undefined);
   assert.equal(await b.get("user:1"), "from-b");
 });
+
+test("key pages and flush cover advanced namespaced structures without touching other tenants", async (t) => {
+  const { db } = await openDb(t);
+  const a = scopedClient(db, "advanced-a");
+  const b = scopedClient(db, "advanced-b");
+
+  await a.lpush("queue", ["a"]);
+  await a.sadd("roles", ["reader"]);
+  await a.pfadd("members", ["alice"]);
+  await a.geoadd("places", [{ longitude: 1, latitude: 2, member: "home" }]);
+  await a.xadd("events", { type: "created" });
+  await a.jsonset("document", { active: true });
+  await b.lpush("queue", ["b"]);
+  await b.pfadd("members", ["bob"]);
+
+  const page = await a.getAllKeysPage({ limit: 20 });
+  assert.deepEqual(new Set(page.entries.map((entry) => entry.key.split(":")[0])),
+    new Set(["l", "st", "pf", "geo", "x", "json"]));
+  assert.ok(page.entries.every((entry) => !entry.key.includes("advanced-a")));
+
+  await a.flush();
+  assert.deepEqual((await a.getAllKeysPage({ limit: 20 })).entries, []);
+  const remaining = await b.getAllKeysPage({ limit: 20 });
+  assert.equal(remaining.entries.length, 2);
+  assert.equal((await db.getAllKeysPage({ namespace: "Local", limit: 20 })).entries.length, 0);
+});

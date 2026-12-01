@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
-const { connect, tempDir } = require("./helpers.cjs");
+const { connect, tempDir, openDb } = require("./helpers.cjs");
 
 test("TTL EXPIRE PERSIST sentinels overwrite and invalid values", async (t) => {
   const { db } = await openDb(t, { ttl: { cleanupInterval: 50, cleanupBatchSize: 16 } });
@@ -84,7 +84,11 @@ test("TTL cleanup removes 1000 expired records without corrupting live keys", as
   await db.set("forever", "ok");
   const deadline = Date.now() + 10_000;
   while (Date.now() < deadline) {
-    if (await db.get("expire:0") === undefined && await db.get("expire:999") === undefined) break;
+    let remaining = 0;
+    for (let i = 0; i < 1000; i++) {
+      if (await db.get(`expire:${i}`) !== undefined) remaining++;
+    }
+    if (remaining === 0) break;
     await new Promise((resolve) => setTimeout(resolve, 50));
   }
   assert.equal(await db.get("expire:0"), undefined);

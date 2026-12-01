@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SSDiskDB Use Cases | Embedded Persistent Storage</title>
+  <meta name="description" content="Evaluate SSDiskDB for embedded Node.js persistence, modest local caching, and application key-value needs while reviewing unsupported distributed use cases.">
+  <meta name="keywords" content="SSDiskDB use cases, embedded database use cases, persistent Node.js cache, local key-value storage, when to use SSDiskDB, use LevelDB as embedded Node.js storage">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://ssdiskdb.js.org/use-cases/">
+  <meta name="theme-color" content="#f7f8f5">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="SSDiskDB">
+  <meta property="og:title" content="SSDiskDB Use Cases | Embedded Persistent Storage">
+  <meta property="og:description" content="Evaluate SSDiskDB for embedded Node.js persistence, modest local caching, and application key-value needs while reviewing unsupported distributed use cases.">
+  <meta property="og:url" content="https://ssdiskdb.js.org/use-cases/">
+  <meta property="og:image" content="https://ssdiskdb.js.org/images/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SSDiskDB Use Cases | Embedded Persistent Storage">
+  <meta name="twitter:description" content="Evaluate SSDiskDB for embedded Node.js persistence, modest local caching, and application key-value needs while reviewing unsupported distributed use cases.">
+  <meta name="twitter:image" content="https://ssdiskdb.js.org/images/og-image.png">
+  <link rel="icon" href="/images/favicon.ico">
+  <link rel="stylesheet" href="/assets/seo-docs.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"SSDiskDB Use Cases | Embedded Persistent Storage","description":"Evaluate SSDiskDB for embedded Node.js persistence, modest local caching, and application key-value needs while reviewing unsupported distributed use cases.","dateModified":"2026-12-01","author":{"@type":"Organization","name":"SSDiskDB"},"publisher":{"@type":"Organization","name":"SSDiskDB","url":"https://ssdiskdb.js.org/"},"mainEntityOfPage":"https://ssdiskdb.js.org/use-cases/","about":"SSDiskDB use cases"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://ssdiskdb.js.org/"},{"@type":"ListItem","position":2,"name":"Use Cases","item":"https://ssdiskdb.js.org/use-cases/"},{"@type":"ListItem","position":3,"name":"SSDiskDB Use Cases | Embedded Persistent Storage","item":"https://ssdiskdb.js.org/use-cases/"}]}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="SSDiskDB documentation home"><img src="/images/logowithoutbg.png" alt="" width="34" height="34"><span>SSDiskDB</span></a>
+    <button class="menu-toggle" type="button" aria-controls="primary-nav" aria-expanded="false">Menu</button>
+    <nav id="primary-nav" class="primary-nav" aria-label="Main navigation">
+      <a href="/guides/how-to-install-ssdiskdb/">Get started</a>
+      <a href="/guides/">Guides</a>
+      <a href="/features/">Features</a>
+      <a href="/api/">API</a>
+      <a href="/protocols/">Protocols</a>
+      <a href="/security/">Security</a>
+      <a href="/questions/">Questions</a>
+      <a href="/developer-tools/">Tools</a>
+      <a href="/sdks/">SDKs</a>
+      <a href="/use-cases/">Use cases</a>
+      <a href="/troubleshooting/">Troubleshooting</a>
+    </nav>
+    <div class="search-wrap">
+      <label class="sr-only" for="doc-search">Search SSDiskDB documentation</label>
+      <input id="doc-search" type="search" placeholder="Search docs…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false">
+      <div id="search-results" class="search-results" role="status" aria-live="polite" hidden></div>
+    </div>
+  </header>
+  <div class="page-layout">
+    <aside class="page-sidebar" aria-label="Documentation sections">
+      <p class="sidebar-label">Use Cases</p>
+      <a href="/">Documentation home</a>
+      <a href="/guides/how-to-install-ssdiskdb/">Getting started</a>
+      <a href="/features/">Feature directory</a>
+      <a href="/api/">API reference</a>
+      <a href="/protocols/">Protocols</a>
+      <a href="/security/">Security</a>
+      <a href="/cli/">CLI</a>
+      <a href="/dashboard/">Dashboard</a>
+      <a href="/architecture/">Architecture</a>
+      <a href="/monitoring/">Monitoring</a>
+    </aside>
+    <main id="main-content">
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Use Cases</span><span aria-hidden="true">/</span><span aria-current="page">SSDiskDB Use Cases</span></nav>
+      <article>
+        <header class="article-header">
+          <p class="eyebrow">Use Cases</p>
+          <h1>SSDiskDB Use Cases</h1>
+          <p class="lede">SSDiskDB fits applications that want embedded persistent key-value storage in a Node.js process, optional TTL, and a small set of data structures or network adapters. The suitability depends on data size, write patterns, and operational requirements.</p>
+          <p class="updated">Implementation-checked 2026-12-01 · SSDiskDB 0.3.0</p>
+        </header>
+        <nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#limitations">Limitations and trade-offs</a></li><li><a href="#faq">Frequently asked questions</a></li></ul></nav>
+        <section class="directory"><h2>Browse use cases pages</h2><ul><li><a href="/use-cases/redis-alternative/">SSDiskDB as a Redis Alternative</a><p>Compare SSDiskDB with Redis as a local persistent Node.js store, and review why its RESP2 subset and Redis-like APIs are not full compatibility.</p></li><li><a href="/use-cases/caching/">Caching with SSDiskDB</a><p>Build a modest persistent application cache with SSDiskDB values and TTL, optionally use its bounded process cache, and understand invalidation trade-offs.</p></li></ul></section>
+        <div class="article-content">
+          <section id="how-it-works"><h2>How it works</h2><p>A service opens one LevelDB directory and uses the local SDK. For controlled remote calls, the same owning process can expose selected authenticated transports. Use TTL for expiring application records and the bounded cache only when measured workloads benefit.</p></section><section id="limitations"><h2>Limitations and trade-offs</h2><p>Do not use the project as a drop-in Redis replacement, distributed cache, multi-node database, durable queue, analytics engine, or managed backup service. Replication, clustering, sharding, high availability, and backup/restore management are not implemented.</p></section><section id="faq"><h2>Frequently asked questions</h2><details id="faq-1"><summary>Is SSDiskDB a good fit for every Redis use case?</summary><p>No. It may suit embedded persistence needs, but Redis compatibility, clustering, and distributed cache behavior are not provided.</p></details><details id="faq-2"><summary>Can I use it as an embedded store in a Node.js app?</summary><p>That is the primary use case: a local Node.js client owns and persists a LevelDB directory.</p></details></section>
+        </div>
+        <section class="related"><h2>Related documentation</h2><ul><li><a href="/use-cases/redis-alternative/">SSDiskDB as a Redis Alternative</a></li><li><a href="/use-cases/caching/">Caching with SSDiskDB</a></li><li><a href="/features/persistent-storage/">Persistent Storage for Node.js with SSDiskDB</a></li><li><a href="/sdks/nodejs/">SSDiskDB Node.js SDK</a></li></ul><p><a href="/">Main documentation</a> · <a href="/guides/how-to-install-ssdiskdb/">Getting started</a> · <a href="https://github.com/manojgowdain/ssdiskdb/blob/main/readme.md">Full README and API reference</a></p></section>
+      </article>
+      <footer class="site-footer"><p>SSDiskDB 0.3.0 · LevelDB-backed Node.js storage · <a href="https://github.com/manojgowdain/ssdiskdb">Source repository</a></p></footer>
+    </main>
+  </div>
+  <script src="/assets/search-core.js"></script>
+  <script src="/assets/search.js"></script>
+  <script>
+    const menuButton = document.querySelector(".menu-toggle");
+    const nav = document.getElementById("primary-nav");
+    menuButton.addEventListener("click", () => {
+      const open = menuButton.getAttribute("aria-expanded") !== "true";
+      menuButton.setAttribute("aria-expanded", String(open));
+      nav.classList.toggle("open", open);
+    });
+  </script>
+</body>
+</html>
