@@ -61,6 +61,6 @@ VOLUME ["/data/ssdb-local-db"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:${SSDISKDB_PORT:-8971}/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
-# Start the SSDiskDB local engine + dashboard. The server binds to 0.0.0.0 so
-# the published host port reaches it.
-CMD ["node", "dist/cjs/cli.js", "start", "--port", "8971", "--path", "/data/ssdb-local-db"]
+# Start using CLI environment defaults so SSDISKDB_PORT and SSDISKDB_DATA_DIR
+# can override the dashboard port and database directory.
+CMD ["node", "dist/cjs/cli.js", "start"]

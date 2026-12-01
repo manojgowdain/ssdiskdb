@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { connect, tempDir } = require("./helpers.cjs");
+const { DATA_OPERATIONS } = require("../dist/cjs/core/operation-catalog.js");
 
 const cli = path.resolve(__dirname, "../dist/cjs/cli.js");
 
@@ -46,5 +47,39 @@ test("CLI help unknown command ttl expire persist and server list", async () => 
     assert.match(list.stdout, /Allowed Remote Servers/);
   } finally {
     fs.rmSync(storagePath, { recursive: true, force: true });
+  }
+});
+
+test("CLI exposes typed data operations and requires confirmation for destructive calls", async () => {
+  const storagePath = tempDir("ssdiskdb-cli-operations-");
+  try {
+    const methods = runCli(["db", "methods"]);
+    assert.equal(methods.status, 0, methods.stderr);
+    assert.match(methods.stdout, /hset/);
+    assert.match(methods.stdout, /jsonset/);
+
+    const set = runCli(["db", "call", "set", '["cli:key","value"]', "--path", storagePath]);
+    assert.equal(set.status, 0, set.stderr);
+
+    const get = runCli(["db", "call", "get", '["cli:key"]', "--path", storagePath]);
+    assert.equal(get.status, 0, get.stderr);
+    assert.equal(get.stdout.trim(), '"value"');
+
+    const deleteWithoutConfirmation = runCli(["db", "call", "del", '["cli:key"]', "--path", storagePath]);
+    assert.equal(deleteWithoutConfirmation.status, 1);
+    assert.match(deleteWithoutConfirmation.stderr, /requires --yes/);
+
+    const deleteWithConfirmation = runCli(["db", "call", "del", '["cli:key"]', "--yes", "--path", storagePath]);
+    assert.equal(deleteWithConfirmation.status, 0, deleteWithConfirmation.stderr);
+    assert.equal(deleteWithConfirmation.stdout.trim(), "1");
+  } finally {
+    fs.rmSync(storagePath, { recursive: true, force: true });
+  }
+});
+
+test("operation catalog contains only callable public client methods", async (t) => {
+  const { db } = await require("./helpers.cjs").openDb(t);
+  for (const operation of DATA_OPERATIONS) {
+    assert.equal(typeof db[operation.name], "function", `${operation.name} must exist on SSDiskDBClient`);
   }
 });

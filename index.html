@@ -1,1182 +1,1058 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-theme="light">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>SSDiskDB - Persistent Disk Database for Node.js</title>
-  <meta name="description" content="SSDiskDB is a lightweight persistent disk-based database for Node.js with fast local storage, key-value operations, TTL, and developer-friendly APIs.">
-  <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://ssdiskdb.js.org/">
-  <link rel="author" href="https://manojgowda.in/">
-  <meta name="google-site-verification" content="EUYBWEqpv0cLfawOccM6itH9lGC4nYmBsiuiHn69pTU" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SSDiskDB Documentation | LevelDB-backed Node.js Database</title>
+  <meta name="description" content="Official SSDiskDB docs for a persistent LevelDB-backed Node.js key-value database. Explore APIs, TTL, HTTP RPC, gRPC, RESP2, security, deployment, and examples.">
+  <meta name="keywords" content="SSDiskDB, LevelDB database, Node.js database, persistent key-value database, disk-based cache, Redis alternative">
   <meta name="author" content="Manoj Gowda">
-
-  <!-- Open Graph -->
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://ssdiskdb.js.org/">
+  <meta name="theme-color" content="#f7f8f5">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="SSDiskDB">
-  <meta property="og:title" content="SSDiskDB - Persistent Disk Database for Node.js">
-  <meta property="og:description" content="SSDiskDB is a lightweight persistent disk-based database for Node.js with fast local storage, key-value operations, TTL, and developer-friendly APIs.">
+  <meta property="og:title" content="SSDiskDB Documentation">
+  <meta property="og:description" content="A persistent, LevelDB-backed key-value database for Node.js. Read the implementation-backed API and deployment guide.">
   <meta property="og:url" content="https://ssdiskdb.js.org/">
   <meta property="og:image" content="https://ssdiskdb.js.org/images/og-image.png">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="SSDiskDB - Persistent Disk Database for Node.js">
-  <meta property="og:locale" content="en_US">
-  <meta property="og:fb:app_id" content="1880501465612304">
-
-  <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:site" content="@ssdiskdb">
-  <meta name="twitter:creator" content="@manojgowda89">
-  <meta name="twitter:title" content="SSDiskDB - Persistent Disk Database for Node.js">
-  <meta name="twitter:description" content="SSDiskDB is a lightweight persistent disk-based database for Node.js with fast local storage, key-value operations, TTL, and developer-friendly APIs.">
+  <meta name="twitter:title" content="SSDiskDB Documentation">
+  <meta name="twitter:description" content="Implementation-backed documentation for SSDiskDB, a persistent LevelDB-backed database for Node.js.">
   <meta name="twitter:image" content="https://ssdiskdb.js.org/images/og-image.png">
-  <meta name="twitter:image:alt" content="SSDiskDB - Persistent Disk Database for Node.js">
-
-  <!-- DNS prefetch / preconnect -->
-  <link rel="dns-prefetch" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/x-icon" href="/images/favicon.ico">
-  <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32x32.png">
-  <link rel="icon" type="image/png" sizes="16x16" href="/images/favicon-16x16.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="/images/apple-touch-icon.png">
-  <link rel="manifest" href="/images/site.webmanifest">
-
-  <!-- Structured data: SoftwareApplication -->
+  <link rel="icon" href="/images/favicon.ico">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "SSDiskDB",
-    "alternateName": "SSDiskDB",
-    "description": "SSDiskDB is a lightweight persistent disk-based database for Node.js with fast local storage, key-value operations, TTL, and developer-friendly APIs.",
+    "description": "A persistent LevelDB-backed key-value database for Node.js.",
     "url": "https://ssdiskdb.js.org/",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Node.js",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "codeRepository": "https://github.com/manojgowdain/ssdiskdb",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    },
-    "author": {
-      "@type": "Person",
-      "@id": "https://manojgowda.in/#person",
-      "name": "Manoj Gowda",
-      "url": "https://manojgowda.in/",
-      "sameAs": [
-        "https://manojgowda.in/",
-        "https://github.com/manojgowdain",
-        "https://www.npmjs.com/~manojgowdain",
-        "https://jsr.io/@manojgowdain"
-      ]
-    },
-    "publisher": {
-      "@type": "Organization",
-      "name": "SSDiskDB",
-      "url": "https://ssdiskdb.js.org/"
-    }
+    "softwareVersion": "0.3.0"
   }
   </script>
-
-  <!-- Structured data: WebSite -->
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "SSDiskDB",
-    "url": "https://ssdiskdb.js.org/",
-    "description": "SSDiskDB is a lightweight persistent disk-based database for Node.js with fast local storage, key-value operations, TTL, and developer-friendly APIs.",
-    "publisher": {
-      "@type": "Organization",
-      "name": "SSDiskDB",
-      "logo": {
-        "@type": "ImageObject",
-        "url": "https://ssdiskdb.js.org/images/og-image.png"
+    "@graph": [
+      {
+        "@type": "Organization",
+        "@id": "https://ssdiskdb.js.org/#organization",
+        "name": "SSDiskDB",
+        "url": "https://ssdiskdb.js.org/",
+        "logo": "https://ssdiskdb.js.org/images/logowithoutbg.png",
+        "sameAs": ["https://github.com/manojgowdain/ssdiskdb"]
+      },
+      {
+        "@type": "WebSite",
+        "@id": "https://ssdiskdb.js.org/#website",
+        "name": "SSDiskDB Documentation",
+        "url": "https://ssdiskdb.js.org/",
+        "publisher": { "@id": "https://ssdiskdb.js.org/#organization" }
       }
-    },
-    "sameAs": [
-      "https://github.com/manojgowdain/ssdiskdb",
-      "https://www.npmjs.com/package/@manojgowdain/ssdiskdb",
-      "https://jsr.io/@manojgowdain/ssdiskdb"
     ]
   }
   </script>
-
-  <!-- Structured data: project creator -->
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "Person",
-    "@id": "https://manojgowda.in/#person",
-    "name": "Manoj Gowda",
-    "url": "https://manojgowda.in/",
-    "jobTitle": "Software Developer",
-    "sameAs": [
-      "https://github.com/manojgowdain",
-      "https://www.npmjs.com/~manojgowdain",
-      "https://jsr.io/@manojgowdain"
-    ],
-    "knowsAbout": [
-      "Node.js",
-      "TypeScript",
-      "LevelDB",
-      "database software"
-    ]
-  }
-  </script>
-
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-color: #0b0f19;
-      --sidebar-bg: #0f172a;
-      --card-bg: #1e293b;
-      --card-border: rgba(255, 255, 255, 0.06);
-      --border-color: #334155;
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --accent-blue: #3b82f6;
-      --accent-green: #10b981;
-      --accent-yellow: #fbbf24;
-      --accent-red: #f87171;
-      --font-family: 'Inter', sans-serif;
-      --code-font: 'Fira Code', monospace;
+      color-scheme: light;
+      --page: #f7f8f5;
+      --surface: #fff;
+      --sidebar: #fcfcfa;
+      --text: #20251f;
+      --muted: #62685e;
+      --subtle: #858b7f;
+      --border: #dde1d7;
+      --soft: #edf1e9;
+      --accent: #315b45;
+      --accent-strong: #254932;
+      --code-bg: #1d241f;
+      --code-border: #303a32;
+      --code-text: #edf4ed;
+      --warning-bg: #fbf8f1;
+      --warning-border: #ad7a29;
+      --shadow: 0 12px 40px rgb(35 44 31 / 6%);
+      --font: Inter, "Segoe UI", Arial, sans-serif;
+      --mono: "Cascadia Code", Consolas, monospace;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --page: #111713;
+      --surface: #18211b;
+      --sidebar: #151d18;
+      --text: #e8eee8;
+      --muted: #b0bbb1;
+      --subtle: #8d9a8f;
+      --border: #334139;
+      --soft: #202d24;
+      --accent: #9ac9a7;
+      --accent-strong: #b5d9bb;
+      --code-bg: #0e1410;
+      --code-border: #334139;
+      --code-text: #e8eee8;
+      --warning-bg: #2b261b;
+      --warning-border: #d3a54c;
+      --shadow: 0 12px 40px rgb(0 0 0 / 20%);
     }
 
-    html {
-      scroll-behavior: smooth;
-    }
-
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 1.5rem; }
     body {
-      background-color: var(--bg-color);
-      color: var(--text-main);
-      font-family: var(--font-family);
-      line-height: 1.6;
-      display: flex;
       min-height: 100vh;
-      overflow-x: hidden;
+      margin: 0;
+      background: var(--page);
+      color: var(--text);
+      font: 16px/1.65 var(--font);
     }
-
-    /* Scrollbar */
-    ::-webkit-scrollbar {
-      width: 8px;
-      height: 8px;
+    a { color: var(--accent); text-underline-offset: 3px; }
+    a:hover { color: var(--accent-strong); }
+    button, input { font: inherit; }
+    button:focus-visible, a:focus-visible, input:focus-visible {
+      outline: 3px solid #78a981;
+      outline-offset: 3px;
     }
-    ::-webkit-scrollbar-track {
-      background: var(--bg-color);
-    }
-    ::-webkit-scrollbar-thumb {
-      background: var(--border-color);
-      border-radius: 4px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: var(--accent-blue);
-    }
-
-    /* Sidebar Navigation */
-    aside {
-      width: 280px;
-      background-color: var(--sidebar-bg);
-      border-right: 1px solid var(--border-color);
+    .skip-link {
       position: fixed;
-      top: 0;
-      bottom: 0;
-      left: 0;
-      z-index: 100;
-      padding: 2rem 1.5rem;
-      display: flex;
-      flex-direction: column;
-      overflow-y: auto;
+      top: -5rem;
+      left: 1rem;
+      z-index: 20;
+      padding: .65rem 1rem;
+      border-radius: .4rem;
+      background: var(--surface);
+      color: var(--text);
     }
+    .skip-link:focus { top: 1rem; }
 
-    .logo-container {
+    .sidebar {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 10;
+      display: flex;
+      width: 276px;
+      flex-direction: column;
+      gap: 1rem;
+      overflow-y: auto;
+      padding: 1.4rem 1.15rem 2rem;
+      border-right: 1px solid var(--border);
+      background: var(--sidebar);
+    }
+    .brand {
       display: flex;
       align-items: center;
-      gap: 0.75rem;
-      margin-bottom: 2.5rem;
-    }
-
-    .logo-container svg {
-      width: 2.25rem;
-      height: 2.25rem;
-      fill: none;
-      stroke: var(--accent-blue);
-      stroke-width: 2;
-    }
-
-    .logo-title {
-      font-size: 1.25rem;
+      gap: .75rem;
+      color: var(--text);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.2rem;
       font-weight: 700;
-      background: linear-gradient(to right, #60a5fa, #34d399);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-    }
-
-    .nav-list {
-      list-style-type: none;
-      display: flex;
-      flex-direction: column;
-      gap: 0.5rem;
-    }
-
-    .nav-item a {
-      color: var(--text-muted);
       text-decoration: none;
-      font-size: 0.9rem;
-      font-weight: 500;
+    }
+    .brand img { width: 38px; height: 38px; object-fit: contain; }
+    .version {
+      margin-left: auto;
+      padding: .14rem .45rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      color: var(--muted);
+      font: 600 .68rem var(--font);
+    }
+    .search-label {
       display: block;
-      padding: 0.5rem 0.75rem;
-      border-radius: 0.375rem;
-      transition: all 0.2s ease;
-    }
-
-    .nav-item a:hover {
-      color: var(--text-main);
-      background-color: rgba(255, 255, 255, 0.03);
-    }
-
-    .nav-item.active a {
-      color: white;
-      background-color: rgba(59, 130, 246, 0.15);
-      border-left: 3px solid var(--accent-blue);
-      border-top-left-radius: 0;
-      border-bottom-left-radius: 0;
-    }
-
-    .nav-category {
-      font-size: 0.75rem;
+      margin-bottom: .35rem;
+      color: var(--subtle);
+      font-size: .75rem;
       font-weight: 700;
-      color: var(--text-muted);
+      letter-spacing: .06em;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
-      margin-top: 1.5rem;
-      margin-bottom: 0.5rem;
-      padding-left: 0.75rem;
     }
+    #doc-search {
+      width: 100%;
+      padding: .62rem .7rem;
+      border: 1px solid var(--border);
+      border-radius: .4rem;
+      background: var(--surface);
+      color: var(--text);
+    }
+    .search-help { margin: .25rem 0 0; color: var(--subtle); font-size: .72rem; }
+    #search-results {
+      display: grid;
+      gap: .25rem;
+      max-height: 16rem;
+      overflow: auto;
+      padding: .4rem;
+      border: 1px solid var(--border);
+      border-radius: .45rem;
+      background: var(--surface);
+    }
+    #search-results[hidden] { display: none; }
+    #search-results a { padding: .35rem; border-radius: .25rem; font-size: .82rem; }
+    #search-results a:hover { background: var(--soft); }
+    #search-results p { margin: .25rem; color: var(--muted); font-size: .82rem; }
+    .search-result-list { display: grid; gap: .25rem; margin: 0; padding: 0; list-style: none; }
+    .search-result-list a { display: grid; grid-template-columns: 1fr auto; gap: .15rem .5rem; text-decoration: none; }
+    .search-result-list a[aria-selected="true"] { background: var(--soft); }
+    .search-result-list small { grid-column: 1 / -1; color: var(--muted); font-size: .72rem; }
+    .search-category { color: var(--subtle); font-size: .67rem; }
+    .sidebar-actions { display: flex; gap: .45rem; }
+    .small-button {
+      padding: .42rem .6rem;
+      border: 1px solid var(--border);
+      border-radius: .38rem;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font-size: .78rem;
+    }
+    .small-button:hover { border-color: var(--accent); }
+    .doc-nav { overflow-y: auto; }
+    .nav-list { margin: 0; padding: 0; list-style: none; }
+    .nav-category {
+      margin: 1.05rem 0 .28rem;
+      padding: 0 .55rem;
+      color: var(--subtle);
+      font-size: .68rem;
+      font-weight: 750;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .nav-item a {
+      display: block;
+      padding: .36rem .58rem;
+      border-radius: .35rem;
+      color: var(--muted);
+      font-size: .81rem;
+      text-decoration: none;
+    }
+    .nav-item a:hover { background: var(--soft); color: var(--text); }
+    .nav-item.active a {
+      background: var(--soft);
+      box-shadow: inset 3px 0 var(--accent);
+      color: var(--accent-strong);
+      font-weight: 650;
+    }
+    .nav-item[hidden] { display: none; }
 
-    /* Main Container */
     main {
-      margin-left: 280px;
-      flex: 1;
-      padding: 3rem 4rem;
-      max-width: 1000px;
+      width: min(100% - 276px, 1180px);
+      margin-left: 276px;
+      padding: 2rem clamp(1.25rem, 5vw, 5rem) 5rem;
     }
-
-    /* Header styling */
-    header {
-      margin-bottom: 3rem;
-      border-bottom: 1px solid var(--border-color);
-      padding-bottom: 2rem;
+    .mobile-bar { display: none; }
+    .hero {
+      margin: .4rem 0 2.4rem;
+      padding: clamp(1.5rem, 4vw, 3rem);
+      border: 1px solid var(--border);
+      border-radius: .8rem;
+      background: var(--surface);
+      box-shadow: var(--shadow);
     }
-
-    header h1 {
-      font-size: 2.5rem;
-      font-weight: 800;
-      margin-bottom: 0.5rem;
-      background: linear-gradient(to right, #60a5fa, #34d399);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+    .eyebrow {
+      color: var(--accent);
+      font-size: .76rem;
+      font-weight: 750;
+      letter-spacing: .1em;
+      text-transform: uppercase;
     }
-
-    .badge-container {
-      display: flex;
-      gap: 0.5rem;
-      margin-top: 1rem;
-      flex-wrap: wrap;
-    }
-
-    .badge {
+    h1, h2 { font-family: Georgia, "Times New Roman", serif; letter-spacing: -.025em; }
+    h1 { max-width: 850px; margin: .5rem 0 1rem; font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.08; }
+    h2 { margin: 0 0 1rem; font-size: clamp(1.55rem, 3vw, 2rem); }
+    h3 { margin: 1.7rem 0 .65rem; font-size: 1.12rem; }
+    h4 { margin: 1.25rem 0 .5rem; font-size: 1rem; }
+    p, li { color: var(--muted); }
+    p { margin: 0 0 1rem; }
+    ul, ol { padding-left: 1.35rem; }
+    li { margin: .3rem 0; }
+    section { margin: 0 0 3.5rem; scroll-margin-top: 1.5rem; }
+    section > h2 { padding-bottom: .55rem; border-bottom: 1px solid var(--border); }
+    .hero-summary { max-width: 780px; font-size: 1.05rem; }
+    .hero-links { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1.35rem; }
+    .pill {
       display: inline-flex;
       align-items: center;
-      background-color: rgba(255, 255, 255, 0.05);
-      border: 1px solid var(--card-border);
-      padding: 0.25rem 0.75rem;
-      border-radius: 9999px;
-      font-size: 0.8rem;
-      font-weight: 500;
-      color: var(--text-muted);
+      padding: .32rem .62rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--page);
+      color: var(--muted);
+      font-size: .76rem;
       text-decoration: none;
-      transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
     }
-
-    a.badge:hover {
-      background-color: rgba(59, 130, 246, 0.12);
-      border-color: var(--accent-blue);
-      color: white;
-      transform: translateY(-1px);
+    .callout {
+      margin: 1rem 0 1.4rem;
+      padding: .9rem 1rem;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: .45rem;
+      background: var(--surface);
     }
-
-    main a {
-      color: var(--accent-blue);
-      text-decoration: none;
-      font-weight: 500;
-      transition: color 0.2s ease;
-    }
-
-    main a:hover {
-      color: #60a5fa;
-      text-decoration: underline;
-    }
-
-    .ref-list {
-      list-style-type: none;
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-      padding-left: 0.5rem;
-      margin-top: 1rem;
-    }
-    .ref-item {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      margin-bottom: 0.5rem;
-    }
-    .ref-icon {
-      width: 1.25rem;
-      height: 1.25rem;
-      fill: none;
-      stroke: var(--accent-blue);
-      stroke-width: 2;
-      flex-shrink: 0;
-    }
-
-    /* Section content styling */
-    section {
-      margin-bottom: 4rem;
-      scroll-margin-top: 2rem;
-    }
-
-    h2 {
-      font-size: 1.8rem;
-      font-weight: 700;
-      margin-bottom: 1.5rem;
-      color: white;
-      border-bottom: 1px solid var(--border-color);
-      padding-bottom: 0.5rem;
-    }
-
-    h3 {
-      font-size: 1.3rem;
-      font-weight: 600;
-      margin-top: 2rem;
-      margin-bottom: 1rem;
-      color: #cbd5e1;
-    }
-
-    p {
-      color: var(--text-muted);
-      margin-bottom: 1.25rem;
-      font-size: 0.975rem;
-    }
-
-    code {
-      font-family: var(--code-font);
-      background-color: rgba(0, 0, 0, 0.3);
-      padding: 0.2rem 0.4rem;
-      border-radius: 0.25rem;
-      font-size: 0.85rem;
-      color: var(--accent-green);
-    }
-
-    /* Code Blocks */
-    .code-block-wrapper {
+    .callout.warning { border-left-color: var(--warning-border); background: var(--warning-bg); }
+    .callout p:last-child { margin-bottom: 0; }
+    .code-wrap {
       position: relative;
-      background-color: #080c14;
-      border: 1px solid var(--border-color);
-      border-radius: 0.5rem;
-      margin-bottom: 1.5rem;
+      margin: .8rem 0 1.3rem;
       overflow: hidden;
+      border: 1px solid var(--code-border);
+      border-radius: .55rem;
+      background: var(--code-bg);
     }
-
-    pre {
-      padding: 1.25rem;
-      overflow-x: auto;
-      margin: 0;
+    pre { margin: 0; overflow-x: auto; padding: 1.15rem; }
+    pre code { color: var(--code-text); font: .84rem/1.65 var(--mono); white-space: pre; }
+    code {
+      border-radius: .2rem;
+      background: var(--soft);
+      color: var(--accent-strong);
+      font: .88em var(--mono);
+      padding: .1rem .27rem;
     }
-
-    pre code {
-      background: none;
-      padding: 0;
-      color: #e2e8f0;
-      font-size: 0.875rem;
-    }
-
-    .btn-copy {
+    pre code { background: transparent; padding: 0; }
+    .copy-button {
       position: absolute;
-      top: 0.75rem;
-      right: 0.75rem;
-      background: var(--card-bg);
-      border: 1px solid var(--border-color);
-      color: var(--text-muted);
-      padding: 0.35rem 0.75rem;
-      font-size: 0.75rem;
-      border-radius: 0.375rem;
+      top: .55rem;
+      right: .6rem;
+      z-index: 1;
+      padding: .3rem .55rem;
+      border: 1px solid #56635a;
+      border-radius: .3rem;
+      background: #303a32;
+      color: #eaf1ea;
       cursor: pointer;
-      font-weight: 500;
-      transition: all 0.2s ease;
+      font-size: .72rem;
     }
+    .table-wrap { margin: .8rem 0 1.4rem; overflow-x: auto; border: 1px solid var(--border); border-radius: .5rem; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+    th, td { min-width: 115px; padding: .65rem .75rem; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: var(--soft); color: var(--text); font-size: .73rem; letter-spacing: .04em; text-transform: uppercase; }
+    td { color: var(--muted); }
+    tr:last-child td { border-bottom: 0; }
+    .status { display: inline-block; border: 1px solid var(--border); border-radius: 999px; padding: .08rem .43rem; color: var(--muted); font-size: .72rem; white-space: nowrap; }
+    .status.partial { border-color: #b9a36d; color: #86631e; }
+    :root[data-theme="dark"] .status.partial { color: #e6c77e; }
+    .status.experimental { border-color: #ad7a29; color: #86631e; }
+    :root[data-theme="dark"] .status.experimental { color: #e6c77e; }
+    .status.no { border-color: #b98585; color: #8b4444; }
+    :root[data-theme="dark"] .status.no { color: #e5a5a5; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .8rem; }
+    .card { padding: 1rem; border: 1px solid var(--border); border-radius: .5rem; background: var(--surface); }
+    .card h3 { margin-top: 0; }
+    .muted-small { color: var(--subtle); font-size: .82rem; }
+    .anchor-link { margin-left: .35rem; color: var(--subtle); font: .7rem var(--mono); text-decoration: none; opacity: 0; }
+    h2:hover .anchor-link, h3:hover .anchor-link, .anchor-link:focus { opacity: 1; }
+    footer { padding-top: 1.4rem; border-top: 1px solid var(--border); color: var(--subtle); font-size: .83rem; }
 
-    .btn-copy:hover {
-      color: white;
-      border-color: var(--accent-blue);
-      background-color: rgba(59, 130, 246, 0.1);
-    }
-
-    /* Alerts */
-    .alert {
-      padding: 1rem 1.25rem;
-      border-radius: 0.5rem;
-      margin-bottom: 1.5rem;
-      border-left: 4px solid;
-      background-color: rgba(255, 255, 255, 0.02);
-      font-size: 0.95rem;
-    }
-
-    .alert-important {
-      border-left-color: var(--accent-blue);
-      background-color: rgba(59, 130, 246, 0.03);
-    }
-    .alert-important strong {
-      color: #60a5fa;
-    }
-
-    .alert-note {
-      border-left-color: var(--accent-green);
-      background-color: rgba(16, 185, 129, 0.03);
-    }
-    .alert-note strong {
-      color: #34d399;
-    }
-
-    .alert-warning {
-      border-left-color: var(--accent-yellow);
-      background-color: rgba(251, 191, 36, 0.03);
-    }
-    .alert-warning strong {
-      color: #fbbf24;
-    }
-
-    /* Comparison Table */
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-bottom: 2rem;
-      font-size: 0.9rem;
-    }
-
-    th {
-      background-color: var(--sidebar-bg);
-      color: var(--text-main);
-      font-weight: 600;
-      text-align: left;
-      padding: 0.75rem 1rem;
-      border-bottom: 2px solid var(--border-color);
-    }
-
-    td {
-      padding: 0.75rem 1rem;
-      border-bottom: 1px solid var(--border-color);
-      color: var(--text-muted);
-    }
-
-    tr:hover td {
-      background-color: rgba(255, 255, 255, 0.01);
-    }
-
-    /* Mobile Hamburger Menu */
-    .menu-toggle {
-      display: none;
-      position: fixed;
-      top: 1rem;
-      right: 1rem;
-      z-index: 1000;
-      background-color: var(--card-bg);
-      border: 1px solid var(--border-color);
-      color: white;
-      padding: 0.5rem;
-      border-radius: 0.375rem;
-      cursor: pointer;
-    }
-
-    @media (max-width: 900px) {
-      aside {
-        transform: translateX(-100%);
-        transition: transform 0.3s ease;
+    @media (max-width: 920px) {
+      .sidebar { width: min(320px, 88vw); transform: translateX(-105%); transition: transform .2s ease; box-shadow: var(--shadow); }
+      .sidebar.open { transform: translateX(0); }
+      main { width: 100%; margin-left: 0; padding: 4.6rem clamp(1rem, 4vw, 2rem) 3rem; }
+      .mobile-bar {
+        position: fixed;
+        z-index: 9;
+        inset: 0 0 auto;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: .55rem .8rem;
+        border-bottom: 1px solid var(--border);
+        background: var(--sidebar);
       }
-      aside.open {
-        transform: translateX(0);
-      }
-      main {
-        margin-left: 0;
-        padding: 2rem 1.5rem;
-      }
-      .menu-toggle {
-        display: block;
-      }
+      .mobile-bar button { padding: .42rem .6rem; border: 1px solid var(--border); border-radius: .35rem; background: var(--surface); color: var(--text); }
+      .mobile-title { color: var(--text); font-weight: 700; }
+      .hero { margin-top: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
     }
   </style>
 </head>
 <body>
-
-  <button class="menu-toggle" id="menu-btn" onclick="toggleSidebar()">
-    <svg style="width: 1.5rem; height: 1.5rem;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-    </svg>
-  </button>
-
-  <aside id="sidebar">
-    <div class="logo-container">
-      <img src="/images/logowithoutbg.png" alt="SSDiskDB logo" width="40" height="40" loading="eager">
-      <div class="logo-title">SSDiskDB</div>
+  <a class="skip-link" href="#main-content">Skip to documentation</a>
+  <div class="mobile-bar">
+    <button id="menu-toggle" type="button" aria-controls="sidebar" aria-expanded="false">Menu</button>
+    <span class="mobile-title">SSDiskDB Docs</span>
+    <button id="mobile-theme" type="button" aria-label="Toggle color theme">Theme</button>
+  </div>
+  <aside class="sidebar" id="sidebar" aria-label="Documentation navigation">
+    <a class="brand" href="#top">
+      <img src="https://ssdiskdb.js.org/images/logowithoutbg.png" width="38" height="38" alt="SSDiskDB logo">
+      <span>SSDiskDB</span><span class="version">v0.3.0</span>
+    </a>
+    <div>
+      <label class="search-label" for="doc-search">Search documentation</label>
+      <input id="doc-search" type="search" placeholder="Search APIs, TTL, TLS, CLI..." autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results">
+      <p class="search-help">Press / to focus search.</p>
+      <div id="search-results" role="status" aria-live="polite" hidden></div>
     </div>
-
-    <ul class="nav-list">
-      <li class="nav-category">Overview</li>
-      <li class="nav-item active" id="li-introduction"><a href="#introduction">Introduction</a></li>
-      <li class="nav-item" id="li-motivation"><a href="#motivation">Motivation &amp; Inspiration</a></li>
-      <li class="nav-item" id="li-architecture"><a href="#architecture">Architecture Comparison</a></li>
-
-      <li class="nav-category">Installation</li>
-      <li class="nav-item" id="li-installation"><a href="#installation">Getting Started</a></li>
-      <li class="nav-item" id="li-docker"><a href="#docker">Docker &amp; Compose</a></li>
-
-      <li class="nav-category">Configuration</li>
-      <li class="nav-item" id="li-connection-options"><a href="#connection-options">Connection Options</a></li>
-      <li class="nav-item" id="li-cli"><a href="#cli">CLI Commands</a></li>
-      <li class="nav-item" id="li-configuration"><a href="#configuration">Environment Variables</a></li>
-
-      <li class="nav-category">Cloud Console</li>
-      <li class="nav-item" id="li-cloud-deployment"><a href="#cloud-deployment">Local-to-Cloud Setup</a></li>
-
-      <li class="nav-category">Methods</li>
-      <li class="nav-item" id="li-methods"><a href="#methods">Available APIs</a></li>
-      <li class="nav-item" id="li-ttl"><a href="#ttl">TTL / Expiration</a></li>
-
-      <li class="nav-category">Production</li>
-      <li class="nav-item" id="li-production"><a href="#production">Best Practices</a></li>
-
-      <li class="nav-category">References</li>
-      <li class="nav-item" id="li-references"><a href="#references">References &amp; Resources</a></li>
-    </ul>
+    <div class="sidebar-actions">
+      <button class="small-button" id="theme-toggle" type="button" aria-label="Toggle color theme">Light / dark</button>
+      <a class="small-button" href="https://github.com/manojgowdain/ssdiskdb" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </div>
+    <nav class="doc-nav" id="doc-nav" aria-label="On this page">
+      <ul class="nav-list">
+        <li class="nav-category">Start here</li>
+        <li class="nav-item active"><a href="#introduction">Introduction</a></li>
+        <li class="nav-item"><a href="#quick-start">Quick start</a></li>
+        <li class="nav-item"><a href="#installation">Install and run</a></li>
+        <li class="nav-item"><a href="#connection-options">Connect options</a></li>
+        <li class="nav-item"><a href="#configuration">Configuration</a></li>
+        <li class="nav-category">Database API</li>
+        <li class="nav-item"><a href="#methods">API overview</a></li>
+        <li class="nav-item"><a href="#strings">Strings and keys</a></li>
+        <li class="nav-item"><a href="#collections">Collections</a></li>
+        <li class="nav-item"><a href="#advanced-types">Advanced types</a></li>
+        <li class="nav-item"><a href="#ttl">TTL and expiration</a></li>
+        <li class="nav-item"><a href="#transactions">Transactions and Pub/Sub</a></li>
+        <li class="nav-category">Operations</li>
+        <li class="nav-item"><a href="#http-api">HTTP API</a></li>
+        <li class="nav-item"><a href="#security">Security and TLS</a></li>
+        <li class="nav-item"><a href="#cli">CLI reference</a></li>
+        <li class="nav-item"><a href="#dashboard">Dashboard</a></li>
+        <li class="nav-item"><a href="#storage">Storage and performance</a></li>
+        <li class="nav-item"><a href="#deployment">Docker and deployment</a></li>
+        <li class="nav-item"><a href="#troubleshooting">Troubleshooting</a></li>
+        <li class="nav-item"><a href="#compatibility">Redis compatibility</a></li>
+        <li class="nav-item"><a href="#sdk-support">SDK support</a></li>
+        <li class="nav-item"><a href="#references">References</a></li>
+        <li class="nav-category">Explore documentation</li>
+        <li class="nav-item"><a href="/guides/">Guides</a></li>
+        <li class="nav-item"><a href="/features/">Feature pages</a></li>
+        <li class="nav-item"><a href="/api/">API reference</a></li>
+        <li class="nav-item"><a href="/protocols/">Protocols</a></li>
+        <li class="nav-item"><a href="/security/">Security</a></li>
+        <li class="nav-item"><a href="/cli/">CLI</a></li>
+        <li class="nav-item"><a href="/dashboard/">Dashboard</a></li>
+        <li class="nav-item"><a href="/sdks/">SDKs</a></li>
+        <li class="nav-item"><a href="/use-cases/">Use cases</a></li>
+        <li class="nav-item"><a href="/troubleshooting/">Troubleshooting</a></li>
+        <li class="nav-item"><a href="/questions/">Questions</a></li>
+      </ul>
+    </nav>
   </aside>
 
-  <main>
-    <header>
-      <h1>SSDiskDB - Persistent Disk Database for Node.js</h1>
-      <p>SSDiskDB is a lightweight, <strong>open-source</strong>, persistent disk-based database for Node.js. It provides fast local key-value storage, TTL expiration, Hash and Sorted Set APIs, and developer-friendly connections — built on Google's LevelDB.</p>
-      <p class="byline">Created and maintained by <a href="https://manojgowda.in/" rel="author">Manoj Gowda</a>.</p>
-
-      <div class="badge-container">
-        <a class="badge" href="https://www.npmjs.com/package/ssdiskdb" target="_blank">Legacy NPM Package: ssdiskdb</a>
-        <a class="badge" href="https://github.com/google/leveldb" target="_blank">Google LevelDB Engine</a>
-        <a class="badge" href="https://github.com/manojgowdain/ssdiskdb" target="_blank">GitHub Repository</a>
-        <a class="badge" href="https://www.npmjs.com/package/@manojgowdain/ssdiskdb" target="_blank">Scoped npm Package</a>
-        <a class="badge" href="https://jsr.io/@manojgowdain/ssdiskdb" target="_blank">JSR Package</a>
-        <a class="badge" href="https://github.com/manojgowdain/ssdiskdb" target="_blank">Source Code</a>
-        <a class="badge" href="https://github.com/ideawu/ssdb" target="_blank">Inspired by SSDB</a>
-        <a class="badge" href="https://zerodha.tech/stack/" target="_blank">Inspired by Zerodha Stack</a>
-        <a class="badge" href="https://manojgowda.in/" target="_blank">Author: Manoj Gowda</a>
-        <a class="badge" href="https://github.com/manojgowdain/ssdiskdb/blob/main/LICENSE" target="_blank">Apache 2.0 License</a>
+  <main id="main-content">
+    <header class="hero" id="top">
+      <p class="eyebrow">Persistent key-value storage for Node.js</p>
+      <h1>SSDiskDB: a disk-first database built on LevelDB</h1>
+      <p class="hero-summary">SSDiskDB embeds a LevelDB-backed store in a Node.js process and adds JSON/binary values, expiration, batch and scan helpers, optional bounded caching, and network interfaces for selected use cases.</p>
+      <div class="callout warning">
+        <p><strong>Compatibility note:</strong> SSDiskDB is not a drop-in Redis replacement. The RESP2 listener and Redis-inspired APIs cover a limited subset; behavior, data model, and transport support differ. Review the <a href="#compatibility">compatibility matrix</a> before migrating.</p>
+      </div>
+      <div class="hero-links">
+        <a class="pill" href="https://www.npmjs.com/package/@manojgowdain/ssdiskdb" target="_blank" rel="noopener noreferrer">npm: @manojgowdain/ssdiskdb</a>
+        <a class="pill" href="https://jsr.io/@manojgowdain/ssdiskdb" target="_blank" rel="noopener noreferrer">JSR package</a>
+        <a class="pill" href="https://github.com/manojgowdain/ssdiskdb" target="_blank" rel="noopener noreferrer">Source and issues</a>
+        <a class="pill" href="https://github.com/manojgowdain/ssdiskdb/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">Apache-2.0</a>
+        <a class="pill" href="/guides/how-to-install-ssdiskdb/">Get started</a>
       </div>
     </header>
 
-    <!-- Introduction -->
+    <section id="documentation-directory">
+      <h2>Explore SSDiskDB documentation</h2>
+      <p>Search across feature pages, practical guides, API and protocol references, and troubleshooting notes. Each page describes the implemented surface and its limitations.</p>
+      <div class="grid">
+        <article class="card"><h3><a href="/features/">Features</a></h3><p>LevelDB storage, TTL, cache, data structures, and local Pub/Sub.</p></article>
+        <article class="card"><h3><a href="/guides/">Guides</a></h3><p>Install, set TTL, use Pub/Sub, connect over gRPC, and configure TLS.</p></article>
+        <article class="card"><h3><a href="/api/">API and protocols</a></h3><p>Compare the local API, HTTP RPC, gRPC, and limited RESP2.</p></article>
+        <article class="card"><h3><a href="/security/">Security</a></h3><p>Review authentication, access control, TLS, and known gaps.</p></article>
+        <article class="card"><h3><a href="/developer-tools/">Developer tools</a></h3><p>Use the CLI, browser dashboard, and Node.js package.</p></article>
+        <article class="card"><h3><a href="/use-cases/">Use cases</a></h3><p>Assess embedded persistence and caching without unsupported compatibility claims.</p></article>
+      </div>
+    </section>
+
     <section id="introduction">
-      <h2>What is SSDiskDB?</h2>
-      <p>
-        <strong>SSDiskDB</strong> is an <strong>open-source</strong>, persistent disk-based database for Node.js. It is a lightweight, embedded key-value store built from scratch for the JavaScript community as a disk-backed alternative to in-memory caches like Redis. In large-scale production environments, caching billions of records in memory becomes extremely expensive due to RAM pricing constraints.
-      </p>
-      <p>
-        By utilizing <strong>Google's LevelDB</strong> storage library, SSDiskDB stores data directly on disk (SSDs or persistent volumes) while maintaining an internal cache for fast read access, enabling near-memory speeds for hot keys while saving database infrastructure costs.
-      </p>
-      <p>
-        SSDiskDB is a <strong>local Node.js database</strong> that runs in-process — it does not require installing an external SSDB server process on your machine. It provides a Redis-like API with String, Hash, and Sorted Set data structures, optional client-side encryption, and persistent storage that survives process restarts.
-      </p>
-      <div class="alert alert-note">
-        <strong>💡 Note:</strong> This is a standalone, lightweight library. It does not require installing an external SSDB server process on your machine.
+      <h2>Introduction</h2>
+      <p>SSDiskDB is an embedded database library, not a standalone database daemon by default. A local application opens one LevelDB directory and uses the promise-based TypeScript/JavaScript client. The project also offers a dashboard HTTP server, an SSDiskDB-specific HTTP RPC interface, gRPC, and an optional limited RESP2 listener.</p>
+      <div class="grid">
+        <article class="card"><h3>Disk-backed</h3><p>Values are stored in LevelDB and survive orderly process restarts. Capacity is bounded by the filesystem and storage-engine constraints.</p></article>
+        <article class="card"><h3>Single-process ownership</h3><p>Only one process can open a given LevelDB directory for writing. Share access through a server transport rather than opening the same path from multiple app processes.</p></article>
+        <article class="card"><h3>Explicit trade-offs</h3><p>Persistence and lower memory dependence do not imply Redis command parity, distributed availability, or in-memory Redis latency.</p></article>
       </div>
+      <h3 id="motivation">What it is suited for</h3>
+      <p>Use SSDiskDB when a Node.js service needs embedded persistent key-value storage, optional TTLs, scans, or a small local store without operating a separate database process. Evaluate write amplification, disk capacity, and operational recovery for your own workload before production use.</p>
+      <p>It is not a managed cloud database, a multi-node database cluster, a Redis persistence-file reader, or a general-purpose SQL engine.</p>
     </section>
 
-    <!-- Motivation & Inspiration -->
-    <section id="motivation">
-      <h2>Motivation &amp; Inspiration</h2>
-      <p>
-        The creation of <strong>SSDiskDB</strong> is inspired by <strong>SSDB</strong> and tech-industry pioneers like <strong>Zerodha</strong> (India's largest stock broker), who document their use of disk-backed databases in their <a href="https://zerodha.tech/stack/" target="_blank">Zerodha Tech Stack</a>.
-      </p>
-      
-      <h3>How the Author Discovered Disk-Backed Caching from Zerodha</h3>
-      <p>
-        During research into cost-efficient, high-volume caching architectures, the project's creator, <a href="https://manojgowda.in/" target="_blank">Manoj Gowda</a>, came across the public engineering disclosures of <strong>Zerodha</strong>. In their technical stack documentation on <a href="https://zerodha.tech" target="_blank">zerodha.tech</a>, Zerodha's engineering team detailed how they host <strong>SSDB</strong> (an open-source, disk-backed NoSQL database utilizing Google's LevelDB engine) as a key-value cache.
-      </p>
-      <p>
-        In massive production environments, storing billions of keys in memory-only databases like Redis becomes prohibitively expensive due to RAM costs. By reading Zerodha's technical posts, <a href="https://manojgowda.in/" target="_blank">Manoj</a> learned how they leveraged SSDB to write records directly to SSDs while keeping a highly optimized memory cache for hot data. This hybrid architecture allowed them to achieve near-Redis latencies at a fraction of the cost, saving massive amounts of RAM and scaling cost-effectively.
-      </p>
-      <p>
-        This discovery inspired <a href="https://manojgowda.in/" target="_blank">Manoj</a> to build <strong>SSDiskDB</strong> from scratch specifically for the JavaScript &amp; Node.js community. Instead of running a separate C++ SSDB daemon process, <strong>SSDiskDB</strong> implements these identical design principles inside an embedded Node.js library—bundling Google's LevelDB storage engine with a Redis-like API, connection pooling, security access whitelisting, and secure remote proxies.
-      </p>
+    <section id="quick-start">
+      <h2>Quick start</h2>
+      <p>Install the scoped npm package, open a local database directory, then close the client when finished:</p>
+      <div class="code-wrap"><pre><code>npm install @manojgowdain/ssdiskdb</code></pre></div>
+      <div class="code-wrap"><pre><code>import { connect } from "@manojgowdain/ssdiskdb";
+
+const db = await connect({ storagePath: "./data/ssdiskdb" });
+try {
+  await db.set("user:42", { name: "Ada", active: true });
+  const user = await db.get("user:42");
+  console.log(user);
+  await db.del("user:42");
+} finally {
+  await db.close();
+}</code></pre></div>
+      <p><code>connect()</code> with no arguments uses <code>./ssdb-local-db</code>. JSON-compatible values and Node.js <code>Buffer</code>s are supported by the client.</p>
     </section>
 
-    <!-- Architecture -->
-    <section id="architecture">
-      <h2>Architecture Comparison</h2>
-      <p>
-        Here is how SSDiskDB compares to standard databases:
-      </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Feature</th>
-            <th>Redis</th>
-            <th>SSDiskDB</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><strong>Storage Medium</strong></td>
-            <td>Primarily RAM (In-Memory)</td>
-            <td>Disk-backed (using LevelDB LSM Trees)</td>
-          </tr>
-          <tr>
-            <td><strong>Data Capacity</strong></td>
-            <td>Constrained by available system RAM</td>
-            <td>Constrained by disk capacity (up to Terabytes)</td>
-          </tr>
-          <tr>
-            <td><strong>Envelope Encryption</strong></td>
-            <td>Transport TLS only</td>
-            <td>Transport TLS + Client-Side AES-256-CBC</td>
-          </tr>
-          <tr>
-            <td><strong>Operations cost</strong></td>
-            <td>High (RAM is expensive)</td>
-            <td>Extremely Low (SSD storage is cheap)</td>
-          </tr>
-          <tr>
-            <td><strong>Data Structures</strong></td>
-            <td>Strings, Hashes, Lists, Sorted Sets, etc.</td>
-            <td>Strings, Hashes, Sorted Sets</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <h3>How SSDiskDB builds on top of LevelDB</h3>
-      <p>
-        LevelDB is a primitive raw byte key-value engine. SSDiskDB abstracts this engine by providing structure, security, and networking:
-      </p>
-      <p>
-        - **Types Namespacing**: Maps high-level data types into flat keyspaces by appending type tags (e.g. <code>s:</code> for Strings, <code>h:</code> for Hashes, <code>z:</code> for Sorted Sets).<br>
-        - **Envelope Encryption**: Generates a cryptographically strong initialization vector (IV) per entry, encrypts values using AES-256-CBC locally, and stores raw encrypted hex strings, keeping database hosts blind to client payloads.
-      </p>
-    </section>
-
-    <!-- Installation -->
     <section id="installation">
-      <h2>Getting Started</h2>
-      <p>SSDiskDB can be installed in two official ways:</p>
-
-      <h3>Option 1: Native Installation (Linux/macOS)</h3>
-      <p>One-command installer that sets up Node.js (if needed), installs SSDiskDB globally, and makes the <code>ssdiskdb</code> CLI available:</p>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>curl -fsSL https://ssdiskdb.js.org/install.sh | bash</code></pre>
-      </div>
-      <p>After installation:</p>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>ssdiskb start</code></pre>
-      </div>
-      <p>Dashboard: <code>http://localhost:8971</code></p>
-
-      <h3>Option 2: Docker Compose (Cross-platform)</h3>
-      <p>Build the image locally from the GitHub repository—no Docker Hub pull required—and start with persistent storage:</p>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>git clone https://github.com/manojgowdain/ssdiskdb.git
+      <h2>Install and run</h2>
+      <h3>Node.js application</h3>
+      <div class="code-wrap"><pre><code>npm install @manojgowdain/ssdiskdb
+npx ssdiskdb --help
+npx ssdiskdb start --path ./data/ssdiskdb</code></pre></div>
+      <p>The package is version <code>0.3.0</code> in the current repository and includes ESM/CommonJS entrypoints plus TypeScript declarations. The project does not declare an npm <code>engines</code> minimum; the Docker image and repository validation use Node.js 20.</p>
+      <h3>Linux and macOS</h3>
+      <p>The repository includes an <code>install.sh</code> convenience installer for Linux/macOS. It may install Node.js and uses elevated package-manager/npm commands. Inspect the script before running it. The direct npm installation above is the simpler option.</p>
+      <h3>Windows</h3>
+      <p>Use a supported Node.js installation and npm, or Docker Desktop with Compose. The shell installer is not for Windows. The local database uses a native LevelDB binding; see <a href="#sdk-support">runtime notes</a> for Deno limitations.</p>
+      <h3>Docker Compose</h3>
+      <div class="code-wrap"><pre><code>git clone https://github.com/manojgowdain/ssdiskdb.git
 cd ssdiskdb
-docker compose up -d --build</code></pre>
-      </div>
-      <p>Dashboard: <code>http://localhost:8971</code></p>
-      <p><strong>Note:</strong> SSDiskDB's Docker installation builds the image locally from the GitHub repository. It does not require Docker Hub.</p>
-
-      <h3>Option 3: One-Line Docker Install (Linux/macOS)</h3>
-      <p>If you prefer a single command that sets up the repository and starts Docker Compose:</p>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>curl -fsSL https://ssdiskdb.js.org/docker-install.sh | bash</code></pre>
-      </div>
-
-      <h3>NPM Package (for embedding in your Node.js application)</h3>
-      <p>Install the library to use it programmatically in your own code:</p>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>npm install @manojgowdain/ssdiskdb</code></pre>
-      </div>
-      <p>Then use <code>npx ssdiskdb start</code> or import it in your code. See <a href="#connection-options">Connection Options</a>.</p>
+docker compose up -d --build</code></pre></div>
+      <p>Compose publishes the dashboard on <code>8971</code> and persists data in <code>./ssdb-local-db</code>. RESP is disabled and not published by the default Compose configuration. The image is built from this repository; the generic Node base image is pulled from its registry.</p>
+      <p>Open <code>http://localhost:8971</code> after the container is healthy. The CLI reports initial default dashboard credentials when they are still active; change them before exposing the service.</p>
     </section>
 
-    <!-- Connection Options -->
     <section id="connection-options">
-      <h2>Connection Options</h2>
-      
-      <h3>1. Embedded Local Database</h3>
-      <p>Connect natively to a LevelDB instance inside your Node application:</p>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>const { connect } = require("@manojgowdain/ssdiskdb");
+      <h2>Connect options and transports</h2>
+      <p>The public factory is <code>connect(pathOrOptions?, options?)</code>. Common options are:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Option</th><th>Purpose</th><th>Default / notes</th></tr></thead>
+        <tbody>
+          <tr><td><code>storagePath</code></td><td>Local LevelDB directory</td><td><code>./ssdb-local-db</code></td></tr>
+          <tr><td><code>encryptionKey</code></td><td>Application-level value encryption</td><td>Unset; not a transport security option</td></tr>
+          <tr><td><code>ttl</code></td><td>Expiration cleanup settings</td><td>Worker defaults: 1000 ms interval, batch size 500; see <a href="#ttl">TTL</a></td></tr>
+          <tr><td><code>cache</code></td><td>Bounded in-process LRU cache</td><td>Disabled unless configured</td></tr>
+          <tr><td><code>startDashboard</code>, <code>dashboardPort</code>, <code>dashboardTls</code></td><td>Start the dashboard over HTTP or HTTPS</td><td>Dashboard port defaults to 8971</td></tr>
+          <tr><td><code>remoteUrl</code>, <code>apiKey</code>, <code>serverId</code></td><td>Connect using the SSDiskDB HTTP RPC</td><td>API key and registered server ID required</td></tr>
+          <tr><td><code>grpcTarget</code>, <code>grpcTls</code>, <code>requestTimeoutMs</code></td><td>Connect using gRPC</td><td>Timeout defaults to 5000 ms; TLS is optional in code</td></tr>
+          <tr><td><code>startGrpcServer</code>, <code>grpc</code></td><td>Start a gRPC listener for a local database</td><td>Off unless requested via connect options; CLI `start` does start one</td></tr>
+          <tr><td><code>startRespServer</code>, <code>resp</code></td><td>Start the limited RESP2 listener</td><td>Off unless requested; default bind is loopback</td></tr>
+        </tbody>
+      </table></div>
+      <p>The accepted connection URI schemes are <code>ssdiskdb://</code>, <code>ssdiskdb+encry://</code>, <code>ssdiskdb+grpc://</code>, and <code>ssdiskdb+grpc+encry://</code>. They can be passed as the first string or in <code>storagePath</code>. The legacy HTTP URI forms build an HTTP URL; use <code>remoteUrl: "https://..."</code> when TLS is required. Although <code>username</code> and <code>password</code> appear in the TypeScript options type, <code>connect()</code> does not consume them; use the <code>ssdiskdb credentials</code> CLI command to update dashboard credentials.</p>
+      <h3>Remote HTTP RPC</h3>
+      <div class="code-wrap"><pre><code>const db = await connect({
+  remoteUrl: "https://db.example.com",
+  apiKey: process.env.SSDISKDB_API_KEY,
+  serverId: "app-server"
+});</code></pre></div>
+      <p>The explicit <code>remoteUrl</code> can use HTTPS if the server is configured for it. The legacy <code>ssdiskdb://</code> URI parser constructs an HTTP URL; do not assume that URI form negotiates HTTPS.</p>
+      <h3>gRPC client</h3>
+      <div class="code-wrap"><pre><code>import { readFileSync } from "node:fs";
+import { connect } from "@manojgowdain/ssdiskdb";
 
-(async () => {
-  const db = await connect({
-    storagePath: "./my-custom-db",
-    encryptionKey: "supersecretkey", // Enables transparent AES-256-CBC encryption
-    startDashboard: true,            // Spawns Web Insights Dashboard
-    dashboardPort: 8971
-  });
-
-  await db.set("welcome_message", "Hello World!");
-  console.log(await db.get("welcome_message"));
-
-  await db.close();
-})();</code></pre>
-      </div>
-
-      <h3>2. Single URI Scheme Configurations</h3>
-      <p>Connect programmatically using connection URIs:</p>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>// Standard plaintext connection
-const db = await connect("ssdiskdb://ssdb_key123@127.0.0.1:8971/server-a");
-
-// Secure connection with client-side envelope encryption key
-const dbSecure = await connect("ssdiskdb+encry://ssdb_key123@127.0.0.1:8971/server-a?key=aes-key");</code></pre>
-      </div>
+const db = await connect({
+  grpcTarget: "db.example.com:8972",
+  apiKey: process.env.SSDISKDB_API_KEY,
+  serverId: "app-server",
+  grpcTls: { rootCert: readFileSync("./certs/ca.pem") }
+});</code></pre></div>
+      <p>gRPC reuses a channel and exposes only the RPCs in the published protobuf contract; it does not expose every method on the local interface.</p>
     </section>
 
-    <!-- CLI -->
-    <section id="cli">
-      <h2>CLI Commands</h2>
-      <p>SSDiskDB features a complete command-line interface to manage active servers, database nodes, credentials, and configurations:</p>
-      
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code># Start the local database engine and open the dashboard
-npx ssdiskdb start --port 8971 --path ./my-db-dir
-
-# Start a remote client directly pointing to a central cloud server
-npx ssdiskdb start ssdiskdb://ssdb_key@localhost:8971/server-a
-
-# Configure Admin user credentials
-npx ssdiskdb credentials --username myuser --password mypassword
-
-# Register a whitelisted server client
-npx ssdiskdb server add web-server-1
-
-# List all allowed client servers and active API keys
-npx ssdiskdb server list</code></pre>
-      </div>
-    </section>
-
-    <!-- Configuration -->
     <section id="configuration">
-      <h2>Environment Variables</h2>
-      <p>The following environment variables can configure SSDiskDB without modifying code:</p>
-
-      <table>
-        <thead>
-          <tr>
-            <th>Variable</th>
-            <th>Description</th>
-            <th>Default</th>
-          </tr>
-        </thead>
+      <h2>Configuration reference</h2>
+      <p>These are the environment variables read by the CLI. The Docker entrypoint uses the CLI defaults, so <code>SSDISKDB_PORT</code> and <code>SSDISKDB_DATA_DIR</code> also configure the container listener and data directory. There are no <code>SSDISKDB_PROTOCOL</code>, <code>SSDISKDB_TLS_ENABLED</code>, or dashboard TLS file-path variables.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Variable</th><th>Read by</th><th>Meaning</th></tr></thead>
         <tbody>
-          <tr>
-            <td><code>SSDISKDB_PORT</code></td>
-            <td>Dashboard HTTP port</td>
-            <td><code>8971</code></td>
-          </tr>
-          <tr>
-            <td><code>SSDISKDB_DATA_DIR</code></td>
-            <td>LevelDB database directory path</td>
-            <td><code>./ssdb-local-db</code> (native) / <code>/data/ssdb-local-db</code> (Docker)</td>
-          </tr>
-          <tr>
-            <td><code>SSDISKDB_USERNAME</code></td>
-            <td>Initial admin username (only applied if no credentials exist)</td>
-            <td><em>unset</em></td>
-          </tr>
-          <tr>
-            <td><code>SSDISKDB_PASSWORD</code></td>
-            <td>Initial admin password (only applied if no credentials exist)</td>
-            <td><em>unset</em></td>
-          </tr>
+          <tr><td><code>SSDISKDB_PORT</code></td><td>CLI / Docker</td><td>Dashboard HTTP port; default 8971.</td></tr>
+          <tr><td><code>SSDISKDB_DATA_DIR</code></td><td>CLI / Docker</td><td>Local LevelDB directory; CLI default is <code>./ssdb-local-db</code>.</td></tr>
+          <tr><td><code>SSDISKDB_USERNAME</code></td><td>CLI</td><td>Initial admin username, applied only while stored credentials are still the default.</td></tr>
+          <tr><td><code>SSDISKDB_PASSWORD</code></td><td>CLI</td><td>Initial admin password, subject to the same default-credential check.</td></tr>
+          <tr><td><code>SSDISKDB_RESP_PORT</code></td><td>CLI</td><td>Enables the RESP listener when set.</td></tr>
+          <tr><td><code>SSDISKDB_RESP_HOST</code></td><td>CLI</td><td>RESP bind address; defaults to <code>127.0.0.1</code>.</td></tr>
+          <tr><td><code>SSDISKDB_RESP_PASSWORD</code></td><td>CLI</td><td>RESP AUTH password.</td></tr>
+          <tr><td><code>SSDISKDB_RESP_KEY</code>, <code>SSDISKDB_RESP_CERT</code></td><td>CLI</td><td>RESP TLS PEM key and certificate paths; both are required together.</td></tr>
+          <tr><td><code>SSDISKDB_RESP_CA</code></td><td>CLI</td><td>Client CA path; enables client-certificate requests for mutual TLS.</td></tr>
         </tbody>
-      </table>
-
-      <h3>Native Example</h3>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>SSDISKDB_PORT=9000 SSDISKDB_DATA_DIR=/data/db ssdiskdb start</code></pre>
-      </div>
-
-      <h3>Docker Example</h3>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>docker run -d -p 8971:8971 \
-  -e SSDISKDB_PORT=8971 \
-  -e SSDISKDB_DATA_DIR=/data/ssdb-local-db \
-  -e SSDISKDB_USERNAME=admin \
-  -e SSDISKDB_PASSWORD=secret \
-  -v ./ssdb-local-db:/data/ssdb-local-db \
-  ssdiskdb</code></pre>
-      </div>
+      </table></div>
+      <p>Dashboard and gRPC TLS are configured with TypeScript option objects, not those RESP environment variables. Keep credentials and private keys in a secret manager or protected files; do not put real secrets in documentation, source, or shell history.</p>
     </section>
 
-    <!-- Cloud Console -->
-    <section id="cloud-deployment">
-      <h2>Cloud Deployment &amp; Local Dashboard Setup</h2>
-      <p>
-        For secure production deployments, you should run your central database headlessly on the cloud (behind a VPC) and use a local dashboard instance to manage its assets securely via reverse proxy connection strings.
-      </p>
-
-      <div class="alert alert-important">
-        <strong>⚠️ Security Recommendation:</strong> Never expose your Cloud Administrative Dashboard directly to the public internet. Access cloud data securely by proxying it through your local dashboard instance.
-      </div>
-
-      <h3>Step-by-Step Walkthrough</h3>
-      <p><strong>Step 1: Deploy SSDiskDB on your cloud VPS instance (using Docker Compose):</strong></p>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>git clone https://github.com/manojgowdain/ssdiskdb.git
-cd ssdiskdb
-docker compose up -d --build</code></pre>
-      </div>
-
-      <p><strong>Step 2: Register a console profile on the cloud instance:</strong></p>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>docker exec -it ssdb node dist/cjs/cli.js server add my-workstation</code></pre>
-      </div>
-      <p>This generates an API Key. For example: <code>ssdb_c4dee067d4a23dd35da3270ddd5b2cc5</code>.</p>
-
-      <p><strong>Step 3: Copy the remote connection string:</strong></p>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>ssdiskdb://ssdb_c4dee067d4a23dd35da3270ddd5b2cc5@&lt;YOUR_CLOUD_IP&gt;:8971/my-workstation</code></pre>
-      </div>
-
-      <p><strong>Step 4: Launch local dashboard on your workstation to proxy cloud data:</strong></p>
-      <p>1. Start a local server: <code>npx ssdiskdb start --port 8971</code></p>
-      <p>2. Open <code>http://localhost:8971</code> in your web browser.</p>
-      <p>3. Select the <strong>Remote Connection</strong> tab.</p>
-      <p>4. Input the copied URI from Step 3 and click **Sign In**.</p>
-      <p>The local dashboard now serves as a secure proxy console to view and modify your cloud database records safely without exposing admin screens publicly.</p>
-    </section>
-
-    <!-- Methods -->
     <section id="methods">
-      <h2>Available APIs</h2>
-      <p>Here are the core methods exposed by the client interface:</p>
-
-      <h3>Strings</h3>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>await db.set("key", { user: "Manoj" });
-await db.get("key"); // Returns { user: "Manoj" }
-await db.exists("key"); // Returns true
-await db.incr("counter", 5); // Increments by 5
-await db.del("key");</code></pre>
-      </div>
-
-      <h3>Hashes (Maps)</h3>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>await db.hset("user:100", "role", "admin");
-await db.hget("user:100", "role"); // Returns "admin"
-await db.hdel("user:100", "role");</code></pre>
-      </div>
-
-      <h3>Sorted Sets (ZSets)</h3>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>await db.zset("highscores", "alex", 99.5);
-await db.zget("highscores", "alex"); // Returns 99.5
-await db.zdel("highscores", "alex");</code></pre>
-      </div>
-    </section>
-
-    <!-- TTL / Expiration -->
-    <section id="ttl">
-      <h2>TTL / Expiration</h2>
-      <p>
-        TTL (Time-To-Live) controls how long a key is available before SSDiskDB
-        removes it automatically. TTL is expressed in <strong>milliseconds</strong>
-        and is passed as the <code>ttl</code> option to <code>db.set()</code>
-        (and to <code>hset</code>, <code>zset</code>, <code>mset</code>, and
-        <code>batch</code>).
-      </p>
-
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>const { connect } = require("@manojgowdain/ssdiskdb");
-
-(async () => {
-  const db = await connect();
-
-  // `ttl` is an option to db.set(). It is specified in milliseconds.
-  // `5 * 1000` means 5 seconds.
-  await db.set("welcome_message", "Hello World!", {
-    ttl: 5 * 1000
-  });
-
-  console.log(await db.get("welcome_message")); // "Hello World!" (while alive)
-
-  await db.close();
-})();</code></pre>
-      </div>
-
-      <h3>How expiration works</h3>
-      <ul>
-        <li>The absolute expiration timestamp (<code>Date.now() + ttl</code>) is stored together with the record, so a read can decide from its own primary lookup whether the key has expired.</li>
-        <li><strong>TTL is optional.</strong> If <code>ttl</code> is not provided, the key follows the normal default persistence behavior of SSDiskDB: it stays available until deleted.</li>
-        <li><strong>Reading an expired key</strong> returns <code>undefined</code> from <code>get()</code>, <code>false</code> from <code>exists()</code>, and <code>-2</code> from <code>ttl()</code>. The expired record is removed on the read path (lazy expiration).</li>
-        <li><strong>Expiration is handled automatically.</strong> A single background worker walks the ordered <code>ttl/&lt;19-digit-expiresAt&gt;/&lt;fullDataKey&gt;</code> index in bounded batches and deletes records whose expiration has passed. It uses no per-key timers, runs at a fixed interval, and stops during <code>close()</code>. Expired records are also removed lazily by reads, so a key is never returned after its TTL expires.</li>
-        <li>TTL data survives process restarts: the expiration timestamp and the cleanup index are persisted on disk.</li>
-      </ul>
-
-      <h3>TTL examples</h3>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>const { connect } = require("@manojgowdain/ssdiskdb");
-
-(async () => {
-  const db = await connect();
-
-  // 5 seconds
-  await db.set("temp:5s", "value", { ttl: 5 * 1000 });
-
-  // 1 minute
-  await db.set("session", { userId: 123, authenticated: true }, { ttl: 60 * 1000 });
-
-  // 1 hour
-  await db.set("token", "abc123", { ttl: 60 * 60 * 1000 });
-
-  // No TTL: persistent until deleted
-  await db.set("config", { theme: "dark" });
-
-  console.log(await db.get("session")); // { userId: 123, authenticated: true }
-
-  // After 60 seconds the key has expired:
-  console.log(await db.get("session")); // undefined
-
-  await db.close();
-})();</code></pre>
-      </div>
-
-      <h3>Checking a key before and after expiration</h3>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>const { connect } = require("@manojgowdain/ssdiskdb");
-
-(async () => {
-  const db = await connect();
-
-  await db.set("short", "value", { ttl: 2 * 1000 }); // 2 seconds
-
-  console.log(await db.get("short"));   // "value"
-  console.log(await db.exists("short")); // true
-  console.log(await db.ttl("short"));    // &gt;= 0 (remaining milliseconds)
-
-  // Wait past the TTL...
-  await new Promise((resolve) =&gt; setTimeout(resolve, 2500));
-
-  console.log(await db.get("short"));    // undefined
-  console.log(await db.exists("short")); // false
-  console.log(await db.ttl("short"));    // -2 (absent or expired)
-
-  await db.close();
-})();</code></pre>
-      </div>
-
-      <h3>TTL reference table</h3>
-      <table>
-        <thead>
-          <tr>
-            <th>Example</th>
-            <th style="text-align:right">TTL (milliseconds)</th>
-          </tr>
-        </thead>
+      <h2>Client API overview</h2>
+      <p>The local TypeScript/JavaScript client is the broadest API surface. This list reflects methods in the public <code>SSDiskDBClient</code> interface; Redis-like names do not guarantee Redis semantics.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Area</th><th>Methods</th><th>Notes</th></tr></thead>
         <tbody>
-          <tr><td>5 seconds</td><td style="text-align:right"><code>5 * 1000</code></td></tr>
-          <tr><td>1 minute</td><td style="text-align:right"><code>60 * 1000</code></td></tr>
-          <tr><td>1 hour</td><td style="text-align:right"><code>60 * 60 * 1000</code></td></tr>
-          <tr><td>1 day</td><td style="text-align:right"><code>24 * 60 * 60 * 1000</code></td></tr>
+          <tr><td>Strings / keys</td><td><code>set</code>, <code>get</code>, <code>setnx</code>, <code>getset</code>, <code>append</code>, <code>strlen</code>, <code>del</code>, <code>unlink</code>, <code>exists</code>, <code>type</code>, <code>rename</code>, <code>renamenx</code>, <code>keys</code>, <code>randomkey</code>, <code>dbsize</code>, <code>flushall</code></td><td>Several key-wide methods enumerate or mutate only the original core namespaces.</td></tr>
+          <tr><td>Numbers</td><td><code>incr</code>, <code>decr</code>, <code>incrby</code>, <code>decrby</code></td><td>Local per-key operations; nonnumeric behavior differs from Redis.</td></tr>
+          <tr><td>Bulk / scans</td><td><code>mget</code>, <code>mset</code>, <code>msetnx</code>, <code>mdelete</code>, <code>batch</code>, <code>scan</code>, <code>streamScan</code>, <code>getAllKeysPage</code></td><td>Bulk mutation/batch covers String records. Scan is String-prefix pagination; all-type listing has a separate bounded page API.</td></tr>
+          <tr><td>Hashes</td><td><code>hset</code>, <code>hget</code>, <code>hdel</code>, <code>hgetall</code>, <code>hmget</code>, <code>hmset</code>, <code>hexists</code>, <code>hlen</code>, <code>hkeys</code>, <code>hvals</code>, <code>hincrby</code></td><td>Stored as field records; key-wide Redis type/expiry behavior is not complete.</td></tr>
+          <tr><td>Lists</td><td><code>lpush</code>, <code>rpush</code>, <code>lpop</code>, <code>rpop</code>, <code>lrange</code>, <code>llen</code>, <code>lindex</code></td><td>Whole-list serialized value; no blocking commands.</td></tr>
+          <tr><td>Sets</td><td><code>sadd</code>, <code>srem</code>, <code>smembers</code>, <code>sismember</code>, <code>scard</code></td><td>Whole-set serialized value; no set algebra or scan.</td></tr>
+          <tr><td>Sorted sets</td><td><code>zset</code>, <code>zget</code>, <code>zdel</code>, <code>zrem</code>, <code>zrange</code>, <code>zrank</code>, <code>zscore</code>, <code>zcard</code></td><td>Basic member/score operations; not a complete Redis ZSET command set.</td></tr>
+          <tr><td>Lifecycle / diagnostics</td><td><code>stats</code>, <code>close</code>, <code>startDashboard</code>, <code>startGrpcServer</code>, <code>startRespServer</code>, <code>getAllKeys</code>, <code>getAllKeysPage</code>, <code>flush</code>, <code>setCredentials</code>, <code>getCredentials</code></td><td><code>getAllKeysPage</code> is bounded; <code>getAllKeys</code> materializes every record. Server startup and credential helpers are local-only.</td></tr>
         </tbody>
-      </table>
+      </table></div>
+      <h3>Methods by transport</h3>
+      <p>“HTTP RPC” below means the authenticated SSDiskDB-specific <code>/api/rpc</code> endpoint, not dashboard CRUD or generic REST. Transport names indicate whether a client/server method exists; they do not imply Redis wire semantics or identical namespaces.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Method group</th><th>Local client</th><th>HTTP RPC client</th><th>gRPC</th><th>RESP2</th></tr></thead>
+        <tbody>
+          <tr><td>String/key basics and expiration</td><td>Available</td><td>Most methods via RPC; selected string-key behavior</td><td>Get/set/delete/exists/incr/expire/TTL/persist</td><td>Subset; see command list below</td></tr>
+          <tr><td>Bulk and scans</td><td>mget/mset/msetnx/mdelete/batch/scan/streamScan/getAllKeysPage</td><td>Catalog methods via RPC; all-type key paging supported</td><td>mget/mset/mdelete/batch/scan/streamScan/getAllKeysPage</td><td>MGET only; no SCAN or MSET</td></tr>
+          <tr><td>Hashes and sorted sets</td><td>Available basic methods</td><td>Available basic methods via RPC</td><td>Hash get/set/delete; sorted-set get/set/delete only</td><td>Partial hash and sorted-set commands</td></tr>
+          <tr><td>Lists and sets</td><td>Available basic methods</td><td>Available basic methods via RPC</td><td>Not in the protobuf service</td><td>Partial list and set commands</td></tr>
+          <tr><td>Bitmap, exact-set, geospatial, stream, JSON helpers</td><td>Available with limits below</td><td>Catalog methods use the shared namespace wrapper</td><td>Not in the protobuf service</td><td>Not implemented</td></tr>
+          <tr><td>Transactions / WATCH</td><td>Limited and non-atomic</td><td>Explicitly rejected</td><td>Not implemented</td><td>Not implemented</td></tr>
+          <tr><td>Pub/Sub</td><td>In-process only</td><td>Explicitly rejected</td><td>Not implemented</td><td>PUBLISH only; no SUBSCRIBE</td></tr>
+          <tr><td>Stats / flush / key listing</td><td>Available</td><td>stats, scoped flush, paginated listing</td><td>stats, flush, getAllKeys and paginated listing</td><td>DBSIZE and FLUSHDB/FLUSHALL</td></tr>
+        </tbody>
+      </table></div>
+      <p>The gRPC list is the checked-in protobuf contract, not every method on the JavaScript client. HTTP RPC allows only catalogued data methods and applies a shared namespace wrapper. API-key registration is still the authorization boundary, and runtime statistics remain process-wide.</p>
+    </section>
 
-      <h3>TTL semantics</h3>
+    <section id="strings">
+      <h2>Strings and key management</h2>
+      <p>Values are JSON-serialized by default; Node.js <code>Buffer</code>s are stored as bytes. Missing values read as <code>undefined</code>. Operations are asynchronous.</p>
+      <div class="code-wrap"><pre><code>await db.set("session:42", { userId: 42 }, { ttl: 30_000 });
+const value = await db.get("session:42");
+const hasKey = await db.exists("session:42");
+const remainingMs = await db.pttl("session:42");
+
+await db.setnx("lock", "owner");
+await db.getset("status", "ready");
+await db.append("log", " started");
+const bytes = await db.strlen("log");</code></pre></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Methods</th><th>Result / behavior</th><th>Important difference</th></tr></thead>
+        <tbody>
+          <tr><td><code>set(key, value, { ttl? })</code></td><td>Stores and resolves to 1.</td><td>TTL is milliseconds.</td></tr>
+          <tr><td><code>get(key)</code></td><td>Decoded value or <code>undefined</code>.</td><td>Values are not Redis wire-format strings.</td></tr>
+          <tr><td><code>del(key)</code>, <code>unlink(key)</code></td><td>Delete a String key and resolve to 1.</td><td>Returns 1 even when absent; not a type-generic Redis DEL implementation.</td></tr>
+          <tr><td><code>setnx</code>, <code>getset</code></td><td><code>setnx</code> returns 1 when set, otherwise 0; <code>getset</code> returns the previous value.</td><td>Missing previous value is <code>undefined</code>; options and Redis return semantics are limited.</td></tr>
+          <tr><td><code>append</code>, <code>strlen</code></td><td>String append / UTF-8 byte length.</td><td>Require String values.</td></tr>
+          <tr><td><code>expire</code>, <code>expireat</code>, <code>pexpire</code>, <code>ttl</code>, <code>pttl</code>, <code>persist</code></td><td>Expiration and remaining time in milliseconds.</td><td>Core String key operations.</td></tr>
+          <tr><td><code>keys</code>, <code>randomkey</code>, <code>dbsize</code></td><td>Pattern list, sampled key, and count.</td><td>Current key enumeration is String-focused; not an indexed Redis keyspace.</td></tr>
+          <tr><td><code>rename</code>, <code>renamenx</code>, <code>type</code>, <code>flushall</code></td><td>Core key-management helpers.</td><td>Not type-aware across every added data structure.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Bulk, batch, and scanning</h3>
+      <p><code>mget(keys)</code>, <code>mset(entries)</code>, <code>msetnx(entries)</code>, <code>mdelete(keys)</code>, and <code>batch(operations)</code> operate on String records. Batch supports <code>{ type: "set", key, value, ttl? }</code> and <code>{ type: "delete", key }</code>. <code>scan({ prefix, limit, cursor })</code> returns <code>{ entries, cursor }</code>; <code>streamScan()</code> yields pages. These are SSDiskDB scan semantics, not fully Redis-compatible SCAN cursor behavior.</p>
+      <div class="code-wrap"><pre><code>const page = await db.scan({ prefix: "user:", limit: 100 });
+for (const { key, value } of page.entries) console.log(key, value);
+
+for await (const entry of db.streamScan({ prefix: "user:", limit: 500 })) {
+  console.log(entry.key, entry.value);
+}</code></pre></div>
+      <p><code>getAllKeysPage({ cursor?, limit?, search?, type?, namespace? })</code> is the separate all-type explorer. It supports page sizes from 1 to 500 and returns <code>{ entries, cursor }</code>; reuse the opaque cursor for the next page. Supported types are String, Hash, Sorted Set, List, Set, exact-member set, geospatial, stream, and JSON. Bitmap data shares String storage. Prefer this method over unpaged <code>getAllKeys()</code> for interactive inspection.</p>
+    </section>
+
+    <section id="collections">
+      <h2>Hashes, lists, sets, and sorted sets</h2>
+      <p>These APIs are available on the local client. Collections have a partial command surface and are not backed by a unified Redis typed-key model. Lists and sets are serialized as whole values; large collection mutations can rewrite the full value.</p>
+      <h3>Hashes</h3>
+      <div class="code-wrap"><pre><code>await db.hmset("user:42", { name: "Ada", city: "London" });
+const name = await db.hget("user:42", "name");
+const user = await db.hgetall("user:42");
+const fields = await db.hmget("user:42", ["name", "city"]);
+await db.hincrby("visits", "count", 1);
+await db.hdel("user:42", "city");</code></pre></div>
+      <p>Available: <code>hset</code>, <code>hget</code>, <code>hdel</code>, <code>hgetall</code>, <code>hmget</code>, <code>hmset</code>, <code>hexists</code>, <code>hlen</code>, <code>hkeys</code>, <code>hvals</code>, <code>hincrby</code>. Hash fields may receive the API's millisecond <code>{ ttl }</code> option, but there is no complete Redis hash-key expiration/type model.</p>
+      <h3>Lists and sets</h3>
+      <div class="code-wrap"><pre><code>await db.rpush("jobs", ["one", "two"]);
+await db.lpush("jobs", ["urgent"]);
+const first = await db.lpop("jobs");
+const items = await db.lrange("jobs", 0, -1);
+
+await db.sadd("roles", ["reader", "writer"]);
+const roles = await db.smembers("roles");
+const isWriter = await db.sismember("roles", "writer");</code></pre></div>
+      <p>Lists: <code>lpush</code>, <code>rpush</code>, <code>lpop</code>, <code>rpop</code>, <code>lrange</code>, <code>llen</code>, <code>lindex</code>. Sets: <code>sadd</code>, <code>srem</code>, <code>smembers</code>, <code>sismember</code>, <code>scard</code>. Blocking queues, list trimming, set algebra, and collection scans are not implemented.</p>
+      <h3>Sorted sets</h3>
+      <div class="code-wrap"><pre><code>await db.zset("scores", "ada", 42);
+await db.zset("scores", "lin", 38);
+const members = await db.zrange("scores", 0, -1);
+const score = await db.zscore("scores", "ada");
+const rank = await db.zrank("scores", "ada");</code></pre></div>
+      <p>Available: <code>zset</code>, <code>zget</code>, <code>zdel</code>, <code>zrem</code>, <code>zrange</code>, <code>zrank</code>, <code>zscore</code>, <code>zcard</code>. Score-bound, lexicographic, weighted, and other Redis sorted-set commands are not provided.</p>
+      <h3>Return values and missing data</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Group</th><th>Representative returns</th><th>Missing / no-op behavior</th></tr></thead>
+        <tbody>
+          <tr><td>Hashes</td><td><code>hset</code>/<code>hdel</code>: 1; <code>hmset</code>: fields written; <code>hgetall</code>: object; <code>hmget</code>: values in input order; <code>hincrby</code>: new integer.</td><td><code>hget</code> yields <code>undefined</code>; <code>hgetall</code> yields <code>{}</code>; <code>hmget</code> uses <code>undefined</code> for missing fields.</td></tr>
+          <tr><td>Lists</td><td>Push methods return resulting length; range returns an array; length returns a number.</td><td>Pop/index methods yield <code>undefined</code>; range yields <code>[]</code>; length yields 0.</td></tr>
+          <tr><td>Sets</td><td><code>sadd</code>/<code>srem</code> return added/removed counts; membership returns boolean.</td><td>Members return <code>[]</code>; cardinality returns 0.</td></tr>
+          <tr><td>Sorted sets</td><td><code>zset</code>/<code>zdel</code> return 1; <code>zrem</code> returns 0 or 1; range returns ordered member names.</td><td><code>zget</code>, <code>zscore</code>, and <code>zrank</code> yield <code>undefined</code>; cardinality is 0.</td></tr>
+        </tbody>
+      </table></div>
+      <p>These are SSDiskDB method results, not Redis command return guarantees. For example, <code>hdel</code> and <code>zdel</code> resolve to 1 even if the record was absent, while <code>zrem</code> reports whether it removed a member. Type and input validation errors reject the promise; wrong collection types throw <code>TypeError</code>, and invalid numeric offsets/TTL values throw <code>RangeError</code> where validated.</p>
+    </section>
+
+    <section id="advanced-types">
+      <h2>Advanced and experimental structures</h2>
+      <p>These methods are limited SSDiskDB APIs, not Redis module compatibility. Validate data size and semantics before use.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>API family</th><th>Methods</th><th>Status and limits</th></tr></thead>
+        <tbody>
+          <tr><td>Bitmap</td><td><code>setbit</code>, <code>getbit</code>, <code>bitcount</code>, <code>bitop</code></td><td><span class="status partial">Partial</span> Basic bit operations; BITOP AND uses the shortest input length.</td></tr>
+          <tr><td>Bitfield</td><td><code>bitfield</code></td><td><span class="status experimental">Experimental</span> Operates on individual bits; no Redis integer widths, signedness, overflow, or offset model.</td></tr>
+          <tr><td>HyperLogLog-like</td><td><code>pfadd</code>, <code>pfcount</code>, <code>pfmerge</code></td><td><span class="status experimental">Experimental</span> Stores exact serialized members, not a probabilistic/compact HLL; memory grows with cardinality.</td></tr>
+          <tr><td>Geospatial</td><td><code>geoadd</code>, <code>geodist</code>, <code>geosearch</code></td><td><span class="status partial">Partial</span> Basic coordinate storage and Haversine distance/radius search; no Redis GEO index/command parity.</td></tr>
+          <tr><td>Streams</td><td><code>xadd</code>, <code>xrange</code>, <code>xread</code></td><td><span class="status partial">Partial</span> Basic append/range/read; no consumer groups, acknowledgements, pending lists, blocking reads, trimming, or complete ID validation.</td></tr>
+          <tr><td>JSON documents</td><td><code>jsonset</code>, <code>jsonget</code>, <code>jsondel</code></td><td><span class="status partial">Partial</span> Whole-document persistence and simple dot paths; not RedisJSON path syntax or multi-match semantics.</td></tr>
+          <tr><td>Bloom, Cuckoo, Count-Min Sketch, Top-K</td><td>None</td><td><span class="status no">Not supported</span></td></tr>
+          <tr><td>Time series, vector search</td><td>None</td><td><span class="status no">Not supported</span></td></tr>
+          <tr><td>Queues / jobs</td><td>No job API</td><td><span class="status no">Not supported</span> Lists do not provide retries, delays, dead-lettering, or worker management.</td></tr>
+          <tr><td>Distributed locks</td><td>None</td><td><span class="status no">Not supported</span> Per-key locks are internal and process-local.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Example calls</h3>
+      <div class="code-wrap"><pre><code>const previousBit = await db.setbit("flags", 5, 1);
+const isSet = await db.getbit("flags", 5);
+
+await db.pfadd("visitors", ["user-1", "user-2"]);
+const exactCount = await db.pfcount(["visitors"]);
+
+await db.geoadd("places", [
+  { longitude: -0.1276, latitude: 51.5072, member: "London" }
+]);
+const nearby = await db.geosearch("places", -0.12, 51.50, 5, "km");
+
+const streamId = await db.xadd("events", { kind: "created" });
+const rows = await db.xrange("events", "-", "+", 100);
+const moreRows = await db.xread({ events: "0" }, 100);
+
+await db.jsonset("profile", { name: "Ada" });
+const profileName = await db.jsonget("profile", "$.name");
+await db.jsondel("profile", "$.name");</code></pre></div>
+      <p>Examples above: <code>setbit</code> returns the previous bit; <code>getbit</code> returns 0 or 1. <code>pfadd</code> returns 1 if it added any member, otherwise 0; <code>pfcount</code> returns exact unique-member cardinality. <code>geoadd</code> returns new-member count; <code>geosearch</code> returns member names. <code>xadd</code> returns an ID; <code>xrange</code>/<code>xread</code> return entry objects with <code>id</code> and <code>fields</code>. <code>xread</code> includes the supplied starting ID; <code>"0"</code> is treated as a request to read from the beginning. <code>jsonset</code> returns <code>true</code>; <code>jsonget</code> returns the selected value or <code>undefined</code>, and <code>jsondel</code> returns a count. <code>bitfield</code> accepts <code>{ operation: "GET" | "SET" | "INCRBY", offset, value? }</code> but each operation targets one bit. GET and SET return the previous bit; INCRBY returns its arithmetic result but stores only the resulting bit value (0 or 1), not an integer field. Stream entries and JSON documents are persisted as serialized values; repeated updates can rewrite the full structure.</p>
+    </section>
+
+    <section id="ttl">
+      <h2>TTL and expiration</h2>
+      <p>Public TTL values are milliseconds. TTL metadata and an ordered cleanup index are persisted; reads also avoid returning expired String records. A bounded cleanup worker removes expired records in batches.</p>
+      <div class="code-wrap"><pre><code>await db.set("temporary", "value", { ttl: 5_000 });
+console.log(await db.ttl("temporary")); // Remaining milliseconds
+await db.persist("temporary");          // Remove expiration</code></pre></div>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Method / value</th><th>Meaning</th></tr></thead>
+        <tbody>
+          <tr><td><code>ttl(key)</code> / <code>pttl(key)</code></td><td>Remaining time in milliseconds.</td></tr>
+          <tr><td><code>-2</code></td><td>Absent or expired.</td></tr>
+          <tr><td><code>-1</code></td><td>Present without expiration.</td></tr>
+          <tr><td><code>expire(key, ttlMs)</code>, <code>pexpire</code></td><td>Set relative expiration in milliseconds.</td></tr>
+          <tr><td><code>expireat(key, timestampMs)</code></td><td>Set absolute Unix time in milliseconds.</td></tr>
+          <tr><td><code>persist(key)</code></td><td>Remove String expiration when present.</td></tr>
+        </tbody>
+      </table></div>
+      <p>TTL/type behavior is not uniform across all added structures. Hash and sorted-set record options can expire fields/members, but their semantics are not equivalent to a Redis collection key TTL. Negative or non-finite TTL input is rejected.</p>
+    </section>
+
+    <section id="transactions">
+      <h2>Transactions, atomicity, and Pub/Sub</h2>
+      <div class="callout warning"><p><strong>Do not use as a Redis transaction guarantee.</strong> The current local <code>MULTI</code>/<code>EXEC</code>/<code>WATCH</code> implementation queues only selected mutations and executes them sequentially, not as one atomic LevelDB batch. Its transaction state is shared on the client instance, not isolated per network connection.</p></div>
+      <p><code>batch()</code> does use a LevelDB batch for its supported String set/delete operations. Per-key promise locks are process-local. Neither mechanism provides multi-process transactions, distributed locking, or Redis WATCH conflict semantics.</p>
+      <p>Pub/Sub methods (<code>publish</code>, <code>subscribe</code>, <code>unsubscribe</code>, <code>psubscribe</code>, <code>punsubscribe</code>, <code>pubsubChannels</code>, <code>pubsubNumsub</code>) use an in-process broker. They do not deliver across processes or remote HTTP/gRPC clients. The remote HTTP client rejects Pub/Sub and transaction methods explicitly.</p>
+      <div class="code-wrap"><pre><code>const subscription = await db.subscribe("updates", message =&gt; {
+  console.log(message);
+});
+await db.publish("updates", "local process only");
+await subscription.unsubscribe();</code></pre></div>
+    </section>
+
+    <section id="http-api">
+      <h2>HTTP API reference</h2>
+      <p>The dashboard server exposes a custom HTTP API. This is not a full REST resource model or a Redis protocol. Admin routes use dashboard login/session authentication; client RPC routes use registered server identity and API-key headers. The RPC body is <code>{"action":"methodName","args":[...]}</code>; arguments are passed to that client method in order. Unsupported remote methods reject explicitly, while unknown actions return HTTP 400.</p>
+      <h3>Health and dashboard session</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Method and path</th><th>Auth</th><th>Body / result</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /health</code></td><td>None</td><td><code>{"status":"ok","service":"ssdiskdb"}</code>; liveness only.</td></tr>
+          <tr><td><code>POST /api/login</code></td><td>None</td><td>Local: <code>{"username":"…","password":"…"}</code>. Remote: <code>{"type":"remote","connectionUri":"…"}</code>. Sets an in-memory session cookie on success.</td></tr>
+          <tr><td><code>GET /api/logout</code></td><td>Session if present</td><td>Clears cookie and redirects to <code>/</code>.</td></tr>
+          <tr><td><code>POST /api/logout</code></td><td>Session if present</td><td>Clears cookie and returns JSON status.</td></tr>
+          <tr><td><code>GET /api/keys</code></td><td>Dashboard session</td><td>With <code>limit</code>, <code>cursor</code>, <code>search</code>, <code>type</code>, or <code>namespace</code>, returns a bounded page <code>{entries,cursor}</code>. A request without page parameters retains the legacy unpaged array.</td></tr>
+          <tr><td><code>POST /api/keys</code></td><td>Session; junior role denied</td><td>Body supports <code>type</code> string/hash/zset with related key/name/value/score fields.</td></tr>
+          <tr><td><code>DELETE /api/keys</code></td><td>Session; junior role denied</td><td>Body: <code>{"key":"s:..."}</code>, <code>h:...</code>, or <code>z:...</code>.</td></tr>
+          <tr><td><code>GET /api/stats</code></td><td>Dashboard session</td><td>Returns process-wide database counters.</td></tr>
+          <tr><td><code>GET /api/operations</code></td><td>Dashboard session</td><td>Returns the supported method catalog for the active transport.</td></tr>
+          <tr><td><code>POST /api/operations</code></td><td>Dashboard session and role checks</td><td><code>{"method":"hset","args":["profile","role","admin"],"confirmed":false}</code>. Junior writes and non-admin administrative operations are denied; destructive methods require <code>confirmed:true</code>.</td></tr>
+          <tr><td><code>POST /api/flush</code></td><td>Admin</td><td>Flushes the current local or remote-session database scope.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Registered client RPC</h3>
+      <p><code>/api/handshake</code> is <code>GET</code>; <code>/api/heartbeat</code> and <code>/api/rpc</code> are <code>POST</code>. They require <code>X-API-Key</code> and a registered server identity (<code>X-Server-ID</code> for handshake/RPC; heartbeat sends <code>serverId</code> in its JSON body). The RPC request is <code>{"action":"get","args":["key"]}</code>; success is JSON <code>{"result":…}</code>. RPC actions dispatch to methods on the client and are SSDiskDB-specific.</p>
+      <div class="code-wrap"><pre><code>curl -H "X-API-Key: $SSDISKDB_API_KEY" \
+  -H "X-Server-ID: app-server" \
+  -H "Content-Type: application/json" \
+  -d '{"action":"get","args":["greeting"]}' \
+  https://db.example.com/api/rpc</code></pre></div>
+      <p>The server identity must be registered with <code>ssdiskdb server add</code> or the dashboard. The RPC route returns 403 for denied identities, 400 for unlisted actions, and may return 500 for operation errors. Allowlisted data operations pass through the shared namespace wrapper. API-key registration is the authorization boundary; server IDs do not isolate process-wide statistics and are not a substitute for deployment-level tenant controls.</p>
+      <h3>Administration endpoints</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Method and path</th><th>Auth / role</th><th>Body</th></tr></thead>
+        <tbody>
+          <tr><td><code>GET /api/servers</code></td><td>Dashboard session</td><td>Lists registered server identities, status, and role-filtered API-key display.</td></tr>
+          <tr><td><code>POST /api/servers</code></td><td>Session; junior denied</td><td><code>{"address":"app-server","apiKey":"optional"}</code>.</td></tr>
+          <tr><td><code>DELETE /api/servers</code></td><td>Session; junior denied</td><td><code>{"address":"app-server"}</code>.</td></tr>
+          <tr><td><code>POST /api/servers/toggle-block</code></td><td>Session; junior denied</td><td><code>{"address":"app-server"}</code>.</td></tr>
+          <tr><td><code>POST /api/servers/reissue-key</code></td><td>Admin</td><td><code>{"address":"app-server"}</code>; returns a new API key.</td></tr>
+          <tr><td><code>GET /api/subaccounts</code></td><td>Admin</td><td>Lists subaccounts.</td></tr>
+          <tr><td><code>POST /api/subaccounts</code></td><td>Session plus admin password verification</td><td><code>{"username":"…","password":"…","role":"junior","adminPassword":"…"}</code>.</td></tr>
+          <tr><td><code>DELETE /api/subaccounts</code></td><td>Session plus admin password verification</td><td><code>{"username":"…","adminPassword":"…"}</code>.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Dashboard login example</h3>
+      <div class="code-wrap"><pre><code>curl -i -c cookies.txt \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"replace-me"}' \
+  http://127.0.0.1:8971/api/login
+
+curl -b cookies.txt http://127.0.0.1:8971/api/keys</code></pre></div>
+      <p>Use HTTPS for non-local access. Endpoint bodies and authorization checks are implementation-specific; there are no backup, restore, monitoring-export, or cluster endpoints.</p>
+    </section>
+
+    <section id="security">
+      <h2>Security, authentication, and TLS</h2>
+      <h3>Authentication and roles</h3>
       <ul>
-        <li><code>ttl(key) === -2</code>: key is absent or expired.</li>
-        <li><code>ttl(key) === -1</code>: key exists without expiration.</li>
-        <li><code>ttl(key) &gt;= 0</code>: remaining TTL in milliseconds.</li>
-        <li><code>ttl: 0</code>: immediately expired; the key is not readable.</li>
-        <li>Negative or non-finite values throw a <code>RangeError</code>.</li>
-        <li>Replacing a record without a TTL removes its previous expiration.</li>
-        <li>Old records without TTL metadata remain persistent and readable.</li>
-        <li><code>set</code>, <code>hset</code>, and <code>zset</code> accept per-record <code>{ ttl }</code>.</li>
-        <li><code>expire(key, ttlMs)</code> sets or replaces a String key's TTL; <code>persist(key)</code> removes it. Hash fields and Sorted Set members receive TTL only through their <code>hset</code>/<code>zset</code> options and have no separate public TTL query method.</li>
+        <li>Dashboard login uses a local admin credential and supports limited <code>junior</code>/<code>senior</code> subaccounts. Some mutations are admin-only; junior users are read-only for selected dashboard operations.</li>
+        <li>Remote HTTP RPC and gRPC validate an API key and registered server ID; IP/peer registration is also part of validation. This is not JWT or a general-purpose user ACL system.</li>
+        <li>Dashboard sessions are stored in process memory with a 24-hour expiry. The cookie is HttpOnly and SameSite Strict; it is not shown with a Secure attribute in the current implementation.</li>
+        <li>Dashboard passwords are hashed with unsalted SHA-256 in the current implementation. No login rate limit, lockout, or audit log is provided. Use a unique strong credential and restrict network access.</li>
       </ul>
+      <h3>Dashboard HTTPS</h3>
+      <p>Pass TLS key and certificate PEM data through <code>DashboardTlsOptions</code>. There is no built-in HTTP-to-HTTPS redirect, Let's Encrypt client, automatic certificate renewal, or TLS environment-variable interface.</p>
+      <div class="code-wrap"><pre><code>import { readFileSync } from "node:fs";
+import { connect } from "@manojgowdain/ssdiskdb";
 
-      <h3>Configure cleanup on open</h3>
-      <div class="code-block-wrapper">
-        <button class="btn-copy" onclick="copyCode(this)">Copy</button>
-        <pre><code>const db = await connect({
+const db = await connect({
   storagePath: "./data",
-  ttl: {
-    cleanupInterval: 1_000, // milliseconds between cleanup passes
-    cleanupBatchSize: 500, // maximum index rows processed per pass
-  },
-});</code></pre>
+  startDashboard: true,
+  dashboardPort: 8971,
+  dashboardTls: {
+    key: readFileSync("./certs/server-key.pem"),
+    cert: readFileSync("./certs/server-cert.pem")
+  }
+});</code></pre></div>
+      <p>Dashboard listener TLS can also accept a CA, request a client certificate, and configure certificate rejection behavior. Certificate issuance, validation policy, rotation, and renewal remain deployment responsibilities. Node's HTTPS defaults apply unless configured in the code options.</p>
+      <h3>gRPC TLS and mutual TLS</h3>
+      <p>gRPC server options include <code>privateKey</code>, <code>certChain</code>, optional <code>rootCert</code>, and <code>requireClientCertificate</code>. Client options include <code>rootCert</code>, optional <code>privateKey</code>/<code>certChain</code>, and <code>serverName</code>. Without TLS, gRPC uses insecure credentials; do not expose that default publicly.</p>
+      <h3>RESP TLS</h3>
+      <p>RESP defaults to <code>127.0.0.1</code>. A non-loopback bind requires both a password and TLS certificate/key. An optional CA enables mutual TLS. RESP AUTH is password-only; it does not implement Redis ACL users.</p>
+      <h3>Encryption at rest and in transit</h3>
+      <p><code>encryptionKey</code> enables application-level AES-256-GCM value encryption; the implementation derives the AES key by hashing the supplied key. It is not a password KDF or substitute for transport TLS. New encrypted records require the correct key to read; legacy AES-CBC compatibility remains for older records. Protect and back up the key separately. No automatic key rotation tool exists.</p>
+      <div class="callout warning"><p><strong>Deployment warning:</strong> The CLI's local <code>start</code> currently binds its gRPC server to <code>0.0.0.0:8972</code> without TLS by default. The dashboard also starts as HTTP unless TLS options are supplied programmatically. Firewall these ports or configure trusted TLS termination before remote exposure.</p></div>
+    </section>
+
+    <section id="cli">
+      <h2>CLI reference</h2>
+      <p>The package executable is <code>ssdiskdb</code>. Alongside server and account management, the CLI provides a typed API-method catalog and a JSON-argument data command. It is not a Redis command-line emulator.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Command</th><th>Description</th><th>Arguments / options</th></tr></thead>
+        <tbody>
+          <tr><td><code>ssdiskdb --help</code>, <code>--version</code></td><td>Show help or package version.</td><td>Version currently 0.3.0.</td></tr>
+          <tr><td><code>ssdiskdb start</code></td><td>Open local LevelDB and start dashboard plus gRPC listener.</td><td><code>--path</code>, <code>--port</code>, <code>--grpc-port</code>; optional RESP flags documented below.</td></tr>
+          <tr><td><code>ssdiskdb start --remote URL --apiKey KEY --serverId ID</code></td><td>Connect dashboard to remote HTTP RPC.</td><td>Requires API key and registered ID.</td></tr>
+          <tr><td><code>ssdiskdb start --grpc HOST:PORT --apiKey KEY --serverId ID</code></td><td>Connect to gRPC.</td><td>CLI has no gRPC TLS certificate flags; use the programmatic API for TLS.</td></tr>
+          <tr><td><code>ssdiskdb start --uri URI</code></td><td>Connect using supported SSDiskDB connection URI.</td><td>May use URI as positional argument.</td></tr>
+          <tr><td><code>ssdiskdb credentials</code></td><td>Set dashboard admin username/password.</td><td><code>--username NAME --password PASSWORD --path PATH</code>.</td></tr>
+          <tr><td><code>ssdiskdb server add ADDRESS [KEY]</code></td><td>Allow a server identity/IP; generated key if omitted.</td><td><code>--path PATH</code>.</td></tr>
+          <tr><td><code>ssdiskdb server remove ADDRESS</code>, <code>server list</code></td><td>Remove or list allowed servers and keys.</td><td><code>--path PATH</code>.</td></tr>
+          <tr><td><code>ssdiskdb subaccount create</code></td><td>Create dashboard subaccount.</td><td><code>--username</code>, <code>--password</code>, optional <code>--role junior|senior</code>; prompts for admin password.</td></tr>
+          <tr><td><code>ssdiskdb subaccount remove USER</code>, <code>subaccount list</code></td><td>Remove or list dashboard subaccounts.</td><td><code>--path PATH</code>.</td></tr>
+          <tr><td><code>ssdiskdb db methods [--json]</code></td><td>List methods supported by the SSDiskDB data-operation catalog.</td><td>Local catalog; individual remote transports may support fewer methods.</td></tr>
+          <tr><td><code>ssdiskdb db call METHOD JSON_ARRAY</code></td><td>Call an API method using JSON arguments, locally or remotely.</td><td><code>--path</code>, or <code>--remote URL</code>/<code>--grpc TARGET</code> plus <code>--apiKey</code> and <code>--serverId</code>. Destructive operations require <code>--yes</code>.</td></tr>
+          <tr><td><code>ssdiskdb ttl KEY</code></td><td>Print remaining TTL in milliseconds.</td><td><code>--path PATH</code>.</td></tr>
+          <tr><td><code>ssdiskdb expire KEY MILLISECONDS</code></td><td>Set relative expiration.</td><td>TTL must be non-negative.</td></tr>
+          <tr><td><code>ssdiskdb persist KEY</code></td><td>Remove expiration.</td><td><code>--path PATH</code>.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Enable RESP from the CLI</h3>
+      <div class="code-wrap"><pre><code>ssdiskdb start --path ./data \
+  --resp-port 6379 \
+  --resp-host 127.0.0.1</code></pre></div>
+      <p>For remote RESP, provide <code>--resp-host</code>, <code>--resp-password</code>, <code>--resp-key</code>, and <code>--resp-cert</code>; non-loopback binds fail without password and TLS. Optional <code>--resp-ca</code> enables client-certificate requests. Without a password, the listener skips AUTH; with a password, clients must send <code>AUTH password</code> before commands. RESP errors do not guarantee Redis error-code parity.</p>
+    </section>
+
+    <section id="dashboard">
+      <h2>Dashboard</h2>
+      <p>The generated dashboard UI contains a paginated all-type key explorer with search/type/namespace filters, the existing limited Add Key and Delete forms, a JSON-argument Data Operations panel, process-wide read/write counters, allowed-server and subaccount panels, and embedded documentation. Junior writes and admin-only operations are enforced server-side; destructive operations require confirmation. Remote dashboard sessions proxy through an SSDiskDB client and display only operations supported by the active transport.</p>
+      <p>It does not currently provide backup/restore, TLS certificate management, cluster administration, queue/stream consumer management, Prometheus charts, or a general Redis command console. Do not describe those as dashboard modules.</p>
+      <p>Start it with <code>connect({ startDashboard: true })</code> or <code>ssdiskdb start</code>. The default listener is HTTP; secure deployments need programmatic <code>dashboardTls</code> or a carefully configured reverse proxy. Change the initial <code>manoj</code>/<code>manoj</code> credentials before non-local exposure.</p>
+    </section>
+
+    <section id="storage">
+      <h2>Storage architecture and performance</h2>
+      <p>The database core uses the <code>level</code> package backed by LevelDB. LevelDB is an LSM-tree key-value engine: writes are logged and accumulated into sorted tables, while compaction is handled by the underlying engine. SSDiskDB stores encoded records and internal TTL/configuration keys in this database; it is not SQLite-based.</p>
+      <div class="grid">
+        <article class="card"><h3>Write path</h3><p>Client values are serialized/encoded, optionally encrypted, then written as LevelDB records. Some String bulk operations use LevelDB batches.</p></article>
+        <article class="card"><h3>Read path</h3><p>Records are decoded and checked for TTL. Optional bounded LRU caching is available; it is disabled by default.</p></article>
+        <article class="card"><h3>Expiration</h3><p>Expiration metadata and index rows are persisted. Lazy read checks and a bounded cleanup worker remove expired data.</p></article>
+        <article class="card"><h3>Concurrency</h3><p>Locks are in-process. LevelDB's directory lock prevents a second independent process from opening the same store.</p></article>
       </div>
+      <p>There is no exposed compaction-control or disk-management API, online backup/restore workflow, replication log, snapshot export, or multi-node recovery protocol. Use filesystem-level backup only with a documented, consistent procedure and test restoration separately.</p>
+      <h3>Metrics and benchmarks</h3>
+      <p><code>stats()</code> reports in-process counters for reads, writes, deletes, expired keys, cache hits/misses, bytes, TTL cleanup, and a current-second operation counter. There is no Prometheus/OpenMetrics endpoint or durable metrics store. Historical benchmark data is in <a href="https://github.com/manojgowdain/ssdiskdb/blob/main/benchmark/results.md" target="_blank" rel="noopener noreferrer">benchmark/results.md</a>; it records a core SET/GET throughput regression after storage changes and does not measure newer collections or RESP. Treat it as historical, not a performance promise.</p>
     </section>
 
-    <!-- Production -->
-    <section id="production">
-      <h2>Best Practices &amp; Production Hardening</h2>
-      <p>
-        <strong>1. Volume Mounts</strong>: When deploying via Docker, always map your storage volume (e.g. <code>-v ssdb-volume:/data</code>). LevelDB stores tables on-disk; omitting volume tags will result in full data loss when containers restart.
-      </p>
-      <p>
-        <strong>2. Reverse Proxy and SSL</strong>: Central database consoles should be placed behind a secure reverse proxy like **Nginx** or **Caddy** to handle SSL termination (HTTPS routing).
-      </p>
-      <p>
-        <strong>3. Single Process Locking</strong>: LevelDB places a persistent <code>LOCK</code> file in its storage directory. If a secondary Node process attempts to read/write the same directory locally, it will fail throwing <code>LEVEL_LOCKED</code>. For multi-application access, run a single central server process and connect other apps as remote clients over connection URIs.
-      </p>
-      <p>
-        <strong>4. SSD Storage Selection</strong>: Since LevelDB uses Log-Structured Merge (LSM) trees writing SST files on-disk, disk IOPS is the primary performance factor. Deploying SSDiskDB on NVMe SSDs provides outstanding transaction throughput.
-      </p>
+    <section id="deployment">
+      <h2>Docker and production deployment</h2>
+      <p>Docker Compose runs one SSDiskDB process, publishes dashboard port 8971, and mounts <code>./ssdb-local-db</code> at <code>/data/ssdb-local-db</code>. Keep the data volume when recreating the container. The image declares dashboard port 8971 only; default Compose does not start or publish RESP. The container entrypoint honors <code>SSDISKDB_PORT</code> and <code>SSDISKDB_DATA_DIR</code>; changing the port or data directory also requires updating the corresponding Compose port or volume mapping and health-check expectations.</p>
+      <div class="code-wrap"><pre><code>docker compose up -d --build
+docker compose ps
+docker compose logs -f
+docker compose down</code></pre></div>
+      <p>A reverse proxy such as Nginx or Caddy can terminate HTTPS, but SSDiskDB does not configure or manage that proxy. Restrict dashboard, gRPC, and RESP ports with firewalls; use authenticated TLS for network clients; store API keys and encryption keys as secrets; make regular backups with a verified restore procedure.</p>
+      <p>No Kubernetes manifests, Helm chart, cluster membership, replication, sharding, automatic failover, or capacity rebalancing are shipped. Do not run multiple processes against the same LevelDB directory.</p>
     </section>
 
-    <!-- References -->
+    <section id="troubleshooting">
+      <h2>Troubleshooting</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Symptom</th><th>Checks</th></tr></thead>
+        <tbody>
+          <tr><td><code>LEVEL_LOCKED</code> or database path busy</td><td>Stop other processes using the same LevelDB directory. Use one owner process and connect through a transport.</td></tr>
+          <tr><td>Dashboard port already in use</td><td>Choose another <code>--port</code> or stop the conflicting process; confirm Docker port mappings.</td></tr>
+          <tr><td>Remote API returns 403</td><td>Check API key, exact registered server ID/IP, and whether the identity is blocked.</td></tr>
+          <tr><td>gRPC authentication/TLS failure</td><td>Check Bearer API key metadata, server ID, CA trust, certificate name, and mTLS configuration.</td></tr>
+          <tr><td>Encrypted value read fails</td><td>Use the same application encryption key. New GCM values require a key; a wrong key fails authentication.</td></tr>
+          <tr><td>RESP non-loopback listener fails to start</td><td>Set a password and valid TLS key/cert; add a client CA only when using mutual TLS.</td></tr>
+          <tr><td>Expired record appears missing</td><td>TTL is milliseconds; <code>ttl()</code> returns -2 for absent/expired and -1 for persistent.</td></tr>
+          <tr><td>Deno native LevelDB addon fails on Windows</td><td>The local runtime is not verified for all platforms; use Node.js as the database owner.</td></tr>
+          <tr><td>Docker data seems lost</td><td>Check the bind mount/volume path and avoid deleting <code>ssdb-local-db</code>.</td></tr>
+        </tbody>
+      </table></div>
+      <p>There is no supported corruption-repair, online restore, or automatic data-import command. Preserve the original data directory and diagnose storage errors before attempting recovery.</p>
+    </section>
+
+    <section id="compatibility">
+      <h2>Redis compatibility</h2>
+      <p>Compatibility target here is descriptive only; no full reference-server differential suite validates the implementation. Redis RDB/AOF files are not LevelDB data and cannot be opened directly.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Feature</th><th>Status</th><th>Boundary</th></tr></thead>
+        <tbody>
+          <tr><td>Strings and key operations</td><td><span class="status partial">Partial</span></td><td>Redis-inspired method subset; missing options and type-aware key semantics.</td></tr>
+          <tr><td>Hashes, lists, sets, sorted sets</td><td><span class="status partial">Partial</span></td><td>Basic methods only; some collections rewrite whole values.</td></tr>
+          <tr><td>Transactions / WATCH</td><td><span class="status experimental">Experimental</span></td><td>Not an atomic Redis transaction or connection-scoped context.</td></tr>
+          <tr><td>Pub/Sub</td><td><span class="status experimental">Experimental</span></td><td>In-process only; no RESP SUBSCRIBE or remote delivery.</td></tr>
+          <tr><td>RESP2</td><td><span class="status partial">Partial</span></td><td>Limited arrays-of-bulk-strings and common commands; not full protocol or command semantics.</td></tr>
+          <tr><td>RESP3</td><td><span class="status no">Unsupported</span></td><td>No negotiation or RESP3 types.</td></tr>
+          <tr><td>Lua, Redis Functions, modules, Redis Stack</td><td><span class="status no">Unsupported</span></td><td>No EVAL, ACL parity, Search, TimeSeries, Bloom, or vector modules.</td></tr>
+          <tr><td>Persistence, replication, cluster, Sentinel</td><td><span class="status no">Unsupported</span></td><td>LevelDB only; no Redis files, replication, sharding, or HA.</td></tr>
+        </tbody>
+      </table></div>
+      <h3>Limited RESP2 command set</h3>
+      <p>Current dispatcher includes: <code>AUTH</code>, <code>PING</code>, <code>ECHO</code>, <code>SELECT 0</code>, <code>SET</code> (basic and <code>PX</code>), <code>GET</code>, <code>DEL</code>, <code>UNLINK</code>, <code>EXISTS</code>, <code>TTL</code>, <code>PTTL</code>, <code>EXPIRE</code>, <code>PEXPIRE</code>, <code>PERSIST</code>, <code>TYPE</code>, <code>INCR</code>, <code>DECR</code>, <code>INCRBY</code>, <code>DECRBY</code>, <code>MGET</code>, <code>APPEND</code>, <code>STRLEN</code>, selected Hash/List/Set/Sorted Set commands, <code>PUBLISH</code>, <code>KEYS</code>, <code>DBSIZE</code>, <code>FLUSHDB</code>, <code>FLUSHALL</code>, and <code>QUIT</code>. <code>SELECT</code> only accepts database 0. No promise of compatibility with any particular Redis client library is made.</p>
+      <p>For migration planning, use the repository's <a href="https://github.com/manojgowdain/ssdiskdb/blob/main/docs/REDIS_PARITY_MATRIX.md" target="_blank" rel="noopener noreferrer">Redis parity matrix</a> and <a href="https://github.com/manojgowdain/ssdiskdb/blob/main/docs/REDIS_MIGRATION.md" target="_blank" rel="noopener noreferrer">migration guide</a>. Test the exact commands, errors, TTL behavior, and concurrency requirements used by your application.</p>
+    </section>
+
+    <section id="sdk-support">
+      <h2>SDK and language support</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Language/package</th><th>Status</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td>Node.js JavaScript</td><td><span class="status">Supported</span></td><td>npm package <code>@manojgowdain/ssdiskdb</code>; ESM and CommonJS.</td></tr>
+          <tr><td>TypeScript</td><td><span class="status">Supported</span></td><td>Declarations included with the Node.js package.</td></tr>
+          <tr><td>Deno / JSR</td><td><span class="status partial">Partial</span></td><td>Package/source entrypoints exist; local native LevelDB runtime has platform-specific limitations and is not verified across all environments.</td></tr>
+          <tr><td>Python, Rust, Go, Java, PHP, .NET</td><td><span class="status no">No official SDK</span></td><td>Not provided by this repository.</td></tr>
+          <tr><td>MCP</td><td><span class="status no">Not supported</span></td><td>No MCP server or integration in this repository.</td></tr>
+        </tbody>
+      </table></div>
+      <p>gRPC is a transport protocol, not an official SDK for every language. Only the checked-in protobuf methods are available remotely; API parity with the local Node client is not complete.</p>
+    </section>
+
     <section id="references">
-      <h2>References &amp; Resources</h2>
-      <p>Here are the key references and external resources related to SSDiskDB, including inspiration and technical dependencies:</p>
-      <ul class="ref-list">
-        <li class="ref-item">
-          <svg class="ref-icon" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
-          <div>
-            <a href="https://manojgowda.in/" target="_blank">Manoj Gowda Portfolio</a> - Official website of the author of SSDiskDB.
-          </div>
-        </li>
-        <li class="ref-item">
-          <svg class="ref-icon" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
-          <div>
-            <a href="https://github.com/google/leveldb" target="_blank">Google LevelDB Storage Engine</a> - The high-performance key-value store library that SSDiskDB builds on top of.
-          </div>
-        </li>
-        <li class="ref-item">
-          <svg class="ref-icon" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
-          <div>
-            <a href="https://github.com/ideawu/ssdb" target="_blank">Official SSDB Database</a> - The fast NoSQL database server that inspired the design of this Node.js implementation.
-          </div>
-        </li>
-        <li class="ref-item">
-          <svg class="ref-icon" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
-          <div>
-            <a href="https://zerodha.tech/stack/" target="_blank">Zerodha Tech Stack</a> - Official list of tools and technologies self-hosted by Zerodha, showcasing their production use of SSDB.
-          </div>
-        </li>
-        <li class="ref-item">
-          <svg class="ref-icon" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
-          <div>
-            <a href="https://zerodha.tech" target="_blank">Zerodha Tech Blog</a> - Engineering insights, architecture patterns, and posts by Zerodha developers.
-          </div>
-        </li>
-        <li class="ref-item">
-          <svg class="ref-icon" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
-          <div>
-            <a href="https://github.com/manojgowdain/ssdiskdb" target="_blank">SSDiskDB GitHub Repository</a> - Direct link to the open-source repository for issues, contributions, and documentation.
-          </div>
-        </li>
-        <li class="ref-item">
-          <svg class="ref-icon" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 00-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
-          <div><a href="https://www.npmjs.com/package/@manojgowdain/ssdiskdb" target="_blank">SSDiskDB on npm</a> - Scoped Node.js package.</div>
-        </li>
-        <li class="ref-item">
-          <svg class="ref-icon" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 00-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
-          <div><a href="https://jsr.io/@manojgowdain/ssdiskdb" target="_blank">SSDiskDB on JSR</a> - JSR package and documentation.</div>
-        </li>
-        <li class="ref-item">
-          <svg class="ref-icon" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
-          <div>
-            <a href="https://www.npmjs.com/package/ssdiskdb" target="_blank">Legacy SSDiskDB NPM Package (ssdiskdb)</a> - The previous unscoped package name.
-          </div>
-        </li>
-        <li class="ref-item">
-          <svg class="ref-icon" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" /></svg>
-          <div>
-            <a href="https://github.com/manojgowdain/ssdiskdb" target="_blank">Source Code</a> - Build the Docker image locally from the GitHub repository.
-          </div>
-        </li>
+      <h2>References and project documentation</h2>
+      <ul>
+        <li><a href="https://github.com/manojgowdain/ssdiskdb" target="_blank" rel="noopener noreferrer">Source repository and issues</a></li>
+        <li><a href="https://www.npmjs.com/package/@manojgowdain/ssdiskdb" target="_blank" rel="noopener noreferrer">Scoped npm package</a></li>
+        <li><a href="https://jsr.io/@manojgowdain/ssdiskdb" target="_blank" rel="noopener noreferrer">JSR package</a></li>
+        <li><a href="https://github.com/google/leveldb" target="_blank" rel="noopener noreferrer">LevelDB project</a></li>
+        <li><a href="https://github.com/manojgowdain/ssdiskdb/blob/main/readme.md" target="_blank" rel="noopener noreferrer">README and API detail</a></li>
+        <li><a href="https://github.com/manojgowdain/ssdiskdb/blob/main/docs/DOCUMENTATION_AUDIT.md" target="_blank" rel="noopener noreferrer">Documentation audit</a></li>
+        <li><a href="https://github.com/manojgowdain/ssdiskdb/blob/main/docs/DOCUMENTATION_FEATURE_MATRIX.md" target="_blank" rel="noopener noreferrer">Documentation feature matrix</a></li>
+        <li><a href="https://github.com/manojgowdain/ssdiskdb/blob/main/docs/REDIS_PARITY_MATRIX.md" target="_blank" rel="noopener noreferrer">Redis parity matrix</a></li>
+        <li><a href="https://github.com/manojgowdain/ssdiskdb/blob/main/docs/SECURITY_AUDIT.md" target="_blank" rel="noopener noreferrer">Security review notes</a></li>
+        <li><a href="https://github.com/manojgowdain/ssdiskdb/blob/main/benchmark/results.md" target="_blank" rel="noopener noreferrer">Historical benchmark results</a></li>
+        <li><a href="https://manojgowda.in/" target="_blank" rel="noopener noreferrer">Maintainer website</a></li>
       </ul>
     </section>
+    <footer>
+      <p>SSDiskDB v0.3.0 documentation. Feature status reflects the repository implementation, not a compatibility certification. Licensed under Apache-2.0.</p>
+    </footer>
   </main>
-
   <script>
-    // Copy button helper
-    function copyCode(btn) {
-      const pre = btn.nextElementSibling;
-      const code = pre.querySelector('code');
-      navigator.clipboard.writeText(code.innerText).then(() => {
-        const originalText = btn.innerText;
-        btn.innerText = 'Copied!';
-        btn.style.borderColor = 'var(--accent-green)';
-        btn.style.color = 'var(--accent-green)';
-        setTimeout(() => {
-          btn.innerText = originalText;
-          btn.style.borderColor = '';
-          btn.style.color = '';
-        }, 2000);
-      });
+    const sidebar = document.getElementById("sidebar");
+    const menuToggle = document.getElementById("menu-toggle");
+    const sections = Array.from(document.querySelectorAll("main section"));
+    const navItems = Array.from(document.querySelectorAll(".nav-item"));
+
+    function setMenuOpen(open) {
+      sidebar.classList.toggle("open", open);
+      menuToggle.setAttribute("aria-expanded", String(open));
     }
 
-    // Toggle Mobile Sidebar
-    function toggleSidebar() {
-      const sidebar = document.getElementById('sidebar');
-      sidebar.classList.toggle('open');
+    menuToggle.addEventListener("click", () => {
+      setMenuOpen(!sidebar.classList.contains("open"));
+    });
+
+    document.querySelectorAll(".nav-item a").forEach(link => {
+      link.addEventListener("click", () => setMenuOpen(false));
+    });
+
+    function setTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      try { localStorage.setItem("ssdiskdb-doc-theme", theme); } catch {}
     }
 
-    // Auto active nav scroll spy
-    const sections = document.querySelectorAll('section');
-    const navItems = document.querySelectorAll('.nav-item');
+    try {
+      const savedTheme = localStorage.getItem("ssdiskdb-doc-theme");
+      if (savedTheme === "light" || savedTheme === "dark") setTheme(savedTheme);
+    } catch {}
 
-    window.addEventListener('scroll', () => {
-      let current = '';
-      sections.forEach(section => {
-        const sectionTop = section.offsetTop;
-        const sectionHeight = section.clientHeight;
-        if (pageYOffset >= (sectionTop - 150)) {
-          current = section.getAttribute('id');
-        }
-      });
+    function toggleTheme() {
+      setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+    }
 
-      navItems.forEach(item => {
-        item.classList.remove('active');
-        if (item.id === `li-${current}`) {
-          item.classList.add('active');
+    document.getElementById("theme-toggle").addEventListener("click", toggleTheme);
+    document.getElementById("mobile-theme").addEventListener("click", toggleTheme);
+
+    const navById = new Map(
+      Array.from(document.querySelectorAll(".nav-item a")).map(link => [link.hash.slice(1), link.parentElement])
+    );
+    if ("IntersectionObserver" in window) {
+      const observer = new IntersectionObserver(entries => {
+        const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio);
+        if (!visible.length) return;
+        navItems.forEach(item => item.classList.remove("active"));
+        navById.get(visible[0].target.id)?.classList.add("active");
+      }, { rootMargin: "-12% 0px -72% 0px", threshold: [0, .1, .25, .5] });
+      sections.forEach(section => observer.observe(section));
+    }
+
+    document.querySelectorAll(".code-wrap").forEach(wrapper => {
+      const code = wrapper.querySelector("pre code");
+      if (!code) return;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "copy-button";
+      button.textContent = "Copy";
+      button.setAttribute("aria-label", "Copy code example");
+      button.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(code.innerText);
+          button.textContent = "Copied";
+        } catch {
+          const field = document.createElement("textarea");
+          field.value = code.innerText;
+          field.setAttribute("readonly", "");
+          field.style.position = "fixed";
+          field.style.opacity = "0";
+          document.body.append(field);
+          field.select();
+          const copied = document.execCommand("copy");
+          field.remove();
+          button.textContent = copied ? "Copied" : "Copy failed";
         }
+        window.setTimeout(() => { button.textContent = "Copy"; }, 1800);
       });
+      wrapper.append(button);
     });
   </script>
+  <script src="/assets/search-core.js"></script>
+  <script src="/assets/search.js"></script>
 </body>
 </html>

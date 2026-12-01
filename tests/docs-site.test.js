@@ -21,3 +21,30 @@ test("documentation site artifacts that exist in this repository", () => {
     assert.equal(fs.existsSync(path.join(root, "aiagents.json")), false);
   }
 });
+
+test("documentation site has valid internal links and implementation-backed claims", () => {
+  const root = path.resolve(__dirname, "..");
+  const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+  const idSet = new Set(ids);
+  assert.equal(idSet.size, ids.length, "HTML ids must be unique");
+
+  for (const [, target] of html.matchAll(/\bhref="#([^"]+)"/g)) {
+    assert.equal(idSet.has(target), true, `internal link target #${target} must exist`);
+  }
+
+  assert.match(html, /<title>SSDiskDB Documentation/);
+  assert.match(html, /rel="canonical"/);
+  assert.match(html, /property="og:title"/);
+  assert.match(html, /https:\/\/ssdiskdb\.js\.org\/images\/logowithoutbg\.png/);
+  assert.match(html, /Methods by transport/);
+  assert.match(html, /shared namespace wrapper/i);
+  assert.match(html, /getAllKeysPage/);
+  assert.match(html, /ssdiskdb db call/);
+  assert.match(html, /Data Operations panel/);
+  assert.match(html, /RESP3/);
+  assert.match(html, /Not supported/);
+  assert.match(html, /navigator\.clipboard\.writeText/);
+  assert.equal(fs.existsSync(path.join(root, "docs", "DOCUMENTATION_AUDIT.md")), true);
+  assert.equal(fs.existsSync(path.join(root, "docs", "DOCUMENTATION_FEATURE_MATRIX.md")), true);
+});

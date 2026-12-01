@@ -1,6 +1,6 @@
 {
   "name": "@manojgowdain/ssdiskdb",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "bin": {
     "ssdiskdb": "dist/cjs/cli.js"
   },
@@ -35,6 +35,9 @@
   ],
   "scripts": {
     "build": "tsc && tsc -p tsconfig.cjs.json && node scripts/write-package-markers.cjs",
+    "site:build": "node scripts/build-site.cjs",
+    "site:validate": "node scripts/validate-site.cjs",
+    "pretest": "npm run site:build",
     "test": "node scripts/run-node-tests.cjs",
     "typecheck": "tsc --noEmit",
     "test:package": "node scripts/test-npm-pack.cjs",

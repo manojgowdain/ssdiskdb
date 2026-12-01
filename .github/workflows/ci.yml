@@ -26,6 +26,14 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Build and validate documentation site
+        run: |
+          npm run site:build
+          npm run site:validate
+
+      - name: Test
+        run: npm test
+
       - name: Verify CLI --version
         run: npx ssdiskdb --version
 

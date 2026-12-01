@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SSDiskDB Troubleshooting | Connection and TTL Issues</title>
+  <meta name="description" content="Diagnose common SSDiskDB setup problems by checking TTL units, listener ports, remote identity, database path, and transport-specific TLS settings.">
+  <meta name="keywords" content="SSDiskDB troubleshooting, SSDiskDB connection errors, debug TTL expiration, gRPC setup issues, fix connection refused in SSDiskDB, debug SSDiskDB keys that do not expire">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://ssdiskdb.js.org/troubleshooting/">
+  <meta name="theme-color" content="#f7f8f5">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="SSDiskDB">
+  <meta property="og:title" content="SSDiskDB Troubleshooting | Connection and TTL Issues">
+  <meta property="og:description" content="Diagnose common SSDiskDB setup problems by checking TTL units, listener ports, remote identity, database path, and transport-specific TLS settings.">
+  <meta property="og:url" content="https://ssdiskdb.js.org/troubleshooting/">
+  <meta property="og:image" content="https://ssdiskdb.js.org/images/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="SSDiskDB Troubleshooting | Connection and TTL Issues">
+  <meta name="twitter:description" content="Diagnose common SSDiskDB setup problems by checking TTL units, listener ports, remote identity, database path, and transport-specific TLS settings.">
+  <meta name="twitter:image" content="https://ssdiskdb.js.org/images/og-image.png">
+  <link rel="icon" href="/images/favicon.ico">
+  <link rel="stylesheet" href="/assets/seo-docs.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"SSDiskDB Troubleshooting | Connection and TTL Issues","description":"Diagnose common SSDiskDB setup problems by checking TTL units, listener ports, remote identity, database path, and transport-specific TLS settings.","dateModified":"2026-12-01","author":{"@type":"Organization","name":"SSDiskDB"},"publisher":{"@type":"Organization","name":"SSDiskDB","url":"https://ssdiskdb.js.org/"},"mainEntityOfPage":"https://ssdiskdb.js.org/troubleshooting/","about":"SSDiskDB troubleshooting"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://ssdiskdb.js.org/"},{"@type":"ListItem","position":2,"name":"Troubleshooting","item":"https://ssdiskdb.js.org/troubleshooting/"},{"@type":"ListItem","position":3,"name":"SSDiskDB Troubleshooting | Connection and TTL Issues","item":"https://ssdiskdb.js.org/troubleshooting/"}]}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="SSDiskDB documentation home"><img src="/images/logowithoutbg.png" alt="" width="34" height="34"><span>SSDiskDB</span></a>
+    <button class="menu-toggle" type="button" aria-controls="primary-nav" aria-expanded="false">Menu</button>
+    <nav id="primary-nav" class="primary-nav" aria-label="Main navigation">
+      <a href="/guides/how-to-install-ssdiskdb/">Get started</a>
+      <a href="/guides/">Guides</a>
+      <a href="/features/">Features</a>
+      <a href="/api/">API</a>
+      <a href="/protocols/">Protocols</a>
+      <a href="/security/">Security</a>
+      <a href="/questions/">Questions</a>
+      <a href="/developer-tools/">Tools</a>
+      <a href="/sdks/">SDKs</a>
+      <a href="/use-cases/">Use cases</a>
+      <a href="/troubleshooting/">Troubleshooting</a>
+    </nav>
+    <div class="search-wrap">
+      <label class="sr-only" for="doc-search">Search SSDiskDB documentation</label>
+      <input id="doc-search" type="search" placeholder="Search docs…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false">
+      <div id="search-results" class="search-results" role="status" aria-live="polite" hidden></div>
+    </div>
+  </header>
+  <div class="page-layout">
+    <aside class="page-sidebar" aria-label="Documentation sections">
+      <p class="sidebar-label">Troubleshooting</p>
+      <a href="/">Documentation home</a>
+      <a href="/guides/how-to-install-ssdiskdb/">Getting started</a>
+      <a href="/features/">Feature directory</a>
+      <a href="/api/">API reference</a>
+      <a href="/protocols/">Protocols</a>
+      <a href="/security/">Security</a>
+      <a href="/cli/">CLI</a>
+      <a href="/dashboard/">Dashboard</a>
+      <a href="/architecture/">Architecture</a>
+      <a href="/monitoring/">Monitoring</a>
+    </aside>
+    <main id="main-content">
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Troubleshooting</span><span aria-hidden="true">/</span><span aria-current="page">SSDiskDB Troubleshooting</span></nav>
+      <article>
+        <header class="article-header">
+          <p class="eyebrow">Troubleshooting</p>
+          <h1>SSDiskDB Troubleshooting</h1>
+          <p class="lede">Start with the exact transport and error, then verify the database path, listener state, TTL unit, credentials, and TLS configuration. A connection error and an authorization denial usually occur at different stages.</p>
+          <p class="updated">Implementation-checked 2026-12-01 · SSDiskDB 0.3.0</p>
+        </header>
+        <nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#limitations">Limitations and trade-offs</a></li><li><a href="#faq">Frequently asked questions</a></li></ul></nav>
+        <section class="directory"><h2>Browse troubleshooting pages</h2><ul><li><a href="/troubleshooting/ttl-not-working/">Troubleshoot TTL Not Working in SSDiskDB</a><p>Check SSDiskDB TTL units, sentinel values, record writes, database paths, and lazy expiration behavior when an expiring key appears persistent.</p></li><li><a href="/troubleshooting/connection-refused/">Troubleshoot SSDiskDB Connection Refused</a><p>Diagnose refused SSDiskDB HTTP or gRPC connections by checking listener startup, host and port, container mapping, credentials, and TLS configuration.</p></li></ul></section>
+        <div class="article-content">
+          <section id="how-it-works"><h2>How it works</h2><p>Use the TTL guide when a key lifetime looks wrong. For a refused network connection, confirm the listener host/port and network mapping. For an authenticated gRPC connection, also verify the registered identity and certificate trust.</p></section><section id="limitations"><h2>Limitations and trade-offs</h2><p>This directory covers common setup-level issues. It is not a remote diagnostic service and does not provide production logs or an audit history.</p></section><section id="faq"><h2>Frequently asked questions</h2><details id="faq-1"><summary>What should I check first for `ECONNREFUSED`?</summary><p>Confirm the target process is listening at the configured host and port and that the connection is routed to it.</p></details><details id="faq-2"><summary>What should I check if TTL returns `-1`?</summary><p>The record exists without expiration; verify the TTL option or call `expire`.</p></details></section>
+        </div>
+        <section class="related"><h2>Related documentation</h2><ul><li><a href="/troubleshooting/connection-refused/">Troubleshoot SSDiskDB Connection Refused</a></li><li><a href="/troubleshooting/ttl-not-working/">Troubleshoot TTL Not Working in SSDiskDB</a></li><li><a href="/grpc/">SSDiskDB gRPC API</a></li><li><a href="/security/tls/">SSDiskDB TLS and HTTPS Configuration</a></li></ul><p><a href="/">Main documentation</a> · <a href="/guides/how-to-install-ssdiskdb/">Getting started</a> · <a href="https://github.com/manojgowdain/ssdiskdb/blob/main/readme.md">Full README and API reference</a></p></section>
+      </article>
+      <footer class="site-footer"><p>SSDiskDB 0.3.0 · LevelDB-backed Node.js storage · <a href="https://github.com/manojgowdain/ssdiskdb">Source repository</a></p></footer>
+    </main>
+  </div>
+  <script src="/assets/search-core.js"></script>
+  <script src="/assets/search.js"></script>
+  <script>
+    const menuButton = document.querySelector(".menu-toggle");
+    const nav = document.getElementById("primary-nav");
+    menuButton.addEventListener("click", () => {
+      const open = menuButton.getAttribute("aria-expanded") !== "true";
+      menuButton.setAttribute("aria-expanded", String(open));
+      nav.classList.toggle("open", open);
+    });
+  </script>
+</body>
+</html>

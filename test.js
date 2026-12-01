@@ -2,6 +2,20 @@ const test = require("node:test");
 const assert = require("node:assert");
 const { connect } = require("./dist/cjs/index.js");
 
+function removeDirectoryWithRetry(path) {
+  const fs = require("fs");
+  for (let attempt = 0; attempt < 20; attempt++) {
+    try {
+      fs.rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 25 });
+      return;
+    } catch (error) {
+      if (error.code !== "ENOTEMPTY" && error.code !== "EBUSY") throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+  }
+  fs.rmSync(path, { recursive: true, force: true });
+}
+
 
 test("SSDiskDB Local Mode Integration Tests", async (t) => {
   let localDb;
@@ -10,7 +24,7 @@ test("SSDiskDB Local Mode Integration Tests", async (t) => {
   t.before(async () => {
     // Ensure clean start
     const fs = require("fs");
-    fs.rmSync(storagePath, { recursive: true, force: true });
+    removeDirectoryWithRetry(storagePath);
     localDb = await connect({ storagePath });
   });
 
@@ -20,7 +34,7 @@ test("SSDiskDB Local Mode Integration Tests", async (t) => {
     }
     // Clean up
     const fs = require("fs");
-    fs.rmSync(storagePath, { recursive: true, force: true });
+    removeDirectoryWithRetry(storagePath);
   });
 
   await t.test("String operations in local mode", async () => {
@@ -70,16 +84,16 @@ test("SSDiskDB Local Mode Integration Tests", async (t) => {
     // Close to release the database directory lock
     await secretLocalDb.close();
 
-    // Open without encryption key and read raw string format
+    // Opening without the key must not expose ciphertext or authenticated data.
     const rawLocalDb = await connect("./test-local-secure-db");
-    const raw = await rawLocalDb.get("confidential");
-    assert.strictEqual(typeof raw, "string");
-    assert.ok(raw.startsWith("gcm:v1:"));
-
+    await assert.rejects(
+      rawLocalDb.get("confidential"),
+      /Encryption key is required/
+    );
     await rawLocalDb.close();
 
     const fs = require("fs");
-    fs.rmSync("./test-local-secure-db", { recursive: true, force: true });
+    removeDirectoryWithRetry("./test-local-secure-db");
   });
 
   await t.test("Data persistence in local mode", async () => {
@@ -95,7 +109,7 @@ test("SSDiskDB Local Mode Integration Tests", async (t) => {
     const dashboardPort = 9005;
     const testDbPath = "./test-dashboard-db";
     const fs = require("fs");
-    fs.rmSync(testDbPath, { recursive: true, force: true });
+    removeDirectoryWithRetry(testDbPath);
 
     // Connect and start dashboard
     const client = await connect({
@@ -182,14 +196,14 @@ test("SSDiskDB Local Mode Integration Tests", async (t) => {
     });
 
     // Cleanup
-    fs.rmSync(testDbPath, { recursive: true, force: true });
+    removeDirectoryWithRetry(testDbPath);
   });
 
   await t.test("VPC Cross-Server Connections & Allowed Verification", async () => {
     const dashboardPort = 9006;
     const testDbPath = "./test-cross-server-db";
     const fs = require("fs");
-    fs.rmSync(testDbPath, { recursive: true, force: true });
+    removeDirectoryWithRetry(testDbPath);
 
     // Connect and start dashboard server (central cache)
     const centralServer = await connect({
@@ -264,14 +278,14 @@ test("SSDiskDB Local Mode Integration Tests", async (t) => {
     await centralServer.close();
 
     // Cleanup
-    fs.rmSync(testDbPath, { recursive: true, force: true });
+    removeDirectoryWithRetry(testDbPath);
   });
 
   await t.test("Dashboard Sub-accounts & Role-Based Access Control (RBAC)", async () => {
     const dashboardPort = 9008;
     const testDbPath = "./test-subaccount-db";
     const fs = require("fs");
-    fs.rmSync(testDbPath, { recursive: true, force: true });
+    removeDirectoryWithRetry(testDbPath);
 
     // 1. Connect and start dashboard
     const client = await connect({
@@ -413,14 +427,14 @@ test("SSDiskDB Local Mode Integration Tests", async (t) => {
 
     // Clean up
     await client.close();
-    fs.rmSync(testDbPath, { recursive: true, force: true });
+    removeDirectoryWithRetry(testDbPath);
   });
 
   await t.test("Web Dashboard Cookie-based Session Authentication", async () => {
     const dashboardPort = 9010;
     const testDbPath = "./test-cookie-auth-db";
     const fs = require("fs");
-    fs.rmSync(testDbPath, { recursive: true, force: true });
+    removeDirectoryWithRetry(testDbPath);
 
     // Connect and start dashboard
     const client = await connect({
@@ -508,7 +522,7 @@ test("SSDiskDB Local Mode Integration Tests", async (t) => {
 
     // Clean up
     await client.close();
-    fs.rmSync(testDbPath, { recursive: true, force: true });
+    removeDirectoryWithRetry(testDbPath);
   });
 
   await t.test("Connection URI Parsing and Connect options parsing", async () => {
@@ -538,7 +552,7 @@ test("SSDiskDB Local Mode Integration Tests", async (t) => {
     const dashboardPort = 9015;
     const testDbPath = "./test-uri-remote-db";
     const fs = require("fs");
-    fs.rmSync(testDbPath, { recursive: true, force: true });
+    removeDirectoryWithRetry(testDbPath);
 
     // Start central server
     const centralServer = await connect({
@@ -580,7 +594,7 @@ test("SSDiskDB Local Mode Integration Tests", async (t) => {
 
     await client.close();
     await centralServer.close();
-    fs.rmSync(testDbPath, { recursive: true, force: true });
+    removeDirectoryWithRetry(testDbPath);
   });
 
   await t.test("Dashboard Dual-Mode Login and Proxy Verification", async () => {
@@ -589,8 +603,8 @@ test("SSDiskDB Local Mode Integration Tests", async (t) => {
     const dbPath1 = "./test-dual-dashboard-1";
     const dbPath2 = "./test-dual-dashboard-2";
     const fs = require("fs");
-    fs.rmSync(dbPath1, { recursive: true, force: true });
-    fs.rmSync(dbPath2, { recursive: true, force: true });
+    removeDirectoryWithRetry(dbPath1);
+    removeDirectoryWithRetry(dbPath2);
 
     // Start Central server (the target remote server)
     const centralServer = await connect({
@@ -673,8 +687,8 @@ test("SSDiskDB Local Mode Integration Tests", async (t) => {
 
     await localServer.close();
     await centralServer.close();
-    fs.rmSync(dbPath1, { recursive: true, force: true });
-    fs.rmSync(dbPath2, { recursive: true, force: true });
+    removeDirectoryWithRetry(dbPath1);
+    removeDirectoryWithRetry(dbPath2);
   });
 });
 

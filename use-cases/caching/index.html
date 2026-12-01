@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Caching with SSDiskDB | Persistent Node.js Cache</title>
+  <meta name="description" content="Build a modest persistent application cache with SSDiskDB values and TTL, optionally use its bounded process cache, and understand invalidation trade-offs.">
+  <meta name="keywords" content="SSDiskDB caching, persistent Node.js cache, LevelDB API response cache, cache values with TTL, cache API responses with SSDiskDB, use LevelDB as a Node.js cache">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://ssdiskdb.js.org/use-cases/caching/">
+  <meta name="theme-color" content="#f7f8f5">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="SSDiskDB">
+  <meta property="og:title" content="Caching with SSDiskDB | Persistent Node.js Cache">
+  <meta property="og:description" content="Build a modest persistent application cache with SSDiskDB values and TTL, optionally use its bounded process cache, and understand invalidation trade-offs.">
+  <meta property="og:url" content="https://ssdiskdb.js.org/use-cases/caching/">
+  <meta property="og:image" content="https://ssdiskdb.js.org/images/og-image.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Caching with SSDiskDB | Persistent Node.js Cache">
+  <meta name="twitter:description" content="Build a modest persistent application cache with SSDiskDB values and TTL, optionally use its bounded process cache, and understand invalidation trade-offs.">
+  <meta name="twitter:image" content="https://ssdiskdb.js.org/images/og-image.png">
+  <link rel="icon" href="/images/favicon.ico">
+  <link rel="stylesheet" href="/assets/seo-docs.css">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Caching with SSDiskDB | Persistent Node.js Cache","description":"Build a modest persistent application cache with SSDiskDB values and TTL, optionally use its bounded process cache, and understand invalidation trade-offs.","dateModified":"2026-12-01","author":{"@type":"Organization","name":"SSDiskDB"},"publisher":{"@type":"Organization","name":"SSDiskDB","url":"https://ssdiskdb.js.org/"},"mainEntityOfPage":"https://ssdiskdb.js.org/use-cases/caching/","about":"SSDiskDB caching"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://ssdiskdb.js.org/"},{"@type":"ListItem","position":2,"name":"Use Cases","item":"https://ssdiskdb.js.org/use-cases/"},{"@type":"ListItem","position":3,"name":"Caching with SSDiskDB | Persistent Node.js Cache","item":"https://ssdiskdb.js.org/use-cases/caching/"}]}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <a class="brand" href="/" aria-label="SSDiskDB documentation home"><img src="/images/logowithoutbg.png" alt="" width="34" height="34"><span>SSDiskDB</span></a>
+    <button class="menu-toggle" type="button" aria-controls="primary-nav" aria-expanded="false">Menu</button>
+    <nav id="primary-nav" class="primary-nav" aria-label="Main navigation">
+      <a href="/guides/how-to-install-ssdiskdb/">Get started</a>
+      <a href="/guides/">Guides</a>
+      <a href="/features/">Features</a>
+      <a href="/api/">API</a>
+      <a href="/protocols/">Protocols</a>
+      <a href="/security/">Security</a>
+      <a href="/questions/">Questions</a>
+      <a href="/developer-tools/">Tools</a>
+      <a href="/sdks/">SDKs</a>
+      <a href="/use-cases/">Use cases</a>
+      <a href="/troubleshooting/">Troubleshooting</a>
+    </nav>
+    <div class="search-wrap">
+      <label class="sr-only" for="doc-search">Search SSDiskDB documentation</label>
+      <input id="doc-search" type="search" placeholder="Search docs…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="search-results" aria-expanded="false">
+      <div id="search-results" class="search-results" role="status" aria-live="polite" hidden></div>
+    </div>
+  </header>
+  <div class="page-layout">
+    <aside class="page-sidebar" aria-label="Documentation sections">
+      <p class="sidebar-label">Use Cases</p>
+      <a href="/">Documentation home</a>
+      <a href="/guides/how-to-install-ssdiskdb/">Getting started</a>
+      <a href="/features/">Feature directory</a>
+      <a href="/api/">API reference</a>
+      <a href="/protocols/">Protocols</a>
+      <a href="/security/">Security</a>
+      <a href="/cli/">CLI</a>
+      <a href="/dashboard/">Dashboard</a>
+      <a href="/architecture/">Architecture</a>
+      <a href="/monitoring/">Monitoring</a>
+    </aside>
+    <main id="main-content">
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/">Home</a><span aria-hidden="true">/</span><span>Use Cases</span><span aria-hidden="true">/</span><span aria-current="page">Caching with SSDiskDB</span></nav>
+      <article>
+        <header class="article-header">
+          <p class="eyebrow">Use Cases</p>
+          <h1>Caching with SSDiskDB</h1>
+          <p class="lede">SSDiskDB can store application cache entries persistently and expire them with TTL. Its optional LRU cache is a separate process-local optimization in front of LevelDB; neither feature provides distributed cache coordination.</p>
+          <p class="updated">Implementation-checked 2026-12-01 · SSDiskDB 0.3.0</p>
+        </header>
+        <nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#example">Example</a></li><li><a href="#limitations">Limitations and trade-offs</a></li><li><a href="#faq">Frequently asked questions</a></li></ul></nav>
+        
+        <div class="article-content">
+          <section id="how-it-works"><h2>How it works</h2><p>Use a stable namespaced key, serialize the response value through `set`, and provide a TTL in milliseconds. Use application logic for cache invalidation when source data changes. Avoid caching sensitive responses without an explicit data-protection policy.</p></section><section id="example"><h2>Example</h2><pre><code>async function cacheAside(db, key, loadFromSource) {
+  const cached = await db.get(key);
+  if (cached !== undefined) return cached;
+
+  const value = await loadFromSource();
+  await db.set(key, value, { ttl: 60_000 });
+  return value;
+}</code></pre></section><section id="limitations"><h2>Limitations and trade-offs</h2><p>This example is application-level caching, not middleware or an HTTP response-cache product. There is no cross-process invalidation, stampede prevention, per-key locking contract for application logic, or cache-control policy integration.</p></section><section id="faq"><h2>Frequently asked questions</h2><details id="faq-1"><summary>Can SSDiskDB cache API responses?</summary><p>Yes, an application can store response values under keys and set TTL; the project does not ship a dedicated HTTP caching middleware.</p></details><details id="faq-2"><summary>Is the LRU cache a shared cache?</summary><p>No. It is bounded and local to the process.</p></details></section>
+        </div>
+        <section class="related"><h2>Related documentation</h2><ul><li><a href="/features/ttl-expiration/">TTL and Key Expiration in SSDiskDB</a></li><li><a href="/features/in-memory-cache/">SSDiskDB In-Memory Cache</a></li><li><a href="/guides/how-to-use-ssdiskdb-as-cache/">How to Cache API Responses with SSDiskDB</a></li><li><a href="/performance/">SSDiskDB Performance</a></li></ul><p><a href="/">Main documentation</a> · <a href="/guides/how-to-install-ssdiskdb/">Getting started</a> · <a href="https://github.com/manojgowdain/ssdiskdb/blob/main/readme.md">Full README and API reference</a></p></section>
+      </article>
+      <footer class="site-footer"><p>SSDiskDB 0.3.0 · LevelDB-backed Node.js storage · <a href="https://github.com/manojgowdain/ssdiskdb">Source repository</a></p></footer>
+    </main>
+  </div>
+  <script src="/assets/search-core.js"></script>
+  <script src="/assets/search.js"></script>
+  <script>
+    const menuButton = document.querySelector(".menu-toggle");
+    const nav = document.getElementById("primary-nav");
+    menuButton.addEventListener("click", () => {
+      const open = menuButton.getAttribute("aria-expanded") !== "true";
+      menuButton.setAttribute("aria-expanded", String(open));
+      nav.classList.toggle("open", open);
+    });
+  </script>
+</body>
+</html>

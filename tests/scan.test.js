@@ -41,3 +41,31 @@ test("scan prefix limit cursor pagination has no duplicates or missing keys", as
   const overlap = first.entries.map((entry) => entry.key).filter((key) => second.entries.some((entry) => entry.key === key));
   assert.deepEqual(overlap, []);
 });
+
+test("key pages include each data namespace and filter without materializing the full key set", async (t) => {
+  const { db } = await openDb(t);
+  await db.set("string-key", "value");
+  await db.hset("hash-key", "field", "value");
+  await db.zset("zset-key", "member", 1);
+  await db.lpush("list-key", ["value"]);
+  await db.sadd("set-key", ["value"]);
+  await db.pfadd("exact-key", ["member"]);
+  await db.geoadd("geo-key", [{ longitude: 1, latitude: 2, member: "place" }]);
+  await db.xadd("stream-key", { event: "created" });
+  await db.jsonset("json-key", { active: true });
+
+  const seen = [];
+  let cursor;
+  do {
+    const page = await db.getAllKeysPage({ limit: 2, cursor });
+    seen.push(...page.entries.map((entry) => entry.key));
+    cursor = page.cursor;
+  } while (cursor);
+
+  assert.equal(seen.length, 9);
+  assert.equal(new Set(seen).size, 9);
+  assert.equal(seen.some((key) => key.startsWith("config:") || key.startsWith("ttl/")), false);
+  assert.equal((await db.getAllKeysPage({ type: "hash" })).entries.length, 1);
+  assert.equal((await db.getAllKeysPage({ search: "json-key" })).entries[0].key, "json:json-key");
+  await assert.rejects(db.getAllKeysPage({ limit: 501 }), /limit must be an integer/);
+});

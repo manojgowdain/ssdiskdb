@@ -1,7 +1,10 @@
 import http from "node:http";
+import https from "node:https";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { SSDiskDBClient, connect } from "./index.ts";
+import { scopedClient } from "./core/namespace.ts";
+import { DATA_OPERATIONS, getDataOperation } from "./core/operation-catalog.ts";
 import { validateApiKey } from "./core/auth.ts";
 
 // Track client heartbeats globally/module level
@@ -45,35 +48,51 @@ export interface DashboardServer {
   close(): Promise<void>;
 }
 
+export interface DashboardTlsOptions {
+  key: Buffer | string;
+  cert: Buffer | string;
+  ca?: Buffer | string | Array<Buffer | string>;
+  requestClientCertificate?: boolean;
+  rejectUnauthorized?: boolean;
+}
+
 // Parse raw leveldb key
 function parseKey(rawKey: string): { type: string; server: string; key: string; name?: string } {
   const parts = rawKey.split(":");
-  const typeChar = parts[0]; // 's', 'h', 'z'
-  let type = "string";
-  if (typeChar === "h") type = "hash";
-  if (typeChar === "z") type = "zset";
-
-  if (parts[1] === "client") {
-    const server = parts[2];
-    if (typeChar === "s") {
-      const key = parts.slice(3).join(":");
-      return { type, server, key };
-    } else {
-      const name = parts[3];
-      const key = parts.slice(4).join(":");
-      return { type, server, key, name };
-    }
-  } else {
-    const server = "Local";
-    if (typeChar === "s") {
-      const key = parts.slice(1).join(":");
-      return { type, server, key };
-    } else {
-      const name = parts[1];
-      const key = parts.slice(2).join(":");
-      return { type, server, key, name };
-    }
+  const typeChar = parts[0];
+  const types: Record<string, string> = {
+    s: "string",
+    h: "hash",
+    z: "zset",
+    l: "list",
+    st: "set",
+    pf: "exact-set",
+    geo: "geospatial",
+    x: "stream",
+    json: "json"
+  };
+  const type = types[typeChar] ?? "unknown";
+  const namespaceIndex = parts[1] === "client" ? 3 : 1;
+  const server = parts[1] === "client" ? parts[2] : "Local";
+  if (type === "hash" || type === "zset") {
+    return {
+      type,
+      server,
+      name: parts[namespaceIndex] ?? "",
+      key: parts.slice(namespaceIndex + 1).join(":")
+    };
   }
+  return { type, server, key: parts.slice(namespaceIndex).join(":") };
+}
+
+const GRPC_OPERATION_NAMES = new Set([
+  "get", "set", "del", "exists", "incr", "expire", "ttl", "persist",
+  "mget", "mset", "mdelete", "batch", "hget", "hset", "hdel",
+  "zget", "zset", "zdel", "scan", "getAllKeysPage", "stats", "flush"
+]);
+
+function isGrpcClient(client: SSDiskDBClient): boolean {
+  return Reflect.get(client, "grpcStub") !== undefined;
 }
 
 // Function to generate the HTML for the dashboard
@@ -482,6 +501,7 @@ function getDashboardHtml(username: string, role: string, mode: string = "local"
 </head>
 <body>
   <header>
+    <img src="https://ssdiskdb.js.org/images/logowithoutbg.png" alt="SSDiskDB" width="44" height="44" style="object-fit: contain; margin-right: 0.75rem;">
     <div>
       <h1>SSDiskDB Insights</h1>
       <p style="font-size: 0.875rem; color: var(--text-muted);">${mode === 'remote' ? 'Remote Cache Client Console' : 'Local Embedded Cache Console'}</p>
@@ -494,7 +514,7 @@ function getDashboardHtml(username: string, role: string, mode: string = "local"
 
   <div class="stats-container">
     <div class="stat-card">
-      <div class="stat-title">Total Keys</div>
+      <div class="stat-title">Keys on page</div>
       <div class="stat-value" id="stat-total-keys">0</div>
     </div>
     <div class="stat-card green">
@@ -503,14 +523,15 @@ function getDashboardHtml(username: string, role: string, mode: string = "local"
       <div id="db-mode-subtitle" style="font-size: 0.8rem; color: var(--text-muted); margin-top: 0.25rem;">${mode === 'remote' ? remoteInfo : 'Active Local Instance'}</div>
     </div>
     <div class="stat-card">
-      <div class="stat-title">Server Status</div>
-      <div class="stat-value" style="color: var(--accent-green)">Online</div>
+      <div class="stat-title">Database reads / writes</div>
+      <div class="stat-value" id="stat-read-write">Loading</div>
     </div>
   </div>
 
   <div class="main-content">
     <div class="tabs-container">
       <button class="tab-btn active" id="tab-btn-keys" onclick="switchTab('keys')">Cache Keys</button>
+      <button class="tab-btn" id="tab-btn-operations" onclick="switchTab('operations')">Data Operations</button>
       <button class="tab-btn" id="tab-btn-servers" onclick="switchTab('servers')" style="display: ${mode === 'remote' ? 'none' : 'block'};">Allowed Servers</button>
       <button class="tab-btn" id="tab-btn-subaccounts" onclick="switchTab('subaccounts')" style="display: ${(role === 'admin' && mode !== 'remote') ? 'block' : 'none'};">Sub-accounts</button>
       <button class="tab-btn" id="tab-btn-docs" onclick="switchTab('docs')">Documentation Docs</button>
@@ -518,11 +539,25 @@ function getDashboardHtml(username: string, role: string, mode: string = "local"
 
     <div id="cache-keys-section">
       <div class="toolbar">
-        <input type="text" class="search-input" id="search-bar" placeholder="Search keys..." oninput="filterKeys()">
+        <input type="text" class="search-input" id="search-bar" placeholder="Search keys..." oninput="scheduleKeySearch()">
         <div style="display: flex; gap: 0.5rem; align-items: center;">
-          <select class="form-control" id="server-filter" onchange="filterKeys()" style="width: auto; min-width: 130px; margin-right: 0.5rem;">
-            <option value="all">All Servers</option>
-            <option value="Local">Local</option>
+          <select class="form-control" id="key-type-filter" onchange="resetKeyPagination()" style="width: auto; min-width: 140px;">
+            <option value="">All types</option>
+            <option value="string">Strings</option>
+            <option value="hash">Hashes</option>
+            <option value="zset">Sorted sets</option>
+            <option value="list">Lists</option>
+            <option value="set">Sets</option>
+            <option value="exact-set">Exact-member sets</option>
+            <option value="geospatial">Geospatial</option>
+            <option value="stream">Streams</option>
+            <option value="json">JSON</option>
+          </select>
+          <input type="text" class="form-control" id="namespace-filter" placeholder="Namespace (optional)" onchange="resetKeyPagination()" style="width: 170px;">
+          <select class="form-control" id="key-page-size" onchange="resetKeyPagination()" style="width: auto;">
+            <option value="50">50 / page</option>
+            <option value="100" selected>100 / page</option>
+            <option value="250">250 / page</option>
           </select>
           <button class="btn btn-secondary" id="btn-refresh" onclick="loadKeys(true)">
             Refresh
@@ -551,6 +586,34 @@ function getDashboardHtml(username: string, role: string, mode: string = "local"
             <!-- Dynamically filled -->
           </tbody>
         </table>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: flex-end; gap: 0.75rem; margin-top: 1rem;">
+        <span id="key-page-status" style="color: var(--text-muted); font-size: 0.85rem;">Page 1</span>
+        <button class="btn btn-secondary" id="key-page-prev" onclick="previousKeyPage()" disabled>Previous</button>
+        <button class="btn btn-secondary" id="key-page-next" onclick="nextKeyPage()" disabled>Next</button>
+      </div>
+    </div>
+
+    <div id="operations-section" style="display: none;">
+      <div style="max-width: 900px; margin: 0 auto;">
+        <h2>Data operations</h2>
+        <p style="color: var(--text-muted);">Run supported SSDiskDB API methods with JSON arguments. Permissions are enforced by the server; destructive operations require confirmation.</p>
+        <div class="form-group">
+          <label for="operation-method">Operation</label>
+          <select class="form-control" id="operation-method" onchange="updateOperationHelp()"></select>
+        </div>
+        <div id="operation-help" style="color: var(--text-muted); margin: 0.75rem 0;"></div>
+        <form onsubmit="runOperation(event)">
+          <div class="form-group">
+            <label for="operation-args">Arguments (JSON array, in method parameter order)</label>
+            <textarea class="form-control" id="operation-args" rows="8" spellcheck="false"></textarea>
+          </div>
+          <button class="btn btn-success" id="operation-run" type="submit">Run operation</button>
+        </form>
+        <div class="form-group" style="margin-top: 1.5rem;">
+          <label for="operation-result">Result</label>
+          <pre id="operation-result" style="white-space: pre-wrap; overflow-wrap: anywhere; padding: 1rem; border: 1px solid var(--border-color); border-radius: 0.5rem; background: var(--bg-color); min-height: 4rem;"></pre>
+        </div>
       </div>
     </div>
 
@@ -919,6 +982,11 @@ await db.zdel("leaderboard", "player1");</pre>
     const userRole = '${role}';
     const currentUsername = '${username}';
     let allKeys = [];
+    let keyPageCursor = null;
+    let keyPageHistory = [];
+    let keyPageNext = null;
+    let keySearchTimer;
+    let operationCatalog = [];
 
     async function loadKeys(isManual = false) {
       const btn = document.getElementById('btn-refresh');
@@ -929,14 +997,27 @@ await db.zdel("leaderboard", "player1");</pre>
         btn.innerHTML = '<span class="spinner"></span> Refreshing...';
       }
       try {
-        const res = await fetch('/api/keys');
+        const params = new URLSearchParams({
+          limit: document.getElementById('key-page-size').value,
+          search: document.getElementById('search-bar').value,
+          type: document.getElementById('key-type-filter').value,
+          namespace: document.getElementById('namespace-filter').value
+        });
+        if (keyPageCursor) params.set('cursor', keyPageCursor);
+        const res = await fetch('/api/keys?' + params.toString());
         if (res.status === 401) {
           window.location.reload();
           return;
         }
-        allKeys = await res.json();
-        updateServerFilterDropdown(allKeys);
-        filterKeys();
+        if (!res.ok) throw new Error(await res.text());
+        const page = await res.json();
+        allKeys = Array.isArray(page) ? page : page.entries;
+        keyPageNext = Array.isArray(page) ? null : page.cursor;
+        renderKeysTable(allKeys);
+        document.getElementById('key-page-status').innerText = 'Page ' + (keyPageHistory.length + 1);
+        document.getElementById('key-page-prev').disabled = keyPageHistory.length === 0;
+        document.getElementById('key-page-next').disabled = !keyPageNext;
+        await loadRuntimeStats();
         if (isManual) {
           showToast('Database keys refreshed successfully');
         }
@@ -948,6 +1029,30 @@ await db.zdel("leaderboard", "player1");</pre>
           btn.innerHTML = originalHtml;
         }
       }
+    }
+
+    function scheduleKeySearch() {
+      clearTimeout(keySearchTimer);
+      keySearchTimer = setTimeout(resetKeyPagination, 250);
+    }
+
+    function resetKeyPagination() {
+      keyPageCursor = null;
+      keyPageHistory = [];
+      loadKeys();
+    }
+
+    function nextKeyPage() {
+      if (!keyPageNext) return;
+      keyPageHistory.push(keyPageCursor);
+      keyPageCursor = keyPageNext;
+      loadKeys();
+    }
+
+    function previousKeyPage() {
+      if (keyPageHistory.length === 0) return;
+      keyPageCursor = keyPageHistory.pop();
+      loadKeys();
     }
 
     function renderKeysTable(keys) {
@@ -971,6 +1076,8 @@ await db.zdel("leaderboard", "player1");</pre>
           typeBadge = '<span class="badge badge-hash">Hash</span>';
         } else if (item.type === 'zset') {
           typeBadge = '<span class="badge badge-zset">Sorted Set</span>';
+        } else if (item.type) {
+          typeBadge = '<span class="badge badge-hash">' + escapeHtml(item.type) + '</span>';
         }
 
         let displayKey = item.key;
@@ -978,7 +1085,7 @@ await db.zdel("leaderboard", "player1");</pre>
           displayKey = item.name + ' > ' + item.key;
         }
 
-        const displayVal = JSON.stringify(item.value);
+        const displayVal = JSON.stringify(item.value) ?? String(item.value);
         const serverBadge = item.server === 'Local' 
           ? '<span class="badge badge-string" style="background-color: rgba(255,255,255,0.05); color: var(--text-muted);">Local</span>'
           : '<span class="badge badge-hash" style="background-color: rgba(59, 130, 246, 0.1); color: #60a5fa;">' + escapeHtml(item.server) + '</span>';
@@ -989,10 +1096,13 @@ await db.zdel("leaderboard", "player1");</pre>
           <td class="key-name">\${escapeHtml(displayKey)}</td>
           <td><div class="key-value">\${escapeHtml(displayVal)}</div></td>
           <td class="actions">
-            <button class="btn btn-secondary" style="padding: 0.25rem 0.5rem;" onclick="viewDetail('\${item.rawKey}')">View</button>
-            \${userRole === 'junior' ? '' : \`<button class="btn btn-danger" style="padding: 0.25rem 0.5rem;" onclick="openDeleteModal('\${item.rawKey}')">Delete</button>\`}
+            <button class="btn btn-secondary js-view-key" style="padding: 0.25rem 0.5rem;">View</button>
+            \${userRole === 'junior' || !['string', 'hash', 'zset'].includes(item.type) ? '' : \`<button class="btn btn-danger js-delete-key" style="padding: 0.25rem 0.5rem;">Delete</button>\`}
           </td>
         \`;
+        tr.querySelector('.js-view-key').addEventListener('click', () => viewDetail(item.rawKey));
+        const deleteButton = tr.querySelector('.js-delete-key');
+        if (deleteButton) deleteButton.addEventListener('click', () => openDeleteModal(item.rawKey));
         tbody.appendChild(tr);
       });
     }
@@ -1007,60 +1117,25 @@ await db.zdel("leaderboard", "player1");</pre>
         .replace(/'/g, "&#039;");
     }
 
-    function filterKeys() {
-      const query = document.getElementById('search-bar').value.toLowerCase();
-      const serverFilter = document.getElementById('server-filter').value;
-
-      const filtered = allKeys.filter(item => {
-        const matchesQuery = item.key.toLowerCase().includes(query) || (item.name && item.name.toLowerCase().includes(query));
-        const matchesServer = serverFilter === 'all' || item.server === serverFilter;
-        return matchesQuery && matchesServer;
-      });
-
-      renderKeysTable(filtered);
-    }
-
-    function updateServerFilterDropdown(keys) {
-      const select = document.getElementById('server-filter');
-      if (!select) return;
-      const currentValue = select.value;
-      
-      const servers = new Set();
-      servers.add('Local');
-      keys.forEach(k => {
-        if (k.server && k.server !== 'Local') {
-          servers.add(k.server);
-        }
-      });
-
-      select.innerHTML = '<option value="all">All Servers</option>';
-      servers.forEach(srv => {
-        const opt = document.createElement('option');
-        opt.value = srv;
-        opt.innerText = srv;
-        select.appendChild(opt);
-      });
-
-      if (servers.has(currentValue) || currentValue === 'all') {
-        select.value = currentValue;
-      }
-    }
-
     function switchTab(tabName) {
       const keysSection = document.getElementById('cache-keys-section');
+      const operationsSection = document.getElementById('operations-section');
       const serversSection = document.getElementById('allowed-servers-section');
       const docsSection = document.getElementById('documentation-section');
       const subaccountsSection = document.getElementById('subaccounts-section');
       const btnKeys = document.getElementById('tab-btn-keys');
+      const btnOperations = document.getElementById('tab-btn-operations');
       const btnServers = document.getElementById('tab-btn-servers');
       const btnDocs = document.getElementById('tab-btn-docs');
       const btnSubaccounts = document.getElementById('tab-btn-subaccounts');
 
       keysSection.style.display = 'none';
+      operationsSection.style.display = 'none';
       serversSection.style.display = 'none';
       docsSection.style.display = 'none';
       if (subaccountsSection) subaccountsSection.style.display = 'none';
       btnKeys.classList.remove('active');
+      btnOperations.classList.remove('active');
       btnServers.classList.remove('active');
       btnDocs.classList.remove('active');
       if (btnSubaccounts) btnSubaccounts.classList.remove('active');
@@ -1069,6 +1144,10 @@ await db.zdel("leaderboard", "player1");</pre>
         keysSection.style.display = 'block';
         btnKeys.classList.add('active');
         loadKeys();
+      } else if (tabName === 'operations') {
+        operationsSection.style.display = 'block';
+        btnOperations.classList.add('active');
+        loadOperations();
       } else if (tabName === 'servers') {
         serversSection.style.display = 'block';
         btnServers.classList.add('active');
@@ -1080,6 +1159,87 @@ await db.zdel("leaderboard", "player1");</pre>
         if (subaccountsSection) subaccountsSection.style.display = 'block';
         if (btnSubaccounts) btnSubaccounts.classList.add('active');
         loadSubaccounts();
+      }
+    }
+
+    async function loadRuntimeStats() {
+      try {
+        const res = await fetch('/api/stats');
+        if (!res.ok) throw new Error(await res.text());
+        const stats = await res.json();
+        document.getElementById('stat-read-write').innerText = stats.reads + ' / ' + stats.writes;
+      } catch (error) {
+        document.getElementById('stat-read-write').innerText = 'Unavailable';
+        console.error('Failed to load runtime statistics', error);
+      }
+    }
+
+    async function loadOperations() {
+      try {
+        const res = await fetch('/api/operations');
+        if (!res.ok) throw new Error(await res.text());
+        operationCatalog = (await res.json()).filter(operation => operation.dashboardVisible !== false);
+        const select = document.getElementById('operation-method');
+        const selected = select.value;
+        select.innerHTML = '';
+        operationCatalog.forEach(operation => {
+          const option = document.createElement('option');
+          option.value = operation.name;
+          option.innerText = operation.category + ' · ' + operation.name;
+          select.appendChild(option);
+        });
+        if (operationCatalog.some(operation => operation.name === selected)) select.value = selected;
+        updateOperationHelp();
+      } catch (error) {
+        document.getElementById('operation-result').textContent = 'Could not load operations: ' + error.message;
+      }
+    }
+
+    function updateOperationHelp() {
+      const operation = operationCatalog.find(item => item.name === document.getElementById('operation-method').value);
+      if (!operation) return;
+      document.getElementById('operation-args').value = JSON.stringify(operation.exampleArgs, null, 2);
+      const access = operation.readOnly ? 'Read-only' : 'Writes data';
+      const confirmation = operation.requiresConfirmation ? ' Confirmation required.' : '';
+      const admin = operation.adminOnly ? ' Administrator role required.' : '';
+      document.getElementById('operation-help').textContent = access + '.' + confirmation + admin + ' Example arguments are editable.';
+      document.getElementById('operation-run').disabled =
+        (userRole === 'junior' && !operation.readOnly) ||
+        (operation.adminOnly && userRole !== 'admin');
+    }
+
+    async function runOperation(event) {
+      event.preventDefault();
+      const method = document.getElementById('operation-method').value;
+      const operation = operationCatalog.find(item => item.name === method);
+      if (!operation) return;
+      let args;
+      try {
+        args = JSON.parse(document.getElementById('operation-args').value);
+        if (!Array.isArray(args)) throw new Error('Arguments must be a JSON array.');
+      } catch (error) {
+        document.getElementById('operation-result').textContent = 'Invalid arguments: ' + error.message;
+        return;
+      }
+      const confirmed = !operation.requiresConfirmation ||
+        window.confirm('Run ' + method + '? This operation may permanently change or remove data.');
+      if (!confirmed) return;
+      const button = document.getElementById('operation-run');
+      button.disabled = true;
+      try {
+        const res = await fetch('/api/operations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ method, args, confirmed })
+        });
+        const body = await res.json();
+        if (!res.ok) throw new Error(body.error || 'Operation failed');
+        document.getElementById('operation-result').textContent = JSON.stringify(body.result, null, 2) ?? 'undefined';
+        if (!operation.readOnly) showToast('Operation completed');
+      } catch (error) {
+        document.getElementById('operation-result').textContent = 'Operation failed: ' + error.message;
+      } finally {
+        updateOperationHelp();
       }
     }
 
@@ -1815,18 +1975,13 @@ function getLoginHtml(): string {
       justify-content: center;
       width: 3.5rem;
       height: 3.5rem;
-      background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(16, 185, 129, 0.2));
-      border: 1px solid rgba(59, 130, 246, 0.3);
-      border-radius: 1rem;
       margin-bottom: 1rem;
     }
 
-    .logo svg {
-      width: 1.75rem;
-      height: 1.75rem;
-      fill: none;
-      stroke: url(#logo-grad);
-      stroke-width: 2;
+    .logo img {
+      width: 3.5rem;
+      height: 3.5rem;
+      object-fit: contain;
     }
 
     h1 {
@@ -2008,9 +2163,7 @@ function getLoginHtml(): string {
     <div class="login-card">
       <div class="header">
         <div class="logo">
-          <svg viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0v3.75" />
-          </svg>
+          <img src="https://ssdiskdb.js.org/images/logowithoutbg.png" alt="SSDiskDB">
         </div>
         <h1>SSDiskDB Insights</h1>
         <p class="subtitle">Enter credentials to manage your database</p>
@@ -2162,10 +2315,11 @@ function getLoginHtml(): string {
 export function startDashboardServer(
   client: SSDiskDBClient,
   port: number,
-  getCredentials: () => Promise<{ username: string; passwordHash: string }>
+  getCredentials: () => Promise<{ username: string; passwordHash: string }>,
+  tls?: DashboardTlsOptions
 ): Promise<DashboardServer> {
   return new Promise((resolve, reject) => {
-    const server = http.createServer(async (req, res) => {
+    const handler = async (req: http.IncomingMessage, res: http.ServerResponse) => {
       // Response compression interception using native Node.js zlib
       const originalWriteHead = res.writeHead;
       const originalEnd = res.end;
@@ -2264,7 +2418,8 @@ export function startDashboardServer(
         return res;
       } as any;
 
-      const url = req.url || "/";
+      const requestUrl = new URL(req.url || "/", "http://localhost");
+      const url = requestUrl.pathname;
       const method = req.method || "GET";
 
       // 1. Check if it's a remote client API request or a public health check
@@ -2532,9 +2687,43 @@ export function startDashboardServer(
             currentClient = await getClientForSession(sessionData, client);
           }
 
-          if (typeof (currentClient as any).getAllKeys === "function") {
-            const list = await (currentClient as any).getAllKeys();
-            const parsedList = list.map((item: any) => {
+          const paged = requestUrl.searchParams.has("limit") ||
+            requestUrl.searchParams.has("cursor") ||
+            requestUrl.searchParams.has("search") ||
+            requestUrl.searchParams.has("type") ||
+            requestUrl.searchParams.has("namespace");
+          if (paged && typeof currentClient.getAllKeysPage !== "function") {
+            res.writeHead(501, { "Content-Type": "text/plain" });
+            res.end("Paginated key listing is unavailable for this connection type");
+            return;
+          } else if (paged) {
+            const page = await currentClient.getAllKeysPage({
+              cursor: requestUrl.searchParams.get("cursor") || undefined,
+              limit: requestUrl.searchParams.has("limit") ? Number(requestUrl.searchParams.get("limit")) : 100,
+              search: requestUrl.searchParams.get("search") || undefined,
+              type: requestUrl.searchParams.get("type") || undefined,
+              namespace: requestUrl.searchParams.get("namespace") || undefined
+            });
+            const entries = page.entries.map((item) => {
+              const parsed = parseKey(item.key);
+              const displayServer = (currentClient as any).serverId && (currentClient as any).serverId !== "Local"
+                ? (currentClient as any).serverId
+                : parsed.server;
+              return {
+                type: parsed.type,
+                server: displayServer,
+                key: parsed.key,
+                name: parsed.name || "",
+                fullName: parsed.name ? `${parsed.name}:${parsed.key}` : parsed.key,
+                rawKey: item.key,
+                value: item.value
+              };
+            });
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ entries, cursor: page.cursor }));
+          } else if (typeof currentClient.getAllKeys === "function") {
+            const list = await currentClient.getAllKeys();
+            const parsedList = list.map((item) => {
               const parsed = parseKey(item.key);
               const displayServer = (currentClient as any).serverId && (currentClient as any).serverId !== "Local"
                 ? (currentClient as any).serverId
@@ -2556,9 +2745,96 @@ export function startDashboardServer(
             res.end("Not implemented for this connection type");
           }
         } catch (e: any) {
-          res.writeHead(500, { "Content-Type": "text/plain" });
+          const status = e instanceof TypeError || e instanceof RangeError ? 400 : 500;
+          res.writeHead(status, { "Content-Type": "text/plain" });
           res.end("Error fetching keys: " + e.message);
         }
+        return;
+      }
+
+      if (url === "/api/stats" && method === "GET") {
+        try {
+          const cookies = parseCookies(req.headers.cookie);
+          const sessionData = sessions.get(cookies.session);
+          const currentClient = sessionData?.connectionUri
+            ? await getClientForSession(sessionData, client)
+            : client;
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(await currentClient.stats()));
+        } catch (error: any) {
+          res.writeHead(500, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: error.message }));
+        }
+        return;
+      }
+
+      if (url === "/api/operations" && method === "GET") {
+        try {
+          const cookies = parseCookies(req.headers.cookie);
+          const sessionData = sessions.get(cookies.session);
+          const currentClient = sessionData?.connectionUri
+            ? await getClientForSession(sessionData, client)
+            : client;
+          const operations = DATA_OPERATIONS.filter((operation) =>
+            operation.dashboardVisible !== false &&
+            (!isGrpcClient(currentClient) || GRPC_OPERATION_NAMES.has(operation.name))
+          );
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(operations));
+        } catch (error: any) {
+          res.writeHead(500, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: error.message }));
+        }
+        return;
+      }
+
+      if (url === "/api/operations" && method === "POST") {
+        let body = "";
+        req.on("data", (chunk) => { body += chunk; });
+        req.on("end", async () => {
+          try {
+            const payload = JSON.parse(body);
+            const operation = typeof payload.method === "string" ? getDataOperation(payload.method) : undefined;
+            if (!operation || operation.dashboardVisible === false || !Array.isArray(payload.args)) {
+              res.writeHead(400, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "Unknown operation or arguments must be a JSON array" }));
+              return;
+            }
+            if (operation.requiresConfirmation && payload.confirmed !== true) {
+              res.writeHead(400, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "This operation requires explicit confirmation" }));
+              return;
+            }
+            if (!operation.readOnly && (req as any).userRole === "junior") {
+              res.writeHead(403, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "Read-only role cannot run write operations" }));
+              return;
+            }
+            if (operation.adminOnly && (req as any).userRole !== "admin") {
+              res.writeHead(403, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "Administrator role required" }));
+              return;
+            }
+
+            const cookies = parseCookies(req.headers.cookie);
+            const sessionData = cookies.session ? sessions.get(cookies.session) : null;
+            const currentClient = sessionData?.connectionUri
+              ? await getClientForSession(sessionData, client)
+              : client;
+            if (isGrpcClient(currentClient) && !GRPC_OPERATION_NAMES.has(operation.name)) {
+              res.writeHead(501, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "Operation is not supported by the gRPC transport" }));
+              return;
+            }
+            const result = await (currentClient as any)[operation.name](...payload.args);
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ result: result === undefined ? null : result }));
+          } catch (error: any) {
+            const status = error instanceof TypeError || error instanceof RangeError ? 400 : 500;
+            res.writeHead(status, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: error.message }));
+          }
+        });
         return;
       }
 
@@ -2631,93 +2907,19 @@ export function startDashboardServer(
               res.end("Forbidden: Client server not allowed");
               return;
             }
-
-            // Apply prefix namespacing if serverId is present and is not 'Local'
-            if (serverId && serverId !== "Local") {
-              if (["set", "get", "del", "exists", "incr", "expire", "ttl", "persist"].includes(action)) {
-                args[0] = `client:${serverId}:${args[0]}`;
-              } else if (action === "mget" || action === "mdelete") {
-                args[0] = args[0].map((key: string) => `client:${serverId}:${key}`);
-              } else if (action === "mset") {
-                args[0] = args[0].map((entry: any) => Array.isArray(entry)
-                  ? [`client:${serverId}:${entry[0]}`, ...entry.slice(1)]
-                  : { ...entry, key: `client:${serverId}:${entry.key}` });
-              } else if (action === "batch") {
-                args[0] = args[0].map((operation: any) => ({
-                  ...operation,
-                  key: `client:${serverId}:${operation.key}`
-                }));
-              } else if (action === "scan") {
-                const options = args[0] || {};
-                options.prefix = `client:${serverId}:${options.prefix || ""}`;
-                options.cursor = options.cursor || undefined;
-                args[0] = options;
-              } else if (["hset", "hget", "hdel"].includes(action)) {
-                args[0] = `client:${serverId}:${args[0]}`;
-              } else if (["zset", "zget", "zdel"].includes(action)) {
-                args[0] = `client:${serverId}:${args[0]}`;
-              } else if (action === "flush") {
-                const batch = (client as any).db.batch();
-                for await (const key of (client as any).db.keys()) {
-                  if (
-                    key.startsWith(`s:client:${serverId}:`) ||
-                    key.startsWith(`h:client:${serverId}:`) ||
-                    key.startsWith(`z:client:${serverId}:`)
-                  ) {
-                    batch.del(key);
-                  }
-                }
-                await batch.write();
-                res.writeHead(200, { "Content-Type": "application/json" });
-                res.end(JSON.stringify({ result: true }));
-                return;
-              } else if (action === "getAllKeys") {
-                const list = await client.getAllKeys();
-                const filtered = list
-                  .filter(item => {
-                    return (
-                      item.key.startsWith(`s:client:${serverId}:`) ||
-                      item.key.startsWith(`h:client:${serverId}:`) ||
-                      item.key.startsWith(`z:client:${serverId}:`)
-                    );
-                  })
-                  .map(item => {
-                    let cleanKey = item.key;
-                    if (item.key.startsWith(`s:client:${serverId}:`)) {
-                      cleanKey = "s:" + item.key.substring(`s:client:${serverId}:`.length);
-                    } else if (item.key.startsWith(`h:client:${serverId}:`)) {
-                      cleanKey = "h:" + item.key.substring(`h:client:${serverId}:`.length);
-                    } else if (item.key.startsWith(`z:client:${serverId}:`)) {
-                      cleanKey = "z:" + item.key.substring(`z:client:${serverId}:`.length);
-                    }
-                    return { key: cleanKey, value: item.value };
-                  });
-                res.writeHead(200, { "Content-Type": "application/json" });
-                res.end(JSON.stringify({ result: filtered }));
-                return;
-              }
-            }
-
-            if (typeof (client as any)[action] === "function") {
-              let result = await (client as any)[action](...args);
-              if (serverId && serverId !== "Local" && action === "scan") {
-                const namespacePrefix = `client:${serverId}:`;
-                result = {
-                  ...result,
-                  entries: result.entries.map((entry: any) => ({
-                    ...entry,
-                    key: entry.key.startsWith(namespacePrefix) ? entry.key.substring(namespacePrefix.length) : entry.key
-                  }))
-                };
-              }
-              res.writeHead(200, { "Content-Type": "application/json" });
-              res.end(JSON.stringify({ result }));
-            } else {
+            const operation = typeof action === "string" ? getDataOperation(action) : undefined;
+            if (!operation || !Array.isArray(args)) {
               res.writeHead(400, { "Content-Type": "text/plain" });
               res.end(`Unknown action: ${action}`);
+              return;
             }
+            const rpcClient = serverId && serverId !== "Local" ? scopedClient(client, serverId) : client;
+            const result = await (rpcClient as any)[operation.name](...args);
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ result }));
           } catch (e: any) {
-            res.writeHead(500, { "Content-Type": "text/plain" });
+            const status = e instanceof TypeError || e instanceof RangeError ? 400 : 500;
+            res.writeHead(status, { "Content-Type": "text/plain" });
             res.end("RPC Error: " + e.message);
           }
         });
@@ -2940,6 +3142,11 @@ export function startDashboardServer(
 
       // API: Create Sub-account
       if (url === "/api/subaccounts" && method === "POST") {
+        if ((req as any).userRole !== "admin") {
+          res.writeHead(403, { "Content-Type": "text/plain" });
+          res.end("Forbidden: Admin access only");
+          return;
+        }
         let body = "";
         req.on("data", chunk => { body += chunk; });
         req.on("end", async () => {
@@ -2949,6 +3156,11 @@ export function startDashboardServer(
             if (!username || !password || !role || !adminPassword) {
               res.writeHead(400, { "Content-Type": "text/plain" });
               res.end("All fields are required");
+              return;
+            }
+            if (typeof username !== "string" || typeof password !== "string" || !["junior", "senior"].includes(role)) {
+              res.writeHead(400, { "Content-Type": "text/plain" });
+              res.end("Username, password, or role is invalid");
               return;
             }
 
@@ -2981,6 +3193,11 @@ export function startDashboardServer(
 
       // API: Delete Sub-account
       if (url === "/api/subaccounts" && method === "DELETE") {
+        if ((req as any).userRole !== "admin") {
+          res.writeHead(403, { "Content-Type": "text/plain" });
+          res.end("Forbidden: Admin access only");
+          return;
+        }
         let body = "";
         req.on("data", chunk => { body += chunk; });
         req.on("end", async () => {
@@ -3134,7 +3351,17 @@ export function startDashboardServer(
 
       res.writeHead(404, { "Content-Type": "text/plain" });
       res.end("Not Found");
-    });
+    };
+
+    const server: http.Server | https.Server = tls
+      ? https.createServer({
+          key: tls.key,
+          cert: tls.cert,
+          ca: tls.ca,
+          requestCert: tls.requestClientCertificate ?? false,
+          rejectUnauthorized: tls.rejectUnauthorized ?? true
+        }, handler)
+      : http.createServer(handler);
 
     server.listen(port, () => {
       resolve({

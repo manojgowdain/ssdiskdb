@@ -25,6 +25,8 @@ services:
     environment:
       SSDISKDB_PORT: "8971"
       SSDISKDB_DATA_DIR: /data/ssdb-local-db
+      # RESP is disabled by default. Configure a password and TLS certificates
+      # before enabling a non-loopback RESP listener.
       # Optional initial admin credentials. They are only applied once, when the
       # database has never had credentials configured. Existing credentials are
       # never overwritten on restart.
