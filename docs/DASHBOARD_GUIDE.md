@@ -11,9 +11,13 @@ const db = await connect({
 });
 ```
 
-The CLI starts the local dashboard with `ssdiskdb start`. The default local
-admin credentials are `manoj` / `manoj`; change them before exposing the
-dashboard. Dashboard sessions are held in memory and last 24 hours.
+The CLI starts the local dashboard with `ssdiskdb start`. A new database has no
+admin account and no built-in login: create one with
+`ssdiskdb credentials --username NAME --password PASSWORD` (works before or
+while the server runs) or open the one-time setup link that `ssdiskdb start`
+prints. Until then the dashboard shows only the setup page. Dashboard sessions
+are stored in the database folder's SQLite file, survive restarts, and last 24
+hours or until logout.
 
 ## Cache Keys
 
@@ -85,8 +89,8 @@ Use this action carefully; it is not an undoable operation.
 The CLI dashboard is reachable on all interfaces by default. Keep it on a
 trusted network or configure the dashboard with `dashboardTls` through the
 programmatic API. TLS support is programmatic only; there is no CLI certificate
-option or automatic HTTP redirect. Sessions are in-memory and password hashes
-currently use unsalted SHA-256. Do not treat the dashboard as a hardened
+option or automatic HTTP redirect. Password hashes currently use unsalted
+SHA-256 and there is no login rate limiting. Do not treat the dashboard as a hardened
 internet-facing administration service.
 
 The dashboard's `/health` endpoint reports that the HTTP handler is alive. It

@@ -1,0 +1,1213 @@
+import http from "node:http";
+import https from "node:https";
+import crypto from "node:crypto";
+import zlib from "node:zlib";
+import { SSDiskDBClient, connect } from "../core/index.ts";
+import { scopedClient } from "../core/namespace.ts";
+import { DATA_OPERATIONS, getDataOperation } from "../core/operation-catalog.ts";
+import { authenticateRemote, validateApiKey, configOf } from "../core/auth.ts";
+import { callOperation, statusForError, transportTarget } from "../core/service.ts";
+import { fromWire, toWire } from "../core/wire-json.ts";
+import { DASHBOARD_UI_ASSETS } from "./ui-assets.generated.ts";
+import {
+  ConfigStore,
+  hashPassword,
+  validateAccountPassword,
+  validateAccountUsername
+} from "../core/config-store.ts";
+
+// Track client heartbeats globally/module level
+const activeHeartbeats = new Map<string, number>();
+
+interface SessionData {
+  username: string;
+  userRole: string;
+  expiresAt: number;
+  connectionUri?: string;
+}
+const remoteClients = new Map<string, SSDiskDBClient>();
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Dashboard sessions. Local-account sessions are stored (hashed) in the
+ * database's SQLite configuration so they survive restarts and reflect account
+ * changes made from the CLI immediately. Remote-connection sessions carry a
+ * connection URI with an API key, so they stay in memory only.
+ */
+class SessionStore {
+  private memory = new Map<string, SessionData>();
+  constructor(private config?: ConfigStore) {}
+
+  get(token: string | undefined): SessionData | undefined {
+    if (!token) return undefined;
+    const inMemory = this.memory.get(token);
+    if (inMemory) {
+      if (Date.now() < inMemory.expiresAt) return inMemory;
+      this.memory.delete(token);
+      return undefined;
+    }
+    if (!this.config) return undefined;
+    const stored = this.config.getSession(token);
+    if (!stored) return undefined;
+    // Re-check the account on every request so CLI changes apply at once.
+    let role: string | undefined;
+    if (stored.role === "admin") {
+      role = this.config.getAdmin()?.username === stored.username ? "admin" : undefined;
+    } else {
+      role = this.config.getSubaccount(stored.username)?.role;
+    }
+    if (!role) {
+      this.config.deleteSession(token);
+      return undefined;
+    }
+    return { username: stored.username, userRole: role, expiresAt: stored.expiresAt };
+  }
+
+  has(token: string | undefined): boolean {
+    return this.get(token) !== undefined;
+  }
+
+  set(token: string, data: SessionData): void {
+    if (data.connectionUri || !this.config) {
+      this.memory.set(token, data);
+      return;
+    }
+    this.config.createSession(token, { username: data.username, role: data.userRole, expiresAt: data.expiresAt });
+  }
+
+  delete(token: string | undefined): void {
+    if (!token) return;
+    this.memory.delete(token);
+    this.config?.deleteSession(token);
+  }
+}
+
+function sessionCookie(sessionId: string): string {
+  return `session=${sessionId}; HttpOnly; Path=/; SameSite=Strict; Max-Age=${SESSION_TTL_MS / 1000}`;
+}
+
+function setupInstructions(port: number, token: string, secure: boolean): string {
+  return [
+    "[SSDiskDB] No admin account exists yet. Create one before using the dashboard:",
+    `  - Dashboard: open ${secure ? "https" : "http"}://localhost:${port}/setup?token=${token}`,
+    "  - CLI: ssdiskdb credentials --username <name> --password <password> [--path <db-folder>]",
+    "    (works while the server is running; or run it before 'ssdiskdb start')"
+  ].join("\n");
+}
+
+async function getClientForSession(sessionData: SessionData, localClient: SSDiskDBClient): Promise<SSDiskDBClient> {
+  if (sessionData.connectionUri) {
+    let rClient = remoteClients.get(sessionData.connectionUri);
+    if (!rClient) {
+      rClient = await connect(sessionData.connectionUri);
+      remoteClients.set(sessionData.connectionUri, rClient);
+    }
+    return rClient;
+  }
+  return localClient;
+}
+
+function parseCookies(cookieHeader?: string): Record<string, string> {
+  const list: Record<string, string> = {};
+  if (!cookieHeader) return list;
+  cookieHeader.split(";").forEach(cookie => {
+    const parts = cookie.split("=");
+    const name = parts.shift()?.trim();
+    if (name) {
+      list[name] = decodeURIComponent(parts.join("="));
+    }
+  });
+  return list;
+}
+
+export interface DashboardServer {
+  close(): Promise<void>;
+  /** One-time token for the first-run setup page while no admin account exists. */
+  getSetupToken?(): string | undefined;
+}
+
+export interface DashboardTlsOptions {
+  key: Buffer | string;
+  cert: Buffer | string;
+  ca?: Buffer | string | Array<Buffer | string>;
+  requestClientCertificate?: boolean;
+  rejectUnauthorized?: boolean;
+}
+
+// Parse raw leveldb key
+function parseKey(rawKey: string): { type: string; server: string; key: string; name?: string } {
+  const parts = rawKey.split(":");
+  const typeChar = parts[0];
+  const types: Record<string, string> = {
+    s: "string",
+    h: "hash",
+    z: "zset",
+    l: "list",
+    st: "set",
+    pf: "exact-set",
+    geo: "geospatial",
+    x: "stream",
+    json: "json"
+  };
+  const type = types[typeChar] ?? "unknown";
+  const namespaceIndex = parts[1] === "client" ? 3 : 1;
+  const server = parts[1] === "client" ? parts[2] : "Local";
+  if (type === "hash" || type === "zset") {
+    return {
+      type,
+      server,
+      name: parts[namespaceIndex] ?? "",
+      key: parts.slice(namespaceIndex + 1).join(":")
+    };
+  }
+  return { type, server, key: parts.slice(namespaceIndex).join(":") };
+}
+
+const UI_SECURITY_HEADERS: Record<string, string> = {
+  "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer"
+};
+
+/**
+ * Serves the embedded React UI. Hashed files under /assets/ are cached for a
+ * year; every other path gets the app shell, which routes on the client.
+ */
+function serveUi(url: string, res: http.ServerResponse, headOnly: boolean): void {
+  const asset = DASHBOARD_UI_ASSETS[url];
+  if (!asset && url.startsWith("/assets/")) {
+    res.writeHead(404, { "Content-Type": "text/plain" });
+    res.end("Not Found");
+    return;
+  }
+  const chosen = asset ?? DASHBOARD_UI_ASSETS["/index.html"];
+  if (!chosen) {
+    res.writeHead(503, { "Content-Type": "text/plain" });
+    res.end("The dashboard UI is not built. Run `npm run build:dashboard` in sdk/.");
+    return;
+  }
+  const body = Buffer.from(chosen.body, chosen.encoding);
+  res.writeHead(200, {
+    "Content-Type": chosen.type,
+    "Cache-Control": url.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache",
+    ...UI_SECURITY_HEADERS
+  });
+  res.end(headOnly ? undefined : body);
+}
+
+/**
+ * False when a browser reports that the request comes from another site or
+ * origin. Browsers send Sec-Fetch-Site and Origin; scripts and the CLI send
+ * neither, and they cannot ride a browser's session cookie.
+ */
+export function isTrustedBrowserRequest(req: http.IncomingMessage): boolean {
+  const site = req.headers["sec-fetch-site"];
+  if (typeof site === "string" && site !== "same-origin" && site !== "none") return false;
+  const origin = req.headers.origin;
+  if (origin === undefined) return true;
+  if (typeof origin !== "string" || origin === "null") return false;
+  try {
+    const host = new URL(origin).host;
+    const forwarded = req.headers["x-forwarded-host"];
+    const allowed = [req.headers.host, typeof forwarded === "string" ? forwarded.split(",")[0].trim() : undefined];
+    return allowed.includes(host);
+  } catch {
+    return false;
+  }
+}
+
+/** "server-id @ host" for a connection URI, without its API key. */
+function describeConnection(uri: string): string {
+  try {
+    const parsed = new URL(uri);
+    return `${decodeURIComponent(parsed.pathname.substring(1)) || "remote"} @ ${parsed.host}`;
+  } catch {
+    return "remote server";
+  }
+}
+
+export function startDashboardServer(
+  client: SSDiskDBClient,
+  port: number,
+  getCredentials: () => Promise<{ username: string; passwordHash: string }>,
+  tls?: DashboardTlsOptions
+): Promise<DashboardServer> {
+  const config = configOf(client);
+  const sessions = new SessionStore(config);
+  let setupToken: string | undefined;
+
+  /** True while a local database has no admin account yet. */
+  const setupRequired = (): boolean => Boolean(config && !config.getAdmin());
+  // `ssdiskdb start --remote/--grpc`: this dashboard is a console for one remote namespace.
+  const dedicatedRemote = (client as any).remoteUrl !== undefined || Reflect.get(client, "grpcStub") !== undefined;
+  const remoteConsoleLabel = (): string => {
+    const options = Reflect.get(client, "options") as { serverId?: string; target?: string } | undefined;
+    const serverId = (client as any).serverId ?? options?.serverId ?? "remote";
+    return `${serverId} @ ${(client as any).remoteUrl ?? options?.target ?? "remote server"}`;
+  };
+  const ensureSetupToken = (): string => {
+    if (!setupToken) {
+      setupToken = crypto.randomBytes(32).toString("base64url");
+      console.log(setupInstructions(port, setupToken, Boolean(tls)));
+    }
+    return setupToken;
+  };
+  const setupTokenMatches = (supplied: unknown): boolean => {
+    if (!setupToken || typeof supplied !== "string") return false;
+    const expected = crypto.createHash("sha256").update(setupToken).digest();
+    const actual = crypto.createHash("sha256").update(supplied).digest();
+    return crypto.timingSafeEqual(expected, actual);
+  };
+  /** Checks a local username and password. Returns the account role, or undefined. */
+  const authenticateLocal = async (username: unknown, password: unknown): Promise<string | undefined> => {
+    if (typeof username !== "string" || typeof password !== "string" || !username || !password) return undefined;
+    const inputHash = hashPassword(password);
+    const admin = await getCredentials();
+    if (admin.username && admin.passwordHash && username === admin.username && inputHash === admin.passwordHash) {
+      return "admin";
+    }
+    const subaccount = config?.getSubaccount(username);
+    if (subaccount && subaccount.passwordHash === inputHash) return subaccount.role;
+    return undefined;
+  };
+  if (setupRequired()) ensureSetupToken();
+
+  return new Promise((resolve, reject) => {
+    const handler = async (req: http.IncomingMessage, res: http.ServerResponse) => {
+      // Response compression interception using native Node.js zlib
+      const originalWriteHead = res.writeHead;
+      const originalEnd = res.end;
+      const chunks: Buffer[] = [];
+      let capturedStatusCode = 200;
+      let capturedHeaders: any = {};
+
+      res.writeHead = function (statusCode: any, reasonOrHeaders?: any, objHeaders?: any) {
+        capturedStatusCode = statusCode;
+        const headers = objHeaders || reasonOrHeaders;
+        if (headers) {
+          capturedHeaders = { ...capturedHeaders, ...headers };
+        }
+        return res;
+      } as any;
+
+      res.end = function (chunk?: any, encodingOrCb?: any, cb?: any) {
+        let callback = cb;
+        if (typeof encodingOrCb === "function") {
+          callback = encodingOrCb;
+        }
+
+        if (chunk) {
+          const buf = typeof chunk === "string" 
+            ? Buffer.from(chunk, (typeof encodingOrCb === "string" ? encodingOrCb : "utf8") as any) 
+            : chunk;
+          chunks.push(buf);
+        }
+
+        const bodyBuffer = Buffer.concat(chunks);
+        const acceptEncoding = req.headers["accept-encoding"] as string | undefined || "";
+        const allHeaders = { ...res.getHeaders(), ...capturedHeaders };
+        
+        // Normalize headers to check compressibility
+        const normalizedHeaders: Record<string, string> = {};
+        for (const k of Object.keys(allHeaders)) {
+          normalizedHeaders[k.toLowerCase()] = String(allHeaders[k]);
+        }
+
+        const contentType = normalizedHeaders["content-type"] || "";
+        const isCompressible = contentType.includes("json") || 
+                              contentType.includes("html") || 
+                              contentType.includes("text") || 
+                              contentType.includes("javascript") || 
+                              contentType.includes("css");
+
+        if (bodyBuffer.length < 1024 || !isCompressible || normalizedHeaders["content-encoding"]) {
+          originalWriteHead.call(res, capturedStatusCode, allHeaders);
+          return originalEnd.call(res, bodyBuffer, callback);
+        }
+
+        // Apply compression: Brotli > Gzip > Deflate
+        if (acceptEncoding.includes("br") && typeof zlib.brotliCompress === "function") {
+          zlib.brotliCompress(bodyBuffer, (err, compressed) => {
+            if (err) {
+              originalWriteHead.call(res, capturedStatusCode, allHeaders);
+              return originalEnd.call(res, bodyBuffer, callback);
+            }
+            delete allHeaders["content-length"];
+            delete allHeaders["Content-Length"];
+            allHeaders["Content-Encoding"] = "br";
+            allHeaders["Content-Length"] = String(compressed.length);
+            originalWriteHead.call(res, capturedStatusCode, allHeaders);
+            return originalEnd.call(res, compressed, callback);
+          });
+        } else if (acceptEncoding.includes("gzip")) {
+          zlib.gzip(bodyBuffer, (err, compressed) => {
+            if (err) {
+              originalWriteHead.call(res, capturedStatusCode, allHeaders);
+              return originalEnd.call(res, bodyBuffer, callback);
+            }
+            delete allHeaders["content-length"];
+            delete allHeaders["Content-Length"];
+            allHeaders["Content-Encoding"] = "gzip";
+            allHeaders["Content-Length"] = String(compressed.length);
+            originalWriteHead.call(res, capturedStatusCode, allHeaders);
+            return originalEnd.call(res, compressed, callback);
+          });
+        } else if (acceptEncoding.includes("deflate")) {
+          zlib.deflate(bodyBuffer, (err, compressed) => {
+            if (err) {
+              originalWriteHead.call(res, capturedStatusCode, allHeaders);
+              return originalEnd.call(res, bodyBuffer, callback);
+            }
+            delete allHeaders["content-length"];
+            delete allHeaders["Content-Length"];
+            allHeaders["Content-Encoding"] = "deflate";
+            allHeaders["Content-Length"] = String(compressed.length);
+            originalWriteHead.call(res, capturedStatusCode, allHeaders);
+            return originalEnd.call(res, compressed, callback);
+          });
+        } else {
+          originalWriteHead.call(res, capturedStatusCode, allHeaders);
+          return originalEnd.call(res, bodyBuffer, callback);
+        }
+        return res;
+      } as any;
+
+      const requestUrl = new URL(req.url || "/", "http://localhost");
+      const url = requestUrl.pathname;
+      const method = req.method || "GET";
+
+      // 1. Check if it's a remote client API request or a public health check
+      const isClientApi = ["/api/handshake", "/api/heartbeat", "/api/rpc", "/health"].includes(url);
+
+      if ((method === "GET" || method === "HEAD") && !url.startsWith("/api/") && url !== "/health") {
+        serveUi(url, res, method === "HEAD");
+        return;
+      }
+
+      if (!isClientApi && !["GET", "HEAD", "OPTIONS"].includes(method) && !isTrustedBrowserRequest(req)) {
+        res.writeHead(403, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Cross-site request refused" }));
+        return;
+      }
+
+      if (url === "/api/session" && method === "GET") {
+        let session: Record<string, unknown>;
+        if (dedicatedRemote) {
+          session = { setupRequired: false, authenticated: true, username: "admin", role: "admin", remote: true, connection: remoteConsoleLabel() };
+        } else if (setupRequired()) {
+          ensureSetupToken();
+          session = { setupRequired: true, authenticated: false };
+        } else {
+          const current = sessions.get(parseCookies(req.headers.cookie).session);
+          session = current
+            ? {
+                setupRequired: false,
+                authenticated: true,
+                username: current.username,
+                role: current.userRole,
+                remote: Boolean(current.connectionUri),
+                ...(current.connectionUri ? { connection: describeConnection(current.connectionUri) } : {})
+              }
+            : { setupRequired: false, authenticated: false };
+        }
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+        res.end(JSON.stringify(session));
+        return;
+      }
+
+      let authenticated = false;
+      let userRole = "";
+      let reqUsername = "";
+
+      if (!isClientApi) {
+        // If it's a dedicated remote client console, auto-authenticate
+        if (dedicatedRemote) {
+          authenticated = true;
+          userRole = "admin";
+          reqUsername = "admin";
+        } else if (setupRequired()) {
+          // First run: no admin account exists. Only the setup page and setup
+          // endpoint are available until one is created.
+          ensureSetupToken();
+          if (url === "/api/setup" && method === "POST") {
+            // handled below
+          } else if (url === "/api/login" && method === "POST") {
+            res.writeHead(409, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({
+              error: "No admin account exists yet. Create the admin account first (dashboard setup page or 'ssdiskdb credentials').",
+              setupRequired: true
+            }));
+            return;
+          } else if (url.startsWith("/api/")) {
+            res.writeHead(401, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "Admin account setup required", setupRequired: true }));
+            return;
+          } else {
+            res.writeHead(404, { "Content-Type": "text/plain" });
+            res.end("Not Found");
+            return;
+          }
+        } else {
+          setupToken = undefined;
+          // 1. Session cookie
+          const cookies = parseCookies(req.headers.cookie);
+          const sessionData = sessions.get(cookies.session);
+          if (sessionData) {
+            authenticated = true;
+            userRole = sessionData.userRole;
+            reqUsername = sessionData.username;
+          }
+
+          // 2. Fallback: HTTP Basic authentication for scripts.
+          if (!authenticated && req.headers.authorization && req.headers.authorization.startsWith("Basic ")) {
+            try {
+              const decoded = Buffer.from(req.headers.authorization.substring(6), "base64").toString("utf8");
+              const separator = decoded.indexOf(":");
+              const basicUser = separator >= 0 ? decoded.substring(0, separator) : decoded;
+              const basicPass = separator >= 0 ? decoded.substring(separator + 1) : "";
+              const role = await authenticateLocal(basicUser, basicPass);
+              if (role) {
+                authenticated = true;
+                userRole = role;
+                reqUsername = basicUser;
+              }
+            } catch (e) {}
+          }
+        }
+
+        // Handle unauthenticated requests
+        if (!authenticated) {
+          if ((url === "/api/login" || url === "/api/setup") && method === "POST") {
+            // Allow login and setup endpoints to proceed
+          } else if (url === "/api/logout") {
+            // Allow logout endpoint to proceed
+          } else {
+            res.writeHead(401, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "Unauthorized" }));
+            return;
+          }
+        }
+
+        // Store user details on request
+        if (authenticated) {
+          (req as any).userRole = userRole;
+          (req as any).username = reqUsername;
+        }
+      }
+
+      // API: First-run admin account setup
+      if (url === "/api/setup" && method === "POST") {
+        let body = "";
+        req.on("data", chunk => {
+          body += chunk;
+          if (body.length > 64 * 1024) req.destroy();
+        });
+        req.on("end", () => {
+          const reply = (status: number, payload: unknown, headers: Record<string, string> = {}) => {
+            res.writeHead(status, { "Content-Type": "application/json", ...headers });
+            res.end(JSON.stringify(payload));
+          };
+          try {
+            if (!config) return reply(501, { error: "Account setup is only available for local databases" });
+            if (config.getAdmin()) return reply(409, { error: "An admin account already exists. Sign in instead." });
+            const payload = JSON.parse(body || "{}");
+            if (!setupTokenMatches(payload.token)) {
+              return reply(403, { error: "Invalid or missing setup token. Use the setup link printed in the server console." });
+            }
+            const usernameError = validateAccountUsername(payload.username);
+            if (usernameError) return reply(400, { error: usernameError });
+            const passwordError = validateAccountPassword(payload.password);
+            if (passwordError) return reply(400, { error: passwordError });
+            if (!config.createAdminIfAbsent(payload.username, hashPassword(payload.password))) {
+              return reply(409, { error: "An admin account already exists. Sign in instead." });
+            }
+            setupToken = undefined;
+            const sessionId = crypto.randomBytes(32).toString("hex");
+            sessions.set(sessionId, { username: payload.username, userRole: "admin", expiresAt: Date.now() + SESSION_TTL_MS });
+            console.log(`[SSDiskDB] Admin account "${payload.username}" created from the dashboard setup page.`);
+            reply(200, { status: "ok", role: "admin", username: payload.username }, { "Set-Cookie": sessionCookie(sessionId) });
+          } catch (e: any) {
+            reply(400, { error: "Bad Request: " + e.message });
+          }
+        });
+        return;
+      }
+
+      // API: Login
+      if (url === "/api/login" && method === "POST") {
+        let body = "";
+        req.on("data", chunk => { body += chunk; });
+        req.on("end", async () => {
+          try {
+            const payload = JSON.parse(body);
+            const loginType = payload.type || "local";
+
+            if (loginType === "remote") {
+              const connectionUri = payload.connectionUri;
+              if (!connectionUri) {
+                res.writeHead(400, { "Content-Type": "application/json" });
+                res.end(JSON.stringify({ error: "Connection URI is required" }));
+                return;
+              }
+              // Only remote connection URIs are accepted. A plain string would
+              // otherwise be opened as a local LevelDB folder on this server.
+              if (typeof connectionUri !== "string" || !/^ssdiskdb(\+grpc)?:\/\//.test(connectionUri)) {
+                res.writeHead(400, { "Content-Type": "application/json" });
+                res.end(JSON.stringify({ error: "Connection URI must start with ssdiskdb:// or ssdiskdb+grpc://" }));
+                return;
+              }
+              // Verify connection
+              try {
+                const testClient = await connect(connectionUri);
+                await testClient.close();
+              } catch (err: any) {
+                res.writeHead(400, { "Content-Type": "application/json" });
+                res.end(JSON.stringify({ error: `Connection failed: ${err.message}` }));
+                return;
+              }
+
+              // Extract serverId/host for display user
+              let displayUser = "remote-server";
+              try {
+                const parsedUri = new URL(connectionUri);
+                displayUser = parsedUri.pathname.substring(1) || "remote-server";
+              } catch(e){}
+
+              const sessionId = crypto.randomBytes(32).toString("hex");
+              sessions.set(sessionId, {
+                username: displayUser,
+                userRole: "admin",
+                expiresAt: Date.now() + SESSION_TTL_MS,
+                connectionUri: connectionUri
+              });
+              res.writeHead(200, {
+                "Set-Cookie": sessionCookie(sessionId),
+                "Content-Type": "application/json"
+              });
+              res.end(JSON.stringify({ status: "ok", role: "admin", username: displayUser }));
+              return;
+            }
+
+            const loginUsername = payload.username;
+            const loginPassword = payload.password;
+            if (!loginUsername || !loginPassword) {
+              res.writeHead(400, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "Username and password are required" }));
+              return;
+            }
+
+            const targetRole = await authenticateLocal(loginUsername, loginPassword);
+            if (targetRole) {
+              const sessionId = crypto.randomBytes(32).toString("hex");
+              sessions.set(sessionId, {
+                username: loginUsername,
+                userRole: targetRole,
+                expiresAt: Date.now() + SESSION_TTL_MS
+              });
+              res.writeHead(200, {
+                "Set-Cookie": sessionCookie(sessionId),
+                "Content-Type": "application/json"
+              });
+              res.end(JSON.stringify({ status: "ok", role: targetRole, username: loginUsername }));
+            } else {
+              res.writeHead(401, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "Invalid username or password" }));
+            }
+          } catch (e: any) {
+            res.writeHead(400, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: "Bad Request: " + e.message }));
+          }
+        });
+        return;
+      }
+
+      // Health check endpoint (used by Docker HEALTHCHECK and load balancers).
+      // Bypasses authentication: it only reports whether the server is alive.
+      if (url === "/health" && method === "GET") {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ status: "ok", service: "ssdiskdb" }));
+        return;
+      }
+
+      // API: Logout
+      if (url === "/api/logout") {
+        const cookies = parseCookies(req.headers.cookie);
+        const token = cookies.session;
+        if (token) {
+          const sessionData = sessions.get(token);
+          if (sessionData && sessionData.connectionUri) {
+            const rClient = remoteClients.get(sessionData.connectionUri);
+            if (rClient) {
+              rClient.close().catch(() => {});
+              remoteClients.delete(sessionData.connectionUri);
+            }
+          }
+          sessions.delete(token);
+        }
+        if (method === "GET") {
+          res.writeHead(302, {
+            "Set-Cookie": "session=; HttpOnly; Path=/; SameSite=Strict; Max-Age=0",
+            "Location": "/"
+          });
+          res.end();
+        } else {
+          res.writeHead(200, {
+            "Set-Cookie": "session=; HttpOnly; Path=/; SameSite=Strict; Max-Age=0",
+            "Content-Type": "application/json"
+          });
+          res.end(JSON.stringify({ status: "ok" }));
+        }
+        return;
+      }
+
+      // API: Get all keys
+      if (url === "/api/keys" && method === "GET") {
+        try {
+          const cookies = parseCookies(req.headers.cookie);
+          const sessionData = sessions.get(cookies.session);
+          let currentClient: SSDiskDBClient = client;
+          if (sessionData && sessionData.connectionUri) {
+            currentClient = await getClientForSession(sessionData, client);
+          }
+
+          const paged = requestUrl.searchParams.has("limit") ||
+            requestUrl.searchParams.has("cursor") ||
+            requestUrl.searchParams.has("search") ||
+            requestUrl.searchParams.has("type") ||
+            requestUrl.searchParams.has("namespace");
+          if (paged && typeof currentClient.getAllKeysPage !== "function") {
+            res.writeHead(501, { "Content-Type": "text/plain" });
+            res.end("Paginated key listing is unavailable for this connection type");
+            return;
+          } else if (paged) {
+            const page = await currentClient.getAllKeysPage({
+              cursor: requestUrl.searchParams.get("cursor") || undefined,
+              limit: requestUrl.searchParams.has("limit") ? Number(requestUrl.searchParams.get("limit")) : 100,
+              search: requestUrl.searchParams.get("search") || undefined,
+              type: requestUrl.searchParams.get("type") || undefined,
+              namespace: requestUrl.searchParams.get("namespace") || undefined
+            });
+            const entries = page.entries.map((item) => {
+              const parsed = parseKey(item.key);
+              const displayServer = (currentClient as any).serverId && (currentClient as any).serverId !== "Local"
+                ? (currentClient as any).serverId
+                : parsed.server;
+              return {
+                type: parsed.type,
+                server: displayServer,
+                key: parsed.key,
+                name: parsed.name || "",
+                fullName: parsed.name ? `${parsed.name}:${parsed.key}` : parsed.key,
+                rawKey: item.key,
+                value: item.value
+              };
+            });
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ entries, cursor: page.cursor }));
+          } else if (typeof currentClient.getAllKeys === "function") {
+            const list = await currentClient.getAllKeys();
+            const parsedList = list.map((item) => {
+              const parsed = parseKey(item.key);
+              const displayServer = (currentClient as any).serverId && (currentClient as any).serverId !== "Local"
+                ? (currentClient as any).serverId
+                : parsed.server;
+              return {
+                type: parsed.type,
+                server: displayServer,
+                key: parsed.key,
+                name: parsed.name || "",
+                fullName: parsed.name ? `${parsed.name}:${parsed.key}` : parsed.key,
+                rawKey: item.key,
+                value: item.value
+              };
+            });
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify(parsedList));
+          } else {
+            res.writeHead(501, { "Content-Type": "text/plain" });
+            res.end("Not implemented for this connection type");
+          }
+        } catch (e: any) {
+          const status = e instanceof TypeError || e instanceof RangeError ? 400 : 500;
+          res.writeHead(status, { "Content-Type": "text/plain" });
+          res.end("Error fetching keys: " + e.message);
+        }
+        return;
+      }
+
+      if (url === "/api/stats" && method === "GET") {
+        try {
+          const cookies = parseCookies(req.headers.cookie);
+          const sessionData = sessions.get(cookies.session);
+          const currentClient = sessionData?.connectionUri
+            ? await getClientForSession(sessionData, client)
+            : client;
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(await currentClient.stats()));
+        } catch (error: any) {
+          res.writeHead(500, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: error.message }));
+        }
+        return;
+      }
+
+      if (url === "/api/operations" && method === "GET") {
+        // Every transport, gRPC included, runs the whole catalog through the service layer.
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(DATA_OPERATIONS.filter((operation) => operation.dashboardVisible !== false)));
+        return;
+      }
+
+      if (url === "/api/operations" && method === "POST") {
+        let body = "";
+        req.on("data", (chunk) => { body += chunk; });
+        req.on("end", async () => {
+          try {
+            const payload = JSON.parse(body);
+            const operation = typeof payload.method === "string" ? getDataOperation(payload.method) : undefined;
+            if (!operation || operation.dashboardVisible === false) {
+              res.writeHead(400, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: `Unknown operation: ${payload.method}` }));
+              return;
+            }
+            if (operation.adminOnly && (req as any).userRole !== "admin") {
+              res.writeHead(403, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ error: "Administrator role required" }));
+              return;
+            }
+
+            const cookies = parseCookies(req.headers.cookie);
+            const sessionData = cookies.session ? sessions.get(cookies.session) : null;
+            const currentClient = sessionData?.connectionUri
+              ? await getClientForSession(sessionData, client)
+              : client;
+            const wire = payload.wire === 2;
+            const result = await callOperation(transportTarget(currentClient), operation.name, wire ? fromWire(payload.args) : payload.args, {
+              readOnly: (req as any).userRole === "junior",
+              requireConfirmation: true,
+              confirmed: payload.confirmed === true
+            });
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ result: wire ? toWire(result) : result === undefined ? null : result }));
+          } catch (error: any) {
+            const status = statusForError(error);
+            res.writeHead(status, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ error: error.message }));
+          }
+        });
+        return;
+      }
+
+      // API: Client Handshake
+      if (url === "/api/handshake" && method === "GET") {
+        const apiKey = req.headers["x-api-key"] as string | undefined;
+        const serverId = req.headers["x-server-id"] as string | undefined;
+        const clientIp = req.socket.remoteAddress || "";
+
+        const allowed = await validateApiKey(client, clientIp, serverId, apiKey);
+        if (!allowed) {
+          res.writeHead(403, { "Content-Type": "text/plain" });
+          res.end("Forbidden: Invalid API Key or Server ID");
+          return;
+        }
+
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ status: "ok", message: "Handshake successful" }));
+        return;
+      }
+
+      // API: Client Heartbeat
+      if (url === "/api/heartbeat" && method === "POST") {
+        let body = "";
+        req.on("data", chunk => { body += chunk; });
+        req.on("end", async () => {
+          try {
+            const payload = JSON.parse(body);
+            const serverId = payload.serverId;
+            const apiKey = req.headers["x-api-key"] as string | undefined;
+            const clientIp = req.socket.remoteAddress || "";
+
+            const identity = authenticateRemote(client, clientIp, serverId, apiKey);
+            if (!identity) {
+              res.writeHead(403, { "Content-Type": "text/plain" });
+              res.end("Forbidden: Client server not allowed");
+              return;
+            }
+
+            activeHeartbeats.set(identity.address, Date.now());
+            if (clientIp) {
+              activeHeartbeats.set(clientIp.startsWith("::ffff:") ? clientIp.substring(7) : clientIp, Date.now());
+            }
+
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ status: "ok" }));
+          } catch (e: any) {
+            res.writeHead(500, { "Content-Type": "text/plain" });
+            res.end("Error: " + e.message);
+          }
+        });
+        return;
+      }
+
+      // API: Client RPC Endpoint
+      if (url === "/api/rpc" && method === "POST") {
+        let body = "";
+        req.on("data", chunk => { body += chunk; });
+        req.on("end", async () => {
+          try {
+            const payload = JSON.parse(body);
+            const { action, args } = payload;
+            const serverId = req.headers["x-server-id"] as string | undefined;
+            const apiKey = req.headers["x-api-key"] as string | undefined;
+            const clientIp = req.socket.remoteAddress || "";
+
+            const identity = authenticateRemote(client, clientIp, serverId, apiKey);
+            if (!identity) {
+              res.writeHead(403, { "Content-Type": "text/plain" });
+              res.end("Forbidden: Client server not allowed");
+              return;
+            }
+            // Remote callers always work inside their own namespace, outside local transactions.
+            const rpcClient = scopedClient(transportTarget(client), identity.address);
+            const wire = payload.wire === 2;
+            const result = await callOperation(rpcClient, action, wire ? fromWire(args) : args);
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ result: wire ? toWire(result) : result }));
+          } catch (e: any) {
+            const status = statusForError(e);
+            res.writeHead(status, { "Content-Type": "text/plain" });
+            res.end("RPC Error: " + e.message);
+          }
+        });
+        return;
+      }
+
+      // Block remote session connections from accessing or modifying local server configs / sub-accounts
+      if (url.startsWith("/api/servers") || url.startsWith("/api/subaccounts")) {
+        const cookies = parseCookies(req.headers.cookie);
+        const sessionData = cookies.session ? sessions.get(cookies.session) : null;
+        if (sessionData && sessionData.connectionUri) {
+          res.writeHead(403, { "Content-Type": "text/plain" });
+          res.end("Forbidden: Action not supported on remote server connections");
+          return;
+        }
+      }
+
+      // Allowed servers and sub-accounts live in the SQLite configuration store.
+      const readJsonBody = (): Promise<any> => new Promise((resolveBody, rejectBody) => {
+        let body = "";
+        req.on("data", (chunk) => {
+          body += chunk;
+          if (body.length > 64 * 1024) {
+            rejectBody(new Error("Request body is too large"));
+            req.destroy();
+          }
+        });
+        req.on("end", () => {
+          try { resolveBody(JSON.parse(body || "{}")); } catch (error) { rejectBody(error); }
+        });
+        req.on("error", rejectBody);
+      });
+      const sendText = (status: number, text: string) => {
+        res.writeHead(status, { "Content-Type": "text/plain" });
+        res.end(text);
+      };
+      const sendJson = (status: number, payload: unknown) => {
+        res.writeHead(status, { "Content-Type": "application/json" });
+        res.end(JSON.stringify(payload));
+      };
+      const isConfigRoute = url.startsWith("/api/servers") || url.startsWith("/api/subaccounts");
+      if (isConfigRoute && !config) {
+        sendText(501, "Server and account management is only available for local databases");
+        return;
+      }
+      const role = (req as any).userRole as string;
+      const verifyAdminPassword = async (adminPassword: unknown): Promise<boolean> => {
+        if (typeof adminPassword !== "string" || !adminPassword) return false;
+        const admin = await getCredentials();
+        return Boolean(admin.passwordHash) && hashPassword(adminPassword) === admin.passwordHash;
+      };
+
+      // API: Get Allowed Servers List
+      if (url === "/api/servers" && method === "GET") {
+        try {
+          const allowed = config!.listServers().map((server) => {
+            const lastHb = activeHeartbeats.get(server.address);
+            const isOnline = Boolean(lastHb && (Date.now() - lastHb < 30000));
+            const isBlocked = server.status === "blocked";
+            return {
+              address: server.address,
+              status: isBlocked ? "Blocked" : isOnline ? "Online" : "Offline",
+              blocked: isBlocked,
+              apiKey: role === "admin" ? server.apiKey : "••••••••",
+              lastHeartbeat: lastHb ? new Date(lastHb).toISOString() : "Never"
+            };
+          });
+          sendJson(200, allowed);
+        } catch (e: any) {
+          sendText(500, "Error: " + e.message);
+        }
+        return;
+      }
+
+      if (url.startsWith("/api/servers") && role === "junior") {
+        sendText(403, "Forbidden: Junior Developers have read-only access");
+        return;
+      }
+
+      // API: Add Allowed Server
+      if (url === "/api/servers" && method === "POST") {
+        try {
+          const payload = await readJsonBody();
+          if (!payload.address || typeof payload.address !== "string") return sendText(400, "Address is required");
+          if (payload.apiKey !== undefined && (typeof payload.apiKey !== "string" || payload.apiKey.length < 8)) {
+            return sendText(400, "API key must be a string of at least 8 characters");
+          }
+          config!.upsertServer(payload.address, { apiKey: payload.apiKey || undefined });
+          sendText(200, "OK");
+        } catch (e: any) {
+          sendText(400, "Error: " + e.message);
+        }
+        return;
+      }
+
+      // API: Remove Allowed Server
+      if (url === "/api/servers" && method === "DELETE") {
+        try {
+          const payload = await readJsonBody();
+          if (!payload.address) return sendText(400, "Address is required");
+          if (!config!.removeServer(payload.address)) return sendText(404, "Server not found");
+          activeHeartbeats.delete(payload.address);
+          sendText(200, "OK");
+        } catch (e: any) {
+          sendText(400, "Error: " + e.message);
+        }
+        return;
+      }
+
+      // API: Toggle Block/Restrict Server
+      if (url === "/api/servers/toggle-block" && method === "POST") {
+        try {
+          const payload = await readJsonBody();
+          if (!payload.address) return sendText(400, "Address is required");
+          if (!config!.toggleServerBlocked(payload.address)) return sendText(404, "Server not found");
+          sendText(200, "OK");
+        } catch (e: any) {
+          sendText(400, "Error: " + e.message);
+        }
+        return;
+      }
+
+      // API: Reissue API Key
+      if (url === "/api/servers/reissue-key" && method === "POST") {
+        if (role !== "admin") return sendText(403, "Forbidden: Only Administrators can reissue API keys");
+        try {
+          const payload = await readJsonBody();
+          if (!payload.address) return sendText(400, "Address is required");
+          const apiKey = config!.reissueServerKey(payload.address);
+          if (!apiKey) return sendText(404, "Server not found");
+          sendJson(200, { apiKey });
+        } catch (e: any) {
+          sendText(400, "Error: " + e.message);
+        }
+        return;
+      }
+
+      if (url.startsWith("/api/subaccounts") && role !== "admin") {
+        sendText(403, "Forbidden: Admin access only");
+        return;
+      }
+
+      // API: Get Sub-accounts
+      if (url === "/api/subaccounts" && method === "GET") {
+        sendJson(200, config!.listSubaccounts().map((account) => ({
+          username: account.username,
+          role: account.role,
+          createdAt: new Date(account.createdAt).toISOString()
+        })));
+        return;
+      }
+
+      // API: Create Sub-account
+      if (url === "/api/subaccounts" && method === "POST") {
+        try {
+          const { username, password, role: newRole, adminPassword } = await readJsonBody();
+          if (!username || !password || !newRole || !adminPassword) return sendText(400, "All fields are required");
+          const accountError = validateAccountUsername(username) || validateAccountPassword(password);
+          if (accountError || !["junior", "senior"].includes(newRole)) {
+            return sendText(400, accountError || "Username, password, or role is invalid");
+          }
+          if (username === (await getCredentials()).username) return sendText(400, "Username is already used by the admin account");
+          if (!(await verifyAdminPassword(adminPassword))) return sendText(401, "Invalid Admin Password. Access Denied.");
+          config!.upsertSubaccount(username, hashPassword(password), newRole);
+          sendText(200, "OK");
+        } catch (e: any) {
+          sendText(400, "Error: " + e.message);
+        }
+        return;
+      }
+
+      // API: Delete Sub-account
+      if (url === "/api/subaccounts" && method === "DELETE") {
+        try {
+          const { username, adminPassword } = await readJsonBody();
+          if (!username || !adminPassword) return sendText(400, "Username and adminPassword are required");
+          if (!(await verifyAdminPassword(adminPassword))) return sendText(401, "Invalid Admin Password. Access Denied.");
+          if (!config!.removeSubaccount(username)) return sendText(404, "Sub-account not found");
+          sendText(200, "OK");
+        } catch (e: any) {
+          sendText(400, "Error: " + e.message);
+        }
+        return;
+      }
+
+      // API: Save key-value
+      if (url === "/api/keys" && method === "POST") {
+        if ((req as any).userRole === "junior") {
+          res.writeHead(403, { "Content-Type": "text/plain" });
+          res.end("Forbidden: Junior Developers have read-only access");
+          return;
+        }
+        let body = "";
+        req.on("data", chunk => { body += chunk; });
+        req.on("end", async () => {
+          try {
+            const cookies = parseCookies(req.headers.cookie);
+            const sessionData = cookies.session ? sessions.get(cookies.session) : null;
+            let currentClient = client;
+            if (sessionData && sessionData.connectionUri) {
+              currentClient = await getClientForSession(sessionData, client);
+            }
+
+            const payload = JSON.parse(body);
+            if (payload.type === "string") {
+              await currentClient.set(payload.key, payload.value);
+            } else if (payload.type === "hash") {
+              await currentClient.hset(payload.name, payload.key, payload.value);
+            } else if (payload.type === "zset") {
+              await currentClient.zset(payload.name, payload.key, payload.score);
+            } else {
+              res.writeHead(400, { "Content-Type": "text/plain" });
+              res.end("Invalid type");
+              return;
+            }
+            res.writeHead(200, { "Content-Type": "text/plain" });
+            res.end("OK");
+          } catch (e: any) {
+            res.writeHead(500, { "Content-Type": "text/plain" });
+            res.end("Error saving key: " + e.message);
+          }
+        });
+        return;
+      }
+
+      // API: Delete key
+      if (url === "/api/keys" && method === "DELETE") {
+        if ((req as any).userRole === "junior") {
+          res.writeHead(403, { "Content-Type": "text/plain" });
+          res.end("Forbidden: Junior Developers have read-only access");
+          return;
+        }
+        let body = "";
+        req.on("data", chunk => { body += chunk; });
+        req.on("end", async () => {
+          try {
+            const cookies = parseCookies(req.headers.cookie);
+            const sessionData = cookies.session ? sessions.get(cookies.session) : null;
+            let currentClient = client;
+            if (sessionData && sessionData.connectionUri) {
+              currentClient = await getClientForSession(sessionData, client);
+            }
+
+            const payload = JSON.parse(body);
+            const prefixedKey = payload.key as string; // e.g. "s:mykey" or "h:myhash:field"
+            if (prefixedKey.startsWith("s:")) {
+              await currentClient.del(prefixedKey.substring(2));
+            } else if (prefixedKey.startsWith("h:")) {
+              const parts = prefixedKey.substring(2).split(":");
+              const name = parts[0];
+              const key = parts.slice(1).join(":");
+              await currentClient.hdel(name, key);
+            } else if (prefixedKey.startsWith("z:")) {
+              const parts = prefixedKey.substring(2).split(":");
+              const name = parts[0];
+              const key = parts.slice(1).join(":");
+              await currentClient.zdel(name, key);
+            } else {
+              res.writeHead(400, { "Content-Type": "text/plain" });
+              res.end("Invalid key prefix");
+              return;
+            }
+            res.writeHead(200, { "Content-Type": "text/plain" });
+            res.end("OK");
+          } catch (e: any) {
+            res.writeHead(500, { "Content-Type": "text/plain" });
+            res.end("Error deleting key: " + e.message);
+          }
+        });
+        return;
+      }
+
+      // API: Flush database
+      if (url === "/api/flush" && method === "POST") {
+        if ((req as any).userRole !== "admin") {
+          res.writeHead(403, { "Content-Type": "text/plain" });
+          res.end("Forbidden: Only Administrators can flush the database");
+          return;
+        }
+        try {
+          const cookies = parseCookies(req.headers.cookie);
+          const sessionData = cookies.session ? sessions.get(cookies.session) : null;
+          let currentClient = client;
+          if (sessionData && sessionData.connectionUri) {
+            currentClient = await getClientForSession(sessionData, client);
+          }
+
+          if (typeof (currentClient as any).flush === "function") {
+            await (currentClient as any).flush();
+            res.writeHead(200, { "Content-Type": "text/plain" });
+            res.end("OK");
+          } else {
+            res.writeHead(501, { "Content-Type": "text/plain" });
+            res.end("Not implemented for this connection type");
+          }
+        } catch (e: any) {
+          res.writeHead(500, { "Content-Type": "text/plain" });
+          res.end("Error flushing db: " + e.message);
+        }
+        return;
+      }
+
+      res.writeHead(404, { "Content-Type": "text/plain" });
+      res.end("Not Found");
+    };
+
+    const server: http.Server | https.Server = tls
+      ? https.createServer({
+          key: tls.key,
+          cert: tls.cert,
+          ca: tls.ca,
+          requestCert: tls.requestClientCertificate ?? false,
+          rejectUnauthorized: tls.rejectUnauthorized ?? true
+        }, handler)
+      : http.createServer(handler);
+
+    server.listen(port, () => {
+      resolve({
+        getSetupToken: () => (setupRequired() ? ensureSetupToken() : undefined),
+        close: () => {
+          return new Promise<void>((res, rej) => {
+            server.close(err => {
+              if (err) rej(err);
+              else res();
+            });
+          });
+        }
+      });
+    });
+
+    server.on("error", reject);
+  });
+}
+import { Buffer } from "node:buffer";

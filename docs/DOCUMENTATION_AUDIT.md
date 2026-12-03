@@ -48,7 +48,8 @@ with deployment-specific endpoints, credentials, and certificate files.
 
 - Dashboard and gRPC listeners must not be exposed publicly with their default
   HTTP/insecure configurations.
-- Dashboard cookie sessions are in-memory and expire after 24 hours. The current
+- Dashboard cookie sessions are stored in the database folder's SQLite file and
+  expire after 24 hours. The current
   cookie is HttpOnly and SameSite Strict but is not marked Secure by the
   implementation.
 - Dashboard passwords use unsalted SHA-256; there is no login rate limit,

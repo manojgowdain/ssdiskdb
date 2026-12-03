@@ -44,8 +44,9 @@ HTTP/fetch and gRPC clients. They are integration tests, not browser automation.
    node dist/cjs/cli.js start --path .\tmp-dashboard --port 8971 --grpc-port 0
    ```
 
-2. Open `http://127.0.0.1:8971` in a browser and sign in. The default local
-   credentials are `manoj` / `manoj` unless changed in the database.
+2. Open the setup link printed by `ssdiskdb start` (or run
+   `ssdiskdb credentials --username NAME --password PASSWORD` first), create the
+   admin account, and sign in at `http://127.0.0.1:8971`.
 3. Add a String, Hash field, and Sorted Set member. Confirm they appear in the
    explorer.
 4. Create a List or JSON document through Data Operations. Search for it, use

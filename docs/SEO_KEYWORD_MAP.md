@@ -1,6 +1,6 @@
 # SSDiskDB SEO Keyword Map
 
-Generated from the published static route catalog on 2026-12-01. One primary query is assigned to each canonical route; unsupported feature pages are intentionally omitted.
+Generated from the published static route catalog on 2026-12-03. One primary query is assigned to each canonical route; unsupported feature pages are intentionally omitted.
 
 ## /features/
 
@@ -262,7 +262,7 @@ Generated from the published static route catalog on 2026-12-01. One primary que
 - Long-tail keywords: secure an SSDiskDB server; SSDiskDB authentication and TLS options
 - Search intent: Assess deployment security
 - SEO title: SSDiskDB Security | Authentication and Transport
-- Meta description: Review SSDiskDB's API-key identity checks, dashboard roles, TLS options, application encryption, and known security limitations before deployment.
+- Meta description: Review SSDiskDB's API-key identity checks, dashboard roles, TLS options, first-run account setup, and known security limitations before deployment.
 - Related internal links: /security/tls/, /security/authentication/, /grpc/, /rest-api/
 - Implementation status: Published; verified against repository source.
 
@@ -598,7 +598,7 @@ Generated from the published static route catalog on 2026-12-01. One primary que
 - Long-tail keywords: where SSDiskDB data is stored; does SSDiskDB store data in SQLite
 - Search intent: Storage architecture question
 - SEO title: How Does SSDiskDB Store Data?
-- Meta description: SSDiskDB writes encoded key-value records to a local LevelDB directory, with optional TTL indexes, caching, encryption, and single-process ownership.
+- Meta description: SSDiskDB writes encoded key-value records to a local LevelDB directory, with optional TTL indexes, caching, and single-process ownership.
 - Related internal links: /features/leveldb-storage/, /features/persistent-storage/, /architecture/
 - Implementation status: Published; verified against repository source.
 

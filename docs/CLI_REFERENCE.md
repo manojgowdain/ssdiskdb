@@ -64,9 +64,16 @@ Do not expose either listener publicly without a protected network and
 appropriate TLS/authentication.
 
 The CLI also reads `SSDISKDB_PORT`, `SSDISKDB_DATA_DIR`,
-`SSDISKDB_USERNAME`, and `SSDISKDB_PASSWORD`. Environment-provided dashboard
-credentials initialize only the built-in default account; they do not overwrite
-existing credentials.
+`SSDISKDB_USERNAME`, and `SSDISKDB_PASSWORD`. When both credential variables are
+set and no admin account exists, `start` creates the admin account from them; an
+existing account is never overwritten. Without an account, `start` prints a
+one-time dashboard setup link instead.
+
+While `start` runs for a folder, other CLI commands still work on it:
+`credentials`, `server` and `subaccount` use the folder's SQLite configuration
+file, and `db call`, `ttl`, `expire` and `persist` are forwarded to the running
+server over a loopback channel. A second `start` on the same folder exits with
+"already running".
 
 ## Data operations
 
@@ -107,7 +114,10 @@ accept single-quoted JSON as shown; adjust quoting for `cmd.exe`.
 - `subaccount create` and `subaccount remove` prompt for the admin password.
 - Sub-account roles are `junior` (read-only dashboard data operations) and
   `senior` (data writes); only an admin can manage accounts.
-- `credentials` updates the local dashboard admin credentials.
+- `credentials` creates the dashboard admin account, or updates it. Passwords
+  need at least 8 characters; usernames cannot contain `:` or match a
+  sub-account. Changing the account ends the old account's dashboard sessions.
+- `subaccount` commands require an admin account to exist first.
 
 Avoid passing production passwords on a shared command line or shell history.
 
