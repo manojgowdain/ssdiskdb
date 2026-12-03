@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>How Does SSDiskDB Store Data?</title>
-  <meta name="description" content="SSDiskDB writes encoded key-value records to a local LevelDB directory, with optional TTL indexes, caching, encryption, and single-process ownership.">
+  <meta name="description" content="SSDiskDB writes encoded key-value records to a local LevelDB directory, with optional TTL indexes, caching, and single-process ownership.">
   <meta name="keywords" content="how SSDiskDB stores data, SSDiskDB LevelDB storage, Node.js persistent key-value records, embedded database file format, where SSDiskDB data is stored, does SSDiskDB store data in SQLite">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://ssdiskdb.js.org/questions/how-does-ssdiskdb-store-data/">
@@ -12,16 +12,16 @@
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="SSDiskDB">
   <meta property="og:title" content="How Does SSDiskDB Store Data?">
-  <meta property="og:description" content="SSDiskDB writes encoded key-value records to a local LevelDB directory, with optional TTL indexes, caching, encryption, and single-process ownership.">
+  <meta property="og:description" content="SSDiskDB writes encoded key-value records to a local LevelDB directory, with optional TTL indexes, caching, and single-process ownership.">
   <meta property="og:url" content="https://ssdiskdb.js.org/questions/how-does-ssdiskdb-store-data/">
   <meta property="og:image" content="https://ssdiskdb.js.org/images/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="How Does SSDiskDB Store Data?">
-  <meta name="twitter:description" content="SSDiskDB writes encoded key-value records to a local LevelDB directory, with optional TTL indexes, caching, encryption, and single-process ownership.">
+  <meta name="twitter:description" content="SSDiskDB writes encoded key-value records to a local LevelDB directory, with optional TTL indexes, caching, and single-process ownership.">
   <meta name="twitter:image" content="https://ssdiskdb.js.org/images/og-image.png">
   <link rel="icon" href="/images/favicon.ico">
   <link rel="stylesheet" href="/assets/seo-docs.css">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"How Does SSDiskDB Store Data?","description":"SSDiskDB writes encoded key-value records to a local LevelDB directory, with optional TTL indexes, caching, encryption, and single-process ownership.","dateModified":"2026-12-01","author":{"@type":"Organization","name":"SSDiskDB"},"publisher":{"@type":"Organization","name":"SSDiskDB","url":"https://ssdiskdb.js.org/"},"mainEntityOfPage":"https://ssdiskdb.js.org/questions/how-does-ssdiskdb-store-data/","about":"how SSDiskDB stores data"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"How Does SSDiskDB Store Data?","description":"SSDiskDB writes encoded key-value records to a local LevelDB directory, with optional TTL indexes, caching, and single-process ownership.","dateModified":"2026-12-03","author":{"@type":"Organization","name":"SSDiskDB"},"publisher":{"@type":"Organization","name":"SSDiskDB","url":"https://ssdiskdb.js.org/"},"mainEntityOfPage":"https://ssdiskdb.js.org/questions/how-does-ssdiskdb-store-data/","about":"how SSDiskDB stores data"}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://ssdiskdb.js.org/"},{"@type":"ListItem","position":2,"name":"Questions","item":"https://ssdiskdb.js.org/questions/"},{"@type":"ListItem","position":3,"name":"How Does SSDiskDB Store Data?","item":"https://ssdiskdb.js.org/questions/how-does-ssdiskdb-store-data/"}]}</script>
 </head>
 <body>
@@ -69,7 +69,7 @@
           <p class="eyebrow">Questions</p>
           <h1>How Does SSDiskDB Store Data?</h1>
           <p class="lede">SSDiskDB stores records in LevelDB, an embedded key-value engine. The configured database path identifies the local storage directory; it is not a SQLite database file or a Redis RDB/AOF directory.</p>
-          <p class="updated">Implementation-checked 2026-12-01 · SSDiskDB 0.3.0</p>
+          <p class="updated">Implementation-checked 2026-12-03 · SSDiskDB 0.3.0</p>
         </header>
         <nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#limitations">Limitations and trade-offs</a></li><li><a href="#faq">Frequently asked questions</a></li></ul></nav>
         

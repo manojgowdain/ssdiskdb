@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>SSDiskDB Security | Authentication and Transport</title>
-  <meta name="description" content="Review SSDiskDB&#39;s API-key identity checks, dashboard roles, TLS options, application encryption, and known security limitations before deployment.">
+  <meta name="description" content="Review SSDiskDB&#39;s API-key identity checks, dashboard roles, TLS options, first-run account setup, and known security limitations before deployment.">
   <meta name="keywords" content="SSDiskDB security, database API authentication, LevelDB TLS configuration, SSDiskDB access control, secure an SSDiskDB server, SSDiskDB authentication and TLS options">
   <meta name="robots" content="index,follow">
   <link rel="canonical" href="https://ssdiskdb.js.org/security/">
@@ -12,16 +12,16 @@
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="SSDiskDB">
   <meta property="og:title" content="SSDiskDB Security | Authentication and Transport">
-  <meta property="og:description" content="Review SSDiskDB&#39;s API-key identity checks, dashboard roles, TLS options, application encryption, and known security limitations before deployment.">
+  <meta property="og:description" content="Review SSDiskDB&#39;s API-key identity checks, dashboard roles, TLS options, first-run account setup, and known security limitations before deployment.">
   <meta property="og:url" content="https://ssdiskdb.js.org/security/">
   <meta property="og:image" content="https://ssdiskdb.js.org/images/og-image.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="SSDiskDB Security | Authentication and Transport">
-  <meta name="twitter:description" content="Review SSDiskDB&#39;s API-key identity checks, dashboard roles, TLS options, application encryption, and known security limitations before deployment.">
+  <meta name="twitter:description" content="Review SSDiskDB&#39;s API-key identity checks, dashboard roles, TLS options, first-run account setup, and known security limitations before deployment.">
   <meta name="twitter:image" content="https://ssdiskdb.js.org/images/og-image.png">
   <link rel="icon" href="/images/favicon.ico">
   <link rel="stylesheet" href="/assets/seo-docs.css">
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"SSDiskDB Security | Authentication and Transport","description":"Review SSDiskDB's API-key identity checks, dashboard roles, TLS options, application encryption, and known security limitations before deployment.","dateModified":"2026-12-01","author":{"@type":"Organization","name":"SSDiskDB"},"publisher":{"@type":"Organization","name":"SSDiskDB","url":"https://ssdiskdb.js.org/"},"mainEntityOfPage":"https://ssdiskdb.js.org/security/","about":"SSDiskDB security"}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"SSDiskDB Security | Authentication and Transport","description":"Review SSDiskDB's API-key identity checks, dashboard roles, TLS options, first-run account setup, and known security limitations before deployment.","dateModified":"2026-12-03","author":{"@type":"Organization","name":"SSDiskDB"},"publisher":{"@type":"Organization","name":"SSDiskDB","url":"https://ssdiskdb.js.org/"},"mainEntityOfPage":"https://ssdiskdb.js.org/security/","about":"SSDiskDB security"}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://ssdiskdb.js.org/"},{"@type":"ListItem","position":2,"name":"Security","item":"https://ssdiskdb.js.org/security/"},{"@type":"ListItem","position":3,"name":"SSDiskDB Security | Authentication and Transport","item":"https://ssdiskdb.js.org/security/"}]}</script>
 </head>
 <body>
@@ -68,13 +68,13 @@
         <header class="article-header">
           <p class="eyebrow">Security</p>
           <h1>SSDiskDB Security</h1>
-          <p class="lede">SSDiskDB has separate security surfaces for dashboard sessions, remote API identities, transport encryption, and optional application-level value encryption. They are not interchangeable controls.</p>
-          <p class="updated">Implementation-checked 2026-12-01 · SSDiskDB 0.3.0</p>
+          <p class="lede">SSDiskDB has separate security surfaces for dashboard accounts and sessions, remote API identities, and transport encryption (TLS). They are not interchangeable controls. There is no built-in dashboard login: the admin account is created first with the CLI or a one-time setup link.</p>
+          <p class="updated">Implementation-checked 2026-12-03 · SSDiskDB 0.3.0</p>
         </header>
         <nav class="toc" aria-label="On this page"><strong>On this page</strong><ul><li><a href="#how-it-works">How it works</a></li><li><a href="#limitations">Limitations and trade-offs</a></li><li><a href="#faq">Frequently asked questions</a></li></ul></nav>
         <section class="directory"><h2>Browse security pages</h2><ul><li><a href="/security/tls/">SSDiskDB TLS and HTTPS Configuration</a><p>Configure TLS for SSDiskDB dashboard HTTPS, gRPC, or RESP listeners, including certificate inputs, optional mTLS, and transport-specific caveats.</p></li><li><a href="/security/authentication/">SSDiskDB Authentication and Access Control</a><p>Understand SSDiskDB dashboard roles and remote API-key/server-ID checks, how namespaces are selected, and which access-control features are absent.</p></li></ul></section>
         <div class="article-content">
-          <section id="how-it-works"><h2>How it works</h2><p>Remote HTTP and gRPC clients use registered API keys and server IDs. Dashboard accounts have role-based checks. gRPC, dashboard HTTPS, and RESP TLS are configured through their server APIs; data encryption is a separate client option.</p></section><section id="limitations"><h2>Limitations and trade-offs</h2><p>The current dashboard uses in-memory sessions and unsalted SHA-256 password hashes, without login rate limiting or a persistent audit log. Do not expose default credentials, plaintext transports, or administrative identities to untrusted networks.</p></section><section id="faq"><h2>Frequently asked questions</h2><details id="faq-1"><summary>Does API-key authorization replace TLS?</summary><p>No. Authentication identifies a caller; TLS protects data in transit. Use both where the network is not trusted.</p></details><details id="faq-2"><summary>Does SSDiskDB provide a persistent security audit log?</summary><p>No. A persistent admin audit trail and login throttling are not implemented.</p></details></section>
+          <section id="how-it-works"><h2>How it works</h2><p>Remote HTTP and gRPC clients use registered API keys and server IDs. Dashboard accounts have role-based checks. gRPC, dashboard HTTPS, and RESP TLS are configured through their server APIs. Client-side value encryption was removed; protect stored data with disk encryption and file permissions.</p></section><section id="limitations"><h2>Limitations and trade-offs</h2><p>The current dashboard uses unsalted SHA-256 password hashes, without login rate limiting or a persistent audit log. Do not expose plaintext transports or administrative identities to untrusted networks.</p></section><section id="faq"><h2>Frequently asked questions</h2><details id="faq-1"><summary>Does API-key authorization replace TLS?</summary><p>No. Authentication identifies a caller; TLS protects data in transit. Use both where the network is not trusted.</p></details><details id="faq-2"><summary>Does SSDiskDB provide a persistent security audit log?</summary><p>No. A persistent admin audit trail and login throttling are not implemented.</p></details></section>
         </div>
         <section class="related"><h2>Related documentation</h2><ul><li><a href="/security/tls/">SSDiskDB TLS and HTTPS Configuration</a></li><li><a href="/security/authentication/">SSDiskDB Authentication and Access Control</a></li><li><a href="/grpc/">SSDiskDB gRPC API</a></li><li><a href="/rest-api/">SSDiskDB HTTP API</a></li></ul><p><a href="/">Main documentation</a> · <a href="/guides/how-to-install-ssdiskdb/">Getting started</a> · <a href="https://github.com/manojgowdain/ssdiskdb/blob/main/readme.md">Full README and API reference</a></p></section>
       </article>

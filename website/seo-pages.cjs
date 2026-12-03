@@ -400,14 +400,14 @@ const pages = [
     path: "/security/",
     category: "Security",
     title: "SSDiskDB Security | Authentication and Transport",
-    description: "Review SSDiskDB's API-key identity checks, dashboard roles, TLS options, application encryption, and known security limitations before deployment.",
+    description: "Review SSDiskDB's API-key identity checks, dashboard roles, TLS options, first-run account setup, and known security limitations before deployment.",
     primary: "SSDiskDB security",
     secondary: ["database API authentication", "LevelDB TLS configuration", "SSDiskDB access control"],
     longTail: ["secure an SSDiskDB server", "SSDiskDB authentication and TLS options"],
     intent: "Assess deployment security",
-    intro: "SSDiskDB has separate security surfaces for dashboard sessions, remote API identities, transport encryption, and optional application-level value encryption. They are not interchangeable controls.",
-    how: "Remote HTTP and gRPC clients use registered API keys and server IDs. Dashboard accounts have role-based checks. gRPC, dashboard HTTPS, and RESP TLS are configured through their server APIs; data encryption is a separate client option.",
-    limits: "The current dashboard uses in-memory sessions and unsalted SHA-256 password hashes, without login rate limiting or a persistent audit log. Do not expose default credentials, plaintext transports, or administrative identities to untrusted networks.",
+    intro: "SSDiskDB has separate security surfaces for dashboard accounts and sessions, remote API identities, and transport encryption (TLS). They are not interchangeable controls. There is no built-in dashboard login: the admin account is created first with the CLI or a one-time setup link.",
+    how: "Remote HTTP and gRPC clients use registered API keys and server IDs. Dashboard accounts have role-based checks. gRPC, dashboard HTTPS, and RESP TLS are configured through their server APIs. Client-side value encryption was removed; protect stored data with disk encryption and file permissions.",
+    limits: "The current dashboard uses unsalted SHA-256 password hashes, without login rate limiting or a persistent audit log. Do not expose plaintext transports or administrative identities to untrusted networks.",
     faqs: [
       ["Does API-key authorization replace TLS?", "No. Authentication identifies a caller; TLS protects data in transit. Use both where the network is not trusted."],
       ["Does SSDiskDB provide a persistent security audit log?", "No. A persistent admin audit trail and login throttling are not implemented."]
@@ -426,7 +426,7 @@ const pages = [
     intro: "TLS options differ by listener. The dashboard accepts HTTPS key/certificate settings, gRPC accepts server credentials and optional mutual TLS, and the RESP listener can be configured with TLS and client-certificate verification.",
     how: "Load protected certificate files in the server process and pass them to the relevant listener API. For gRPC clients, configure a trusted root certificate and, when mTLS is required, the client key and certificate. Keep credentials outside source control.",
     example: `const db = await connect({ storagePath: "./data" });\nawait db.startDashboard(8971, {\n  key: readFileSync("server-key.pem"),\n  cert: readFileSync("server-cert.pem"),\n});`,
-    limits: "HTTPS support does not add automatic HTTP-to-HTTPS redirects or certificate renewal. The CLI has no general dashboard TLS flag; use the programmatic API or a carefully configured reverse proxy. TLS is separate from application-level encryption at rest.",
+    limits: "HTTPS support does not add automatic HTTP-to-HTTPS redirects or certificate renewal. The CLI has no general dashboard TLS flag; use the programmatic API or a carefully configured reverse proxy. TLS protects data in transit only; use disk encryption for data at rest.",
     faqs: [
       ["Does the dashboard support HTTPS?", "Yes, through `startDashboard(port, tlsOptions)` with key and certificate material."],
       ["Does gRPC use TLS automatically?", "No. Configure server and client TLS explicitly."]
@@ -483,7 +483,7 @@ const pages = [
     intro: "The dashboard is an HTTP UI served by the application process. It offers authentication, key paging and filters, an allowlisted Data Operations panel, server management, and basic process-wide database counters.",
     how: "Start it through `connect({ startDashboard: true })` or the CLI, then authenticate with a configured dashboard account. The explorer requests bounded pages; it does not connect directly to LevelDB from the browser.",
     example: `const db = await connect({\n  storagePath: "./data",\n  startDashboard: true,\n  dashboardPort: 8971,\n});\nconsole.log("Dashboard at http://localhost:8971");`,
-    limits: "The dashboard is not an observability platform or backup console. Metrics are process-wide counters; there is no audit log, login throttling, cluster control, backup/restore UI, or dedicated editor for each advanced structure. Secure default credentials before deployment.",
+    limits: "The dashboard is not an observability platform or backup console. Metrics are process-wide counters; there is no audit log, login throttling, cluster control, backup/restore UI, or dedicated editor for each advanced structure. Create the admin account with the CLI or the one-time setup link before first use.",
     faqs: [
       ["Does the dashboard expose every data method?", "The Data Operations catalog presents supported allowlisted methods; availability depends on the selected transport."],
       ["Are dashboard metrics per namespace?", "No. Current counters are process-wide."]
@@ -538,7 +538,7 @@ const pages = [
     longTail: ["how SSDiskDB is architected", "single-process LevelDB ownership in Node.js"],
     intent: "Understand implementation architecture",
     intro: "SSDiskDB embeds LevelDB inside a Node.js process. A local client performs reads and writes against that store; dashboard, HTTP RPC, gRPC, and RESP act as adapters rather than independent databases.",
-    how: "Core modules provide storage-key encodings, record serialization, optional encryption, per-key in-process locks, TTL index cleanup, optional bounded cache, and metrics. The Pub/Sub broker is also process-local. Transport implementations expose separate API subsets.",
+    how: "Core modules provide storage-key encodings, record serialization, a SQLite configuration store for accounts and allowed servers, per-key in-process locks, TTL index cleanup, optional bounded cache, and metrics. The Pub/Sub broker is also process-local. Transport implementations expose separate API subsets.",
     example: `Application -> SSDiskDB client -> DatabaseCore -> LevelDB\n                         |-> TTL index and cleanup worker\n                         |-> optional bounded LRU cache\n                         |-> HTTP RPC / gRPC / RESP adapters`,
     limits: "Locks do not coordinate multiple processes. Some collection families rewrite whole serialized values, and the adapters do not introduce replication or distributed transactions. Redis replication, cluster, Sentinel, and persistence-file compatibility are not implied.",
     faqs: [
@@ -751,7 +751,7 @@ const pages = [
     limits: "The dashboard does not automatically redirect HTTP to HTTPS or renew certificates. Keep private keys out of Git and logs. Authentication and TLS solve different problems; use API keys and dashboard roles as appropriate too.",
     faqs: [
       ["Does the CLI have a dashboard TLS flag?", "The CLI reference does not define a general dashboard TLS flag; use the programmatic API or a properly secured reverse proxy."],
-      ["Is TLS the same as value encryption?", "No. TLS protects transport; application-level encryption protects stored payloads when configured."]
+      ["Does SSDiskDB encrypt stored values?", "No. Client-side value encryption was removed. TLS protects transport; use disk or volume encryption for stored data."]
     ],
     related: ["/security/tls/", "/security/authentication/", "/grpc/", "/resp/"]
   },
@@ -767,7 +767,7 @@ const pages = [
     intro: "The repository includes Docker configuration that builds SSDiskDB locally. Docker Compose can run the application while keeping its LevelDB directory on a mounted data volume.",
     how: "Clone the repository, build and start the Compose service, then verify the health route. Confirm the configured data directory maps to persistent storage before relying on container recreation or host maintenance.",
     example: `git clone https://github.com/manojgowdain/ssdiskdb.git\ncd ssdiskdb\ndocker compose up -d --build\ncurl -fsS http://127.0.0.1:8971/health`,
-    limits: "The published setup is repository-based and does not imply a managed Docker image or multi-node deployment. Protect dashboard and gRPC listeners, change default credentials, and use TLS/network controls before making ports externally reachable.",
+    limits: "The published setup is repository-based and does not imply a managed Docker image or multi-node deployment. Protect dashboard and gRPC listeners, create the admin account before first use, and use TLS/network controls before making ports externally reachable.",
     faqs: [
       ["Does the Docker setup use SQLite?", "No. SSDiskDB uses LevelDB for persistent storage."],
       ["Will data survive a container rebuild?", "Only if the LevelDB path is mounted to persistent storage as configured by the Compose deployment."]
@@ -919,7 +919,7 @@ const pages = [
     limits: "There is no automatic certificate issuance or renewal, nor an automatic redirect from HTTP to HTTPS. TLS protects a connection; it does not replace API-key authentication or dashboard authorization.",
     faqs: [
       ["Is HTTPS enabled by default?", "No. Configure the dashboard TLS options or a protected reverse proxy."],
-      ["Does TLS encrypt stored LevelDB values?", "No. TLS protects data in transit; at-rest application-level encryption is a separate option."]
+      ["Does TLS encrypt stored LevelDB values?", "No. TLS protects data in transit. SSDiskDB no longer offers client-side value encryption; use disk or volume encryption for data at rest."]
     ],
     related: ["/security/tls/", "/guides/how-to-enable-tls/", "/security/authentication/"]
   },
@@ -927,7 +927,7 @@ const pages = [
     path: "/questions/how-does-ssdiskdb-store-data/",
     category: "Questions",
     title: "How Does SSDiskDB Store Data?",
-    description: "SSDiskDB writes encoded key-value records to a local LevelDB directory, with optional TTL indexes, caching, encryption, and single-process ownership.",
+    description: "SSDiskDB writes encoded key-value records to a local LevelDB directory, with optional TTL indexes, caching, and single-process ownership.",
     primary: "how SSDiskDB stores data",
     secondary: ["SSDiskDB LevelDB storage", "Node.js persistent key-value records", "embedded database file format"],
     longTail: ["where SSDiskDB data is stored", "does SSDiskDB store data in SQLite"],

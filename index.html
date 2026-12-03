@@ -518,7 +518,7 @@ docker compose up -d --build</code></pre></div>
         <thead><tr><th>Option</th><th>Purpose</th><th>Default / notes</th></tr></thead>
         <tbody>
           <tr><td><code>storagePath</code></td><td>Local LevelDB directory</td><td><code>./ssdb-local-db</code></td></tr>
-          <tr><td><code>encryptionKey</code></td><td>Application-level value encryption</td><td>Unset; not a transport security option</td></tr>
+          <tr><td><code>encryptionKey</code></td><td>Removed client-side value encryption</td><td>Throws if passed; use disk encryption and TLS</td></tr>
           <tr><td><code>ttl</code></td><td>Expiration cleanup settings</td><td>Worker defaults: 1000 ms interval, batch size 500; see <a href="#ttl">TTL</a></td></tr>
           <tr><td><code>cache</code></td><td>Bounded in-process LRU cache</td><td>Disabled unless configured</td></tr>
           <tr><td><code>startDashboard</code>, <code>dashboardPort</code>, <code>dashboardTls</code></td><td>Start the dashboard over HTTP or HTTPS</td><td>Dashboard port defaults to 8971</td></tr>
@@ -528,7 +528,7 @@ docker compose up -d --build</code></pre></div>
           <tr><td><code>startRespServer</code>, <code>resp</code></td><td>Start the limited RESP2 listener</td><td>Off unless requested; default bind is loopback</td></tr>
         </tbody>
       </table></div>
-      <p>The accepted connection URI schemes are <code>ssdiskdb://</code>, <code>ssdiskdb+encry://</code>, <code>ssdiskdb+grpc://</code>, and <code>ssdiskdb+grpc+encry://</code>. They can be passed as the first string or in <code>storagePath</code>. The legacy HTTP URI forms build an HTTP URL; use <code>remoteUrl: "https://..."</code> when TLS is required. Although <code>username</code> and <code>password</code> appear in the TypeScript options type, <code>connect()</code> does not consume them; use the <code>ssdiskdb credentials</code> CLI command to update dashboard credentials.</p>
+      <p>The accepted connection URI schemes are <code>ssdiskdb://</code> and <code>ssdiskdb+grpc://</code>; the former <code>+encry</code> forms now throw because client-side encryption was removed. They can be passed as the first string or in <code>storagePath</code>. The legacy HTTP URI forms build an HTTP URL; use <code>remoteUrl: "https://..."</code> when TLS is required. Although <code>username</code> and <code>password</code> appear in the TypeScript options type, <code>connect()</code> does not consume them; use the <code>ssdiskdb credentials</code> CLI command to update dashboard credentials.</p>
       <h3>Remote HTTP RPC</h3>
       <div class="code-wrap"><pre><code>const db = await connect({
   remoteUrl: "https://db.example.com",
@@ -557,8 +557,8 @@ const db = await connect({
         <tbody>
           <tr><td><code>SSDISKDB_PORT</code></td><td>CLI / Docker</td><td>Dashboard HTTP port; default 8971.</td></tr>
           <tr><td><code>SSDISKDB_DATA_DIR</code></td><td>CLI / Docker</td><td>Local LevelDB directory; CLI default is <code>./ssdb-local-db</code>.</td></tr>
-          <tr><td><code>SSDISKDB_USERNAME</code></td><td>CLI</td><td>Initial admin username, applied only while stored credentials are still the default.</td></tr>
-          <tr><td><code>SSDISKDB_PASSWORD</code></td><td>CLI</td><td>Initial admin password, subject to the same default-credential check.</td></tr>
+          <tr><td><code>SSDISKDB_USERNAME</code></td><td>CLI</td><td>Admin username used by <code>start</code> to create the admin account when none exists yet.</td></tr>
+          <tr><td><code>SSDISKDB_PASSWORD</code></td><td>CLI</td><td>Admin password for that first account (at least 8 characters). An existing account is never overwritten.</td></tr>
           <tr><td><code>SSDISKDB_RESP_PORT</code></td><td>CLI</td><td>Enables the RESP listener when set.</td></tr>
           <tr><td><code>SSDISKDB_RESP_HOST</code></td><td>CLI</td><td>RESP bind address; defaults to <code>127.0.0.1</code>.</td></tr>
           <tr><td><code>SSDISKDB_RESP_PASSWORD</code></td><td>CLI</td><td>RESP AUTH password.</td></tr>
@@ -760,7 +760,8 @@ await subscription.unsubscribe();</code></pre></div>
         <thead><tr><th>Method and path</th><th>Auth</th><th>Body / result</th></tr></thead>
         <tbody>
           <tr><td><code>GET /health</code></td><td>None</td><td><code>{"status":"ok","service":"ssdiskdb"}</code>; liveness only.</td></tr>
-          <tr><td><code>POST /api/login</code></td><td>None</td><td>Local: <code>{"username":"…","password":"…"}</code>. Remote: <code>{"type":"remote","connectionUri":"…"}</code>. Sets an in-memory session cookie on success.</td></tr>
+          <tr><td><code>POST /api/login</code></td><td>None</td><td>Local: <code>{"username":"…","password":"…"}</code>. Remote: <code>{"type":"remote","connectionUri":"…"}</code>. Sets a session cookie on success; returns <code>409</code> with <code>setupRequired</code> until an admin account exists.</td></tr>
+          <tr><td><code>POST /api/setup</code></td><td>One-time setup token</td><td><code>{"token":"…","username":"…","password":"…"}</code>. Creates the first admin account and signs it in; <code>409</code> once an account exists.</td></tr>
           <tr><td><code>GET /api/logout</code></td><td>Session if present</td><td>Clears cookie and redirects to <code>/</code>.</td></tr>
           <tr><td><code>POST /api/logout</code></td><td>Session if present</td><td>Clears cookie and returns JSON status.</td></tr>
           <tr><td><code>GET /api/keys</code></td><td>Dashboard session</td><td>With <code>limit</code>, <code>cursor</code>, <code>search</code>, <code>type</code>, or <code>namespace</code>, returns a bounded page <code>{entries,cursor}</code>. A request without page parameters retains the legacy unpaged array.</td></tr>
@@ -832,8 +833,10 @@ const db = await connect({
       <p>gRPC server options include <code>privateKey</code>, <code>certChain</code>, optional <code>rootCert</code>, and <code>requireClientCertificate</code>. Client options include <code>rootCert</code>, optional <code>privateKey</code>/<code>certChain</code>, and <code>serverName</code>. Without TLS, gRPC uses insecure credentials; do not expose that default publicly.</p>
       <h3>RESP TLS</h3>
       <p>RESP defaults to <code>127.0.0.1</code>. A non-loopback bind requires both a password and TLS certificate/key. An optional CA enables mutual TLS. RESP AUTH is password-only; it does not implement Redis ACL users.</p>
-      <h3>Encryption at rest and in transit</h3>
-      <p><code>encryptionKey</code> enables application-level AES-256-GCM value encryption; the implementation derives the AES key by hashing the supplied key. It is not a password KDF or substitute for transport TLS. New encrypted records require the correct key to read; legacy AES-CBC compatibility remains for older records. Protect and back up the key separately. No automatic key rotation tool exists.</p>
+      <h3>Data at rest and in transit</h3>
+      <p>Client-side value encryption (<code>encryptionKey</code> and <code>+encry</code> URIs) has been removed; passing them throws. Values are stored as written, so protect the database folder with disk or volume encryption and file permissions, and use TLS for network traffic. Values encrypted by 0.3.x raise <code>LegacyEncryptedValueError</code>; read them with 0.3.x and the original key, then write them again.</p>
+      <h3>Dashboard accounts</h3>
+      <p>There is no built-in login. Create the admin account with <code>ssdiskdb credentials</code> (before or while the server runs) or with the one-time setup link that <code>ssdiskdb start</code> prints. Accounts, allowed servers and dashboard sessions are kept in <code>ssdiskdb-config.sqlite</code> inside the database folder.</p>
       <div class="callout warning"><p><strong>Deployment warning:</strong> The CLI's local <code>start</code> currently binds its gRPC server to <code>0.0.0.0:8972</code> without TLS by default. The dashboard also starts as HTTP unless TLS options are supplied programmatically. Firewall these ports or configure trusted TLS termination before remote exposure.</p></div>
     </section>
 
@@ -871,14 +874,14 @@ const db = await connect({
       <h2>Dashboard</h2>
       <p>The generated dashboard UI contains a paginated all-type key explorer with search/type/namespace filters, the existing limited Add Key and Delete forms, a JSON-argument Data Operations panel, process-wide read/write counters, allowed-server and subaccount panels, and embedded documentation. Junior writes and admin-only operations are enforced server-side; destructive operations require confirmation. Remote dashboard sessions proxy through an SSDiskDB client and display only operations supported by the active transport.</p>
       <p>It does not currently provide backup/restore, TLS certificate management, cluster administration, queue/stream consumer management, Prometheus charts, or a general Redis command console. Do not describe those as dashboard modules.</p>
-      <p>Start it with <code>connect({ startDashboard: true })</code> or <code>ssdiskdb start</code>. The default listener is HTTP; secure deployments need programmatic <code>dashboardTls</code> or a carefully configured reverse proxy. Change the initial <code>manoj</code>/<code>manoj</code> credentials before non-local exposure.</p>
+      <p>Start it with <code>connect({ startDashboard: true })</code> or <code>ssdiskdb start</code>. The default listener is HTTP; secure deployments need programmatic <code>dashboardTls</code> or a carefully configured reverse proxy. Create the admin account with <code>ssdiskdb credentials</code> or the one-time setup link before first use; there is no built-in login.</p>
     </section>
 
     <section id="storage">
       <h2>Storage architecture and performance</h2>
-      <p>The database core uses the <code>level</code> package backed by LevelDB. LevelDB is an LSM-tree key-value engine: writes are logged and accumulated into sorted tables, while compaction is handled by the underlying engine. SSDiskDB stores encoded records and internal TTL/configuration keys in this database; it is not SQLite-based.</p>
+      <p>The database core uses the <code>level</code> package backed by LevelDB. LevelDB is an LSM-tree key-value engine: writes are logged and accumulated into sorted tables, while compaction is handled by the underlying engine. SSDiskDB stores encoded records and internal TTL index keys in this database. Accounts, allowed servers and dashboard sessions live in a small SQLite file in the same folder, so the CLI can manage them while the server is running.</p>
       <div class="grid">
-        <article class="card"><h3>Write path</h3><p>Client values are serialized/encoded, optionally encrypted, then written as LevelDB records. Some String bulk operations use LevelDB batches.</p></article>
+        <article class="card"><h3>Write path</h3><p>Client values are serialized/encoded, then written as LevelDB records. Some String bulk operations use LevelDB batches.</p></article>
         <article class="card"><h3>Read path</h3><p>Records are decoded and checked for TTL. Optional bounded LRU caching is available; it is disabled by default.</p></article>
         <article class="card"><h3>Expiration</h3><p>Expiration metadata and index rows are persisted. Lazy read checks and a bounded cleanup worker remove expired data.</p></article>
         <article class="card"><h3>Concurrency</h3><p>Locks are in-process. LevelDB's directory lock prevents a second independent process from opening the same store.</p></article>
@@ -895,7 +898,7 @@ const db = await connect({
 docker compose ps
 docker compose logs -f
 docker compose down</code></pre></div>
-      <p>A reverse proxy such as Nginx or Caddy can terminate HTTPS, but SSDiskDB does not configure or manage that proxy. Restrict dashboard, gRPC, and RESP ports with firewalls; use authenticated TLS for network clients; store API keys and encryption keys as secrets; make regular backups with a verified restore procedure.</p>
+      <p>A reverse proxy such as Nginx or Caddy can terminate HTTPS, but SSDiskDB does not configure or manage that proxy. Restrict dashboard, gRPC, and RESP ports with firewalls; use authenticated TLS for network clients; store API keys and passwords as secrets; make regular backups with a verified restore procedure.</p>
       <p>No Kubernetes manifests, Helm chart, cluster membership, replication, sharding, automatic failover, or capacity rebalancing are shipped. Do not run multiple processes against the same LevelDB directory.</p>
     </section>
 
@@ -908,7 +911,8 @@ docker compose down</code></pre></div>
           <tr><td>Dashboard port already in use</td><td>Choose another <code>--port</code> or stop the conflicting process; confirm Docker port mappings.</td></tr>
           <tr><td>Remote API returns 403</td><td>Check API key, exact registered server ID/IP, and whether the identity is blocked.</td></tr>
           <tr><td>gRPC authentication/TLS failure</td><td>Check Bearer API key metadata, server ID, CA trust, certificate name, and mTLS configuration.</td></tr>
-          <tr><td>Encrypted value read fails</td><td>Use the same application encryption key. New GCM values require a key; a wrong key fails authentication.</td></tr>
+          <tr><td><code>LegacyEncryptedValueError</code> on read</td><td>The value was encrypted by 0.3.x. Read it with 0.3.x and the original key, then write it again with this release.</td></tr>
+          <tr><td>Dashboard shows only "Create admin account"</td><td>No admin account exists yet. Run <code>ssdiskdb credentials --username NAME --password PASSWORD</code> or open the setup link printed by <code>ssdiskdb start</code>.</td></tr>
           <tr><td>RESP non-loopback listener fails to start</td><td>Set a password and valid TLS key/cert; add a client CA only when using mutual TLS.</td></tr>
           <tr><td>Expired record appears missing</td><td>TTL is milliseconds; <code>ttl()</code> returns -2 for absent/expired and -1 for persistent.</td></tr>
           <tr><td>Deno native LevelDB addon fails on Windows</td><td>The local runtime is not verified for all platforms; use Node.js as the database owner.</td></tr>

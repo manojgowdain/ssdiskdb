@@ -14,7 +14,8 @@ Application
   └─ limited RESP2 listener → DatabaseCore
 
 DatabaseCore
-  ├─ key encodings, record codec, optional encryption
+  ├─ key encodings, record codec
+  ├─ ConfigStore: SQLite file for accounts, servers, sessions, control endpoint
   ├─ per-key in-process promise locks and LevelDB batches
   ├─ TTL index / background expiration worker
   ├─ optional bounded LRU cache and in-process metrics

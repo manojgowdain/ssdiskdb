@@ -27,7 +27,8 @@ not imply Redis command semantics.
 | Transactions / WATCH | Experimental | Limited, instance-scoped, sequential, and not atomic as a Redis transaction. |
 | Pub/Sub | Local-only | In-process broker. Remote HTTP subscriptions and gRPC subscriptions are unsupported. |
 | RESP listener | Partial | RESP2 array/bulk-string subset only. No RESP3, complete commands, Redis ACL, or subscription commands. Non-loopback listeners require password and TLS. |
-| Authentication / sessions | Partial | Dashboard roles and session checks are implemented. Password hashes are unsalted SHA-256, sessions are in-memory, and there is no login throttling or audit log. |
+| Authentication / sessions | Partial | No built-in account: the admin is created first via the CLI or a one-time setup link. Roles, session checks and SQLite-backed sessions are implemented. Password hashes are unsalted SHA-256, and there is no login throttling, CSRF origin check, or audit log. |
+| Client-side encryption | Removed | `encryptionKey` and `+encry` URIs throw. Values written encrypted by 0.3.x raise `LegacyEncryptedValueError`. Use disk encryption and TLS. |
 | Backup, replication, cluster, modules | Unsupported | No supported backup/restore, replication, cluster, sharding, HA, Redis Stack, or module implementation. |
 | Benchmarks | Historical only | Existing benchmarks do not measure newly added structures, the dashboard workbench, or a full Redis workload. |
 
