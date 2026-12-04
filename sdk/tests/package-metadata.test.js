@@ -15,7 +15,7 @@ test("npm, Deno, and JSR manifests use the scoped package identity", () => {
 
   for (const metadata of [pkg, deno, jsr]) {
     assert.equal(metadata.name, "@manojgowdain/ssdiskdb");
-    assert.equal(metadata.version, "0.4.0");
+    assert.equal(metadata.version, "0.4.1");
     assert.equal(metadata.license, "Apache-2.0");
   }
   assert.equal(lock.version, pkg.version);

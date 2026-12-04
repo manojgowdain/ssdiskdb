@@ -1,7 +1,7 @@
 {
   "name": "@ssdiskdb/dashboard-ui",
   "private": true,
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "SSDiskDB Insights dashboard (React). Built into the npm package and served by `ssdiskdb start`.",
   "type": "module",
   "scripts": {

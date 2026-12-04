@@ -16,7 +16,7 @@ Everything from installation to deployment on one page. Each topic also has its 
 | Installer script (Linux, macOS) | [`install.sh`, one command](#linux-and-macos) | Node.js if it is missing, and a global `ssdiskdb` command. |
 | Docker Compose | [`docker compose up -d --build`](#docker-compose) in a clone | The server and dashboard in a container built from source. |
 | Docker installer script (Linux, macOS) | [`docker-install.sh`, one command](#docker-installer-script) | Docker if it is missing, then the Docker Compose setup. |
-| Deno / JSR | `deno add jsr:@manojgowdain/ssdiskdb@0.4.0` | The library for Deno; see the [runtime notes](#sdk-support). |
+| Deno / JSR | `deno add jsr:@manojgowdain/ssdiskdb@0.4.1` | The library for Deno; see the [runtime notes](#sdk-support). |
 
 ### Node.js application
 
@@ -26,7 +26,7 @@ npx ssdiskdb --help
 npx ssdiskdb start --path ./data/ssdiskdb
 ```
 
-This reference covers version `0.4.0`. The package includes ESM/CommonJS entrypoints plus TypeScript declarations. It does not declare an npm `engines` minimum; CI tests Node.js 20.19 and 22, and the Docker image uses Node.js 20. Upgrading from 0.3? Read [Upgrading to 0.4](#upgrading) first.
+This reference covers version `0.4.1`. The package includes ESM/CommonJS entrypoints plus TypeScript declarations. It does not declare an npm `engines` minimum; CI tests Node.js 20.19 and 22, and the Docker image uses Node.js 20. Upgrading from 0.3? Read [Upgrading to 0.4](#upgrading) first.
 
 ### Linux and macOS
 

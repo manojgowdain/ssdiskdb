@@ -48,7 +48,7 @@ fitting the whole data set in RAM. See
 [Caching with SSDiskDB](https://ssdiskdb.js.org/use-cases/caching/), and the blog post
 [SSDiskDB: Disk-Backed Caching for Node.js with SSD/NVMe](https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching) for the idea behind it.
 
-This guide documents the `@manojgowdain/ssdiskdb@0.4.0` API. Upgrading from
+This guide documents the `@manojgowdain/ssdiskdb@0.4.1` API. Upgrading from
 0.3? Read [Upgrading to 0.4](#upgrading-to-04) first: 0.4 rewrites some keys
 once when it opens an existing database folder, and a few calls behave
 differently. Known gaps are listed in
@@ -142,11 +142,11 @@ npx ssdiskdb --help
 ### Deno / JSR
 
 ```bash
-deno add jsr:@manojgowdain/ssdiskdb@0.4.0
+deno add jsr:@manojgowdain/ssdiskdb@0.4.1
 ```
 
 ```ts
-import { connect } from "jsr:@manojgowdain/ssdiskdb@0.4.0";
+import { connect } from "jsr:@manojgowdain/ssdiskdb@0.4.1";
 ```
 
 See [Deno and JSR](#deno-and-jsr) for the native LevelDB limitation observed on
@@ -1024,7 +1024,7 @@ The Deno smoke test imports the public source and parses a gRPC URI. It uses
 variables:
 
 ```bash
-deno check jsr:@manojgowdain/ssdiskdb@0.4.0
+deno check jsr:@manojgowdain/ssdiskdb@0.4.1
 deno test --allow-env tests/deno_test.ts
 ```
 

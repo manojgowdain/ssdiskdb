@@ -913,7 +913,7 @@ export function startDashboardServer(
           res.write("retry: 3000\n\n");
           eventStreams.add(res);
           const heartbeat = setInterval(() => res.write(": keep-alive\n\n"), 15_000);
-          heartbeat.unref();
+          (heartbeat as unknown as { unref?: () => void }).unref?.();
           const stop = () => {
             clearInterval(heartbeat);
             subscription.unsubscribe();
