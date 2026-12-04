@@ -1,0 +1,42 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /sdk
+    schedule:
+      interval: weekly
+    groups:
+      grpc:
+        patterns: ["@grpc/*"]
+    ignore:
+      # 12.5+ ships no Node 20 prebuilds; Node 20.19 support depends on ~12.4.
+      - dependency-name: better-sqlite3
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+
+  - package-ecosystem: npm
+    directory: /sdk/dashboard/ui
+    schedule:
+      interval: weekly
+    groups:
+      ui:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /docs
+    schedule:
+      interval: weekly
+    groups:
+      docusaurus:
+        patterns: ["@docusaurus/*"]
+      docs-other:
+        patterns: ["*"]
+        exclude-patterns: ["@docusaurus/*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

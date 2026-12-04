@@ -89,7 +89,7 @@ fi
 
 # --- Build and start ------------------------------------------------------
 echo -e "\n${BLUE}Building the SSDiskDB Docker image locally (no Docker Hub for SSDiskDB)...${NC}"
-${COMPOSE} build --no-panic
+${COMPOSE} build
 
 echo -e "\n${BLUE}Starting the SSDiskDB stack...${NC}"
 ${COMPOSE} up -d --build
@@ -122,4 +122,5 @@ echo -e "  ${CYAN}${COMPOSE} restart${NC}           - Restart (data persists)"
 echo -e "  ${CYAN}${COMPOSE} down${NC}              - Stop and remove containers (data persists)"
 echo -e "  ${CYAN}${COMPOSE} down -v${NC}           - Stop and remove containers AND data"
 echo -e "\nSet admin credentials:"
-echo -e "  ${CYAN}cd ${INSTALL_DIR} && docker exec -it ssdiskdb-ssdiskdb-1 node dist/cjs/cli.js credentials --username admin --password secret${NC}"
+echo -e "  ${CYAN}cd ${INSTALL_DIR} && ${COMPOSE} exec ssdiskdb node dist/cjs/cli/index.js credentials --username admin --password <a-long-password>${NC}"
+echo -e "  (or open the one-time setup link shown by: ${CYAN}${COMPOSE} logs ssdiskdb${NC})"

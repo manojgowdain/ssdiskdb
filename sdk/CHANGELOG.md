@@ -131,3 +131,6 @@ with 0.4. The README section
   run dashboard UI tests, Deno checks, a docs build and a Docker persistence
   check. Further workflows handle docs deployment, tagged releases (npm with
   provenance, JSR and GHCR), CodeQL and Dependabot.
+- `deno.json` sets `"nodeModulesDir": "none"`. Running `deno publish`,
+  `npx jsr publish` or `deno check` inside `sdk/` no longer replaces npm's
+  `node_modules` packages with links to Deno's own copies.

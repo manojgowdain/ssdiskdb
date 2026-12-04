@@ -8,8 +8,7 @@
     "build": "docusaurus build && node scripts/check-site.mjs",
     "serve": "docusaurus serve",
     "clear": "docusaurus clear",
-    "typecheck": "tsc --noEmit",
-    "migrate": "node scripts/migrate-legacy-site.cjs"
+    "typecheck": "tsc --noEmit"
   },
   "browserslist": {
     "production": [

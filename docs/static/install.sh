@@ -96,7 +96,7 @@ if command_exists ssdiskdb; then
     ssdiskdb --version || true
     echo -e "\nNext steps:"
     echo -e "  ${CYAN}ssdiskdb start${NC}             - Start the local cache engine + dashboard"
-    echo -e "  ${CYAN}ssdiskdb credentials --username admin --password secret${NC} - Set admin credentials"
+    echo -e "  ${CYAN}ssdiskdb credentials --username admin --password <a-long-password>${NC} - Create the admin account (8+ characters)"
     echo -e "  ${CYAN}open http://localhost:8971${NC} - Open the dashboard"
     echo -e "\nDocumentation: https://ssdiskdb.js.org/"
 else
