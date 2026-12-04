@@ -5,7 +5,7 @@
 #   docker compose up -d --build        (or: docker build -t ssdiskdb .)
 
 # Stage 1: build the package from source.
-FROM node:20-alpine AS builder
+FROM node:26-alpine AS builder
 
 WORKDIR /app
 
@@ -19,7 +19,7 @@ COPY sdk/ ./
 RUN npm run build && npm prune --omit=dev
 
 # Stage 2: minimal runtime.
-FROM node:20-alpine
+FROM node:26-alpine
 
 WORKDIR /app
 
