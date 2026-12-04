@@ -1,148 +1,169 @@
-name: SSDiskDB CI
+name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  native:
-    name: Native Installation Verification
-    runs-on: ubuntu-latest
+  sdk:
+    name: SDK (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        # 20.19 is the oldest supported runtime (better-sqlite3 ~12.4 has prebuilds for it).
+        node: ["20.19", "22"]
+    defaults:
+      run:
+        working-directory: sdk
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Node setup
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-
-      - name: Install
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      - name: Build and validate documentation site
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: sdk/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - name: CLI smoke test
+        shell: bash
         run: |
-          npm run site:build
-          npm run site:validate
-
-      - name: Test
-        run: npm test
-
-      - name: Verify CLI --version
-        run: npx ssdiskdb --version
-
-      - name: Test CLI start (headless)
-        run: |
-          set -e
-          npx ssdiskdb start &
-          PID=$!
-          # Wait for dashboard to be reachable
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8971/health >/dev/null 2>&1; then
-              echo "Dashboard is up"
-              break
-            fi
+          set -euo pipefail
+          node dist/cjs/cli/index.js --version
+          data="$(mktemp -d)"
+          node dist/cjs/cli/index.js start --path "$data" --port 18971 > cli.log 2>&1 &
+          pid=$!
+          for _ in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:18971/health && break
             sleep 1
           done
-          # Test credentials CLI
-          npx ssdiskdb credentials --username testuser --password testpass
-          kill $PID 2>/dev/null || true
-          wait $PID 2>/dev/null || true
+          curl -fsS http://127.0.0.1:18971/health | grep -q '"ok"'
+          kill "$pid" || true
+      - name: Packed tarball installs and runs
+        run: npm run test:package
 
-      - name: Pack
-        run: npm pack --dry-run
+  dashboard-ui:
+    name: Dashboard UI
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sdk/dashboard/ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: sdk/dashboard/ui/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Embedded UI in the package matches the source
+        working-directory: sdk
+        run: node scripts/embed-dashboard-ui.cjs --check
+
+  deno:
+    name: Deno / JSR
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      # --node-modules-dir=none: never let Deno rewrite an npm-installed node_modules.
+      - run: deno check --node-modules-dir=none mod.ts
+      - run: deno publish --dry-run --allow-dirty
+
+  docs:
+    name: Documentation site
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      # Builds the site, then checks every legacy URL, canonical link and the sitemap.
+      - run: npm run build
 
   docker:
-    name: Docker Compose Verification
+    name: Docker image and Compose persistence
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    services:
-      ssdiskdb:
-        image: node:20-alpine
-        ports:
-          - 8971:8971
-        volumes:
-          - ./ssdb-local-db:/data/ssdb-local-db
-        env:
-          SSDISKDB_PORT: 8971
-          SSDISKDB_DATA_DIR: /data/ssdb-local-db
+    timeout-minutes: 30
+    env:
+      SSDISKDB_USERNAME: ci-admin
+      SSDISKDB_PASSWORD: ci-password-123
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Node setup
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-
-      - name: Install
-        run: npm ci
-
-      - name: Docker Compose install
+      - uses: actions/checkout@v4
+      - name: Compose override with initial admin credentials
         run: |
-          # Ensure docker-compose is available
-          if ! command -v docker-compose &>/dev/null; then
-            sudo apt-get update -y
-            sudo apt-get install -y docker-compose
-          fi
-
-      - name: Build and start Docker Compose
-        run: |
-          docker compose build --no-cache
-          docker compose up -d --build
-
+          cat > docker-compose.override.yml <<'YAML'
+          services:
+            ssdiskdb:
+              environment:
+                SSDISKDB_USERNAME: ${SSDISKDB_USERNAME}
+                SSDISKDB_PASSWORD: ${SSDISKDB_PASSWORD}
+          YAML
+      - run: docker compose up -d --build
       - name: Wait for health
         run: |
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8971/health >/dev/null 2>&1; then
-              echo "Dashboard is healthy"
-              break
-            fi
+          for _ in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:8971/health && exit 0
             sleep 2
           done
-
-      - name: Write test data
+          docker compose logs
+          exit 1
+      - name: Write a key through the dashboard API
         run: |
-          # Write test key via HTTP API
-          KEY='test_persistence_key'
-          VALUE='test_value'
-          curl -fsS -X POST http://127.0.0.1:8971/api/keys \
-            -H "Content-Type: application/json" \
-            -d "{\"type\":\"string\",\"key\":\"${KEY}\",\"value\":${VALUE}}" >/dev/null
-
-      - name: Verify data read
+          set -euo pipefail
+          curl -fsS -c cookies.txt -H 'Content-Type: application/json' \
+            -d "{\"username\":\"$SSDISKDB_USERNAME\",\"password\":\"$SSDISKDB_PASSWORD\"}" \
+            http://127.0.0.1:8971/api/login
+          curl -fsS -b cookies.txt -H 'Content-Type: application/json' \
+            -d '{"method":"set","args":["ci:persist","kept"]}' \
+            http://127.0.0.1:8971/api/operations
+      - name: Data survives restart and down/up
         run: |
-          curl -fsS http://127.0.0.1:8971/api/keys | jq -e '.[] | select(.key | test("test_persistence_key"))'
-
-      - name: Restart container
-        run: docker compose restart
-
-      - name: Verify data after restart
-        run: |
-          curl -fsS http://127.0.0.1:8971/api/keys | jq -e '.[] | select(.key | test("test_persistence_key"))'
-
-      - name: Stop and start containers
-        run: |
-          docker compose down
-          docker compose up -d --build
-
-      - name: Verify data after down/up
-        run: |
-          curl -fsS http://127.0.0.1:8971/api/keys | jq -e '.[] | select(.key | test("test_persistence_key"))'
-
-      - name: Stop and remove volumes
-        run: |
-          docker compose down -v
-
-      - name: Cleanup
-        run: |
-          rm -rf ./ssdb-local-db
-
-      - name: Pack test
-        run: npm run test:package
+          set -euo pipefail
+          check() {
+            curl -fsS -c cookies.txt -H 'Content-Type: application/json' \
+              -d "{\"username\":\"$SSDISKDB_USERNAME\",\"password\":\"$SSDISKDB_PASSWORD\"}" \
+              http://127.0.0.1:8971/api/login > /dev/null
+            curl -fsS -b cookies.txt -H 'Content-Type: application/json' \
+              -d '{"method":"get","args":["ci:persist"]}' \
+              http://127.0.0.1:8971/api/operations | grep -q '"kept"'
+          }
+          wait_healthy() {
+            for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8971/health > /dev/null && return 0; sleep 2; done
+            docker compose logs; return 1
+          }
+          docker compose restart && wait_healthy && check
+          docker compose down && docker compose up -d && wait_healthy && check
+      - if: always()
+        run: docker compose down -v

@@ -29,8 +29,8 @@ not inferred from API names.
 | Redis family | Status | Coverage / known gaps |
 |---|---|---|
 | Strings | Partial | Basic set/get, numeric, append, and length methods exist; Redis options such as NX/XX/GET/KEEPTTL and exact error/return semantics are incomplete. |
-| Key commands | Partial | Common methods exist; key enumeration, type checks, rename, delete, expiration, and flush cover only SSDiskDB's String records in places. |
-| Hashes | Partial | Field methods exist, but key-level type/TTL semantics, full command options, and optimized hash scans are absent. |
+| Key commands | Partial | Key enumeration, type checks, rename, delete and expiration cover every data type. Unlike Redis, one name may hold several types at once, and command options are limited. |
+| Hashes | Partial | Field methods exist and key-level expiry applies to every field; full command options and optimized hash scans are absent. |
 | Lists | Partial | Basic push/pop/range/index methods exist; blocking operations, inserts, trims, and full edge semantics are absent. Values are stored as a whole collection. |
 | Sets | Partial | Basic add/remove/member/cardinality methods exist; set algebra, scans, and full key typing are absent. Values are stored as a whole collection. |
 | Sorted sets | Partial | Basic score/range/rank/cardinality methods exist; score bounds, lex ranges, weighted operations, and efficient ordered indexes are absent. |

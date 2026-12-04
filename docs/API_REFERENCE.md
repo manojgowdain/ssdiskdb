@@ -162,7 +162,7 @@ Credential and lifecycle methods are not exposed through HTTP RPC.
 |---|---|
 | Local Node.js | Public client API, including experimental/local-only methods. |
 | HTTP RPC | SSDiskDB action/argument RPC with a server-side method allowlist and namespace wrapper. It is not generic REST. |
-| gRPC | `proto/ssdiskdb.proto`: String, bulk/batch, basic Hash/Sorted Set, scan, paginated key listing, metrics, and flush. Other methods explicitly reject as unsupported. |
+| gRPC | `proto/ssdiskdb.proto`: typed RPCs for String, bulk/batch, basic Hash/Sorted Set, scan, paginated key listing, metrics and flush, plus a generic `Call` RPC for every other catalog method. Transactions and Pub/Sub explicitly reject as unsupported. |
 | RESP | Limited RESP2 array/bulk-string command subset: PING, ECHO, SELECT 0, String/TTL/counter/bulk reads, basic Hash/List/Set/Sorted Set, PUBLISH, KEYS, DBSIZE, FLUSHDB/FLUSHALL, QUIT. No RESP3, subscriptions, ACL, or full Redis handshake/command support. |
 
 For the full feature and semantics matrix, see

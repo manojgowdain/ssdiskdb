@@ -1,0 +1,47 @@
+---
+title: "Caching with SSDiskDB"
+description: "Build a modest persistent application cache with SSDiskDB values and TTL, optionally use its bounded process cache, and understand invalidation trade-offs."
+keywords: ["SSDiskDB caching","persistent Node.js cache","LevelDB API response cache","cache values with TTL","cache API responses with SSDiskDB","use LevelDB as a Node.js cache"]
+slug: /use-cases/caching/
+sidebar_position: 2
+---
+
+SSDiskDB can store application cache entries persistently and expire them with TTL. Its optional LRU cache is a separate process-local optimization in front of LevelDB; neither feature provides distributed cache coordination.
+
+## How it works {#how-it-works}
+
+Use a stable namespaced key, serialize the response value through `set`, and provide a TTL in milliseconds. Use application logic for cache invalidation when source data changes. Avoid caching sensitive responses without an explicit data-protection policy.
+
+## Example {#example}
+
+```js
+async function cacheAside(db, key, loadFromSource) {
+  const cached = await db.get(key);
+  if (cached !== undefined) return cached;
+
+  const value = await loadFromSource();
+  await db.set(key, value, { ttl: 60_000 });
+  return value;
+}
+```
+
+## Limitations and trade-offs {#limitations}
+
+This example is application-level caching, not middleware or an HTTP response-cache product. There is no cross-process invalidation, stampede prevention, per-key locking contract for application logic, or cache-control policy integration.
+
+## Frequently asked questions {#faq}
+
+### Can SSDiskDB cache API responses? {#faq-1}
+
+Yes, an application can store response values under keys and set TTL; the project does not ship a dedicated HTTP caching middleware.
+
+### Is the LRU cache a shared cache? {#faq-2}
+
+No. It is bounded and local to the process.
+
+## Related documentation {#related}
+
+- [TTL and Key Expiration in SSDiskDB](/features/ttl-expiration/)
+- [SSDiskDB In-Memory Cache](/features/in-memory-cache/)
+- [How to Cache API Responses with SSDiskDB](/guides/how-to-use-ssdiskdb-as-cache/)
+- [SSDiskDB Performance](/performance/)

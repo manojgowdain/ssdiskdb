@@ -1,0 +1,38 @@
+---
+title: "SSDiskDB Security"
+description: "Review SSDiskDB's API-key identity checks, dashboard roles, TLS options, first-run account setup, and known security limitations before deployment."
+keywords: ["SSDiskDB security","database API authentication","LevelDB TLS configuration","SSDiskDB access control","secure an SSDiskDB server","SSDiskDB authentication and TLS options"]
+slug: /security/
+---
+
+SSDiskDB has separate security surfaces for dashboard accounts and sessions, remote API identities, and transport encryption (TLS). They are not interchangeable controls. There is no built-in dashboard login: the admin account is created first with the CLI or a one-time setup link.
+
+## Browse security pages {#browse}
+
+- [SSDiskDB TLS and HTTPS Configuration](/security/tls/): Configure TLS for SSDiskDB dashboard HTTPS, gRPC, or RESP listeners, including certificate inputs, optional mTLS, and transport-specific caveats.
+- [SSDiskDB Authentication and Access Control](/security/authentication/): Understand SSDiskDB dashboard roles and remote API-key/server-ID checks, how namespaces are selected, and which access-control features are absent.
+
+## How it works {#how-it-works}
+
+Remote HTTP and gRPC clients use registered API keys and server IDs. Dashboard accounts have role-based checks. gRPC, dashboard HTTPS, and RESP TLS are configured through their server APIs. Client-side value encryption was removed; protect stored data with disk encryption and file permissions.
+
+## Limitations and trade-offs {#limitations}
+
+The dashboard stores salted scrypt password hashes and throttles repeated failed sign-ins, but keeps no audit log. Do not expose plaintext transports or administrative identities to untrusted networks.
+
+## Frequently asked questions {#faq}
+
+### Does API-key authorization replace TLS? {#faq-1}
+
+No. Authentication identifies a caller; TLS protects data in transit. Use both where the network is not trusted.
+
+### Does SSDiskDB provide a persistent security audit log? {#faq-2}
+
+No. A persistent admin audit trail and login throttling are not implemented.
+
+## Related documentation {#related}
+
+- [SSDiskDB TLS and HTTPS Configuration](/security/tls/)
+- [SSDiskDB Authentication and Access Control](/security/authentication/)
+- [SSDiskDB gRPC API](/grpc/)
+- [SSDiskDB HTTP API](/rest-api/)
