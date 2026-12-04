@@ -1,0 +1,37 @@
+/* SSDiskDB brand: the green of the original documentation site. */
+:root {
+  --ifm-color-primary: #315b45;
+  --ifm-color-primary-dark: #2c523e;
+  --ifm-color-primary-darker: #2a4d3b;
+  --ifm-color-primary-darkest: #223f30;
+  --ifm-color-primary-light: #36644c;
+  --ifm-color-primary-lighter: #38694f;
+  --ifm-color-primary-lightest: #40775a;
+  --ifm-background-color: #f7f8f5;
+  --ifm-navbar-background-color: #fff;
+  --ifm-font-family-base: Inter, "Segoe UI", system-ui, Arial, sans-serif;
+  --ifm-font-family-monospace: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  --ifm-code-font-size: 92%;
+  --docusaurus-highlighted-code-line-bg: rgb(0 0 0 / 10%);
+  --ssdb-card-border: #dde1d7;
+  --ssdb-soft: #edf1e9;
+}
+
+[data-theme="dark"] {
+  --ifm-color-primary: #9ac9a7;
+  --ifm-color-primary-dark: #86bf96;
+  --ifm-color-primary-darker: #7cba8e;
+  --ifm-color-primary-darkest: #5ea876;
+  --ifm-color-primary-light: #aed3b8;
+  --ifm-color-primary-lighter: #b8d8c0;
+  --ifm-color-primary-lightest: #d6e9db;
+  --ifm-background-color: #111713;
+  --ifm-navbar-background-color: #18211b;
+  --docusaurus-highlighted-code-line-bg: rgb(0 0 0 / 30%);
+  --ssdb-card-border: #334139;
+  --ssdb-soft: #202d24;
+}
+
+.navbar__logo img {
+  height: 2rem;
+}

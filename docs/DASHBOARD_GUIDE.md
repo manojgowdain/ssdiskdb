@@ -87,10 +87,10 @@ Use this action carefully; it is not an undoable operation.
 ## Network and security
 
 The CLI dashboard is reachable on all interfaces by default. Keep it on a
-trusted network or configure the dashboard with `dashboardTls` through the
-programmatic API. TLS support is programmatic only; there is no CLI certificate
-option or automatic HTTP redirect. Password hashes currently use unsalted
-SHA-256 and there is no login rate limiting. Do not treat the dashboard as a hardened
+trusted network, start it with `ssdiskdb start --tls-key FILE --tls-cert FILE`,
+or configure `dashboardTls` through the programmatic API. There is no automatic
+HTTP redirect. Passwords are salted scrypt hashes and repeated failed sign-ins
+are throttled, but there is no audit log. Do not treat the dashboard as a hardened
 internet-facing administration service.
 
 The dashboard's `/health` endpoint reports that the HTTP handler is alive. It

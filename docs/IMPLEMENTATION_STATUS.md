@@ -3,8 +3,8 @@
 ## Summary
 
 SSDiskDB is a persistent LevelDB-backed database with Redis-inspired local
-methods, an HTTP dashboard/RPC service, a limited gRPC contract, and an
-optional RESP2 listener. It is not a Redis replacement. Method names alone do
+methods, an HTTP dashboard/RPC service, a gRPC service, and an optional RESP2
+listener. It is not a Redis replacement. Method names alone do
 not imply Redis command semantics.
 
 ## Verified implementation and limitations
@@ -13,21 +13,21 @@ not imply Redis command semantics.
 |---|---|---|
 | String API and persistence | Implemented for SSDiskDB | LevelDB records persist across reopen; semantics and record format are SSDiskDB-specific. |
 | Paginated key explorer | Implemented | `getAllKeysPage` scans all recognized storage prefixes with a bounded page size. Dashboard UI uses pages, search, type, and namespace filters. |
-| Public key-family semantics | Partial | `keys`, `type`, rename, delete, expiration, and database-size helpers are not a fully unified typed-key model. |
-| Hashes and Sorted Sets | Partial | Field/member APIs are implemented; type metadata and complete Redis key behavior are absent. |
-| Lists and Sets | Partial | Basic operations exist locally and over HTTP; whole-collection serialization and missing command families limit scale and parity. |
+| Public key-family semantics | Implemented | `del`, `unlink`, `exists`, `type`, `rename`, `keys`, `randomkey`, `dbsize` and expiry (`expire`/`ttl`/`persist`) cover every data type (0.4). Unlike Redis, one name may hold several types at once; `del(key, { type })` deletes one of them. |
+| Hashes and Sorted Sets | Partial | Field/member APIs are implemented with an unambiguous key encoding (names may contain `:`; 0.3 keys are migrated once). No key-wide expiry or complete Redis key behavior. |
+| Lists and Sets | Partial | Basic operations exist locally, over HTTP and over gRPC; whole-collection serialization and missing command families limit scale and parity. |
 | Bit operations / BITFIELD | Partial | Basic bit helpers exist; BITFIELD operates on individual bits, not Redis integer widths and signed/unsigned rules. |
 | `pf*` exact-member sets | Not Redis-compatible | Stores exact serialized members, not a bounded probabilistic HyperLogLog. |
-| Geospatial / Streams / JSON | Partial | Basic methods exist locally and over HTTP; indexing, Stream consumer groups, and full JSON path semantics are absent. |
-| CLI data access | Implemented | `db methods` and `db call` cover the data-operation catalog locally and over HTTP/gRPC; gRPC remains limited. |
-| Dashboard data operations | Implemented | Role-gated JSON-argument workbench; Add Key/Direct Delete remain limited to String, Hash, and Sorted Set cases. |
+| Geospatial / Streams / JSON | Partial | Basic methods exist locally, over HTTP and over gRPC, with validated coordinates, monotonic stream IDs and safe JSON paths. Indexing, Stream consumer groups, and full JSON path semantics are absent. |
+| CLI data access | Implemented | `db methods`, `db call`, `ttl`, `expire` and `persist` work locally (forwarded to a running server) and over HTTP/gRPC. |
+| Dashboard data operations | Implemented | Role-gated JSON-argument workbench. Delete works for every key type; Add Key covers String, Hash and Sorted Set entries. |
 | Dashboard metrics | Partial | Displays process-wide read/write counters only; no resource, latency, or Prometheus metrics. |
 | HTTP RPC | SSDiskDB-specific | Action/argument endpoint uses a method allowlist and shared namespace wrapper; not generic REST or Redis protocol. |
-| gRPC | Transport gap | Protobuf currently includes String, bulk/batch, basic Hash/Sorted Set, scan, paginated keys, stats, and flush. Other methods explicitly reject. |
-| Transactions / WATCH | Experimental | Limited, instance-scoped, sequential, and not atomic as a Redis transaction. |
+| gRPC | Implemented | Typed RPCs plus a generic `Call` RPC cover the whole data catalog. Transactions and Pub/Sub explicitly reject. TLS from code, or `--tls-key`/`--tls-cert` on the CLI. |
+| Transactions / WATCH | Experimental | Every write is queued between `multi()` and `exec()` (0.4), but execution is instance-scoped, sequential, and not atomic as a Redis transaction. Transports are never captured. |
 | Pub/Sub | Local-only | In-process broker. Remote HTTP subscriptions and gRPC subscriptions are unsupported. |
-| RESP listener | Partial | RESP2 array/bulk-string subset only. No RESP3, complete commands, Redis ACL, or subscription commands. Non-loopback listeners require password and TLS. |
-| Authentication / sessions | Partial | No built-in account: the admin is created first via the CLI or a one-time setup link. Roles, session checks and SQLite-backed sessions are implemented. Password hashes are unsalted SHA-256, and there is no login throttling, CSRF origin check, or audit log. |
+| RESP listener | Partial | RESP2 subset with `SET` options, `MSET`, multi-pair `ZADD` and inline commands. No RESP3, complete commands, Redis ACL, or subscription commands (they answer an error). Non-loopback listeners require password and TLS. |
+| Authentication / sessions | Partial | No built-in account: the admin is created first via the CLI or a one-time setup link. Roles, session checks and SQLite-backed sessions are implemented. Passwords are salted scrypt hashes (older SHA-256 hashes are upgraded at the next sign-in), sign-in is throttled (5 failures per address and username per 15 minutes), and cookie-authenticated writes from another site are refused. There is no audit log. |
 | Client-side encryption | Removed | `encryptionKey` and `+encry` URIs throw. Values written encrypted by 0.3.x raise `LegacyEncryptedValueError`. Use disk encryption and TLS. |
 | Backup, replication, cluster, modules | Unsupported | No supported backup/restore, replication, cluster, sharding, HA, Redis Stack, or module implementation. |
 | Benchmarks | Historical only | Existing benchmarks do not measure newly added structures, the dashboard workbench, or a full Redis workload. |
@@ -51,20 +51,34 @@ not imply Redis command semantics.
 - Added integration coverage for paging, namespace isolation and flush,
   operation permissions, RPC allowlisting, CLI calls, and gRPC paging.
 
+## Completed in the 0.4 findings pass
+
+- Remote callers are always namespaced (by server ID or IP); namespaces are
+  percent-encoded so IDs cannot collide.
+- JSON paths refuse prototype segments; the dashboard is a React app that
+  renders untrusted text safely; cross-site writes are refused.
+- Passwords use salted scrypt with sign-in throttling.
+- Hash/sorted-set keys use an unambiguous encoding, with a one-time migration.
+- Typed-key `del`/`type`/`keys`/`dbsize`; counters, scores, coordinates and
+  bit offsets are validated; stream IDs are monotonic; `pfmerge` keeps the
+  destination; Pub/Sub unsubscribe removes every listener.
+- MULTI queues every write; RESP `SET` options, `MSET`, `ZADD` pairs and inline
+  commands; CLI TTL commands work remotely; malformed JSON is a 400.
+- The whole catalog runs over gRPC; the CLI can serve HTTPS and gRPC TLS.
+- `exists`, `rename` and expiry (`expire`/`ttl`/`persist`) cover every data type;
+  `del(key, { type })` deletes one type of a name, and the dashboard's row
+  Delete uses it.
+
 ## Remaining high-priority work
 
-1. Define and implement a unified typed-key model before claiming Redis-like
-   `DEL`, `TYPE`, `KEYS`, `DBSIZE`, rename, and expiry semantics across all
-   structures.
-2. Replace or disable non-atomic transaction semantics.
-3. Replace whole-collection serialization where bounded scaling is required.
-4. Harden credential hashing and session lifecycle; add login throttling and
-   auditable administrative events.
-5. Add reference Redis differential tests for any advertised compatible
+1. Replace or disable non-atomic transaction semantics.
+2. Replace whole-collection serialization where bounded scaling is required.
+3. Add auditable administrative events (an audit log).
+4. Add reference Redis differential tests for any advertised compatible
    command subset.
-6. Add browser-driven visual/accessibility tests and a live Redis-client
+5. Add browser-driven visual/accessibility tests and a live Redis-client
    compatibility matrix.
-7. Define an operational design before implementing backup/restore,
+6. Define an operational design before implementing backup/restore,
    replication, high availability, or cluster management.
 
 ## Evidence and how to verify
@@ -72,11 +86,12 @@ not imply Redis command semantics.
 The focused validation commands are:
 
 ```powershell
+cd sdk
 npm run build
 npm run typecheck
-node --test tests/scan.test.js tests/namespace.test.js tests/grpc.test.js tests/auth.test.js tests/cli.test.js
+npm test
 ```
 
-`npm test` runs the full repository suite. These tests validate SSDiskDB
+`npm test` runs the full SDK suite. These tests validate SSDiskDB
 behavior and transport integration; they do not prove Redis compatibility. The
 dashboard has no browser-driven visual/accessibility test yet.
