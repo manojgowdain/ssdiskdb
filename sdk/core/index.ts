@@ -2,7 +2,19 @@ import crypto from "node:crypto";
 import type { Level } from "level";
 import { startDashboardServer, DashboardServer, DashboardTlsOptions } from "../dashboard/server.ts";
 import { encodeRecord, decodeRecord } from "./codec.ts";
-import { ttlIndexKey } from "./keys.ts";
+import { jsonPathDelete, jsonPathGet, jsonPathSet, parseJsonPath } from "./json-path.ts";
+import { DATA_OPERATIONS } from "./operation-catalog.ts";
+import {
+  DATA_PREFIXES,
+  KIND_TYPE_NAMES,
+  escapeKeyName,
+  parseStorageKey,
+  serverNamespacePrefix,
+  splitNamespace,
+  storageKey,
+  storagePrefix,
+  ttlIndexKey
+} from "./keys.ts";
 import { Metrics } from "./metrics.ts";
 import { TTLEngine, TTLOptions } from "./ttl.ts";
 import { LRUCache, CacheOptions } from "./cache.ts";
@@ -20,8 +32,23 @@ export interface TransactionResult {
   aborted?: boolean;
 }
 
+/** Options for del() and unlink(). */
+export interface DelOptions {
+  /** Delete only this type of the key: string, hash, zset, list, set, pf, geo, stream or json. */
+  type?: string;
+}
+
 export interface SetOptions {
+  /** Expire after this many milliseconds. */
   ttl?: number;
+  /** set() only: write only if the key does not exist (Redis NX). */
+  nx?: boolean;
+  /** set() only: write only if the key exists (Redis XX). */
+  xx?: boolean;
+  /** set() only: keep the key's current expiry (Redis KEEPTTL). */
+  keepTtl?: boolean;
+  /** set() only: resolve to the previous value instead of 1/0 (Redis GET). */
+  get?: boolean;
 }
 
 export type MSetEntry = [string, any] | { key: string; value: any; ttl?: number };
@@ -69,8 +96,8 @@ export interface SSDiskDBClient {
   getset(key: string, value: any, options?: SetOptions): Promise<any>;
   append(key: string, value: string): Promise<number>;
   strlen(key: string): Promise<number>;
-  del(key: string): Promise<any>;
-  unlink(key: string): Promise<any>;
+  del(key: string, options?: DelOptions): Promise<any>;
+  unlink(key: string, options?: DelOptions): Promise<any>;
   exists(key: string): Promise<boolean>;
   expire(key: string, ttl: number): Promise<boolean>;
   expireat(key: string, timestampMs: number): Promise<boolean>;
@@ -162,7 +189,71 @@ export interface SSDiskDBClient {
   getCredentials(): Promise<{ username: string; passwordHash: string }>;
 }
 
+/** Upper bounds that protect a database from oversized single requests. */
+export interface DatabaseLimits {
+  /** Highest bit offset (exclusive) for setbit/getbit/bitfield. Default 2^26: 8 MB of bits. */
+  maxBitOffset?: number;
+}
+
+const DEFAULT_MAX_BIT_OFFSET = 8 * 1024 * 1024 * 8;
+const NOT_AN_INTEGER = "ERR value is not an integer or out of range";
+
+/** `value` as a safe integer, or a TypeError with Redis's message. */
+function assertSafeInteger(value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value)) throw new TypeError(NOT_AN_INTEGER);
+  return value;
+}
+
+/** A stored counter: an integer number or a string of digits. Anything else is an error. */
+function storedInteger(value: unknown): number {
+  if (typeof value === "number" && Number.isSafeInteger(value)) return value;
+  if (typeof value === "string" && /^[-+]?\d+$/.test(value) && Number.isSafeInteger(Number(value))) return Number(value);
+  throw new TypeError(NOT_AN_INTEGER);
+}
+
+/** A stream entry ID: milliseconds and a sequence number within them. */
+export interface StreamId {
+  ms: number;
+  seq: number;
+}
+
+const INVALID_STREAM_ID = "ERR Invalid stream ID specified as stream command argument";
+
+/** Parses `<ms>-<seq>` or `<ms>` (sequence 0). Anything else is a TypeError. */
+export function parseStreamId(id: unknown): StreamId {
+  const match = typeof id === "string" ? /^(\d+)(?:-(\d+))?$/.exec(id) : null;
+  if (!match) throw new TypeError(INVALID_STREAM_ID);
+  const ms = Number(match[1]);
+  const seq = match[2] === undefined ? 0 : Number(match[2]);
+  if (!Number.isSafeInteger(ms) || !Number.isSafeInteger(seq)) throw new TypeError(INVALID_STREAM_ID);
+  return { ms, seq };
+}
+
+function compareStreamIds(left: StreamId, right: StreamId): number {
+  return left.ms - right.ms || left.seq - right.seq;
+}
+
+/** A stored entry's ID. Lenient, because 0.3 accepted any string as an explicit ID. */
+function storedStreamId(id: string): StreamId {
+  const parts = String(id).split("-").map((part) => Number(part));
+  return { ms: parts[0] || 0, seq: parts[1] || 0 };
+}
+
+/** An XRANGE bound: `-`/`+`, an ID, a bare ms (all of its sequences), or `(` for exclusive. */
+function streamBound(value: string, side: "start" | "end"): { id: StreamId; exclusive: boolean } {
+  if (value === (side === "start" ? "-" : "+")) {
+    return { id: side === "start" ? { ms: 0, seq: 0 } : { ms: Number.MAX_SAFE_INTEGER, seq: Number.MAX_SAFE_INTEGER }, exclusive: false };
+  }
+  const exclusive = typeof value === "string" && value.startsWith("(");
+  const text = exclusive ? value.slice(1) : value;
+  const id = parseStreamId(text);
+  if (side === "end" && !text.includes("-")) id.seq = Number.MAX_SAFE_INTEGER;
+  return { id, exclusive };
+}
+
 export interface ConnectOptions {
+  /** Request limits for a local database. */
+  limits?: DatabaseLimits;
   storagePath?: string;
   /** @deprecated Client-side encryption was removed. Passing any value throws. */
   encryptionKey?: never;
@@ -220,6 +311,7 @@ export class DatabaseCore implements SSDiskDBClient {
   private transactionWatching = new Map<string, string>();
   private transactionActive = false;
   private directView?: DatabaseCore;
+  private readonly maxBitOffset: number;
 
   /**
    * A view of this database that never joins a local MULTI transaction. The
@@ -238,18 +330,54 @@ export class DatabaseCore implements SSDiskDBClient {
     }
     return this.directView;
   }
-  private subscriptions = new Map<string, PubSubSubscription>();
-  private patternSubscriptions = new Map<string, PubSubSubscription>();
+  private subscriptions = new Map<string, Set<PubSubSubscription>>();
+  private patternSubscriptions = new Map<string, Set<PubSubSubscription>>();
 
-  constructor(db: Level<string, string>, ttlOptions: TTLOptions = {}, cacheOptions: CacheOptions = {}, config?: ConfigStore) {
+  constructor(
+    db: Level<string, string>,
+    ttlOptions: TTLOptions = {},
+    cacheOptions: CacheOptions = {},
+    config?: ConfigStore,
+    limits: DatabaseLimits = {}
+  ) {
+    const maxBitOffset = limits.maxBitOffset ?? DEFAULT_MAX_BIT_OFFSET;
+    if (!Number.isSafeInteger(maxBitOffset) || maxBitOffset < 1 || maxBitOffset > 2 ** 32) {
+      throw new RangeError("limits.maxBitOffset must be an integer from 1 to 2^32");
+    }
+    this.maxBitOffset = maxBitOffset;
     this.db = db;
     this.configStore = config;
     this.cache = new LRUCache({ enabled: false, ...cacheOptions });
     this.ttlEngine = new TTLEngine(db, this.metrics, ttlOptions, (key, fn) => this.withKeyLock(key, fn));
     this.ttlEngine.start();
+    this.queueWritesDuringMulti();
+  }
+
+  /**
+   * Between multi() and exec()/discard(), every catalog operation that writes
+   * (readOnly: false) is queued and answers "QUEUED"; reads run at once. One
+   * wrapper per write method, so a new write operation cannot forget to queue.
+   * Calls through direct() see transactionActive as false and run at once.
+   */
+  private queueWritesDuringMulti(): void {
+    for (const operation of DATA_OPERATIONS) {
+      if (operation.readOnly) continue;
+      const method = (DatabaseCore.prototype as any)[operation.name] as ((...args: any[]) => Promise<any>) | undefined;
+      if (typeof method !== "function") continue;
+      Object.defineProperty(this, operation.name, {
+        configurable: true,
+        writable: true,
+        value(this: DatabaseCore, ...args: any[]): Promise<any> {
+          if (!this.transactionActive) return method.apply(this, args);
+          this.transactionQueue.push(() => method.apply(this, args));
+          return Promise.resolve("QUEUED");
+        }
+      });
+    }
   }
 
   private getFullKey(prefix: string, name: string, key?: string): string {
+    if (prefix === "h" || prefix === "z") return storageKey(prefix, name, key);
     if (key === undefined) {
       return `${prefix}:${name}`;
     }
@@ -324,6 +452,19 @@ export class DatabaseCore implements SSDiskDBClient {
     }
     this.cache.invalidate(fullKey);
     this.metrics.recordWrite(encoded.length);
+  }
+
+  /** Deletes a record and its TTL index entry; call inside the key's lock. 1 if a live record was removed. */
+  private async removeLiveRecord(fullKey: string): Promise<number> {
+    const record = await this.readLiveRecord(fullKey);
+    if (!record) return 0;
+    const batch = this.db.batch();
+    batch.del(fullKey);
+    if (record.expiresAt !== undefined) batch.del(ttlIndexKey(record.expiresAt, fullKey));
+    await batch.write();
+    this.cache.invalidate(fullKey);
+    this.metrics.recordDelete();
+    return 1;
   }
 
   private async commitRecords(
@@ -496,8 +637,16 @@ export class DatabaseCore implements SSDiskDBClient {
     return this.metrics.snapshot();
   }
 
+  /** Bit offsets are integers in [0, limits.maxBitOffset) and below 2^32. */
+  private assertBitOffset(offset: unknown): number {
+    if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset < 0 || offset >= 2 ** 32 || offset >= this.maxBitOffset) {
+      throw new RangeError("ERR bit offset is not an integer or out of range");
+    }
+    return offset;
+  }
+
   async setbit(key: string, offset: number, value: 0 | 1): Promise<number> {
-    if (!Number.isInteger(offset) || offset < 0) throw new RangeError("BIT offset must be a non-negative integer");
+    this.assertBitOffset(offset);
     if (value !== 0 && value !== 1) throw new RangeError("BIT value must be 0 or 1");
     const fullKey = this.getFullKey("s", key);
     return this.withKeyLock(fullKey, async () => {
@@ -516,7 +665,7 @@ export class DatabaseCore implements SSDiskDBClient {
   }
 
   async getbit(key: string, offset: number): Promise<number> {
-    if (!Number.isInteger(offset) || offset < 0) throw new RangeError("BIT offset must be a non-negative integer");
+    this.assertBitOffset(offset);
     const value = await this.get(key);
     if (!Buffer.isBuffer(value) && typeof value !== "string") return 0;
     const bytes = Buffer.isBuffer(value) ? value : Buffer.from(value);
@@ -561,10 +710,12 @@ export class DatabaseCore implements SSDiskDBClient {
   }
 
   async bitfield(key: string, operations: Array<{ operation: "GET" | "SET" | "INCRBY"; offset: number; value?: number }>): Promise<Array<number | null>> {
-    const results: Array<number | null> = [];
     for (const operation of operations) {
       if (!["GET", "SET", "INCRBY"].includes(operation.operation)) throw new RangeError("Unsupported BITFIELD operation");
-      if (!Number.isInteger(operation.offset) || operation.offset < 0) throw new RangeError("BITFIELD offset must be a non-negative integer");
+      this.assertBitOffset(operation.offset);
+    }
+    const results: Array<number | null> = [];
+    for (const operation of operations) {
       if (operation.operation === "GET") {
         results.push(await this.getbit(key, operation.offset));
       } else {
@@ -608,20 +759,34 @@ export class DatabaseCore implements SSDiskDBClient {
     return members.size;
   }
 
+  /** Writes the union of `destination` and every source to `destination`, keeping its TTL. */
   async pfmerge(destination: string, sources: string[]): Promise<number> {
-    const values = new Set<string>();
-    for (const key of sources) {
-      const record = await this.readLiveRecord(`pf:${key}`);
-      if (!record) continue;
-      const sourceValues = this.decodePayload(record.payload);
-      if (Array.isArray(sourceValues)) for (const value of sourceValues) values.add(JSON.stringify(value));
-    }
-    const parsed = [...values].map((value) => JSON.parse(value));
-    await this.writeRecord(`pf:${destination}`, this.encodePayload(parsed));
-    return parsed.length;
+    const fullKey = `pf:${destination}`;
+    return this.withKeyLock(fullKey, async () => {
+      const values = new Set<string>();
+      const current = await this.readLiveRecord(fullKey);
+      for (const record of [current, ...await Promise.all(sources.map((key) => this.readLiveRecord(`pf:${key}`)))]) {
+        if (!record) continue;
+        const members = this.decodePayload(record.payload);
+        if (!Array.isArray(members)) throw new TypeError("WRONGTYPE Operation against a HyperLogLog key");
+        for (const value of members) values.add(JSON.stringify(value));
+      }
+      const parsed = [...values].map((value) => JSON.parse(value));
+      await this.writeRecord(fullKey, this.encodePayload(parsed), current?.expiresAt);
+      return parsed.length;
+    });
   }
 
   async geoadd(key: string, entries: Array<{ longitude: number; latitude: number; member: string }>): Promise<number> {
+    if (!Array.isArray(entries)) throw new TypeError("GEOADD entries must be an array");
+    for (const { longitude, latitude, member } of entries) {
+      // The range Redis accepts: what Web Mercator (and so geohash-based search) can index.
+      if (typeof longitude !== "number" || typeof latitude !== "number" || !(longitude >= -180 && longitude <= 180) ||
+        !(latitude >= -85.05112878 && latitude <= 85.05112878)) {
+        throw new RangeError(`ERR invalid longitude,latitude pair ${longitude},${latitude}`);
+      }
+      if (typeof member !== "string") throw new TypeError("GEOADD member must be a string");
+    }
     const fullKey = `geo:${key}`;
     return this.withKeyLock(fullKey, async () => {
       const record = await this.readLiveRecord(fullKey);
@@ -631,7 +796,6 @@ export class DatabaseCore implements SSDiskDBClient {
       for (const entry of current) map.set(entry.member, entry);
       let added = 0;
       for (const entry of entries) {
-        if (!Number.isFinite(entry.longitude) || !Number.isFinite(entry.latitude)) throw new RangeError("Invalid geospatial coordinate");
         if (!map.has(entry.member)) added++;
         map.set(entry.member, entry);
       }
@@ -673,99 +837,107 @@ export class DatabaseCore implements SSDiskDBClient {
     return entries.filter((entry) => this.haversine({ longitude, latitude }, entry) <= radiusMeters).map((entry) => entry.member);
   }
 
+  /**
+   * Appends an entry. With no ID (or `*`) the ID is `<now>-0`, or the last
+   * entry's ms with the next sequence if the clock has not moved past it;
+   * `<ms>-*` picks the sequence. Explicit IDs must be above the last one.
+   */
   async xadd(key: string, fields: Record<string, any>, id?: string): Promise<string> {
     const fullKey = `x:${key}`;
     return this.withKeyLock(fullKey, async () => {
       const record = await this.readLiveRecord(fullKey);
       const entries = record ? this.decodePayload(record.payload) : [];
       if (!Array.isArray(entries)) throw new TypeError("WRONGTYPE Operation against a stream key");
-      const now = Date.now();
-      const sequence = entries.length + 1;
-      const entryId = id && id !== "*" ? id : `${now}-${sequence}`;
+      const last = entries.length > 0 ? storedStreamId(entries[entries.length - 1].id) : undefined;
+      let next: StreamId;
+      if (id === undefined || id === "*") {
+        const now = Date.now();
+        next = last && now <= last.ms ? { ms: last.ms, seq: last.seq + 1 } : { ms: now, seq: 0 };
+      } else if (typeof id === "string" && id.endsWith("-*")) {
+        const { ms } = parseStreamId(id.slice(0, -2));
+        next = last && ms === last.ms ? { ms, seq: last.seq + 1 } : { ms, seq: ms === 0 ? 1 : 0 };
+      } else {
+        next = parseStreamId(id);
+        if (next.ms === 0 && next.seq === 0) throw new TypeError("ERR The ID specified in XADD must be greater than 0-0");
+      }
+      if (last && compareStreamIds(next, last) <= 0) {
+        throw new TypeError("ERR The ID specified in XADD is equal or smaller than the target stream top item");
+      }
+      const entryId = `${next.ms}-${next.seq}`;
       entries.push({ id: entryId, fields });
       await this.writeRecord(fullKey, this.encodePayload(entries), record?.expiresAt);
       return entryId;
     });
   }
 
-  async xrange(key: string, start = "-", end = "+", count?: number): Promise<Array<{ id: string; fields: Record<string, any> }>> {
+  private async streamEntries(key: string): Promise<Array<{ id: string; fields: Record<string, any> }>> {
     const record = await this.readLiveRecord(`x:${key}`);
     if (!record) return [];
     const entries = this.decodePayload(record.payload);
     if (!Array.isArray(entries)) throw new TypeError("WRONGTYPE Operation against a stream key");
-    const streamId = (value: string) => {
-      const parts = value.split("-").map((part) => Number(part));
-      return { ms: parts[0] || 0, seq: parts[1] || 0 };
-    };
-    const filtered = entries.filter((entry) => {
-      const current = streamId(entry.id);
-      const from = start === "-" ? { ms: 0, seq: 0 } : streamId(start);
-      const to = end === "+" ? { ms: Number.MAX_SAFE_INTEGER, seq: Number.MAX_SAFE_INTEGER } : streamId(end);
-      return (current.ms > from.ms || (current.ms === from.ms && current.seq >= from.seq))
-        && (current.ms < to.ms || (current.ms === to.ms && current.seq <= to.seq));
+    return entries;
+  }
+
+  /** Entries from `start` to `end`, both inclusive unless prefixed with `(`. */
+  async xrange(key: string, start = "-", end = "+", count?: number): Promise<Array<{ id: string; fields: Record<string, any> }>> {
+    const from = streamBound(start, "start");
+    const to = streamBound(end, "end");
+    const filtered = (await this.streamEntries(key)).filter((entry) => {
+      const id = storedStreamId(entry.id);
+      const afterStart = compareStreamIds(id, from.id);
+      const beforeEnd = compareStreamIds(id, to.id);
+      return (from.exclusive ? afterStart > 0 : afterStart >= 0) && (to.exclusive ? beforeEnd < 0 : beforeEnd <= 0);
     });
     return count && count > 0 ? filtered.slice(0, count) : filtered;
   }
 
+  /** Entries after each stream's ID (exclusive, like Redis). `$` means none of those already there. */
   async xread(streams: Record<string, string>, count?: number): Promise<Array<{ key: string; entries: Array<{ id: string; fields: Record<string, any> }> }>> {
     const result: Array<{ key: string; entries: Array<{ id: string; fields: Record<string, any> }> }> = [];
     for (const [key, start] of Object.entries(streams)) {
-      const entries = await this.xrange(key, start === "0" ? "-" : start, "+", count);
-      if (entries.length > 0) result.push({ key, entries });
+      if (start === "$") continue;
+      const after = parseStreamId(start);
+      const entries = (await this.streamEntries(key)).filter((entry) => compareStreamIds(storedStreamId(entry.id), after) > 0);
+      const limited = count && count > 0 ? entries.slice(0, count) : entries;
+      if (limited.length > 0) result.push({ key, entries: limited });
     }
     return result;
   }
 
-  private jsonPathGet(value: any, path: string): any {
-    if (!path || path === "$") return value;
-    const normalized = path.replace(/^\$\.?/, "");
-    if (!normalized) return value;
-    return normalized.split(".").reduce((current, segment) => current?.[segment], value);
-  }
-
   async jsonset(key: string, value: any, path = "$"): Promise<true> {
+    const segments = parseJsonPath(path);
     const fullKey = `json:${key}`;
-    if (!path || path === "$") {
-      await this.writeRecord(fullKey, this.encodePayload(value));
+    return this.withKeyLock(fullKey, async (): Promise<true> => {
+      const record = await this.readLiveRecord(fullKey);
+      if (segments.length === 0) {
+        await this.writeRecord(fullKey, this.encodePayload(value), undefined, record?.expiresAt);
+        return true;
+      }
+      const document = jsonPathSet(record ? this.decodePayload(record.payload) : {}, segments, value);
+      await this.writeRecord(fullKey, this.encodePayload(document), record?.expiresAt);
       return true;
-    }
-    const record = await this.readLiveRecord(fullKey);
-    const document = record ? this.decodePayload(record.payload) : {};
-    const segments = path.replace(/^\$\.?/, "").split(".");
-    let cursor = document;
-    for (let i = 0; i < segments.length - 1; i++) {
-      if (cursor[segments[i]] === undefined) cursor[segments[i]] = {};
-      cursor = cursor[segments[i]];
-    }
-    cursor[segments[segments.length - 1]] = value;
-    await this.writeRecord(fullKey, this.encodePayload(document));
-    return true;
+    });
   }
 
   async jsonget(key: string, path = "$"): Promise<any> {
+    const segments = parseJsonPath(path);
     const record = await this.readLiveRecord(`json:${key}`);
     if (!record) return undefined;
-    return this.jsonPathGet(this.decodePayload(record.payload), path);
+    return jsonPathGet(this.decodePayload(record.payload), segments);
   }
 
   async jsondel(key: string, path = "$"): Promise<number> {
+    const segments = parseJsonPath(path);
     const fullKey = `json:${key}`;
-    if (!path || path === "$") {
+    return this.withKeyLock(fullKey, async () => {
+      if (segments.length === 0) return this.removeLiveRecord(fullKey);
       const record = await this.readLiveRecord(fullKey);
       if (!record) return 0;
-      await this.db.del(fullKey);
+      const document = this.decodePayload(record.payload);
+      if (!jsonPathDelete(document, segments)) return 0;
+      await this.writeRecord(fullKey, this.encodePayload(document), record.expiresAt);
       return 1;
-    }
-    const record = await this.readLiveRecord(fullKey);
-    if (!record) return 0;
-    const document = this.decodePayload(record.payload);
-    const segments = path.replace(/^\$\.?/, "").split(".");
-    let cursor = document;
-    for (let i = 0; i < segments.length - 1; i++) cursor = cursor?.[segments[i]];
-    if (!cursor || cursor[segments[segments.length - 1]] === undefined) return 0;
-    delete cursor[segments[segments.length - 1]];
-    await this.writeRecord(fullKey, this.encodePayload(document));
-    return 1;
+    });
   }
 
   async watch(keys: string[]): Promise<true> {
@@ -822,48 +994,49 @@ export class DatabaseCore implements SSDiskDBClient {
     return this.pubsub.publish(channel, String(message));
   }
 
+  /**
+   * Adds a listener. The returned handle removes only that listener;
+   * unsubscribe(channel) removes every listener this client added to it.
+   */
   async subscribe(channel: string, listener: (message: string) => void): Promise<PubSubSubscription> {
-    const subscription = this.pubsub.subscribe(channel, listener);
-    this.subscriptions.set(channel, subscription);
-    return subscription;
+    return this.track(this.subscriptions, channel, this.pubsub.subscribe(channel, listener));
   }
 
   async unsubscribe(channel?: string): Promise<number> {
-    let removed = 0;
-    if (channel) {
-      const subscription = this.subscriptions.get(channel);
-      if (subscription) {
-        subscription.unsubscribe();
-        this.subscriptions.delete(channel);
-        removed++;
-      }
-    } else {
-      removed = this.subscriptions.size;
-      for (const subscription of this.subscriptions.values()) subscription.unsubscribe();
-      this.subscriptions.clear();
-    }
-    return removed;
+    return this.untrack(this.subscriptions, channel);
   }
 
   async psubscribe(pattern: string, listener: (channel: string, message: string) => void): Promise<PubSubSubscription> {
-    const subscription = this.pubsub.psubscribe(pattern, listener);
-    this.patternSubscriptions.set(pattern, subscription);
-    return subscription;
+    return this.track(this.patternSubscriptions, pattern, this.pubsub.psubscribe(pattern, listener));
   }
 
   async punsubscribe(pattern?: string): Promise<number> {
+    return this.untrack(this.patternSubscriptions, pattern);
+  }
+
+  private track(registry: Map<string, Set<PubSubSubscription>>, name: string, inner: PubSubSubscription): PubSubSubscription {
+    let handles = registry.get(name);
+    if (!handles) registry.set(name, handles = new Set());
+    const handle: PubSubSubscription = {
+      unsubscribe: () => {
+        inner.unsubscribe();
+        handles!.delete(handle);
+        if (handles!.size === 0 && registry.get(name) === handles) registry.delete(name);
+      }
+    };
+    handles.add(handle);
+    return handle;
+  }
+
+  /** Removes every listener under `name` (all names when omitted); returns how many. */
+  private untrack(registry: Map<string, Set<PubSubSubscription>>, name?: string): number {
+    const names = name === undefined ? [...registry.keys()] : [name];
     let removed = 0;
-    if (pattern) {
-      const subscription = this.patternSubscriptions.get(pattern);
-      if (subscription) {
-        subscription.unsubscribe();
-        this.patternSubscriptions.delete(pattern);
+    for (const current of names) {
+      for (const handle of [...registry.get(current) ?? []]) {
+        handle.unsubscribe();
         removed++;
       }
-    } else {
-      removed = this.patternSubscriptions.size;
-      for (const subscription of this.patternSubscriptions.values()) subscription.unsubscribe();
-      this.patternSubscriptions.clear();
     }
     return removed;
   }
@@ -908,16 +1081,25 @@ export class DatabaseCore implements SSDiskDBClient {
     return Buffer.concat([Buffer.from([0]), Buffer.from(serialize(value), "utf8")]);
   }
 
+  /**
+   * Writes a string key. Resolves to 1, or 0 when `nx`/`xx` stopped the
+   * write; with `get`, to the previous value (undefined if none) either way.
+   */
   async set(key: string, value: any, options: SetOptions = {}): Promise<any> {
-    if (this.transactionActive) {
-      this.transactionQueue.push(() => this.set(key, value, options));
-      return "QUEUED";
-    }
+    const { ttl, nx, xx, keepTtl, get } = options;
+    if ((nx && xx) || (keepTtl && ttl !== undefined)) throw new TypeError("ERR syntax error");
     const fullKey = this.getFullKey("s", key);
-    const expiresAt = options.ttl === undefined ? undefined : this.validateTtl(options.ttl);
+    const expiresAt = ttl === undefined ? undefined : this.validateTtl(ttl);
     return this.withKeyLock(fullKey, async () => {
-      await this.writeRecord(fullKey, this.encodePayload(value), expiresAt);
-      return 1;
+      if (!nx && !xx && !keepTtl && !get) {
+        await this.writeRecord(fullKey, this.encodePayload(value), expiresAt);
+        return 1;
+      }
+      const record = await this.readLiveRecord(fullKey);
+      const previous = get && record ? this.decodePayload(record.payload) : undefined;
+      if ((nx && record) || (xx && !record)) return get ? previous : 0;
+      await this.writeRecord(fullKey, this.encodePayload(value), keepTtl ? record?.expiresAt : expiresAt, record?.expiresAt);
+      return get ? previous : 1;
     });
   }
 
@@ -992,49 +1174,99 @@ export class DatabaseCore implements SSDiskDBClient {
     });
   }
 
-  async del(key: string): Promise<any> {
-    if (this.transactionActive) {
-      this.transactionQueue.push(() => this.del(key));
-      return "QUEUED";
+  /**
+   * Every storage key that can hold part of the logical key `key`: the one
+   * record of each single-record kind (whether or not it exists) and every
+   * field of a hash or sorted set of that name. Limited to `kinds` if given.
+   */
+  private async storageKeysOf(key: string, kinds: readonly string[] = DATA_PREFIXES): Promise<string[]> {
+    const fullKeys: string[] = [];
+    for (const kind of kinds) {
+      if (kind === "h" || kind === "z") {
+        const prefix = storageKey(kind, key);
+        for await (const rawKey of this.db.keys({ gte: prefix, lte: `${prefix}￿` })) fullKeys.push(String(rawKey));
+      } else {
+        fullKeys.push(storageKey(kind, key));
+      }
     }
-    const fullKey = this.getFullKey("s", key);
-    return this.withKeyLock(fullKey, async () => {
-      await this.db.del(fullKey);
-      this.cache.invalidate(fullKey);
-      this.metrics.recordDelete();
-      return 1;
-    });
+    return fullKeys;
   }
 
-  async unlink(key: string): Promise<number> {
-    return this.del(key);
+  /** The storage kinds a `DelOptions.type` selects: every kind when it is omitted. */
+  private kindsOfType(type: unknown): readonly string[] {
+    if (type === undefined) return DATA_PREFIXES;
+    const kind = DATA_PREFIXES.find((prefix) => KIND_TYPE_NAMES[prefix] === type);
+    if (kind === undefined) {
+      throw new TypeError(`Unknown key type ${JSON.stringify(type)}; expected one of ${Object.values(KIND_TYPE_NAMES).join(", ")}`);
+    }
+    return [kind];
   }
 
-  async exists(key: string): Promise<boolean> {
-    const fullKey = this.getFullKey("s", key);
+  /** True if the record exists and has not expired. Never deletes, so it needs no lock. */
+  private async hasLiveRecord(fullKey: string): Promise<boolean> {
     const record = await this.readRecord(fullKey);
-    if (!record) return false;
-    if (record.expiresAt === undefined || record.expiresAt > Date.now()) return true;
-    return this.withKeyLock(fullKey, async () => (await this.readLiveRecord(fullKey)) !== undefined);
+    return record !== undefined && (record.expiresAt === undefined || record.expiresAt > Date.now());
   }
 
-  async ttl(key: string): Promise<number> {
-    const fullKey = this.getFullKey("s", key);
-    return this.withKeyLock(fullKey, async () => {
-      const record = await this.readLiveRecord(fullKey);
-      if (!record) return -2;
-      return record.expiresAt === undefined ? -1 : Math.max(0, record.expiresAt - Date.now());
+  /**
+   * Deletes the logical key `key` whatever its kind (a string, every field of
+   * a hash or sorted set, a list, a set, ...), or with `options.type` only that
+   * type of it. 1 if anything live was removed.
+   */
+  async del(key: string, options: DelOptions = {}): Promise<number> {
+    const fullKeys = await this.storageKeysOf(key, this.kindsOfType(options?.type));
+    return this.withKeyLocks(fullKeys, async () => {
+      let removed = 0;
+      for (const fullKey of fullKeys) removed += await this.removeLiveRecord(fullKey);
+      return removed > 0 ? 1 : 0;
     });
   }
 
+  async unlink(key: string, options: DelOptions = {}): Promise<number> {
+    return this.del(key, options);
+  }
+
+  /** True if the key exists as any type. */
+  async exists(key: string): Promise<boolean> {
+    return (await this.type(key)) !== "none";
+  }
+
+  /**
+   * Milliseconds until the key is gone: until its last record expires (for a
+   * hash or sorted set, its last field). -1 if any part never expires, -2 if
+   * the key does not exist. pttl() is the same.
+   */
+  async ttl(key: string): Promise<number> {
+    const now = Date.now();
+    let remaining = -2;
+    for (const record of await this.readRecords(await this.storageKeysOf(key))) {
+      if (!record || (record.expiresAt !== undefined && record.expiresAt <= now)) continue;
+      if (record.expiresAt === undefined) return -1;
+      remaining = Math.max(remaining, record.expiresAt - now);
+    }
+    return remaining;
+  }
+
+  /** Expires the whole key, of any type, after `ttl` milliseconds. False if it does not exist. */
   async expire(key: string, ttl: number): Promise<boolean> {
-    const expiresAt = this.validateTtl(ttl);
-    const fullKey = this.getFullKey("s", key);
-    return this.withKeyLock(fullKey, async () => {
-      const record = await this.readLiveRecord(fullKey);
-      if (!record) return false;
-      await this.writeRecord(fullKey, record.payload, expiresAt);
-      return true;
+    return (await this.setKeyExpiry(key, this.validateTtl(ttl))) > 0;
+  }
+
+  /**
+   * Gives every live record of `key` the expiry `expiresAt`, or with undefined
+   * removes it. Resolves to how many records changed.
+   */
+  private async setKeyExpiry(key: string, expiresAt: number | undefined): Promise<number> {
+    const fullKeys = await this.storageKeysOf(key);
+    return this.withKeyLocks(fullKeys, async () => {
+      let changed = 0;
+      for (const fullKey of fullKeys) {
+        const record = await this.readLiveRecord(fullKey);
+        if (!record || (expiresAt === undefined && record.expiresAt === undefined)) continue;
+        await this.writeRecord(fullKey, record.payload, expiresAt, record.expiresAt);
+        changed++;
+      }
+      return changed;
     });
   }
 
@@ -1042,17 +1274,7 @@ export class DatabaseCore implements SSDiskDBClient {
     if (!Number.isFinite(timestampMs) || !Number.isSafeInteger(timestampMs)) {
       throw new RangeError("Expiration timestamp must be a safe integer");
     }
-    if (timestampMs <= Date.now()) {
-      const fullKey = this.getFullKey("s", key);
-      return this.withKeyLock(fullKey, async () => {
-        const record = await this.readLiveRecord(fullKey);
-        if (!record) return false;
-        await this.db.del(fullKey);
-        this.cache.invalidate(fullKey);
-        this.metrics.recordDelete();
-        return true;
-      });
-    }
+    if (timestampMs <= Date.now()) return (await this.del(key)) > 0;
     return this.expire(key, timestampMs - Date.now());
   }
 
@@ -1064,51 +1286,65 @@ export class DatabaseCore implements SSDiskDBClient {
     return this.ttl(key);
   }
 
+  /** Removes the expiry of every part of the key. True if any part had one. */
   async persist(key: string): Promise<boolean> {
-    const fullKey = this.getFullKey("s", key);
-    return this.withKeyLock(fullKey, async () => {
-      const record = await this.readLiveRecord(fullKey);
-      if (!record || record.expiresAt === undefined) return false;
-      await this.writeRecord(fullKey, record.payload, undefined, record.expiresAt);
-      return true;
-    });
+    return (await this.setKeyExpiry(key, undefined)) > 0;
   }
 
   async type(key: string): Promise<string> {
-    const probes = [
-      ["string", this.getFullKey("s", key)],
-      ["hash", this.getFullKey("h", key)],
-      ["zset", this.getFullKey("z", key)],
-      ["list", `l:${key}`],
-      ["set", `st:${key}`]
-    ] as const;
-    for (const [kind, fullKey] of probes) {
-      if (fullKey.endsWith(":")) continue;
-      const record = await this.readLiveRecord(fullKey);
-      if (record) return kind;
-    }
-    for await (const rawKey of this.db.keys({ gte: `h:${key}:`, lte: `h:${key}:\uffff` })) {
-      void rawKey;
-      return "hash";
-    }
-    for await (const rawKey of this.db.keys({ gte: `z:${key}:`, lte: `z:${key}:\uffff` })) {
-      void rawKey;
-      return "zset";
+    const now = Date.now();
+    for (const kind of DATA_PREFIXES) {
+      const fullKey = storageKey(kind, key);
+      if (kind === "h" || kind === "z") {
+        for await (const [, rawValue] of this.db.iterator({ gte: fullKey, lte: `${fullKey}￿`, valueEncoding: "buffer" } as any)) {
+          const record = decodeRecord(Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue)));
+          if (record.expiresAt === undefined || record.expiresAt > now) return KIND_TYPE_NAMES[kind];
+        }
+      } else if (await this.hasLiveRecord(fullKey)) {
+        return KIND_TYPE_NAMES[kind];
+      }
     }
     return "none";
   }
 
+  /**
+   * Moves the key, every type of it, to `newKey`, keeping expiries. Whatever
+   * `newKey` held before is deleted first, as with Redis RENAME.
+   */
   async rename(key: string, newKey: string): Promise<void> {
     if (key === newKey) return;
-    const source = this.getFullKey("s", key);
-    const destination = this.getFullKey("s", newKey);
-    await this.withKeyLocks([source, destination], async () => {
-      const record = await this.readLiveRecord(source);
-      if (!record) throw new Error("ERR no such key");
-      await this.writeRecord(destination, record.payload, record.expiresAt);
-      await this.db.del(source);
-      this.cache.invalidate(source);
-      this.metrics.recordDelete();
+    const sources = await this.storageKeysOf(key);
+    const destinations = await this.storageKeysOf(newKey);
+    const target = (fullKey: string): string => {
+      const parsed = parseStorageKey(fullKey)!;
+      return storageKey(parsed.kind, newKey, parsed.field);
+    };
+    const touched = [...sources, ...destinations, ...sources.map(target)];
+    await this.withKeyLocks(touched, async () => {
+      const live: Array<[string, { payload: Buffer; expiresAt?: number }]> = [];
+      for (const fullKey of sources) {
+        const record = await this.readLiveRecord(fullKey);
+        if (record) live.push([fullKey, record]);
+      }
+      if (live.length === 0) throw new Error("ERR no such key");
+      const batch = this.db.batch();
+      for (const fullKey of destinations) {
+        const record = await this.readRecord(fullKey);
+        if (!record) continue;
+        batch.del(fullKey);
+        if (record.expiresAt !== undefined) batch.del(ttlIndexKey(record.expiresAt, fullKey));
+      }
+      for (const [fullKey, record] of live) {
+        const moved = target(fullKey);
+        const encoded = encodeRecord(record.payload, record.expiresAt);
+        batch.del(fullKey);
+        if (record.expiresAt !== undefined) batch.del(ttlIndexKey(record.expiresAt, fullKey));
+        batch.put(moved, encoded as any, { valueEncoding: "buffer" } as any);
+        if (record.expiresAt !== undefined) batch.put(ttlIndexKey(record.expiresAt, moved), "", { valueEncoding: "utf8" } as any);
+        this.metrics.recordWrite(encoded.length);
+      }
+      await batch.write();
+      for (const fullKey of touched) this.cache.invalidate(fullKey);
     });
   }
 
@@ -1130,19 +1366,40 @@ export class DatabaseCore implements SSDiskDBClient {
     return new RegExp(`^${source}$`);
   }
 
-  async keys(pattern: string = "*"): Promise<string[]> {
-    const matcher = this.globToRegExp(pattern);
-    const result: string[] = [];
+  /**
+   * Every live logical key whose name starts with `namePrefix`, across all
+   * data kinds, each once (a hash is one key, not one per field).
+   */
+  private async listLogicalKeys(namePrefix: string): Promise<string[]> {
+    const names = new Set<string>();
     const now = Date.now();
-    for await (const [rawKey, rawValue] of this.db.iterator({ gte: "s:", lte: "s:\uffff", valueEncoding: "buffer" } as any)) {
-      const fullKey = String(rawKey);
-      if (!fullKey.startsWith("s:") || fullKey.startsWith("s:client:")) continue;
-      const record = decodeRecord(Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue)));
-      if (record.expiresAt !== undefined && record.expiresAt <= now) continue;
-      const key = fullKey.substring(2);
-      if (matcher.test(key)) result.push(key);
+    for (const kind of DATA_PREFIXES) {
+      const prefix = storagePrefix(kind, namePrefix);
+      for await (const [rawKey, rawValue] of this.db.iterator({ gte: prefix, lte: `${prefix}\uffff`, valueEncoding: "buffer" } as any)) {
+        const parsed = parseStorageKey(String(rawKey));
+        if (!parsed || names.has(parsed.name) || !parsed.name.startsWith(namePrefix)) continue;
+        const record = decodeRecord(Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue)));
+        if (record.expiresAt !== undefined && record.expiresAt <= now) continue;
+        names.add(parsed.name);
+      }
     }
-    return result;
+    return [...names];
+  }
+
+  /**
+   * Keys under a logical-name prefix (returned without it) that match a glob
+   * pattern. A namespaced client lists its keys with its namespace prefix.
+   */
+  async keysUnder(namePrefix: string, pattern: string = "*"): Promise<string[]> {
+    const matcher = this.globToRegExp(pattern);
+    return (await this.listLogicalKeys(namePrefix))
+      .map((name) => name.slice(namePrefix.length))
+      .filter((key) => matcher.test(key));
+  }
+
+  /** Keys of the local keyspace; remote servers' namespaces are not listed. */
+  async keys(pattern: string = "*"): Promise<string[]> {
+    return (await this.keysUnder("", pattern)).filter((key) => splitNamespace(key).server === "Local");
   }
 
   async randomkey(): Promise<string | undefined> {
@@ -1158,33 +1415,34 @@ export class DatabaseCore implements SSDiskDBClient {
     return this.flush();
   }
 
+  /**
+   * Adds `num` to an integer counter (missing counts as 0). Non-integer
+   * amounts, non-integer stored values and results beyond the safe integer
+   * range are errors, and leave the stored value unchanged.
+   */
   async incr(key: string, num: number = 1): Promise<number> {
-    if (this.transactionActive) {
-      this.transactionQueue.push(() => this.incr(key, num));
-      return 0;
-    }
+    assertSafeInteger(num);
     const fullKey = this.getFullKey("s", key);
     return this.withKeyLock(fullKey, async () => {
       const record = await this.readLiveRecord(fullKey);
-      const val = record ? Number(this.decodePayload(record.payload)) || 0 : 0;
-      const newVal = val + num;
-      await this.writeRecord(fullKey, this.encodePayload(newVal), record?.expiresAt);
-      return newVal;
+      const current = record ? storedInteger(this.decodePayload(record.payload)) : 0;
+      const next = current + num;
+      if (!Number.isSafeInteger(next)) throw new RangeError("ERR increment or decrement would overflow");
+      await this.writeRecord(fullKey, this.encodePayload(next), record?.expiresAt);
+      return next;
     });
   }
 
   async incrby(key: string, num: number): Promise<number> {
-    if (!Number.isFinite(num)) throw new RangeError("Increment must be a finite number");
-    return this.incr(key, num);
+    return this.incr(key, assertSafeInteger(num));
   }
 
   async decr(key: string, num: number = 1): Promise<number> {
-    return this.incr(key, -num);
+    return this.incr(key, -assertSafeInteger(num));
   }
 
   async decrby(key: string, num: number): Promise<number> {
-    if (!Number.isFinite(num)) throw new RangeError("Decrement must be a finite number");
-    return this.incr(key, -num);
+    return this.incr(key, -assertSafeInteger(num));
   }
 
   async hset(name: string, key: string, value: any, options: SetOptions = {}): Promise<any> {
@@ -1207,12 +1465,14 @@ export class DatabaseCore implements SSDiskDBClient {
     });
   }
 
+  /** Deletes one hash field: 1 if it existed, otherwise 0. */
   async hdel(name: string, key: string): Promise<any> {
-    return this.deleteRecord(this.getFullKey("h", name, key));
+    const fullKey = this.getFullKey("h", name, key);
+    return this.withKeyLock(fullKey, () => this.removeLiveRecord(fullKey));
   }
 
   async hgetall(name: string): Promise<Record<string, any>> {
-    const prefix = `h:${name}:`;
+    const prefix = storageKey("h", name);
     const result: Record<string, any> = {};
     for await (const [rawKey, rawValue] of this.db.iterator({ gte: prefix, lte: `${prefix}\uffff`, valueEncoding: "buffer" } as any)) {
       const fullKey = String(rawKey);
@@ -1253,15 +1513,11 @@ export class DatabaseCore implements SSDiskDBClient {
   }
 
   async hincrby(name: string, key: string, amount: number): Promise<number> {
-    if (!Number.isFinite(amount) || !Number.isInteger(amount)) throw new RangeError("Hash increment must be an integer");
+    assertSafeInteger(amount);
     const fullKey = this.getFullKey("h", name, key);
     return this.withKeyLock(fullKey, async () => {
       const record = await this.readLiveRecord(fullKey);
-      const current = record ? this.decodePayload(record.payload) : 0;
-      if (typeof current !== "number" && !(typeof current === "string" && /^[-+]?\d+$/.test(current))) {
-        throw new TypeError("HASH value is not an integer");
-      }
-      const next = Number(current) + amount;
+      const next = (record ? storedInteger(this.decodePayload(record.payload)) : 0) + amount;
       if (!Number.isSafeInteger(next)) throw new RangeError("Hash increment exceeds the safe integer range");
       await this.writeRecord(fullKey, this.encodePayload(next), record?.expiresAt);
       return next;
@@ -1269,6 +1525,7 @@ export class DatabaseCore implements SSDiskDBClient {
   }
 
   async zset(name: string, key: string, score: number, options: SetOptions = {}): Promise<any> {
+    if (typeof score !== "number" || !Number.isFinite(score)) throw new TypeError("ERR value is not a valid float");
     const fullKey = this.getFullKey("z", name, key);
     const expiresAt = options.ttl === undefined ? undefined : this.validateTtl(options.ttl);
     return this.withKeyLock(fullKey, async () => {
@@ -1288,8 +1545,10 @@ export class DatabaseCore implements SSDiskDBClient {
     });
   }
 
+  /** Deletes one sorted-set member: 1 if it existed, otherwise 0. */
   async zdel(name: string, key: string): Promise<any> {
-    return this.deleteRecord(this.getFullKey("z", name, key));
+    const fullKey = this.getFullKey("z", name, key);
+    return this.withKeyLock(fullKey, () => this.removeLiveRecord(fullKey));
   }
 
   async zrem(name: string, key: string): Promise<number> {
@@ -1305,7 +1564,7 @@ export class DatabaseCore implements SSDiskDBClient {
   }
 
   private async zentries(name: string): Promise<Array<{ member: string; score: number }>> {
-    const prefix = `z:${name}:`;
+    const prefix = storageKey("z", name);
     const entries: Array<{ member: string; score: number }> = [];
     for await (const [rawKey, rawValue] of this.db.iterator({ gte: prefix, lte: `${prefix}\uffff`, valueEncoding: "buffer" } as any)) {
       const record = decodeRecord(Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue)));
@@ -1503,15 +1762,6 @@ export class DatabaseCore implements SSDiskDBClient {
     return (await this.smembers(name)).length;
   }
 
-  private async deleteRecord(fullKey: string): Promise<number> {
-    return this.withKeyLock(fullKey, async () => {
-      await this.db.del(fullKey);
-      this.cache.invalidate(fullKey);
-      this.metrics.recordDelete();
-      return 1;
-    });
-  }
-
   async getAllKeys(): Promise<{ key: string; value: any }[]> {
     const list: { key: string; value: any }[] = [];
     for await (const [key, value] of this.db.iterator({ valueEncoding: "buffer" } as any)) {
@@ -1574,7 +1824,8 @@ export class DatabaseCore implements SSDiskDBClient {
       } as Record<string, string>)[prefix] ?? "unknown";
       if (options.type && options.type !== keyType) continue;
 
-      const namespace = parts[1] === "client" ? parts[2] : "Local";
+      const parsedKey = parseStorageKey(key);
+      const namespace = parsedKey ? splitNamespace(parsedKey.name).server : "Local";
       if (options.namespace && options.namespace !== "all" && options.namespace !== namespace) continue;
 
       const record = decodeRecord(Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue)));
@@ -1602,17 +1853,7 @@ export class DatabaseCore implements SSDiskDBClient {
   }
 
   async flushNamespace(serverId: string): Promise<void> {
-    const prefixes = [
-      `s:client:${serverId}:`,
-      `h:client:${serverId}:`,
-      `z:client:${serverId}:`,
-      `l:client:${serverId}:`,
-      `st:client:${serverId}:`,
-      `pf:client:${serverId}:`,
-      `geo:client:${serverId}:`,
-      `x:client:${serverId}:`,
-      `json:client:${serverId}:`
-    ];
+    const prefixes = DATA_PREFIXES.map((kind) => storagePrefix(kind, serverNamespacePrefix(serverId)));
     const dataKeys = new Set<string>();
     for (const prefix of prefixes) {
       for await (const key of this.db.keys({ gte: prefix, lte: `${prefix}\uffff` })) dataKeys.add(String(key));
@@ -1717,6 +1958,8 @@ export class LegacyEncryptedValueError extends Error {
  * Moves accounts and allowed servers that older versions kept in LevelDB
  * (`config:*` keys) into the SQLite configuration store, once. Entries that
  * already exist in SQLite win. Legacy keys are deleted after being copied.
+ * `config:format:*` keys are 0.4's own storage-format markers, not legacy
+ * configuration, and are left alone.
  */
 async function importLegacyLevelConfig(db: Level<string, string>, config: ConfigStore): Promise<void> {
   if (config.getMeta("legacy_leveldb_config_imported")) return;
@@ -1725,6 +1968,7 @@ async function importLegacyLevelConfig(db: Level<string, string>, config: Config
   const legacyKeys: string[] = [];
   for await (const [rawKey, rawValue] of db.iterator({ gte: "config:", lte: "config:￿" })) {
     const key = String(rawKey);
+    if (key.startsWith("config:format:")) continue;
     const value = String(rawValue);
     legacyKeys.push(key);
     try {
@@ -1735,6 +1979,7 @@ async function importLegacyLevelConfig(db: Level<string, string>, config: Config
         const data = JSON.parse(value);
         if (address && typeof data.apiKey === "string" && data.apiKey && !config.getServer(address)) {
           config.upsertServer(address, {
+            legacy: true,
             apiKey: data.apiKey,
             status: data.status === "blocked" ? "blocked" : "allowed",
             registeredAt: Number.isFinite(data.registeredAt) ? data.registeredAt : Date.now()
@@ -1764,6 +2009,113 @@ async function importLegacyLevelConfig(db: Level<string, string>, config: Config
     await batch.write();
   }
   config.setMeta("legacy_leveldb_config_imported", String(Date.now()));
+}
+
+/**
+ * Versions before 0.4 put a remote server's raw ID in its key prefix
+ * (`s:client:::1:k`), so an ID containing ':' could be read as a shorter ID
+ * plus part of a key. IDs with ':' or '%' are now percent-encoded
+ * (see serverNamespacePrefix); this renames their keys and TTL index entries
+ * once. Longest address first, so `fe80::1:2` claims its keys before
+ * `fe80::1` can.
+ */
+async function migrateNamespacePrefixes(db: Level<string, string>, config: ConfigStore): Promise<void> {
+  if (config.getMeta("namespace_prefix_v2")) return;
+  const addresses = config.listServers()
+    .map((server) => server.address)
+    .filter((address) => /[:%]/.test(address))
+    .sort((a, b) => b.length - a.length);
+  const renames = new Map<string, string>();
+  for (const address of addresses) {
+    for (const kind of DATA_PREFIXES) {
+      const legacyPrefix = `${kind}:client:${address}:`;
+      const currentPrefix = `${kind}:${serverNamespacePrefix(address)}`;
+      for await (const rawKey of db.keys({ gte: legacyPrefix, lte: `${legacyPrefix}\uffff` })) {
+        const key = String(rawKey);
+        if (!renames.has(key)) renames.set(key, currentPrefix + key.substring(legacyPrefix.length));
+      }
+    }
+  }
+  await renameStorageKeys(db, renames);
+  config.setMeta("namespace_prefix_v2", String(Date.now()));
+}
+
+/**
+ * Moves records (and their TTL index entries) to new storage keys in one
+ * batch, together with any `markers` (key, value) to write atomically with it.
+ */
+async function renameStorageKeys(
+  db: Level<string, string>,
+  renames: Map<string, string>,
+  markers: Array<[string, string]> = []
+): Promise<void> {
+  if (renames.size === 0 && markers.length === 0) return;
+  const batch = db.batch();
+  for (const [key, value] of markers) batch.put(key, value, { valueEncoding: "utf8" } as any);
+  for (const [from, to] of renames) {
+    const value = await db.get(from, { valueEncoding: "buffer" } as any);
+    if (value === undefined) continue;
+    batch.del(from);
+    batch.put(to, value as any, { valueEncoding: "buffer" } as any);
+  }
+  for await (const rawKey of db.keys({ gte: "ttl/", lt: "ttl0" })) {
+    const key = String(rawKey);
+    const secondSlash = key.indexOf("/", 4);
+    const next = secondSlash < 0 ? undefined : renames.get(key.substring(secondSlash + 1));
+    if (next === undefined) continue;
+    batch.del(key);
+    batch.put(key.substring(0, secondSlash + 1) + next, "", { valueEncoding: "utf8" } as any);
+  }
+  await batch.write();
+}
+
+/**
+ * 0.3 stored hash fields and sorted-set members as `h:<name>:<field>`, so a
+ * name containing ':' could not be told apart from a field. 0.4 escapes the
+ * name (storageKey). Each 0.3 key is split at its LAST ':' (0.3 itself read
+ * fields that way), rewritten once, and every key whose name holds a ':' is
+ * listed in ssdiskdb-migration-field-keys.json in the database folder, so its
+ * owner can check the split.
+ *
+ * Running it on 0.4 keys would corrupt them, so "done" is also recorded in
+ * LevelDB itself (FIELD_KEYS_MARKER, written in the same batch as the renames):
+ * losing the SQLite config file, or a crash before its meta is written, cannot
+ * make it run twice. `config:` keys survive flush() and are never listed.
+ */
+const FIELD_KEYS_MARKER = "config:format:field_keys_v2";
+
+async function migrateFieldKeys(db: Level<string, string>, config: ConfigStore, storagePath: string): Promise<void> {
+  const marked = (await db.get(FIELD_KEYS_MARKER, { valueEncoding: "utf8" } as any)) !== undefined;
+  if (marked || config.getMeta("field_keys_v2")) {
+    if (!marked) await db.put(FIELD_KEYS_MARKER, String(Date.now()), { valueEncoding: "utf8" } as any);
+    if (!config.getMeta("field_keys_v2")) config.setMeta("field_keys_v2", String(Date.now()));
+    return;
+  }
+  const renames = new Map<string, string>();
+  const report: Array<{ from: string; to: string; name: string; field: string }> = [];
+  for (const kind of ["h", "z"]) {
+    for await (const rawKey of db.keys({ gte: `${kind}:`, lte: `${kind}:\uffff` })) {
+      const key = String(rawKey);
+      const rest = key.substring(kind.length + 1);
+      const split = rest.lastIndexOf(":");
+      if (split < 0) continue;
+      const name = rest.substring(0, split);
+      const field = rest.substring(split + 1);
+      const next = `${kind}:${escapeKeyName(name)}:${field}`;
+      if (next !== key) renames.set(key, next);
+      if (splitNamespace(name).key.includes(":")) report.push({ from: key, to: next, name, field });
+    }
+  }
+  await renameStorageKeys(db, renames, [[FIELD_KEYS_MARKER, String(Date.now())]]);
+  if (report.length > 0) {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    fs.writeFileSync(
+      path.join(storagePath, "ssdiskdb-migration-field-keys.json"),
+      `${JSON.stringify({ migratedAt: new Date().toISOString(), note: "0.3 hash/sorted-set keys whose name contains ':' were split at the last ':'.", keys: report }, null, 2)}\n`
+    );
+  }
+  config.setMeta("field_keys_v2", String(Date.now()));
 }
 
 class RemoteSSDiskDBClient implements SSDiskDBClient {
@@ -1866,8 +2218,8 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
     return this.request("get", [key]);
   }
 
-  async del(key: string): Promise<any> {
-    return this.request("del", [key]);
+  async del(key: string, options?: DelOptions): Promise<any> {
+    return this.request("del", options === undefined ? [key] : [key, options]);
   }
 
   async exists(key: string): Promise<boolean> {
@@ -1981,8 +2333,8 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
     return this.request("strlen", [key]);
   }
 
-  async unlink(key: string): Promise<number> {
-    return this.request("unlink", [key]);
+  async unlink(key: string, options?: DelOptions): Promise<number> {
+    return this.request("unlink", options === undefined ? [key] : [key, options]);
   }
 
   async expireat(key: string, timestampMs: number): Promise<boolean> {
@@ -2271,6 +2623,7 @@ export async function connect(
   let cacheOptions: CacheOptions | undefined;
   let startRespServer = false;
   let respOptions: RespServerOptions | undefined;
+  let limits: DatabaseLimits = {};
 
   if (typeof pathOrOptions === "string") {
     if (isConnectionUri(pathOrOptions)) {
@@ -2292,6 +2645,7 @@ export async function connect(
       if (options.serverId !== undefined) serverId = options.serverId;
       if (options.ttl !== undefined) ttlOptions = options.ttl;
       if (options.cache !== undefined) cacheOptions = options.cache;
+      if (options.limits !== undefined) limits = options.limits;
       if (options.startRespServer !== undefined) startRespServer = options.startRespServer;
       if (options.resp !== undefined) respOptions = options.resp;
     }
@@ -2318,6 +2672,7 @@ export async function connect(
     if (pathOrOptions.serverId !== undefined) serverId = pathOrOptions.serverId;
     if (pathOrOptions.ttl !== undefined) ttlOptions = pathOrOptions.ttl;
     if (pathOrOptions.cache !== undefined) cacheOptions = pathOrOptions.cache;
+    if (pathOrOptions.limits !== undefined) limits = pathOrOptions.limits;
     if (pathOrOptions.startRespServer !== undefined) startRespServer = pathOrOptions.startRespServer;
     if (pathOrOptions.resp !== undefined) respOptions = pathOrOptions.resp;
   }
@@ -2355,11 +2710,20 @@ export async function connect(
   try {
     config = await ConfigStore.open(storagePath);
     await importLegacyLevelConfig(levelDb, config);
+    await migrateNamespacePrefixes(levelDb, config);
+    await migrateFieldKeys(levelDb, config, storagePath);
   } catch (error) {
     await levelDb.close();
     throw error;
   }
-  const client = new LocalSSDBClient(levelDb, ttlOptions, cacheOptions, config);
+  let client: LocalSSDBClient;
+  try {
+    client = new LocalSSDBClient(levelDb, ttlOptions, cacheOptions, config, limits);
+  } catch (error) {
+    config.close();
+    await levelDb.close();
+    throw error;
+  }
   if (pathOrOptions && typeof pathOrOptions === "object" && pathOrOptions.startGrpcServer) {
     await client.startGrpcServer(pathOrOptions.grpc ?? {});
   }

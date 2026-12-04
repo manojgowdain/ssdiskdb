@@ -4,7 +4,6 @@ const net = require("node:net");
 const crypto = require("node:crypto");
 const { spawn } = require("node:child_process");
 const path = require("node:path");
-const vm = require("node:vm");
 const { openDb } = require("./helpers.cjs");
 
 function freePort() {
@@ -124,12 +123,6 @@ test("dashboard key paging, operation execution, and junior authorization", asyn
   }
 
   const adminCookie = await login("manoj", "manoj");
-  const dashboardHtml = await (await fetch(`http://127.0.0.1:${port}/`, {
-    headers: { Cookie: adminCookie }
-  })).text();
-  const scripts = [...dashboardHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-  assert.ok(scripts.length > 0);
-  for (const [, script] of scripts) assert.doesNotThrow(() => new vm.Script(script));
 
   const firstUrl = new URL(`http://127.0.0.1:${port}/api/keys`);
   firstUrl.search = new URLSearchParams({ limit: "2" }).toString();

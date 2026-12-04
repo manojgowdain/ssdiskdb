@@ -1,5 +1,7 @@
+import { Buffer } from "node:buffer";
 import crypto from "node:crypto";
 import fs from "node:fs";
+import net from "node:net";
 import path from "node:path";
 import type BetterSqlite3 from "better-sqlite3";
 
@@ -57,8 +59,20 @@ export function validateAccountUsername(username: unknown): string | undefined {
   if (typeof username !== "string" || username.trim() === "") return "Username is required";
   if (username !== username.trim()) return "Username must not start or end with spaces";
   if (username.length > 64) return "Username must be at most 64 characters";
-  if (username.includes(":")) return "Username must not contain ':'";
+  if (!/^[A-Za-z0-9._@-]+$/.test(username)) return "Username may only contain letters, digits, '.', '_', '@' and '-'";
   return undefined;
+}
+
+/**
+ * Checks a remote server's address (its server ID): an IP address, or an ID
+ * made of letters, digits, '.', '_' and '-' (at most 128). Anything else is
+ * refused, so an ID cannot carry markup or spell another tenant's prefix.
+ */
+export function validateServerAddress(address: unknown): string {
+  if (typeof address !== "string" || address === "") throw new TypeError("Server address is required");
+  if (address.toLowerCase() === "local") throw new TypeError("'Local' is a reserved server ID");
+  if (net.isIP(address) !== 0 || /^[A-Za-z0-9._-]{1,128}$/.test(address)) return address;
+  throw new TypeError("Server address must be an IP address or an ID of letters, digits, '.', '_' or '-' (at most 128)");
 }
 
 /** Returns an error message when a new password is too weak, otherwise undefined. */
@@ -70,8 +84,46 @@ export function validateAccountPassword(password: unknown): string | undefined {
   return undefined;
 }
 
+const SCRYPT_N = 16384;
+const SCRYPT_R = 8;
+const SCRYPT_P = 1;
+const SCRYPT_MAX_MEMORY = 64 * 1024 * 1024;
+
+/** A salted scrypt hash: `scrypt$N$r$p$<salt base64>$<hash base64>`. */
 export function hashPassword(password: string): string {
-  return crypto.createHash("sha256").update(password).digest("hex");
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(password, salt, 32, { N: SCRYPT_N, r: SCRYPT_R, p: SCRYPT_P });
+  return ["scrypt", SCRYPT_N, SCRYPT_R, SCRYPT_P, salt.toString("base64"), hash.toString("base64")].join("$");
+}
+
+/**
+ * Checks a password against a stored hash: the scrypt format above, or the
+ * unsalted SHA-256 hex that versions before 0.4 stored. `needsRehash` is set
+ * when the password matched but the hash should be replaced by hashPassword().
+ */
+export function verifyPassword(password: string, stored: string): { ok: boolean; needsRehash: boolean } {
+  const fail = { ok: false, needsRehash: false };
+  if (typeof password !== "string" || typeof stored !== "string" || stored === "") return fail;
+  if (/^[0-9a-f]{64}$/i.test(stored)) {
+    const actual = crypto.createHash("sha256").update(password).digest();
+    const ok = crypto.timingSafeEqual(actual, Buffer.from(stored, "hex"));
+    return { ok, needsRehash: ok };
+  }
+  const parts = stored.split("$");
+  if (parts.length !== 6 || parts[0] !== "scrypt") return fail;
+  const [N, r, p] = parts.slice(1, 4).map(Number);
+  // Bounds keep a tampered hash from making a sign-in allocate much memory:
+  // scrypt needs 128 * N * r bytes, capped here at 64 MiB (4x today's cost).
+  if (![N, r, p].every(Number.isSafeInteger) || N < 2 || (N & (N - 1)) !== 0 || r < 1 || r > 32 || p < 1 || p > 16 ||
+    128 * N * r > SCRYPT_MAX_MEMORY) {
+    return fail;
+  }
+  const salt = Buffer.from(parts[4], "base64");
+  const expected = Buffer.from(parts[5], "base64");
+  if (salt.length < 8 || expected.length < 16 || expected.length > 128) return fail;
+  const actual = crypto.scryptSync(password, salt, expected.length, { N, r, p, maxmem: 256 * N * r + 1024 * 1024 });
+  const ok = crypto.timingSafeEqual(actual, expected);
+  return { ok, needsRehash: ok && (N !== SCRYPT_N || r !== SCRYPT_R || p !== SCRYPT_P) };
 }
 
 function hashToken(token: string): string {
@@ -223,9 +275,18 @@ export class ConfigStore {
     return this.db.prepare("SELECT * FROM servers ORDER BY address").all().map(ConfigStore.toServer);
   }
 
-  upsertServer(address: string, options: { apiKey?: string; status?: ServerStatus; registeredAt?: number } = {}): ServerRecord {
-    if (typeof address !== "string" || address === "") throw new TypeError("Server address is required");
-    if (address.toLowerCase() === "local") throw new TypeError("'Local' is a reserved server ID");
+  /**
+   * Registers or updates a remote server. `legacy` is only for importing a
+   * server an older version already registered: its address is kept even if
+   * today's format check would refuse it (namespaces are encoded either way).
+   */
+  upsertServer(address: string, options: { apiKey?: string; status?: ServerStatus; registeredAt?: number; legacy?: boolean } = {}): ServerRecord {
+    if (options.legacy) {
+      if (typeof address !== "string" || address === "") throw new TypeError("Server address is required");
+      if (address.toLowerCase() === "local") throw new TypeError("'Local' is a reserved server ID");
+    } else {
+      validateServerAddress(address);
+    }
     const apiKey = options.apiKey || "ssdb_" + crypto.randomBytes(16).toString("hex");
     const status = options.status ?? "allowed";
     if (status !== "allowed" && status !== "blocked") throw new TypeError("Server status must be 'allowed' or 'blocked'");
@@ -268,7 +329,7 @@ export class ConfigStore {
     return this.db.prepare("SELECT * FROM subaccounts ORDER BY username").all().map(ConfigStore.toSubaccount);
   }
 
-  upsertSubaccount(username: string, passwordHash: string, role: SubaccountRole, createdAt = Date.now()): void {
+  upsertSubaccount(username: string, passwordHash: string, role: SubaccountRole, createdAt: number = Date.now()): void {
     if (role !== "junior" && role !== "senior") throw new TypeError("Role must be 'junior' or 'senior'");
     this.db.prepare(`
       INSERT INTO subaccounts (username, password_hash, role, created_at) VALUES (?, ?, ?, ?)
@@ -304,7 +365,7 @@ export class ConfigStore {
     this.db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hashToken(token));
   }
 
-  pruneExpiredSessions(now = Date.now()): number {
+  pruneExpiredSessions(now: number = Date.now()): number {
     return this.db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(now).changes;
   }
 

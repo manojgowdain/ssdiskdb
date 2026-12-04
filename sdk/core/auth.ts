@@ -61,3 +61,50 @@ export async function validateApiKey(
 ): Promise<boolean> {
   return Boolean(authenticateRemote(client, ip, serverId, apiKey));
 }
+
+/**
+ * Counts failed sign-ins per key (`<ip>|<username>`): after `limit` failures
+ * within `windowMs`, check() reports how long the key must wait. Every
+ * attempt waits, including one with the right password, until the oldest
+ * failure leaves the window.
+ */
+export class LoginThrottle {
+  private readonly failures = new Map<string, number[]>();
+
+  constructor(
+    private readonly limit = 5,
+    private readonly windowMs = 15 * 60_000,
+    private readonly now: () => number = Date.now
+  ) {}
+
+  /** Milliseconds until `key` may try again; 0 means it may try now. */
+  check(key: string): number {
+    const recent = this.recent(key);
+    return recent.length < this.limit ? 0 : recent[recent.length - this.limit] + this.windowMs - this.now();
+  }
+
+  fail(key: string): void {
+    const recent = this.recent(key);
+    recent.push(this.now());
+    this.failures.set(key, recent);
+    if (this.failures.size > 10_000) this.prune();
+  }
+
+  succeed(key: string): void {
+    this.failures.delete(key);
+  }
+
+  private recent(key: string): number[] {
+    const cutoff = this.now() - this.windowMs;
+    const recent = (this.failures.get(key) ?? []).filter((time) => time > cutoff);
+    if (recent.length === 0) this.failures.delete(key);
+    return recent;
+  }
+
+  /** Bounds memory under a spray of usernames: drop expired keys, then the oldest. */
+  private prune(): void {
+    for (const key of [...this.failures.keys()]) this.recent(key);
+    const excess = this.failures.size - 10_000;
+    if (excess > 0) for (const key of [...this.failures.keys()].slice(0, excess)) this.failures.delete(key);
+  }
+}

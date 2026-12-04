@@ -6,8 +6,6 @@ import { canWrite, errorText, useLoader, useSession } from "../session";
 import { formatValue } from "../wire";
 
 export const KEY_TYPES = ["string", "hash", "zset", "list", "set", "exact-set", "geospatial", "stream", "json"] as const;
-const DELETABLE = new Set(["string", "hash", "zset"]);
-
 function preview(value: unknown): string {
   const text = formatValue(value).replace(/\s+/g, " ");
   return text.length > 80 ? `${text.slice(0, 80)}…` : text;
@@ -76,7 +74,7 @@ export function Keys() {
                 <td className="mono muted">{preview(entry.value)}</td>
                 <td className="actions">
                   <button type="button" className="ghost" onClick={() => setViewing(entry)}>View</button>
-                  {writable && DELETABLE.has(entry.type) && (
+                  {writable && (
                     <button type="button" className="ghost danger" onClick={() => setDeleting(entry)} aria-label={`Delete ${entry.fullName}`}>Delete</button>
                   )}
                 </td>
@@ -97,7 +95,9 @@ export function Keys() {
       {deleting && (
         <ConfirmDialog
           title="Delete key"
-          message={<p>Delete <code>{deleting.fullName}</code>? This cannot be undone.</p>}
+          message={deleting.name
+            ? <p>Delete {deleting.type === "zset" ? "member" : "field"} <code>{deleting.key}</code> of {deleting.type} <code>{deleting.name}</code>? The rest of it is kept. This cannot be undone.</p>
+            : <p>Delete the {deleting.type} <code>{deleting.fullName}</code>? This cannot be undone.</p>}
           confirmLabel="Delete"
           danger
           onClose={() => setDeleting(null)}

@@ -1,6 +1,6 @@
 {
   "name": "@manojgowdain/ssdiskdb",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "bin": {
     "ssdiskdb": "dist/cjs/cli/index.js"
   },
@@ -14,7 +14,7 @@
   },
   "homepage": "https://manojgowda.in/",
   "main": "./dist/cjs/core/index.js",
-  "module": "./dist/esm/index.js",
+  "module": "./dist/esm/core/index.js",
   "types": "./dist/esm/core/index.d.ts",
   "exports": {
     ".": {
@@ -31,7 +31,8 @@
   },
   "files": [
     "dist",
-    "proto"
+    "proto",
+    "CHANGELOG.md"
   ],
   "scripts": {
     "build": "tsc && tsc -p tsconfig.cjs.json && node scripts/write-package-markers.cjs",

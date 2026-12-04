@@ -4,8 +4,9 @@ import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { SSDiskDBClient, connect } from "../core/index.ts";
 import { scopedClient } from "../core/namespace.ts";
+import { KIND_TYPE_NAMES, parseStorageKey, splitNamespace } from "../core/keys.ts";
 import { DATA_OPERATIONS, getDataOperation } from "../core/operation-catalog.ts";
-import { authenticateRemote, validateApiKey, configOf } from "../core/auth.ts";
+import { authenticateRemote, validateApiKey, configOf, LoginThrottle } from "../core/auth.ts";
 import { callOperation, statusForError, transportTarget } from "../core/service.ts";
 import { fromWire, toWire } from "../core/wire-json.ts";
 import { DASHBOARD_UI_ASSETS } from "./ui-assets.generated.ts";
@@ -13,6 +14,7 @@ import {
   ConfigStore,
   hashPassword,
   validateAccountPassword,
+  verifyPassword,
   validateAccountUsername
 } from "../core/config-store.ts";
 
@@ -82,8 +84,9 @@ class SessionStore {
   }
 }
 
-function sessionCookie(sessionId: string): string {
-  return `session=${sessionId}; HttpOnly; Path=/; SameSite=Strict; Max-Age=${SESSION_TTL_MS / 1000}`;
+/** The session cookie; `Secure` when the dashboard is served over HTTPS. */
+function sessionCookie(sessionId: string, secure: boolean): string {
+  return `session=${sessionId}; HttpOnly; Path=/; SameSite=Strict; Max-Age=${SESSION_TTL_MS / 1000}${secure ? "; Secure" : ""}`;
 }
 
 function setupInstructions(port: number, token: string, secure: boolean): string {
@@ -134,10 +137,8 @@ export interface DashboardTlsOptions {
   rejectUnauthorized?: boolean;
 }
 
-// Parse raw leveldb key
+/** How the dashboard lists a storage key: its type, owning namespace, and (for hashes and sorted sets) name and field. */
 function parseKey(rawKey: string): { type: string; server: string; key: string; name?: string } {
-  const parts = rawKey.split(":");
-  const typeChar = parts[0];
   const types: Record<string, string> = {
     s: "string",
     h: "hash",
@@ -149,18 +150,11 @@ function parseKey(rawKey: string): { type: string; server: string; key: string; 
     x: "stream",
     json: "json"
   };
-  const type = types[typeChar] ?? "unknown";
-  const namespaceIndex = parts[1] === "client" ? 3 : 1;
-  const server = parts[1] === "client" ? parts[2] : "Local";
-  if (type === "hash" || type === "zset") {
-    return {
-      type,
-      server,
-      name: parts[namespaceIndex] ?? "",
-      key: parts.slice(namespaceIndex + 1).join(":")
-    };
-  }
-  return { type, server, key: parts.slice(namespaceIndex).join(":") };
+  const parsed = parseStorageKey(rawKey);
+  if (!parsed) return { type: "unknown", server: "Local", key: rawKey };
+  const { server, key } = splitNamespace(parsed.name);
+  if (parsed.field !== undefined) return { type: types[parsed.kind], server, name: key, key: parsed.field };
+  return { type: types[parsed.kind], server, key };
 }
 
 const UI_SECURITY_HEADERS: Record<string, string> = {
@@ -259,17 +253,44 @@ export function startDashboardServer(
     const actual = crypto.createHash("sha256").update(supplied).digest();
     return crypto.timingSafeEqual(expected, actual);
   };
-  /** Checks a local username and password. Returns the account role, or undefined. */
+  const loginThrottle = new LoginThrottle();
+  /**
+   * Checks a local username and password. Returns the account role, or
+   * undefined. A hash stored by an older version is replaced on success.
+   */
   const authenticateLocal = async (username: unknown, password: unknown): Promise<string | undefined> => {
     if (typeof username !== "string" || typeof password !== "string" || !username || !password) return undefined;
-    const inputHash = hashPassword(password);
     const admin = await getCredentials();
-    if (admin.username && admin.passwordHash && username === admin.username && inputHash === admin.passwordHash) {
+    if (admin.username && admin.passwordHash && username === admin.username) {
+      const result = verifyPassword(password, admin.passwordHash);
+      if (!result.ok) return undefined;
+      if (result.needsRehash) config?.setAdmin(username, hashPassword(password));
       return "admin";
     }
     const subaccount = config?.getSubaccount(username);
-    if (subaccount && subaccount.passwordHash === inputHash) return subaccount.role;
-    return undefined;
+    if (!subaccount) return undefined;
+    const result = verifyPassword(password, subaccount.passwordHash);
+    if (!result.ok) return undefined;
+    if (result.needsRehash) config?.upsertSubaccount(username, hashPassword(password), subaccount.role, subaccount.createdAt);
+    return subaccount.role;
+  };
+  /**
+   * authenticateLocal behind the per-address, per-username failure limit.
+   * Returns the role, undefined for a wrong password, or the wait in
+   * milliseconds when the caller must slow down.
+   */
+  const throttledLogin = async (
+    req: http.IncomingMessage,
+    username: unknown,
+    password: unknown
+  ): Promise<{ role?: string; retryAfterMs?: number }> => {
+    const key = `${req.socket.remoteAddress ?? ""}|${String(username)}`;
+    const wait = loginThrottle.check(key);
+    if (wait > 0) return { retryAfterMs: wait };
+    const role = await authenticateLocal(username, password);
+    if (role) loginThrottle.succeed(key);
+    else loginThrottle.fail(key);
+    return { role };
   };
   if (setupRequired()) ensureSetupToken();
 
@@ -466,7 +487,7 @@ export function startDashboardServer(
               const separator = decoded.indexOf(":");
               const basicUser = separator >= 0 ? decoded.substring(0, separator) : decoded;
               const basicPass = separator >= 0 ? decoded.substring(separator + 1) : "";
-              const role = await authenticateLocal(basicUser, basicPass);
+              const { role } = await throttledLogin(req, basicUser, basicPass);
               if (role) {
                 authenticated = true;
                 userRole = role;
@@ -526,7 +547,7 @@ export function startDashboardServer(
             const sessionId = crypto.randomBytes(32).toString("hex");
             sessions.set(sessionId, { username: payload.username, userRole: "admin", expiresAt: Date.now() + SESSION_TTL_MS });
             console.log(`[SSDiskDB] Admin account "${payload.username}" created from the dashboard setup page.`);
-            reply(200, { status: "ok", role: "admin", username: payload.username }, { "Set-Cookie": sessionCookie(sessionId) });
+            reply(200, { status: "ok", role: "admin", username: payload.username }, { "Set-Cookie": sessionCookie(sessionId, Boolean(tls)) });
           } catch (e: any) {
             reply(400, { error: "Bad Request: " + e.message });
           }
@@ -582,7 +603,7 @@ export function startDashboardServer(
                 connectionUri: connectionUri
               });
               res.writeHead(200, {
-                "Set-Cookie": sessionCookie(sessionId),
+                "Set-Cookie": sessionCookie(sessionId, Boolean(tls)),
                 "Content-Type": "application/json"
               });
               res.end(JSON.stringify({ status: "ok", role: "admin", username: displayUser }));
@@ -597,7 +618,12 @@ export function startDashboardServer(
               return;
             }
 
-            const targetRole = await authenticateLocal(loginUsername, loginPassword);
+            const { role: targetRole, retryAfterMs } = await throttledLogin(req, loginUsername, loginPassword);
+            if (retryAfterMs !== undefined) {
+              res.writeHead(429, { "Content-Type": "application/json", "Retry-After": String(Math.ceil(retryAfterMs / 1000)) });
+              res.end(JSON.stringify({ error: "Too many failed sign-ins. Try again later." }));
+              return;
+            }
             if (targetRole) {
               const sessionId = crypto.randomBytes(32).toString("hex");
               sessions.set(sessionId, {
@@ -606,7 +632,7 @@ export function startDashboardServer(
                 expiresAt: Date.now() + SESSION_TTL_MS
               });
               res.writeHead(200, {
-                "Set-Cookie": sessionCookie(sessionId),
+                "Set-Cookie": sessionCookie(sessionId, Boolean(tls)),
                 "Content-Type": "application/json"
               });
               res.end(JSON.stringify({ status: "ok", role: targetRole, username: loginUsername }));
@@ -647,7 +673,7 @@ export function startDashboardServer(
         }
         if (method === "GET") {
           res.writeHead(302, {
-            "Set-Cookie": "session=; HttpOnly; Path=/; SameSite=Strict; Max-Age=0",
+            "Set-Cookie": `session=; HttpOnly; Path=/; SameSite=Strict; Max-Age=0${tls ? "; Secure" : ""}`,
             "Location": "/"
           });
           res.end();
@@ -843,7 +869,7 @@ export function startDashboardServer(
             res.writeHead(200, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ status: "ok" }));
           } catch (e: any) {
-            res.writeHead(500, { "Content-Type": "text/plain" });
+            res.writeHead(statusForError(e), { "Content-Type": "text/plain" });
             res.end("Error: " + e.message);
           }
         });
@@ -926,7 +952,7 @@ export function startDashboardServer(
       const verifyAdminPassword = async (adminPassword: unknown): Promise<boolean> => {
         if (typeof adminPassword !== "string" || !adminPassword) return false;
         const admin = await getCredentials();
-        return Boolean(admin.passwordHash) && hashPassword(adminPassword) === admin.passwordHash;
+        return verifyPassword(adminPassword, admin.passwordHash).ok;
       };
 
       // API: Get Allowed Servers List
@@ -1095,7 +1121,7 @@ export function startDashboardServer(
             res.writeHead(200, { "Content-Type": "text/plain" });
             res.end("OK");
           } catch (e: any) {
-            res.writeHead(500, { "Content-Type": "text/plain" });
+            res.writeHead(statusForError(e), { "Content-Type": "text/plain" });
             res.end("Error saving key: " + e.message);
           }
         });
@@ -1121,28 +1147,22 @@ export function startDashboardServer(
             }
 
             const payload = JSON.parse(body);
-            const prefixedKey = payload.key as string; // e.g. "s:mykey" or "h:myhash:field"
-            if (prefixedKey.startsWith("s:")) {
-              await currentClient.del(prefixedKey.substring(2));
-            } else if (prefixedKey.startsWith("h:")) {
-              const parts = prefixedKey.substring(2).split(":");
-              const name = parts[0];
-              const key = parts.slice(1).join(":");
-              await currentClient.hdel(name, key);
-            } else if (prefixedKey.startsWith("z:")) {
-              const parts = prefixedKey.substring(2).split(":");
-              const name = parts[0];
-              const key = parts.slice(1).join(":");
-              await currentClient.zdel(name, key);
-            } else {
+            // A storage key from GET /api/keys. A hash or sorted-set row is one
+            // field or member; any other row is that type of the key, and only
+            // that type (one name may hold, say, a string and a list).
+            const parsed = typeof payload.key === "string" ? parseStorageKey(payload.key) : undefined;
+            if (!parsed) {
               res.writeHead(400, { "Content-Type": "text/plain" });
               res.end("Invalid key prefix");
               return;
             }
+            if (parsed.kind === "h") await currentClient.hdel(parsed.name, parsed.field!);
+            else if (parsed.kind === "z") await currentClient.zrem(parsed.name, parsed.field!);
+            else await currentClient.del(parsed.name, { type: KIND_TYPE_NAMES[parsed.kind] });
             res.writeHead(200, { "Content-Type": "text/plain" });
             res.end("OK");
           } catch (e: any) {
-            res.writeHead(500, { "Content-Type": "text/plain" });
+            res.writeHead(statusForError(e), { "Content-Type": "text/plain" });
             res.end("Error deleting key: " + e.message);
           }
         });
