@@ -5,15 +5,17 @@ import { useSession } from "../session";
 import { Overview } from "../pages/Overview";
 import { Keys } from "../pages/Keys";
 import { Operations } from "../pages/Operations";
+import { PubSub } from "../pages/PubSub";
 import { Servers } from "../pages/Servers";
 import { Accounts } from "../pages/Accounts";
 
-type Page = "overview" | "keys" | "operations" | "servers" | "accounts";
+type Page = "overview" | "keys" | "operations" | "pubsub" | "servers" | "accounts";
 
 const LABELS: Record<Page, string> = {
   overview: "Overview",
   keys: "Keys",
   operations: "Operations",
+  pubsub: "Pub/Sub",
   servers: "Allowed servers",
   accounts: "Accounts"
 };
@@ -25,7 +27,7 @@ function pageFromHash(available: Page[]): Page {
 
 export function Shell() {
   const { session, refresh } = useSession();
-  const pages: Page[] = ["overview", "keys", "operations"];
+  const pages: Page[] = ["overview", "keys", "operations", "pubsub"];
   if (!session.remote) pages.push("servers");
   if (!session.remote && session.role === "admin") pages.push("accounts");
 
@@ -64,6 +66,7 @@ export function Shell() {
         {page === "overview" && <Overview />}
         {page === "keys" && <Keys />}
         {page === "operations" && <Operations />}
+        {page === "pubsub" && <PubSub />}
         {page === "servers" && <Servers />}
         {page === "accounts" && <Accounts />}
       </main>

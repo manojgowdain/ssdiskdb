@@ -1,0 +1,29 @@
+# SSDiskDB
+
+> SSDiskDB is a disk-backed key-value database and cache for Node.js, built on LevelDB. It keeps data on the server's SSD/NVMe instead of in RAM, with TTL in milliseconds, hashes, lists, sets, sorted sets, JSON, streams, an optional in-memory LRU cache, remote access over gRPC, a CLI and a dashboard. npm and JSR package: @manojgowdain/ssdiskdb.
+
+To integrate SSDiskDB into a project, read the agent guide first: https://ssdiskdb.js.org/ai/
+
+## Start here
+
+- [Integration guide for AI agents](https://ssdiskdb.js.org/ai/): modes, install, setup code, cache-aside, API cheat sheet, rules
+- [Reference](https://ssdiskdb.js.org/reference/): every option, method, CLI command and limit
+- [Install](https://ssdiskdb.js.org/guides/how-to-install-ssdiskdb/): npm, Deno/JSR, install script, Docker
+
+## Docs
+
+- [Caching with SSDiskDB](https://ssdiskdb.js.org/use-cases/caching/)
+- [How to set TTL](https://ssdiskdb.js.org/guides/how-to-set-ttl-in-ssdiskdb/)
+- [Node.js API](https://ssdiskdb.js.org/api/)
+- [gRPC](https://ssdiskdb.js.org/grpc/)
+- [Security](https://ssdiskdb.js.org/security/)
+- [CLI](https://ssdiskdb.js.org/cli/)
+- [Dashboard](https://ssdiskdb.js.org/dashboard/)
+
+## Optional
+
+- [Blog post: SSDiskDB: Disk-Backed Caching for Node.js with SSD/NVMe](https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching): the idea behind the project
+- [Manoj Gowda, developer profile](https://manojgowda.in/): the author
+- [Source code and issues](https://github.com/manojgowdain/ssdiskdb)
+- [npm package](https://www.npmjs.com/package/@manojgowdain/ssdiskdb)
+- [JSR package](https://jsr.io/@manojgowdain/ssdiskdb)

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api, type KeyEntry, type KeyQuery, type NewKey } from "../api";
 import { ConfirmDialog, Modal } from "../components/Modal";
 import { Notice } from "../components/Notice";
@@ -16,34 +16,31 @@ export function Keys() {
   const writable = canWrite(session.role);
   const [query, setQuery] = useState<KeyQuery>({});
   const [draft, setDraft] = useState<KeyQuery>({});
-  const [extra, setExtra] = useState<KeyEntry[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
   const [viewing, setViewing] = useState<KeyEntry | null>(null);
   const [deleting, setDeleting] = useState<KeyEntry | null>(null);
   const [adding, setAdding] = useState(false);
   const [flushing, setFlushing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
-  const { data, error, loading, reload } = useLoader(async () => {
-    const page = await api.keys(query);
-    setExtra([]);
-    setCursor(page.cursor);
-    return page.entries;
-  }, [query]);
+  const { data, error, loading, reload } = useLoader(
+    () => api.keys({ ...query, page, limit: pageSize }),
+    [query, page, pageSize]
+  );
 
-  const loadMore = async () => {
-    if (!cursor) return;
-    const page = await api.keys({ ...query, cursor });
-    setExtra((current) => [...current, ...page.entries]);
-    setCursor(page.cursor);
-  };
+  // A delete or flush can empty the page being shown: step back to the last page that has keys.
+  useEffect(() => {
+    if (data && data.entries.length === 0 && page > 1) setPage(Math.max(1, Math.ceil((data.total ?? 0) / pageSize)));
+  }, [data, page, pageSize]);
 
   const search = (event: FormEvent) => {
     event.preventDefault();
     setQuery({ ...draft });
+    setPage(1);
   };
 
-  const rows = [...(data ?? []), ...extra];
+  const rows = data?.entries ?? [];
   return (
     <section className="stack">
       <form className="toolbar" onSubmit={search} role="search">
@@ -56,6 +53,9 @@ export function Keys() {
           <input aria-label="Namespace" placeholder="Namespace (server ID)" value={draft.namespace ?? ""} onChange={(event) => setDraft({ ...draft, namespace: event.target.value || undefined })} />
         )}
         <button type="submit">Search</button>
+        <button type="button" className="ghost" onClick={reload} disabled={loading} title="Load this page again">
+          <span aria-hidden="true">↻ </span>Reload
+        </button>
         <span className="spacer" />
         {writable && <button type="button" onClick={() => setAdding(true)}>Add key</button>}
         {session.role === "admin" && <button type="button" className="danger ghost" onClick={() => setFlushing(true)}>Flush…</button>}
@@ -84,7 +84,17 @@ export function Keys() {
           </tbody>
         </table>
       </div>
-      {cursor && <button type="button" className="ghost" onClick={() => void loadMore()}>Load more</button>}
+      {data && rows.length > 0 && (
+        <Pager
+          page={page}
+          pageSize={pageSize}
+          shown={rows.length}
+          total={data.total ?? rows.length}
+          exact={data.exact ?? true}
+          onPage={setPage}
+          onPageSize={(size) => { setPageSize(size); setPage(1); }}
+        />
+      )}
 
       {viewing && (
         <Modal title={viewing.fullName} onClose={() => setViewing(null)}>
@@ -125,6 +135,65 @@ export function Keys() {
       )}
       {adding && <AddKey onClose={() => setAdding(false)} onSaved={(label) => { setMessage(`Saved ${label}.`); reload(); }} />}
     </section>
+  );
+}
+
+/**
+ * The page numbers to show around `current`: always the first and the last
+ * known page and the current page's neighbours, with "…" for each gap. When
+ * the total is a lower bound (`exact` false) a trailing "…" says there is more.
+ */
+export function pageNumbers(current: number, last: number, exact: boolean): Array<number | "…"> {
+  const wanted = new Set([1, last, current - 1, current, current + 1].filter((n) => n >= 1 && n <= last));
+  const sorted = [...wanted].sort((a, b) => a - b);
+  const items: Array<number | "…"> = [];
+  sorted.forEach((n, index) => {
+    if (index > 0 && n - sorted[index - 1] > 1) items.push("…");
+    items.push(n);
+  });
+  if (!exact) items.push("…");
+  return items;
+}
+
+const PAGE_SIZES = [25, 50, 100, 200];
+
+function Pager({ page, pageSize, shown, total, exact, onPage, onPageSize }: {
+  page: number;
+  pageSize: number;
+  shown: number;
+  total: number;
+  exact: boolean;
+  onPage: (page: number) => void;
+  onPageSize: (size: number) => void;
+}) {
+  const last = Math.max(page, Math.ceil(total / pageSize));
+  const from = (page - 1) * pageSize + 1;
+  const hasNext = exact ? page < last : true;
+  return (
+    <div className="pager">
+      <span className="muted small">Showing {from}–{from + shown - 1} of {total.toLocaleString("en-US")}{exact ? "" : "+"} keys</span>
+      <nav aria-label="Pages" className="pager-pages">
+        <button type="button" className="ghost" aria-label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)}>‹</button>
+        {pageNumbers(page, last, exact).map((item, index) => item === "…"
+          ? <span key={`gap-${index}`} className="muted" aria-hidden="true">…</span>
+          : (
+            <button
+              key={item}
+              type="button"
+              className={item === page ? "page current" : "page ghost"}
+              aria-label={`Page ${item}`}
+              aria-current={item === page ? "page" : undefined}
+              onClick={() => onPage(item)}
+            >{item}</button>
+          ))}
+        <button type="button" className="ghost" aria-label="Next page" disabled={!hasNext} onClick={() => onPage(page + 1)}>›</button>
+      </nav>
+      <label className="muted small pager-size">Rows per page
+        <select value={pageSize} onChange={(event) => onPageSize(Number(event.target.value))}>
+          {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+        </select>
+      </label>
+    </div>
   );
 }
 

@@ -135,7 +135,14 @@ export function scopedClient(client: SSDiskDBClient, serverId: string): SSDiskDB
     geosearch: (key, longitude, latitude, radius, unit) => client.geosearch(scopeKey(key), longitude, latitude, radius, unit),
     xadd: (key, fields, id) => client.xadd(scopeKey(key), fields, id),
     xrange: (key, start, end, count) => client.xrange(scopeKey(key), start, end, count),
-    xread: (streams, count) => client.xread(Object.fromEntries(Object.entries(streams).map(([key, id]) => [scopeKey(key), id])), count),
+    xread: async (streams, count) => {
+      const read = await client.xread(Object.fromEntries(Object.entries(streams).map(([key, id]) => [scopeKey(key), id])), count);
+      // Name each stream as the caller did, not by its namespaced storage name.
+      return read.map((stream) => ({
+        ...stream,
+        key: stream.key.startsWith(prefix) ? stream.key.substring(prefix.length) : stream.key
+      }));
+    },
     jsonset: (key, value, path) => client.jsonset(scopeKey(key), value, path),
     jsonget: (key, path) => client.jsonget(scopeKey(key), path),
     jsondel: (key, path) => client.jsondel(scopeKey(key), path),

@@ -1,5 +1,49 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Dashboard Pub/Sub page: a live feed of published messages for a channel
+  pattern (newest first, pause and clear), the channels with their subscriber
+  counts, and a Publish form for admin and senior accounts. It uses
+  `GET /api/pubsub/events` (server-sent events), `GET /api/pubsub/channels` and
+  `POST /api/pubsub/publish`. Pub/Sub is in-process, so the page explains that a
+  remote connection has none.
+- `ssdiskdb start --cache ENTRIES` (or `SSDISKDB_CACHE_ENTRIES`, for Docker)
+  keeps up to that many hot records in the in-memory LRU cache. A CLI server had
+  no way to enable it, so the Overview always showed the cache as off.
+- Dashboard Overview is a live dashboard: summary tiles (keys, operations per
+  second with a trend line, reads, writes, cache hit rate), a throughput chart
+  of reads, writes and deletes per second over the last 2 minutes (hover or
+  arrow keys read the values; "Show table" lists them), keys by type and by
+  namespace, and storage and expiry counters. It updates every 2 seconds and
+  can be paused. `GET /api/overview` counts distinct keys by type and
+  namespace; a hash or sorted set counts once.
+- Dashboard Keys page: numbered pages (‹ 1 2 3 ›) with a "Showing 1–50 of 71
+  keys" count and a rows-per-page choice (25, 50, 100, 200), and a Reload
+  button. They replace "Load more". `GET /api/keys?page=N&limit=M` answers with
+  `total` and `exact`; counting stops at 10,000 matches, and the page shows
+  "10,000+".
+
+### Changed
+
+- The npm description now describes the package (it said "Promise-based SSDB
+  client"). The README links the docs, <https://ssdiskdb.js.org>, and the
+  guide for AI agents, <https://ssdiskdb.js.org/ai/>.
+
+### Fixed
+
+- The docs example on the in-memory cache page, `cache: { maxEntries: 10_000 }`,
+  left the cache off: it needs `enabled: true`.
+- `rename` and `renamenx` of a missing key over gRPC report "ERR no such key".
+  They reported "Internal database error".
+- `xread` over HTTP RPC and gRPC names each stream as the caller did. It
+  returned the internal `client:<server-id>:` name.
+- The `getAllKeysPage` search, which the dashboard's key search uses, finds
+  hashes and sorted sets whose names contain `:`. A search for `app:` missed
+  the hash `app:user`, which is stored as `h:app%3Auser:<field>`.
+
 ## 0.4.0
 
 0.4.0 has breaking changes. Back up the database folder before you first open it

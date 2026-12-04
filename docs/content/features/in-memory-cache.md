@@ -17,9 +17,19 @@ Cache capacity is configured when opening the local database. Hits refresh recen
 ```js
 const db = await connect({
   storagePath: "./data/app-db",
-  cache: { maxEntries: 10_000 },
+  cache: { enabled: true, maxEntries: 10_000 },
 });
 ```
+
+The cache is off unless `enabled` is `true`; `maxEntries` alone does not turn it on.
+
+A server started with the CLI enables it with `--cache` (or the `SSDISKDB_CACHE_ENTRIES` environment variable, for Docker):
+
+```bash
+ssdiskdb start --path ./data --cache 10000
+```
+
+The dashboard's Overview shows the hit rate.
 
 ## Limitations and trade-offs {#limitations}
 

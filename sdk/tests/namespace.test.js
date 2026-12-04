@@ -66,3 +66,24 @@ test("key pages and flush cover advanced namespaced structures without touching 
   assert.equal(remaining.entries.length, 2);
   assert.equal((await db.getAllKeysPage({ namespace: "Local", limit: 20 })).entries.length, 0);
 });
+
+test("a scoped xread returns stream names as the tenant wrote them", async (t) => {
+  const { db } = await openDb(t);
+  const a = scopedClient(db, "namespace-a");
+  const first = await a.xadd("events", { n: 1 });
+  await a.xadd("events", { n: 2 });
+  const read = await a.xread({ events: "0" }, 10);
+  assert.deepEqual(read.map((stream) => stream.key), ["events"]);
+  assert.equal(read[0].entries.length, 2);
+  assert.deepEqual((await a.xread({ events: first }, 10))[0].entries.map((entry) => entry.fields.n), [2]);
+});
+
+test("a scoped key-page search finds hash and sorted-set names containing ':'", async (t) => {
+  const { db } = await openDb(t);
+  const a = scopedClient(db, "namespace-a");
+  await a.hset("app:user", "name", "Ada");
+  await a.zset("app:scores", "ada", 1);
+  await a.set("app:flag", 1);
+  const keys = (await a.getAllKeysPage({ search: "app:", limit: 50 })).entries.map((entry) => entry.key);
+  assert.equal(keys.length, 3, JSON.stringify(keys));
+});
