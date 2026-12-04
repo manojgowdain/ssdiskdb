@@ -17,7 +17,7 @@ It does not imply Redis semantic compatibility.
 | Key listing and search | `db call getAllKeysPage`; `db methods` | Cache Keys | Dashboard uses bounded pages, search, type, and namespace filters. |
 | Runtime counters | `db call stats` | Database reads/writes card; `stats` operation | Metrics are process-wide counters, not a full monitoring system. |
 | Remote HTTP access | `db call --remote ...` | Remote Console | HTTP RPC uses the registered server namespace and API key. |
-| Remote gRPC access | `db call --grpc ...` | Remote Console | gRPC exposes a limited method subset. |
+| Remote gRPC access | `db call --grpc ...` | Remote Console | gRPC runs the whole catalog except transactions and Pub/Sub. |
 | Allowed-server management | `server add/remove/list` | Allowed Servers tab | Block/unblock and key reissue are dashboard-only. |
 | Sub-account management | `subaccount create/remove/list` | Sub-accounts tab | Both require local admin authorization; CLI prompts for the admin password. |
 | Full flush | `db call flush/flushall --yes` | Flush Cache | Dashboard enforces admin role; remote namespace flush affects only that namespace. |
@@ -26,7 +26,6 @@ It does not imply Redis semantic compatibility.
 | Health / readiness | No CLI command | No health dashboard panel | Use `GET /health`; it is a liveness response, not readiness or dependency monitoring. |
 | Backup, restore, clustering, replication | Unsupported | Unsupported | No controls or commands are provided. |
 
-The CLI's `db methods` catalog covers local API methods. On gRPC, a subset is
-available; calls outside the transport contract return the gRPC client's
-explicit unsupported-method error. The dashboard filters its operation list
-when the active connection is gRPC.
+The CLI's `db methods` catalog covers local API methods. Over gRPC and HTTP RPC
+every catalog method is available except transactions and Pub/Sub, which return
+the client's explicit unsupported-method error.

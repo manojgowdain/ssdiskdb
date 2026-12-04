@@ -18,7 +18,7 @@ The 20 dashboard capabilities below are grouped by user-visible feature:
 
 | Capability | Status | Verified behavior and limits |
 |---|---|---|
-| Login and roles | Partial | Local admin, junior, and senior accounts authenticate. Sessions are held in memory for 24 hours; Basic Auth is also accepted. Password hashes use unsalted SHA-256, with no rate limiting. |
+| Login and roles | Partial | Local admin, junior, and senior accounts authenticate. Sessions are stored in the folder's SQLite file for 24 hours and survive restarts; Basic Auth is also accepted. Passwords are salted scrypt hashes, and sign-in is throttled (429 after 5 failures per address and username in 15 minutes). |
 | Key listing | Implemented | Lists records from String, Hash, Sorted Set, List, Set, exact-member set, geospatial, stream, and JSON storage prefixes. Internal `config:` and TTL-index entries are excluded. |
 | Key pagination | Implemented | The dashboard requests at most 50, 100, or 250 records at a time. The LevelDB iterator streams records and uses an opaque cursor; it does not first materialize the full database. |
 | Key search and filters | Implemented | Search is performed while iterating; type and namespace filters are supported. Bitmap records share String storage and are shown as Strings. |
