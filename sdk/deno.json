@@ -1,0 +1,30 @@
+{
+  "name": "@manojgowdain/ssdiskdb",
+  "version": "0.4.0",
+  "license": "Apache-2.0",
+  "exports": "./mod.ts",
+  "publish": {
+    "include": [
+      "LICENSE",
+      "README.md",
+      "CHANGELOG.md",
+      "mod.ts",
+      "core/**/*.ts",
+      "dashboard/*.ts",
+      "proto/ssdiskdb.proto"
+    ]
+  },
+  "imports": {
+    "@grpc/grpc-js": "npm:@grpc/grpc-js@^1.14.5",
+    "@grpc/proto-loader": "npm:@grpc/proto-loader@^0.8.1",
+    "level": "npm:level@^10.0.0",
+    "better-sqlite3": "npm:better-sqlite3@~12.4.1"
+  },
+  "nodeModulesDir": "auto",
+  "compilerOptions": {
+    "strict": true,
+    "types": [
+      "npm:@types/node@^24.0.0"
+    ]
+  }
+}
