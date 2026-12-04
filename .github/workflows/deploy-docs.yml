@@ -33,7 +33,7 @@ jobs:
       - run: npm ci
       # Fails on broken links/anchors and on any missing legacy URL.
       - run: npm run build
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           # Only the built site: never the repository root.
