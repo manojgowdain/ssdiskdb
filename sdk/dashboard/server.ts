@@ -138,6 +138,35 @@ export interface DashboardTlsOptions {
 }
 
 /** How the dashboard lists a storage key: its type, owning namespace, and (for hashes and sorted sets) name and field. */
+/** Key totals on the Keys page stop at this many matches, so a huge database still answers quickly. */
+const KEY_COUNT_LIMIT = 10_000;
+
+/**
+ * Page `page` (from 1) of `pageSize` keys matching `filters`, and how many keys
+ * match: exactly, or a lower bound once KEY_COUNT_LIMIT keys have been counted.
+ */
+async function numberedKeyPage(
+  client: SSDiskDBClient,
+  filters: { search?: string; type?: string; namespace?: string },
+  page: number,
+  pageSize: number
+): Promise<{ entries: Array<{ key: string; value: any }>; total: number; exact: boolean }> {
+  const skip = (page - 1) * pageSize;
+  const countUpTo = Math.max(KEY_COUNT_LIMIT, skip + pageSize);
+  const entries: Array<{ key: string; value: any }> = [];
+  let total = 0;
+  let cursor: string | undefined;
+  do {
+    const batch = await client.getAllKeysPage({ ...filters, limit: 500, cursor });
+    for (const entry of batch.entries) {
+      if (total >= skip && entries.length < pageSize) entries.push(entry);
+      total++;
+    }
+    cursor = batch.cursor ?? undefined;
+  } while (cursor && total < countUpTo);
+  return { entries, total, exact: cursor === undefined };
+}
+
 function parseKey(rawKey: string): { type: string; server: string; key: string; name?: string } {
   const types: Record<string, string> = {
     s: "string",
@@ -155,6 +184,46 @@ function parseKey(rawKey: string): { type: string; server: string; key: string; 
   const { server, key } = splitNamespace(parsed.name);
   if (parsed.field !== undefined) return { type: types[parsed.kind], server, name: key, key: parsed.field };
   return { type: types[parsed.kind], server, key };
+}
+
+/** Each open Pub/Sub event stream holds a connection and a listener; cap them. */
+const MAX_EVENT_STREAMS = 32;
+
+/** The Overview page stops counting after this many stored records, so a huge database still answers quickly. */
+const OVERVIEW_RECORD_LIMIT = 50_000;
+
+/**
+ * Distinct keys by type and by namespace. A hash or sorted set counts once,
+ * however many fields it has, as `dbsize()` counts it. `exact` is false when
+ * counting stopped at OVERVIEW_RECORD_LIMIT records.
+ */
+async function keyOverview(client: SSDiskDBClient): Promise<{
+  total: number;
+  exact: boolean;
+  types: Record<string, number>;
+  namespaces: Record<string, number>;
+}> {
+  const remoteId = (client as any).serverId && (client as any).serverId !== "Local" ? String((client as any).serverId) : undefined;
+  const seen = new Set<string>();
+  const types: Record<string, number> = {};
+  const namespaces: Record<string, number> = {};
+  let records = 0;
+  let cursor: string | undefined;
+  do {
+    const batch = await client.getAllKeysPage({ limit: 500, cursor });
+    for (const entry of batch.entries) {
+      records++;
+      const parsed = parseKey(entry.key);
+      const server = remoteId ?? parsed.server;
+      const id = JSON.stringify([server, parsed.type, parsed.name ?? parsed.key]);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      types[parsed.type] = (types[parsed.type] ?? 0) + 1;
+      namespaces[server] = (namespaces[server] ?? 0) + 1;
+    }
+    cursor = batch.cursor ?? undefined;
+  } while (cursor && records < OVERVIEW_RECORD_LIMIT);
+  return { total: seen.size, exact: cursor === undefined, types, namespaces };
 }
 
 const UI_SECURITY_HEADERS: Record<string, string> = {
@@ -293,6 +362,9 @@ export function startDashboardServer(
     return { role };
   };
   if (setupRequired()) ensureSetupToken();
+
+  // Open Pub/Sub event streams. Each holds its connection open, so close() ends them.
+  const eventStreams = new Set<http.ServerResponse>();
 
   return new Promise((resolve, reject) => {
     const handler = async (req: http.IncomingMessage, res: http.ServerResponse) => {
@@ -697,6 +769,60 @@ export function startDashboardServer(
             currentClient = await getClientForSession(sessionData, client);
           }
 
+          const toRow = (item: { key: string; value: any }) => {
+            const parsed = parseKey(item.key);
+            const displayServer = (currentClient as any).serverId && (currentClient as any).serverId !== "Local"
+              ? (currentClient as any).serverId
+              : parsed.server;
+            return {
+              type: parsed.type,
+              server: displayServer,
+              key: parsed.key,
+              name: parsed.name || "",
+              fullName: parsed.name ? `${parsed.name}:${parsed.key}` : parsed.key,
+              rawKey: item.key,
+              value: item.value
+            };
+          };
+          const filters = {
+            search: requestUrl.searchParams.get("search") || undefined,
+            type: requestUrl.searchParams.get("type") || undefined,
+            namespace: requestUrl.searchParams.get("namespace") || undefined
+          };
+
+          // Numbered pages (?page=N): the page's rows and how many keys match.
+          const pageParam = requestUrl.searchParams.get("page");
+          if (pageParam !== null) {
+            const pageNumber = Number(pageParam);
+            const pageSize = requestUrl.searchParams.has("limit") ? Number(requestUrl.searchParams.get("limit")) : 50;
+            if (!Number.isSafeInteger(pageNumber) || pageNumber < 1) {
+              res.writeHead(400, { "Content-Type": "text/plain" });
+              res.end("page must be a whole number from 1");
+              return;
+            }
+            if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 500) {
+              res.writeHead(400, { "Content-Type": "text/plain" });
+              res.end("limit must be a whole number from 1 to 500");
+              return;
+            }
+            if (typeof currentClient.getAllKeysPage !== "function") {
+              res.writeHead(501, { "Content-Type": "text/plain" });
+              res.end("Paginated key listing is unavailable for this connection type");
+              return;
+            }
+            const result = await numberedKeyPage(currentClient, filters, pageNumber, pageSize);
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({
+              entries: result.entries.map(toRow),
+              cursor: null,
+              page: pageNumber,
+              pageSize,
+              total: result.total,
+              exact: result.exact
+            }));
+            return;
+          }
+
           const paged = requestUrl.searchParams.has("limit") ||
             requestUrl.searchParams.has("cursor") ||
             requestUrl.searchParams.has("search") ||
@@ -714,40 +840,12 @@ export function startDashboardServer(
               type: requestUrl.searchParams.get("type") || undefined,
               namespace: requestUrl.searchParams.get("namespace") || undefined
             });
-            const entries = page.entries.map((item) => {
-              const parsed = parseKey(item.key);
-              const displayServer = (currentClient as any).serverId && (currentClient as any).serverId !== "Local"
-                ? (currentClient as any).serverId
-                : parsed.server;
-              return {
-                type: parsed.type,
-                server: displayServer,
-                key: parsed.key,
-                name: parsed.name || "",
-                fullName: parsed.name ? `${parsed.name}:${parsed.key}` : parsed.key,
-                rawKey: item.key,
-                value: item.value
-              };
-            });
+            const entries = page.entries.map(toRow);
             res.writeHead(200, { "Content-Type": "application/json" });
             res.end(JSON.stringify({ entries, cursor: page.cursor }));
           } else if (typeof currentClient.getAllKeys === "function") {
             const list = await currentClient.getAllKeys();
-            const parsedList = list.map((item) => {
-              const parsed = parseKey(item.key);
-              const displayServer = (currentClient as any).serverId && (currentClient as any).serverId !== "Local"
-                ? (currentClient as any).serverId
-                : parsed.server;
-              return {
-                type: parsed.type,
-                server: displayServer,
-                key: parsed.key,
-                name: parsed.name || "",
-                fullName: parsed.name ? `${parsed.name}:${parsed.key}` : parsed.key,
-                rawKey: item.key,
-                value: item.value
-              };
-            });
+            const parsedList = list.map(toRow);
             res.writeHead(200, { "Content-Type": "application/json" });
             res.end(JSON.stringify(parsedList));
           } else {
@@ -771,6 +869,119 @@ export function startDashboardServer(
             : client;
           res.writeHead(200, { "Content-Type": "application/json" });
           res.end(JSON.stringify(await currentClient.stats()));
+        } catch (error: any) {
+          res.writeHead(500, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: error.message }));
+        }
+        return;
+      }
+
+      // API: Pub/Sub. The broker lives in this process, so only a local database has one.
+      if (url.startsWith("/api/pubsub/")) {
+        const sessionData = sessions.get(parseCookies(req.headers.cookie).session);
+        if (sessionData?.connectionUri) {
+          res.writeHead(501, { "Content-Type": "text/plain" });
+          res.end("Pub/Sub runs inside the server process: it is unavailable over a remote connection");
+          return;
+        }
+
+        // Live messages as server-sent events: data: {"channel","message","at"}.
+        if (url === "/api/pubsub/events" && method === "GET") {
+          const pattern = requestUrl.searchParams.get("pattern") || "*";
+          if (pattern.length > 256) {
+            res.writeHead(400, { "Content-Type": "text/plain" });
+            res.end("pattern must be at most 256 characters");
+            return;
+          }
+          if (eventStreams.size >= MAX_EVENT_STREAMS) {
+            res.writeHead(429, { "Content-Type": "text/plain", "Retry-After": "10" });
+            res.end(`At most ${MAX_EVENT_STREAMS} event streams can be open at once`);
+            return;
+          }
+          // Subscribe before the headers go out: a client that has the headers is listening.
+          const subscription = await client.psubscribe(pattern, (channel, message) => {
+            res.write(`data: ${JSON.stringify({ channel, message, at: Date.now() })}\n\n`);
+          });
+          // Stream straight to the socket: the compression wrapper above buffers until end().
+          res.writeHead = originalWriteHead;
+          res.end = originalEnd;
+          res.writeHead(200, {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no"
+          });
+          res.write("retry: 3000\n\n");
+          eventStreams.add(res);
+          const heartbeat = setInterval(() => res.write(": keep-alive\n\n"), 15_000);
+          heartbeat.unref();
+          const stop = () => {
+            clearInterval(heartbeat);
+            subscription.unsubscribe();
+            eventStreams.delete(res);
+          };
+          res.once("close", stop);
+          return;
+        }
+
+        if (url === "/api/pubsub/channels" && method === "GET") {
+          const channels = await client.pubsubChannels("*");
+          const counted = await Promise.all(channels.map(async (channel) => ({ channel, subscribers: await client.pubsubNumsub(channel) })));
+          counted.sort((a, b) => b.subscribers - a.subscribers || a.channel.localeCompare(b.channel));
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(counted));
+          return;
+        }
+
+        if (url === "/api/pubsub/publish" && method === "POST") {
+          if ((req as any).userRole === "junior") {
+            res.writeHead(403, { "Content-Type": "text/plain" });
+            res.end("Forbidden: Junior Developers have read-only access");
+            return;
+          }
+          let body = "";
+          req.on("data", (chunk) => {
+            body += chunk;
+            if (body.length > 64 * 1024) req.destroy();
+          });
+          req.on("end", async () => {
+            const refuse = (text: string) => {
+              res.writeHead(400, { "Content-Type": "text/plain" });
+              res.end(text);
+            };
+            let input: any;
+            try { input = JSON.parse(body); } catch { return refuse("The body must be JSON"); }
+            if (typeof input?.channel !== "string" || !input.channel || input.channel.length > 256) {
+              return refuse("channel must be a string of 1 to 256 characters");
+            }
+            if (typeof input.message !== "string") return refuse("message must be a string");
+            try {
+              const receivers = await client.publish(input.channel, input.message);
+              res.writeHead(200, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ receivers }));
+            } catch (error: any) {
+              res.writeHead(500, { "Content-Type": "text/plain" });
+              res.end("Publish failed: " + error.message);
+            }
+          });
+          return;
+        }
+      }
+
+      // API: what the Overview charts show, distinct keys by type and by namespace.
+      if (url === "/api/overview" && method === "GET") {
+        try {
+          const cookies = parseCookies(req.headers.cookie);
+          const sessionData = sessions.get(cookies.session);
+          const currentClient = sessionData?.connectionUri
+            ? await getClientForSession(sessionData, client)
+            : client;
+          if (typeof currentClient.getAllKeysPage !== "function") {
+            res.writeHead(501, { "Content-Type": "text/plain" });
+            res.end("Key counts are unavailable for this connection type");
+            return;
+          }
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(await keyOverview(currentClient)));
         } catch (error: any) {
           res.writeHead(500, { "Content-Type": "application/json" });
           res.end(JSON.stringify({ error: error.message }));
@@ -1217,6 +1428,7 @@ export function startDashboardServer(
       resolve({
         getSetupToken: () => (setupRequired() ? ensureSetupToken() : undefined),
         close: () => {
+          for (const stream of eventStreams) stream.end();
           return new Promise<void>((res, rej) => {
             server.close(err => {
               if (err) rej(err);

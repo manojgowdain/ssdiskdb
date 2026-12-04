@@ -23,9 +23,10 @@ export interface KeyEntry {
   value: unknown;
 }
 
-export interface KeyPage { entries: KeyEntry[]; cursor: string | null }
+/** With `page` in the query: `total` keys match, exactly or (exact false) at least. */
+export interface KeyPage { entries: KeyEntry[]; cursor: string | null; page?: number; pageSize?: number; total?: number; exact?: boolean }
 
-export interface KeyQuery { search?: string; type?: string; namespace?: string; cursor?: string | null; limit?: number }
+export interface KeyQuery { search?: string; type?: string; namespace?: string; cursor?: string | null; limit?: number; page?: number }
 
 export interface Operation {
   name: string;
@@ -47,6 +48,15 @@ export interface AllowedServer {
 export interface Subaccount { username: string; role: "junior" | "senior"; createdAt: string }
 
 export type Stats = Record<string, number>;
+
+/** Distinct keys by type and by namespace; `exact` is false when counting stopped early. */
+/** A channel with at least one exact subscriber (pattern subscriptions aren't listed). */
+export interface PubSubChannel { channel: string; subscribers: number }
+
+/** One message from the live event stream. */
+export interface PubSubMessage { channel: string; message: string; at: number }
+
+export interface KeyOverview { total: number; exact: boolean; types: Record<string, number>; namespaces: Record<string, number> }
 
 export type NewKey =
   | { type: "string"; key: string; value: unknown }
@@ -88,12 +98,19 @@ export const api = {
   logout: () => request<{ status: string }>("/api/logout", { method: "POST" }),
 
   stats: () => request<Stats>("/api/stats"),
+  overview: () => request<KeyOverview>("/api/overview"),
+  pubsubChannels: () => request<PubSubChannel[]>("/api/pubsub/channels"),
+  publish: (channel: string, message: string) =>
+    request<{ receivers: number }>("/api/pubsub/publish", { method: "POST", body: { channel, message } }),
+  /** The URL of the live stream of messages whose channel matches `pattern`. */
+  pubsubEventsUrl: (pattern: string) => `/api/pubsub/events?pattern=${encodeURIComponent(pattern)}`,
   keys: (query: KeyQuery) => {
     const params = new URLSearchParams({ limit: String(query.limit ?? 50) });
     if (query.search) params.set("search", query.search);
     if (query.type) params.set("type", query.type);
     if (query.namespace) params.set("namespace", query.namespace);
     if (query.cursor) params.set("cursor", query.cursor);
+    if (query.page) params.set("page", String(query.page));
     return request<KeyPage>(`/api/keys?${params}`);
   },
   saveKey: (entry: NewKey) => request<string>("/api/keys", { method: "POST", body: entry }),

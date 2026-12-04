@@ -1,0 +1,27 @@
+{
+  "name": "ssdiskdb",
+  "version": "1.0.0",
+  "description": "",
+  "main": "scratch-demo.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/manojgowdain/ssdiskdb.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/manojgowdain/ssdiskdb/issues"
+  },
+  "homepage": "https://github.com/manojgowdain/ssdiskdb#readme",
+  "dependencies": {
+    "@manojgowdain/ssdiskdb": "^0.4.0"
+  }
+}

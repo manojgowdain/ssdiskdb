@@ -74,6 +74,7 @@ Options for 'start':
   --apiKey <key>    API key for remote client connection
   --serverId <id>   Server ID for remote client connection
   --grpc-port <n>   Local gRPC server port (default: 8972)
+  --cache <n>       Keep up to n hot records in an in-memory LRU cache (or SSDISKDB_CACHE_ENTRIES; default: off)
   --resp-port <n>   RESP2 TCP listener port (default: disabled)
   --resp-host <h>   RESP bind address (default: 127.0.0.1)
   --resp-password <pw> RESP password (or SSDISKDB_RESP_PASSWORD)
@@ -399,12 +400,26 @@ async function main() {
           process.exit(1);
         }
 
+        // --cache <entries> (or SSDISKDB_CACHE_ENTRIES, for Docker) keeps up to that many hot records in RAM.
+        const cacheValue = getFlagValue("--cache") ?? process.env.SSDISKDB_CACHE_ENTRIES;
+        const cacheEntries = cacheValue ? Number(cacheValue) : undefined;
+        if (cacheEntries !== undefined && (!Number.isSafeInteger(cacheEntries) || cacheEntries < 1)) {
+          console.error(`--cache must be a whole number of entries, 1 or more (got "${cacheValue}")`);
+          process.exit(1);
+        }
+
         console.log(`Initializing SSDiskDB in local mode...`);
         console.log(`Database directory: ${dbPath}`);
+        console.log(cacheEntries
+          ? `LRU cache: up to ${cacheEntries} entries in RAM`
+          : "LRU cache: off (start with --cache <entries> to keep hot keys in RAM)");
 
         let client: SSDiskDBClient;
         try {
-          client = await connect({ storagePath: dbPath });
+          client = await connect({
+            storagePath: dbPath,
+            ...(cacheEntries ? { cache: { enabled: true, maxEntries: cacheEntries } } : {})
+          });
         } catch (err: any) {
           if (isLevelLockedError(err)) {
             let detail = "";

@@ -104,6 +104,17 @@ export function parseStorageKey(rawKey: string): ParsedStorageKey | undefined {
   return { kind, name: unescapeKeyName(rest.slice(0, end)), field: rest.slice(end + 1) };
 }
 
+/**
+ * The storage key with its name unescaped, as people read it: the hash
+ * "app:user" field "name" is stored as h:app%3Auser:name and reads as
+ * h:app:user:name. Unknown keys come back unchanged.
+ */
+export function readableStorageKey(rawKey: string): string {
+  const parsed = parseStorageKey(rawKey);
+  if (!parsed || parsed.field === undefined) return rawKey;
+  return `${parsed.kind}:${parsed.name}:${parsed.field}`;
+}
+
 /** Splits a logical name into the remote server that owns it ("Local" for none) and its key. */
 export function splitNamespace(name: string): { server: string; key: string } {
   if (name.startsWith(`${PREFIX_CLIENT}:`)) {

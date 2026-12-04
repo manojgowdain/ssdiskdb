@@ -1,9 +1,12 @@
 # SSDiskDB
 
 [![CI](https://github.com/manojgowdain/ssdiskdb/actions/workflows/ci.yml/badge.svg)](https://github.com/manojgowdain/ssdiskdb/actions/workflows/ci.yml)
+[Docs](https://ssdiskdb.js.org) ·
+[For AI agents](https://ssdiskdb.js.org/ai/) ·
 [GitHub](https://github.com/manojgowdain/ssdiskdb) ·
 [npm](https://www.npmjs.com/package/@manojgowdain/ssdiskdb) ·
 [JSR](https://jsr.io/@manojgowdain/ssdiskdb) ·
+[Blog](https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching) ·
 [Manoj Gowda](https://manojgowda.in/)
 
 SSDiskDB is a disk-backed key-value database for Node.js. A local SSDiskDB
@@ -12,6 +15,38 @@ to a server over gRPC and HTTP/2 with Protocol Buffers. The library includes
 string values, field-based Hash and Sorted Set APIs, persistent TTL, bulk
 operations, prefix scans, optional bounded caching, a browser dashboard,
 authentication, namespaces, and a CLI.
+
+**Documentation: <https://ssdiskdb.js.org>.** Using an AI coding agent? Ask it
+to "read <https://ssdiskdb.js.org/ai/> and integrate SSDiskDB".
+
+## Why SSDiskDB
+
+What if your server's SSD could become your cache? The usual cache lives in
+RAM (`Application → Redis / RAM → Database`). RAM is extremely fast, but it
+gets expensive as the cached data grows. SSDiskDB keeps reusable data on the
+server's SSD or NVMe instead:
+
+```text
+Application → SSDiskDB → optional LRU cache (RAM) → LevelDB → SSD / NVMe
+```
+
+- **RAM** for hot data, through an optional bounded LRU cache.
+- **SSD** for the larger body of reusable data. It survives restarts and
+  doesn't have to fit in memory.
+- **Your primary database** stays the source of truth.
+
+```text
+API request → SSDiskDB: cache hit? → yes → return the data
+                                   → no  → query the primary database
+                                           → store the result in SSDiskDB with a TTL
+                                           → return the data
+```
+
+SSDiskDB isn't meant to replace Redis or your primary database. It's another
+option when you want persistent, disk-backed caching and storage without
+fitting the whole data set in RAM. See
+[Caching with SSDiskDB](https://ssdiskdb.js.org/use-cases/caching/), and the blog post
+[SSDiskDB: Disk-Backed Caching for Node.js with SSD/NVMe](https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching) for the idea behind it.
 
 This guide documents the `@manojgowdain/ssdiskdb@0.4.0` API. Upgrading from
 0.3? Read [Upgrading to 0.4](#upgrading-to-04) first: 0.4 rewrites some keys
@@ -25,6 +60,7 @@ expanded guide after a new package release.
 
 ## Contents
 
+- [Why SSDiskDB](#why-ssdiskdb)
 - [Install](#install)
 - [Quick start](#quick-start)
 - [Connect options](#connect-options)
@@ -826,7 +862,7 @@ The executable is `ssdiskdb` for both the scoped npm package and existing
 scripts.
 
 ```text
-ssdiskdb start [--path PATH] [--port PORT] [--grpc-port PORT] [--tls-key FILE --tls-cert FILE]
+ssdiskdb start [--path PATH] [--port PORT] [--grpc-port PORT] [--cache ENTRIES] [--tls-key FILE --tls-cert FILE]
 ssdiskdb start --grpc HOST:PORT --apiKey KEY --serverId ID
 ssdiskdb start --remote URL --apiKey KEY --serverId ID
 ssdiskdb credentials --username NAME --password PASSWORD [--path PATH]
@@ -924,6 +960,15 @@ cache stores decoded-record payload bytes, refreshes LRU recency on hits,
 respects record expiration, and is invalidated by writes, deletes, TTL changes,
 flushes, and namespace flushes. It is a performance aid only; it is bounded and
 correctness does not depend on it. Measure the workload before enabling it.
+
+A server started with the CLI enables the cache with `--cache ENTRIES` or the
+`SSDISKDB_CACHE_ENTRIES` environment variable (for Docker):
+
+```bash
+npx ssdiskdb start --path ./data --cache 10000
+```
+
+The dashboard's Overview shows the cache hit rate.
 
 ### Batching and scans
 
@@ -1143,5 +1188,6 @@ result.
 - [Source and issues](https://github.com/manojgowdain/ssdiskdb)
 - [npm package](https://www.npmjs.com/package/@manojgowdain/ssdiskdb)
 - [JSR package](https://jsr.io/@manojgowdain/ssdiskdb)
-- [Author website](https://manojgowda.in/)
+- [Blog post: SSDiskDB: Disk-Backed Caching for Node.js with SSD/NVMe](https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching)
+- [Manoj Gowda, developer profile](https://manojgowda.in/)
 - [Apache License 2.0](LICENSE)

@@ -9,6 +9,7 @@ import {
   KIND_TYPE_NAMES,
   escapeKeyName,
   parseStorageKey,
+  readableStorageKey,
   serverNamespacePrefix,
   splitNamespace,
   storageKey,
@@ -1326,7 +1327,8 @@ export class DatabaseCore implements SSDiskDBClient {
         const record = await this.readLiveRecord(fullKey);
         if (record) live.push([fullKey, record]);
       }
-      if (live.length === 0) throw new Error("ERR no such key");
+      // A caller mistake, not a fault: RangeError lets gRPC and HTTP report the message instead of hiding it.
+      if (live.length === 0) throw new RangeError("ERR no such key");
       const batch = this.db.batch();
       for (const fullKey of destinations) {
         const record = await this.readRecord(fullKey);
@@ -1807,7 +1809,8 @@ export class DatabaseCore implements SSDiskDBClient {
     for await (const [rawKey, rawValue] of iterator) {
       const key = String(rawKey);
       if (key.startsWith("config:") || key.startsWith("ttl/")) continue;
-      if (search && !key.toLocaleLowerCase().includes(search)) continue;
+      // Match the stored key and its readable form, so "app:" finds the hash "app:user" (stored as h:app%3Auser:...).
+      if (search && !key.toLocaleLowerCase().includes(search) && !readableStorageKey(key).toLocaleLowerCase().includes(search)) continue;
 
       const parts = key.split(":");
       const prefix = parts[0];

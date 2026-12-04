@@ -8,6 +8,23 @@ sidebar_position: 2
 
 SSDiskDB can store application cache entries persistently and expire them with TTL. Its optional LRU cache is a separate process-local optimization in front of LevelDB; neither feature provides distributed cache coordination.
 
+## Why cache on the SSD {#why}
+
+The usual cache lives in RAM (`Application → Redis / RAM → Database`). RAM is very fast, but it gets expensive as the cached data grows. SSDiskDB stores cache entries on the server's SSD or NVMe instead, so the cache can be larger than memory and is still there after a restart:
+
+```text
+Application → SSDiskDB → optional LRU cache (RAM) → LevelDB → SSD / NVMe
+```
+
+Use RAM, through the optional LRU cache, for the hottest keys. Use the SSD for the larger body of reusable data. Your primary database stays the source of truth. A request then flows like this:
+
+```text
+API request → SSDiskDB: cache hit? → yes → return the data
+                                   → no  → query the primary database
+                                           → store the result in SSDiskDB with a TTL
+                                           → return the data
+```
+
 ## How it works {#how-it-works}
 
 Use a stable namespaced key, serialize the response value through `set`, and provide a TTL in milliseconds. Use application logic for cache invalidation when source data changes. Avoid caching sensitive responses without an explicit data-protection policy.

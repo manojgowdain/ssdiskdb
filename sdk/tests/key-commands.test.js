@@ -135,5 +135,8 @@ test("key commands of every type work over HTTP RPC and gRPC", async (t) => {
     await remote.rename("shared", "moved");
     assert.deepEqual(await remote.hgetall("moved"), { f: 1 });
     assert.equal(await remote.del("moved"), 1);
+    await assert.rejects(remote.rename("missing", "x"), /no such key/, "a caller's mistake is reported, not hidden as a server fault");
+    await remote.xadd("feed", { n: 1 });
+    assert.deepEqual((await remote.xread({ feed: "0" }, 10)).map((stream) => stream.key), ["feed"], "xread names the stream as the caller did");
   }
 });

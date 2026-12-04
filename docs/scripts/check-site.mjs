@@ -27,7 +27,8 @@ const legacyRoutes = [
   "/questions/how-does-ssdiskdb-store-data/", "/questions/how-to-connect-ssdiskdb/", "/guides/how-to-use-hashes/",
   "/guides/", "/questions/", "/troubleshooting/", "/developer-tools/",
 ];
-const routes = [...legacyRoutes, "/reference/"];
+// /ai/ is the integration guide for AI coding agents ("read https://ssdiskdb.js.org/ai/ and integrate it").
+const routes = [...legacyRoutes, "/reference/", "/ai/"];
 
 const failures = [];
 const fail = (message) => failures.push(message);
@@ -63,8 +64,12 @@ for (const script of ["install.sh", "docker-install.sh"]) {
   if (!existsSync(join(build, script)) || !read(script).startsWith("#!")) fail(`${script} must be served from the site root`);
 }
 if (!read("robots.txt").includes(`Sitemap: ${origin}/sitemap.xml`)) fail("robots.txt must point at the sitemap");
+// llms.txt (https://llmstxt.org) is where AI tools look first; it must lead to the agent guide.
+if (!existsSync(join(build, "llms.txt")) || !read("llms.txt").startsWith("# SSDiskDB") || !read("llms.txt").includes(`${origin}/ai/`)) {
+  fail("llms.txt must be served from the site root and link to /ai/");
+}
 const home = read("index.html");
-for (const link of ["https://www.npmjs.com/package/@manojgowdain/ssdiskdb", "https://jsr.io/@manojgowdain/ssdiskdb"]) {
+for (const link of ["https://www.npmjs.com/package/@manojgowdain/ssdiskdb", "https://jsr.io/@manojgowdain/ssdiskdb", "/ai/"]) {
   if (!home.includes(link)) fail(`home page must link to ${link}`);
 }
 

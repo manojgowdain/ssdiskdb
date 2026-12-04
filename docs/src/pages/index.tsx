@@ -28,6 +28,15 @@ const traits: Array<{ title: string; text: string }> = [
   { title: "Explicit trade-offs", text: "Persistence and lower memory dependence do not imply Redis command parity, distributed availability, or in-memory Redis latency." },
 ];
 
+const tiers: Array<{ title: string; text: string }> = [
+  { title: "RAM for hot data", text: "An optional, bounded LRU cache keeps the most-read keys in memory. You choose its size; it is off by default." },
+  { title: "SSD for the rest", text: "Everything else lives in LevelDB on the server's SSD or NVMe. It survives restarts and doesn't have to fit in RAM." },
+  { title: "Your database stays the source of truth", text: "SSDiskDB caches what is expensive to load. It sits in front of your primary database rather than replacing it." },
+];
+
+const architecture = `Usual cache:   Application → Redis / RAM → Database
+SSDiskDB:      Application → SSDiskDB → LRU cache (RAM) → LevelDB → SSD / NVMe`;
+
 const quickStart = `import { connect } from "@manojgowdain/ssdiskdb";
 
 const db = await connect({ storagePath: "./data/ssdiskdb" });
@@ -73,6 +82,7 @@ export default function Home(): ReactNode {
             <Link className="button button--secondary button--lg" to="/reference/">Read the reference</Link>
           </div>
           <ul className={styles.pills}>
+            <li><Link to="/ai/">For AI agents: ssdiskdb.js.org/ai</Link></li>
             <li><a href="https://www.npmjs.com/package/@manojgowdain/ssdiskdb">npm: @manojgowdain/ssdiskdb</a></li>
             <li><a href="https://jsr.io/@manojgowdain/ssdiskdb">JSR package</a></li>
             <li><a href="https://github.com/manojgowdain/ssdiskdb">Source and issues</a></li>
@@ -87,6 +97,27 @@ export default function Home(): ReactNode {
           Redis-inspired APIs cover a limited subset; behavior, data model, and transport support differ. Review the{" "}
           <Link to="/reference/#compatibility">compatibility matrix</Link> before migrating.
         </div>
+
+        <section id="why" className={styles.section}>
+          <Heading as="h2">What if your server's SSD could become your cache?</Heading>
+          <p>
+            A cache saves you from making the same expensive database call again and again. The usual place for it is
+            RAM, through Redis or a similar store. RAM is extremely fast, but it gets expensive as the cached data grows.
+            SSDiskDB asks which data actually needs RAM, and which can live on fast persistent storage.
+          </p>
+          <CodeBlock language="text">{architecture}</CodeBlock>
+          <div className={styles.grid}>
+            {tiers.map((tier) => <Card key={tier.title} title={tier.title}>{tier.text}</Card>)}
+          </div>
+          <p>
+            SSDiskDB isn't meant to replace Redis or your primary database. It's another option when you want
+            persistent, disk-backed caching and storage without fitting the whole data set in RAM. See the{" "}
+            <Link to="/use-cases/caching/">caching guide</Link> for the cache-aside pattern, or give your AI coding
+            agent the <Link to="/ai/">integration guide for AI agents</Link>. The idea behind SSDiskDB is in the blog
+            post <a href="https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching">SSDiskDB: Disk-Backed Caching for Node.js with SSD/NVMe</a> by{" "}
+            <a href="https://manojgowda.in/">Manoj Gowda</a>.
+          </p>
+        </section>
 
         <section id="documentation-directory" className={styles.section}>
           <Heading as="h2">Explore SSDiskDB documentation</Heading>

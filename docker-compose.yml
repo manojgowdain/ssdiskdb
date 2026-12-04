@@ -32,6 +32,8 @@ services:
       # never overwritten on restart.
       # SSDISKDB_USERNAME: admin
       # SSDISKDB_PASSWORD: change-me
+      # Optional: keep up to this many hot records in an in-memory LRU cache.
+      # SSDISKDB_CACHE_ENTRIES: "10000"
     volumes:
       - ./ssdb-local-db:/data/ssdb-local-db
     restart: unless-stopped

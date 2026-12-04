@@ -4,7 +4,7 @@
   "bin": {
     "ssdiskdb": "dist/cjs/cli/index.js"
   },
-  "description": "Promise-based SSDB client",
+  "description": "Disk-backed key-value database and cache for Node.js, built on LevelDB: keep your cache on SSD/NVMe instead of RAM, with TTL, hashes, sorted sets, gRPC and a dashboard",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/manojgowdain/ssdiskdb.git"
@@ -49,6 +49,11 @@
     "ssdb-driver",
     "database",
     "key-value",
+    "cache",
+    "ssd-cache",
+    "persistent-cache",
+    "leveldb",
+    "ttl",
     "storage",
     "nosql",
     "redis-alternative",

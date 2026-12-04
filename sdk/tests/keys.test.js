@@ -253,3 +253,16 @@ test("hdel and zdel count only fields and members that existed", async (t) => {
   assert.equal(await db.zdel("z", "m"), 1);
   assert.equal(await db.zcard("z"), 0);
 });
+
+test("getAllKeysPage search matches hash and sorted-set names containing ':'", async (t) => {
+  const { db } = await openDb(t);
+  await db.hset("app:user", "name", "Ada");
+  await db.zset("app:scores", "ada", 1);
+  await db.set("app:flag", 1);
+  await db.set("other", 1);
+  const search = async (text) => (await db.getAllKeysPage({ search: text, limit: 50 })).entries.map((entry) => entry.key).sort();
+  assert.deepEqual(await search("app:"), ["h:app%3Auser:name", "s:app:flag", "z:app%3Ascores:ada"]);
+  assert.deepEqual(await search("APP:USER"), ["h:app%3Auser:name"], "the search ignores case");
+  assert.deepEqual(await search("user:name"), ["h:app%3Auser:name"], "it matches the name and field together");
+  assert.deepEqual(await search("app%3auser"), ["h:app%3Auser:name"], "the stored form still matches");
+});
