@@ -88,3 +88,11 @@ test("values encrypted by older versions are reported instead of returned as cip
   await db.set("plain", { ok: true });
   assert.deepEqual(await db.get("plain"), { ok: true });
 });
+
+test("new account usernames are limited to letters, digits and . _ @ -", () => {
+  const { validateAccountUsername } = require("../dist/cjs/core/config-store.js");
+  for (const name of ['q"><img src=x>', "two words", "tab\tname", "<script>"]) {
+    assert.match(validateAccountUsername(name) ?? "", /letters, digits/, name);
+  }
+  for (const name of ["owner", "ops.admin@example-1", "dev_2"]) assert.equal(validateAccountUsername(name), undefined, name);
+});

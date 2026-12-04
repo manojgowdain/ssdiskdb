@@ -2,27 +2,40 @@
 import { connect } from "../core/index.ts";
 import type { SSDiskDBClient } from "../core/index.ts";
 import readline from "node:readline";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DATA_OPERATIONS, getDataOperation } from "../core/operation-catalog.ts";
 import {
   ConfigStore,
   hashPassword,
+  verifyPassword,
   validateAccountPassword,
   validateAccountUsername
 } from "../core/config-store.ts";
 import { callControl, isLevelLockedError, isProcessAlive } from "../core/control.ts";
 
+/**
+ * The version in this package's package.json. Starts from the compiled CLI's
+ * own folder (dist/<format>/cli) and walks up to the package root. The script
+ * path is resolved through symlinks, because a global npm install runs the CLI
+ * through a bin link that lives elsewhere.
+ */
 function getPackageVersion(): string {
   try {
-    // process.argv[1] is the executing script path in both CommonJS and ESM.
-    const scriptPath = process.argv[1];
-    const here = scriptPath ? dirname(scriptPath) : process.cwd();
-    const pkg = JSON.parse(readFileSync(join(here, "..", "..", "package.json"), "utf8"));
-    return pkg.version || "0.0.0";
+    const scriptPath = process.argv[1] ? realpathSync(process.argv[1]) : "";
+    let dir = typeof __dirname === "string" ? __dirname : scriptPath ? dirname(scriptPath) : process.cwd();
+    for (let depth = 0; depth < 6; depth++) {
+      const candidate = join(dir, "package.json");
+      if (existsSync(candidate)) {
+        const pkg = JSON.parse(readFileSync(candidate, "utf8"));
+        if (pkg.name === "@manojgowdain/ssdiskdb" && typeof pkg.version === "string") return pkg.version;
+      }
+      dir = dirname(dir);
+    }
   } catch {
-    return "0.0.0";
+    // Fall through to the unknown version.
   }
+  return "0.0.0";
 }
 
 function printHelp() {
@@ -64,6 +77,8 @@ Options for 'start':
   --resp-port <n>   RESP2 TCP listener port (default: disabled)
   --resp-host <h>   RESP bind address (default: 127.0.0.1)
   --resp-password <pw> RESP password (or SSDISKDB_RESP_PASSWORD)
+  --tls-key <file>  TLS private-key PEM file: serves the dashboard over HTTPS and gRPC over TLS
+  --tls-cert <file> TLS certificate PEM file (both, or SSDISKDB_TLS_KEY and SSDISKDB_TLS_CERT)
   --resp-key <file> RESP TLS private-key PEM file
   --resp-cert <file> RESP TLS certificate PEM file
   --resp-ca <file>  RESP client CA PEM file (for mutual TLS)
@@ -91,6 +106,10 @@ Options for 'db':
   --remote <url> --apiKey <key> --serverId <id>             Call an authorized HTTP server
   --grpc <target> --apiKey <key> --serverId <id>            Call an authorized gRPC server
   --path <path>                                            Path to the database folder (default: ./ssdb-local-db)
+
+Options for 'ttl', 'expire' and 'persist':
+  ttl <key> | expire <key> <milliseconds> | persist <key>
+  --path <path>, or --remote/--grpc with --apiKey and --serverId, as for 'db call'
 
 Examples:
   npx ssdiskdb credentials --username admin --password 'a-long-secret'
@@ -143,6 +162,22 @@ function promptPassword(query: string): Promise<string> {
 function fail(message: string): never {
   console.error(`Error: ${message}`);
   process.exit(1);
+}
+
+/**
+ * The arguments that are not flags: `--name` tokens are skipped, and so is
+ * the token after any flag listed in `flagsWithValues`.
+ */
+export function positionalArgs(args: string[], flagsWithValues: string[]): string[] {
+  const positional: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    if (args[i].startsWith("--")) {
+      if (flagsWithValues.includes(args[i])) i++;
+      continue;
+    }
+    positional.push(args[i]);
+  }
+  return positional;
 }
 
 function isConnectionUri(value: string): boolean {
@@ -217,7 +252,7 @@ async function requireAdmin(config: ConfigStore) {
   }
   const adminPass = await promptPassword("Enter Admin Password to verify: ");
   if (!adminPass) fail("Admin password verification required.");
-  if (hashPassword(adminPass) !== admin.passwordHash) fail("Invalid Admin Password. Operation aborted.");
+  if (!verifyPassword(adminPass, admin.passwordHash).ok) fail("Invalid Admin Password. Operation aborted.");
 }
 
 async function main() {
@@ -244,6 +279,43 @@ async function main() {
   };
 
   const dbPath = getFlagValue("--path") || process.env.SSDISKDB_DATA_DIR || "./ssdb-local-db";
+
+  // Flags that take a value, so the value is not mistaken for a positional argument.
+  const VALUE_FLAGS = ["--path", "--uri", "--remote", "--remoteUrl", "--grpc", "--apiKey", "--api-key", "--serverId", "--server-id"];
+
+  /**
+   * Runs one catalog operation where the flags point: a connection URI,
+   * --remote or --grpc (with --apiKey and --serverId), else the local
+   * database at --path (forwarded to its running server if there is one).
+   */
+  const runDataOperation = async (name: string, operationArgs: unknown[], confirmed: boolean): Promise<unknown> => {
+    const connectionUri = getFlagValue("--uri") || args.find(isConnectionUri);
+    const remoteUrl = getFlagValue("--remote") || getFlagValue("--remoteUrl");
+    const grpcTarget = getFlagValue("--grpc");
+    const apiKey = getFlagValue("--apiKey") || getFlagValue("--api-key");
+    const serverId = getFlagValue("--serverId") || getFlagValue("--server-id");
+    if (!connectionUri && !grpcTarget && !remoteUrl) return runLocalOperation(dbPath, name, operationArgs, confirmed);
+    let client: SSDiskDBClient;
+    if (connectionUri) {
+      client = await connect(connectionUri);
+    } else {
+      if (!apiKey || !serverId) {
+        throw new Error("Remote database calls require both --apiKey and --serverId");
+      }
+      client = grpcTarget
+        ? await connect({ grpcTarget, apiKey, serverId })
+        : await connect({ remoteUrl, apiKey, serverId });
+    }
+    try {
+      const method = Reflect.get(client, name);
+      if (typeof method !== "function") {
+        throw new Error(`Operation ${name} is unavailable on this client`);
+      }
+      return await Reflect.apply(method, client, operationArgs);
+    } finally {
+      await client.close();
+    }
+  };
 
   if (command === "start") {
     let connectionUri = getFlagValue("--uri");
@@ -368,13 +440,27 @@ async function main() {
             }
           }
 
-          await client.startDashboard(port);
+          // One certificate secures both public listeners: HTTPS for the dashboard, TLS for gRPC.
+          const tlsKeyPath = getFlagValue("--tls-key") || process.env.SSDISKDB_TLS_KEY;
+          const tlsCertPath = getFlagValue("--tls-cert") || process.env.SSDISKDB_TLS_CERT;
+          if (Boolean(tlsKeyPath) !== Boolean(tlsCertPath)) {
+            throw new Error("TLS requires both --tls-key and --tls-cert");
+          }
+          const tlsFiles = tlsKeyPath && tlsCertPath
+            ? { key: readFileSync(tlsKeyPath), cert: readFileSync(tlsCertPath) }
+            : undefined;
+
+          await client.startDashboard(port, tlsFiles);
 
           const grpcPort = parseInt(getFlagValue("--grpc-port") || "8972", 10);
           if (isNaN(grpcPort) || grpcPort < 0 || grpcPort > 65535) {
             throw new Error("Invalid gRPC port specified");
           }
-          const grpcAddress = await client.startGrpcServer({ host: "0.0.0.0", port: grpcPort });
+          const grpcAddress = await client.startGrpcServer({
+            host: "0.0.0.0",
+            port: grpcPort,
+            ...(tlsFiles ? { privateKey: tlsFiles.key, certChain: tlsFiles.cert } : {})
+          });
           const respPortValue = getFlagValue("--resp-port") || process.env.SSDISKDB_RESP_PORT;
           let respAddress: string | undefined;
           if (respPortValue) {
@@ -410,8 +496,8 @@ async function main() {
           await (client as any).startControlServer();
 
           console.log(`SSDiskDB Local Engine started successfully.`);
-          console.log(`Dashboard is running at: http://0.0.0.0:${port}`);
-          console.log(`gRPC server is listening at: ${grpcAddress}`);
+          console.log(`Dashboard is running at: ${tlsFiles ? "https" : "http"}://0.0.0.0:${port}`);
+          console.log(`gRPC server is listening at: ${grpcAddress}${tlsFiles ? " (TLS)" : ""}`);
           if (respAddress) console.log(`RESP server is listening at: ${respAddress}`);
           const admin = config.getAdmin();
           if (admin) {
@@ -464,53 +550,24 @@ async function main() {
         throw new Error("Arguments must be a JSON array");
       }
 
-      const connectionUri = getFlagValue("--uri") || args.find(isConnectionUri);
-      const remoteUrl = getFlagValue("--remote") || getFlagValue("--remoteUrl");
-      const grpcTarget = getFlagValue("--grpc");
-      const apiKey = getFlagValue("--apiKey") || getFlagValue("--api-key");
-      const serverId = getFlagValue("--serverId") || getFlagValue("--server-id");
-      let result: unknown;
-      if (connectionUri || grpcTarget || remoteUrl) {
-        let client: SSDiskDBClient;
-        if (connectionUri) {
-          client = await connect(connectionUri);
-        } else {
-          if (!apiKey || !serverId) {
-            throw new Error("Remote database calls require both --apiKey and --serverId");
-          }
-          client = grpcTarget
-            ? await connect({ grpcTarget, apiKey, serverId })
-            : await connect({ remoteUrl, apiKey, serverId });
-        }
-        try {
-          const method = Reflect.get(client, operation.name);
-          if (typeof method !== "function") {
-            throw new Error(`Operation ${operation.name} is unavailable on this client`);
-          }
-          result = await Reflect.apply(method, client, parsedArguments);
-        } finally {
-          await client.close();
-        }
-      } else {
-        result = await runLocalOperation(dbPath, operation.name, parsedArguments, confirmed);
-      }
+      const result = await runDataOperation(operation.name, parsedArguments, confirmed);
       console.log(JSON.stringify(result, null, 2) ?? "undefined");
     } else {
       throw new Error("Usage: ssdiskdb db <methods|call>");
     }
   } else if (["ttl", "expire", "persist"].includes(command)) {
-    const key = args[1];
-    if (!key || (command === "expire" && args[2] === undefined)) {
-      console.error(`Error: Usage is ttl <key>, expire <key> <milliseconds>, or persist <key>.`);
+    const [, key, amount, extra] = positionalArgs(args, VALUE_FLAGS).filter((value) => !isConnectionUri(value));
+    if (!key || (command === "expire") !== (amount !== undefined) || extra !== undefined) {
+      console.error(`Error: Usage is ttl <key>, expire <key> <milliseconds>, or persist <key>, each with [--path <path>] or --remote/--grpc <target> --apiKey <key> --serverId <id>.`);
       process.exit(1);
     }
     try {
-      if (command === "ttl") console.log(await runLocalOperation(dbPath, "ttl", [key], false));
-      else if (command === "persist") console.log(await runLocalOperation(dbPath, "persist", [key], false));
-      else {
-        const ttl = Number(args[2]);
-        if (!Number.isFinite(ttl) || ttl < 0) throw new Error("TTL must be a non-negative number of milliseconds");
-        console.log(await runLocalOperation(dbPath, "expire", [key, ttl], false));
+      if (command === "expire") {
+        const ttl = Number(amount);
+        if (!/^\d+$/.test(amount) || !Number.isSafeInteger(ttl)) throw new Error("TTL must be a non-negative whole number of milliseconds");
+        console.log(await runDataOperation("expire", [key, ttl], false));
+      } else {
+        console.log(await runDataOperation(command, [key], false));
       }
     } catch (err: any) {
       console.error("TTL operation failed:", err.message);

@@ -26,7 +26,8 @@ function simpleString(value: string): Buffer {
 }
 
 function error(value: string): Buffer {
-  const prefix = value.startsWith("NOAUTH ") ? "" : "ERR ";
+  // Messages that already carry a Redis error code are sent as they are.
+  const prefix = /^(ERR|WRONGTYPE|NOAUTH|EXECABORT) /.test(value) ? "" : "ERR ";
   return Buffer.from(`-${prefix}${value.replace(/\r|\n/g, "")}\r\n`);
 }
 
@@ -50,7 +51,26 @@ export function parseResp(buffer: Buffer<ArrayBufferLike>): { commands: string[]
   const commands: string[][] = [];
   let offset = 0;
   while (offset < buffer.length) {
-    if (buffer[offset] !== 42) throw new Error("expected RESP array");
+    if (buffer[offset] !== 42) {
+      // An inline command (what telnet or nc send): one line, split on spaces.
+      const lineEnd = buffer.indexOf("\n", offset);
+      if (lineEnd < 0) {
+        if (buffer.length - offset > 64 * 1024) throw new Error("Protocol error: too big inline request");
+        break;
+      }
+      const parts = buffer.subarray(offset, lineEnd).toString("utf8").replace(/\r$/, "").split(" ").filter((part) => part.length > 0);
+      // Like Redis: an HTTP request line or header means a web page is talking to
+      // this port (cross-protocol attack). Throwing closes the connection before
+      // any command parsed with it, or the request body, can run.
+      const head = parts[0]?.toUpperCase();
+      const requestLine = parts.length === 3 && /^(\/|\*$|https?:)/i.test(parts[1]) && /^HTTP\/\d/i.test(parts[2]);
+      if (head === "POST" || head === "HOST:" || requestLine) {
+        throw new Error("Protocol error: this looks like an HTTP request; closing the connection");
+      }
+      if (parts.length > 0) commands.push(parts);
+      offset = lineEnd + 1;
+      continue;
+    }
     const headerEnd = buffer.indexOf("\r\n", offset);
     if (headerEnd < 0) break;
     const rawCount = buffer.subarray(offset + 1, headerEnd).toString();
@@ -80,10 +100,52 @@ export function parseResp(buffer: Buffer<ArrayBufferLike>): { commands: string[]
   return { commands, rest: buffer.subarray(offset) };
 }
 
-function number(value: string, fallback?: number): number {
-  const parsed = Number(value);
-  if (!Number.isFinite(parsed)) throw new RangeError("value is not a number");
-  return fallback ?? parsed;
+function number(value: string | undefined): number {
+  const parsed = typeof value === "string" && value.trim() !== "" ? Number(value) : Number.NaN;
+  if (!Number.isFinite(parsed)) throw new RangeError("ERR value is not a valid float");
+  return parsed;
+}
+
+/** SET key value [NX | XX] [GET] [EX seconds | PX milliseconds | KEEPTTL] */
+async function respSet(db: SSDiskDBClient, args: string[]): Promise<Buffer> {
+  if (args.length < 2) return error("wrong number of arguments for 'set' command");
+  const [key, value, ...flags] = args;
+  const options: { ttl?: number; nx?: boolean; xx?: boolean; keepTtl?: boolean; get?: boolean } = {};
+  let expiry = false;
+  for (let i = 0; i < flags.length; i++) {
+    const flag = flags[i].toUpperCase();
+    if (flag === "NX" && !options.xx) options.nx = true;
+    else if (flag === "XX" && !options.nx) options.xx = true;
+    else if (flag === "GET") options.get = true;
+    else if (flag === "KEEPTTL" && !expiry) options.keepTtl = true;
+    else if ((flag === "EX" || flag === "PX") && !expiry && !options.keepTtl && i + 1 < flags.length) {
+      const amount = flags[++i];
+      if (!/^[1-9]\d*$/.test(amount) || !Number.isSafeInteger(Number(amount) * 1000)) {
+        return error("invalid expire time in 'set' command");
+      }
+      options.ttl = flag === "EX" ? Number(amount) * 1000 : Number(amount);
+      expiry = true;
+    } else {
+      return error("syntax error");
+    }
+  }
+  const result = await db.set(key, value, options);
+  if (options.get) return bulk(result);
+  return result === 0 ? bulk(null) : simpleString("OK");
+}
+
+/** ZADD key score member [score member ...]: the number of members that were new. */
+async function respZadd(db: SSDiskDBClient, args: string[]): Promise<Buffer> {
+  if (args.length < 3 || (args.length - 1) % 2 !== 0) return error("wrong number of arguments for 'zadd' command");
+  const [key, ...pairs] = args;
+  const entries: Array<[number, string]> = [];
+  for (let i = 0; i < pairs.length; i += 2) entries.push([number(pairs[i]), pairs[i + 1]]);
+  let added = 0;
+  for (const [score, member] of entries) {
+    if (await db.zscore(key, member) === undefined) added++;
+    await db.zset(key, member, score);
+  }
+  return integer(added);
 }
 
 export async function startRespServer(database: SSDiskDBClient, options: RespServerOptions = {}): Promise<RespServerHandle> {
@@ -191,10 +253,12 @@ async function dispatch(
     if (command[0] !== "0") return error("DB index is out of range");
     return simpleString("OK");
   }
-  if (name === "SET") {
-    const ttlIndex = command.findIndex((value) => value.toUpperCase() === "PX");
-    const ttl = ttlIndex >= 0 ? number(command[ttlIndex + 1]) : undefined;
-    await db.set(command[0], command[1], ttl === undefined ? undefined : { ttl });
+  if (name === "SET") return respSet(db, command);
+  if (name === "MSET") {
+    if (command.length === 0 || command.length % 2 !== 0) return error("wrong number of arguments for 'mset' command");
+    const entries: Array<[string, string]> = [];
+    for (let i = 0; i < command.length; i += 2) entries.push([command[i], command[i + 1]]);
+    await db.mset(entries);
     return simpleString("OK");
   }
   if (name === "GET") return bulk(await db.get(command[0]));
@@ -209,7 +273,11 @@ async function dispatch(
     for (const key of command) if (await db.exists(key)) count++;
     return integer(count);
   }
-  if (name === "TTL") return integer(await db.ttl(command[0]));
+  if (name === "TTL") {
+    // The Node API counts milliseconds; RESP TTL is seconds, rounded like Redis.
+    const remaining = await db.ttl(command[0]);
+    return integer(remaining < 0 ? remaining : Math.round(remaining / 1000));
+  }
   if (name === "PTTL") return integer(await db.pttl(command[0]));
   if (name === "EXPIRE") return integer(await db.expire(command[0], number(command[1]) * 1000) ? 1 : 0);
   if (name === "PEXPIRE") return integer(await db.pexpire(command[0], number(command[1])) ? 1 : 0);
@@ -248,11 +316,14 @@ async function dispatch(
   if (name === "SMEMBERS") return array(await db.smembers(command[0]));
   if (name === "SISMEMBER") return integer(await db.sismember(command[0], command[1]) ? 1 : 0);
   if (name === "SCARD") return integer(await db.scard(command[0]));
-  if (name === "ZADD") return integer(await db.zset(command[0], command[2], number(command[1])));
+  if (name === "ZADD") return respZadd(db, command);
   if (name === "ZREM") return integer(await db.zrem(command[0], command[1]));
   if (name === "ZRANGE") return array(await db.zrange(command[0], number(command[1]), number(command[2])));
   if (name === "ZSCORE") return bulk(await db.zscore(command[0], command[1]));
-  if (name === "ZRANK") return integer((await db.zrank(command[0], command[1])) ?? -1);
+  if (name === "ZRANK") {
+    const rank = await db.zrank(command[0], command[1]);
+    return rank === undefined ? bulk(null) : integer(rank);
+  }
   if (name === "ZCARD") return integer(await db.zcard(command[0]));
   if (name === "PUBLISH") return integer(await db.publish(command[0], command[1]));
   if (name === "KEYS") return array(await db.keys(command[0] || "*"));
@@ -262,6 +333,9 @@ async function dispatch(
     return simpleString("OK");
   }
   if (name === "QUIT") return simpleString("OK");
+  if (["SUBSCRIBE", "PSUBSCRIBE", "UNSUBSCRIBE", "PUNSUBSCRIBE", "SSUBSCRIBE"].includes(name)) {
+    return error(`${name} is not supported; use the Node API`);
+  }
   return error(`unknown command '${name}'`);
 }
 

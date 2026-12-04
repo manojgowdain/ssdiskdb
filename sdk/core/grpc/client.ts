@@ -99,6 +99,8 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   }
 
   async set(key: string, value: any, options: SetOptions = {}): Promise<number> {
+    // The typed Set message carries a TTL only; conditional writes go through Invoke.
+    if (options.nx || options.xx || options.keepTtl || options.get) return this.invoke("set", [key, value, options]);
     const response = await this.call("set", {
       key,
       value: this.encodeClientValue(value),
@@ -113,7 +115,9 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
     return response.found ? this.decodeClientValue(response.value) : undefined;
   }
 
-  async del(key: string): Promise<number> {
+  async del(key: string, options?: { type?: string }): Promise<number> {
+    // The typed Delete message carries only the key; a type filter goes through Invoke.
+    if (options?.type !== undefined) return this.invoke("del", [key, options]);
     return (await this.call("delete", { key })).affected;
   }
 

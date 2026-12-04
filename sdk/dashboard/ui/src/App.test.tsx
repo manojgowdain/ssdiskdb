@@ -167,6 +167,35 @@ describe("keys", () => {
   });
 });
 
+describe("key rows", () => {
+  const mixed = {
+    cursor: null,
+    entries: [
+      { type: "list", server: "Local", key: "queue", name: "", fullName: "queue", rawKey: "l:queue", value: ["a"] },
+      { type: "hash", server: "Local", key: "role", name: "prof:1", fullName: "prof:1:role", rawKey: "h:prof%3A1:role", value: "admin" }
+    ]
+  };
+
+  it("offer Delete for every type and send the stored key", async () => {
+    window.history.replaceState(null, "", "/#/keys");
+    const calls = server({ "GET /api/session": () => admin, "GET /api/keys": () => mixed, "DELETE /api/keys": () => "OK" });
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Delete queue" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(calls.some((call) => call.method === "DELETE" && call.body?.key === "l:queue")).toBe(true));
+  });
+
+  it("say that a hash row deletes only that field", async () => {
+    window.history.replaceState(null, "", "/#/keys");
+    server({ "GET /api/session": () => admin, "GET /api/keys": () => mixed });
+    render(<App />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Delete prof:1:role" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Delete field role of hash prof:1?");
+  });
+});
+
 describe("allowed servers", () => {
   it("render hostile server IDs and keys as text, never as markup", async () => {
     window.history.replaceState(null, "", "/#/servers");

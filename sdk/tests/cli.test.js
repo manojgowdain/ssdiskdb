@@ -12,6 +12,14 @@ function runCli(args, extra = {}) {
   return spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", ...extra });
 }
 
+test("ssdiskdb --version prints the package version, from any working directory", () => {
+  const { version } = require("../package.json");
+  for (const cwd of [path.resolve(__dirname, ".."), require("node:os").tmpdir()]) {
+    const result = spawnSync(process.execPath, [cli, "--version"], { cwd, encoding: "utf8" });
+    assert.equal(result.stdout.trim(), `ssdiskdb ${version}`, cwd);
+  }
+});
+
 test("CLI help unknown command ttl expire persist and server list", async () => {
   const help = runCli(["--help"]);
   assert.equal(help.status, 0);

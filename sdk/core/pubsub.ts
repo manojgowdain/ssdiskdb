@@ -14,10 +14,12 @@ export class PubSubBroker extends EventEmitter {
       listeners = new Set();
       this.channels.set(channel, listeners);
     }
-    listeners.add(listener);
+    // Each subscription gets its own entry, so the same function added twice is two listeners.
+    const entry = (message: string) => listener(message);
+    listeners.add(entry);
     return { unsubscribe: () => {
-      listeners!.delete(listener);
-      if (listeners!.size === 0) this.channels.delete(channel);
+      listeners!.delete(entry);
+      if (listeners!.size === 0 && this.channels.get(channel) === listeners) this.channels.delete(channel);
     } };
   }
 
@@ -27,10 +29,11 @@ export class PubSubBroker extends EventEmitter {
       listeners = new Set();
       this.patterns.set(pattern, listeners);
     }
-    listeners.add(listener);
+    const entry = (channel: string, message: string) => listener(channel, message);
+    listeners.add(entry);
     return { unsubscribe: () => {
-      listeners!.delete(listener);
-      if (listeners!.size === 0) this.patterns.delete(pattern);
+      listeners!.delete(entry);
+      if (listeners!.size === 0 && this.patterns.get(pattern) === listeners) this.patterns.delete(pattern);
     } };
   }
 

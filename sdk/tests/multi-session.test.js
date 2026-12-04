@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
-const { spawn, spawnSync } = require("node:child_process");
+const { spawn } = require("node:child_process");
 const { tempDir } = require("./helpers.cjs");
 
 const cli = path.resolve(__dirname, "../dist/cjs/cli/index.js");
@@ -18,8 +18,24 @@ function freePort() {
   });
 }
 
+// Async on purpose: spawnSync would block this process's event loop while the
+// CLI runs, and fetch could then reuse a keep-alive socket the server had
+// already closed ("fetch failed").
 function runCli(args, extra = {}) {
-  return spawnSync(process.execPath, [cli, ...args], { encoding: "utf8", timeout: 30_000, ...extra });
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [cli, ...args], { stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    const timer = setTimeout(() => child.kill(), extra.timeout ?? 30_000);
+    child.stdout.setEncoding("utf8").on("data", (chunk) => { stdout += chunk; });
+    child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
+    child.once("error", reject);
+    child.once("close", (status) => {
+      clearTimeout(timer);
+      resolve({ status, stdout, stderr });
+    });
+    child.stdin.end(extra.input ?? "");
+  });
 }
 
 function startServer(storagePath, port) {
@@ -74,7 +90,7 @@ test("CLI and dashboard work on the same database at the same time", async (t) =
   assert.match(server.output(), /forwarded to this server/);
 
   // Admin account created from the CLI while the server is running.
-  const credentials = runCli(["credentials", "--username", "owner", "--password", "owner-password", "--path", storagePath]);
+  const credentials = await runCli(["credentials", "--username", "owner", "--password", "owner-password", "--path", storagePath]);
   assert.equal(credentials.status, 0, credentials.stderr + credentials.stdout);
   assert.match(credentials.stdout, /Admin account created/);
 
@@ -83,7 +99,7 @@ test("CLI and dashboard work on the same database at the same time", async (t) =
   const adminCookie = adminLogin.headers.get("set-cookie").split(";")[0];
 
   // Data written by the CLI is visible to the dashboard, and the reverse.
-  const set = runCli(["db", "call", "set", '["shared:key",{"from":"cli"}]', "--path", storagePath]);
+  const set = await runCli(["db", "call", "set", '["shared:key",{"from":"cli"}]', "--path", storagePath]);
   assert.equal(set.status, 0, set.stderr);
   const viaDashboard = await fetch(`${base}/api/operations`, {
     method: "POST",
@@ -97,27 +113,27 @@ test("CLI and dashboard work on the same database at the same time", async (t) =
     headers: { "Content-Type": "application/json", Cookie: adminCookie },
     body: JSON.stringify({ method: "set", args: ["from:dashboard", 42] })
   });
-  const get = runCli(["db", "call", "get", '["from:dashboard"]', "--path", storagePath]);
+  const get = await runCli(["db", "call", "get", '["from:dashboard"]', "--path", storagePath]);
   assert.equal(get.status, 0, get.stderr);
   assert.equal(get.stdout.trim(), "42");
 
-  const missing = runCli(["db", "call", "get", '["does-not-exist"]', "--path", storagePath]);
+  const missing = await runCli(["db", "call", "get", '["does-not-exist"]', "--path", storagePath]);
   assert.equal(missing.status, 0, missing.stderr);
   assert.equal(missing.stdout.trim(), "undefined");
 
   // Destructive calls still need --yes, and the server enforces it too.
-  const del = runCli(["db", "call", "del", '["shared:key"]', "--path", storagePath]);
+  const del = await runCli(["db", "call", "del", '["shared:key"]', "--path", storagePath]);
   assert.equal(del.status, 1);
-  const delYes = runCli(["db", "call", "del", '["shared:key"]', "--yes", "--path", storagePath]);
+  const delYes = await runCli(["db", "call", "del", '["shared:key"]', "--yes", "--path", storagePath]);
   assert.equal(delYes.status, 0, delYes.stderr);
 
   // TTL commands are forwarded as well.
-  assert.equal(runCli(["expire", "from:dashboard", "60000", "--path", storagePath]).stdout.trim(), "true");
-  assert.ok(Number(runCli(["ttl", "from:dashboard", "--path", storagePath]).stdout.trim()) > 0);
-  assert.equal(runCli(["persist", "from:dashboard", "--path", storagePath]).stdout.trim(), "true");
+  assert.equal((await runCli(["expire", "from:dashboard", "60000", "--path", storagePath])).stdout.trim(), "true");
+  assert.ok(Number((await runCli(["ttl", "from:dashboard", "--path", storagePath])).stdout.trim()) > 0);
+  assert.equal((await runCli(["persist", "from:dashboard", "--path", storagePath])).stdout.trim(), "true");
 
   // Allowed servers added from the CLI can connect at once.
-  const add = runCli(["server", "add", "edge-1", "edge-1-api-key", "--path", storagePath]);
+  const add = await runCli(["server", "add", "edge-1", "edge-1-api-key", "--path", storagePath]);
   assert.equal(add.status, 0, add.stderr);
   const servers = await (await fetch(`${base}/api/servers`, { headers: { Cookie: adminCookie } })).json();
   assert.ok(servers.some((entry) => entry.address === "edge-1" && entry.apiKey === "edge-1-api-key"));
@@ -125,35 +141,35 @@ test("CLI and dashboard work on the same database at the same time", async (t) =
     headers: { "X-API-Key": "edge-1-api-key", "X-Server-Id": "edge-1" }
   });
   assert.equal(handshake.status, 200);
-  const list = runCli(["server", "list", "--path", storagePath]);
+  const list = await runCli(["server", "list", "--path", storagePath]);
   assert.match(list.stdout, /edge-1/);
 
   // Sub-accounts created from the CLI can sign in; removing one ends its session.
-  const create = runCli([
+  const create = (await runCli([
     "subaccount", "create", "--username", "reader", "--password", "reader-password", "--role", "junior", "--path", storagePath
-  ], { input: "owner-password\n" });
+  ], { input: "owner-password\n" }));
   assert.equal(create.status, 0, create.stderr + create.stdout);
   const readerLogin = await login(base, "reader", "reader-password");
   assert.equal(readerLogin.status, 200);
   const readerCookie = readerLogin.headers.get("set-cookie").split(";")[0];
   assert.equal((await fetch(`${base}/api/keys`, { headers: { Cookie: readerCookie } })).status, 200);
 
-  const remove = runCli(["subaccount", "remove", "reader", "--path", storagePath], { input: "owner-password\n" });
+  const remove = await runCli(["subaccount", "remove", "reader", "--path", storagePath], { input: "owner-password\n" });
   assert.equal(remove.status, 0, remove.stderr + remove.stdout);
   assert.equal((await fetch(`${base}/api/keys`, { headers: { Cookie: readerCookie } })).status, 401);
 
-  const removeAgain = runCli(["subaccount", "remove", "reader", "--path", storagePath], { input: "owner-password\n" });
+  const removeAgain = await runCli(["subaccount", "remove", "reader", "--path", storagePath], { input: "owner-password\n" });
   assert.equal(removeAgain.status, 1);
   assert.match(removeAgain.stderr, /not found/);
 
   // Changing the admin account from the CLI applies immediately.
-  const rename = runCli(["credentials", "--username", "new-owner", "--password", "new-owner-password", "--path", storagePath]);
+  const rename = await runCli(["credentials", "--username", "new-owner", "--password", "new-owner-password", "--path", storagePath]);
   assert.match(rename.stdout, /Admin account updated/);
   assert.equal((await fetch(`${base}/api/keys`, { headers: { Cookie: adminCookie } })).status, 401);
   assert.equal((await login(base, "new-owner", "new-owner-password")).status, 200);
 
   // A second server cannot open the same folder.
-  const second = runCli(["start", "--port", String(await freePort()), "--grpc-port", "0", "--path", storagePath]);
+  const second = await runCli(["start", "--port", String(await freePort()), "--grpc-port", "0", "--path", storagePath]);
   assert.equal(second.status, 1);
   assert.match(second.stderr, /already running/);
 });
@@ -162,7 +178,7 @@ test("dashboard sessions survive a server restart", async (t) => {
   const storagePath = tempDir("ssdiskdb-session-restart-");
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  assert.equal(runCli(["credentials", "--username", "owner", "--password", "owner-password", "--path", storagePath]).status, 0);
+  assert.equal((await runCli(["credentials", "--username", "owner", "--password", "owner-password", "--path", storagePath])).status, 0);
   let server = startServer(storagePath, port);
   t.after(async () => {
     await server.stop();

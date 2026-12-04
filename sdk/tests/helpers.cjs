@@ -16,7 +16,8 @@ async function openDb(t, options = {}) {
     } catch {
       // already closed
     }
-    fs.rmSync(storagePath, { recursive: true, force: true });
+    // Windows can still be releasing LevelDB files for a moment after close.
+    fs.rmSync(storagePath, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
   });
   return { db, storagePath };
 }

@@ -1,12 +1,13 @@
 {
   "name": "@manojgowdain/ssdiskdb",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "license": "Apache-2.0",
   "exports": "./mod.ts",
   "publish": {
     "include": [
       "LICENSE",
       "README.md",
+      "CHANGELOG.md",
       "mod.ts",
       "core/**/*.ts",
       "dashboard/*.ts",

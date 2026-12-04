@@ -5,9 +5,28 @@ import type {
   ScanOptions,
   SSDiskDBClient
 } from "./index.ts";
+import { DATA_PREFIXES, parseStorageKey, serverNamespacePrefix, storageKey, storagePrefix } from "./keys.ts";
+
+export { serverNamespacePrefix };
+
+/**
+ * The storage key `rawKey` as the namespace `prefix` sees it (the prefix
+ * removed from its name), or undefined if it belongs to another namespace.
+ */
+function unscopeStorageKey(rawKey: string, prefix: string): string | undefined {
+  const parsed = parseStorageKey(rawKey);
+  if (!parsed || !parsed.name.startsWith(prefix)) return undefined;
+  return storageKey(parsed.kind, parsed.name.slice(prefix.length), parsed.field);
+}
 
 export function scopedClient(client: SSDiskDBClient, serverId: string): SSDiskDBClient {
-  const prefix = `client:${serverId}:`;
+  const prefix = serverNamespacePrefix(serverId);
+  const core = client as SSDiskDBClient & { keysUnder?: (namePrefix: string, pattern?: string) => Promise<string[]> };
+  const namespaceKeys = async (pattern = "*"): Promise<string[]> => {
+    if (core.keysUnder) return core.keysUnder(prefix, pattern);
+    const keys = await client.keys(`${prefix}${pattern}`);
+    return keys.map((key) => key.startsWith(prefix) ? key.substring(prefix.length) : key);
+  };
   const scopeKey = (key: string) => `${prefix}${key}`;
   const scoped: Partial<SSDiskDBClient> = {
     set: (key, value, options) => client.set(scopeKey(key), value, options),
@@ -16,8 +35,8 @@ export function scopedClient(client: SSDiskDBClient, serverId: string): SSDiskDB
     getset: (key, value, options) => client.getset(scopeKey(key), value, options),
     append: (key, value) => client.append(scopeKey(key), value),
     strlen: (key) => client.strlen(scopeKey(key)),
-    del: (key) => client.del(scopeKey(key)),
-    unlink: (key) => client.unlink(scopeKey(key)),
+    del: (key, options) => client.del(scopeKey(key), options),
+    unlink: (key, options) => client.unlink(scopeKey(key), options),
     exists: (key) => client.exists(scopeKey(key)),
     expire: (key, ttl) => client.expire(scopeKey(key), ttl),
     expireat: (key, timestampMs) => client.expireat(scopeKey(key), timestampMs),
@@ -65,15 +84,12 @@ export function scopedClient(client: SSDiskDBClient, serverId: string): SSDiskDB
         };
       }
     },
-    keys: async (pattern = "*") => {
-      const keys = await client.keys(`${prefix}${pattern}`);
-      return keys.map((key) => key.startsWith(prefix) ? key.substring(prefix.length) : key);
-    },
+    keys: namespaceKeys,
     randomkey: async () => {
       const keys = await scoped.keys?.();
       return keys?.length ? keys[Math.floor(Math.random() * keys.length)] : undefined;
     },
-    dbsize: async () => (await client.keys(`${prefix}*`)).length,
+    dbsize: async () => (await namespaceKeys()).length,
     flushall: () => flushNamespace(client, serverId),
     hset: (name, key, value, options) => client.hset(scopeKey(name), key, value, options),
     hget: (name, key) => client.hget(scopeKey(name), key),
@@ -126,15 +142,9 @@ export function scopedClient(client: SSDiskDBClient, serverId: string): SSDiskDB
     flush: () => flushNamespace(client, serverId),
     getAllKeys: async () => {
       const all = await client.getAllKeys();
-      const prefixes = ["s", "h", "z", "l", "st", "pf", "geo", "x", "json"];
       return all.flatMap((item) => {
-        for (const kind of prefixes) {
-          const scopedPrefix = `${kind}:${prefix}`;
-          if (item.key.startsWith(scopedPrefix)) {
-            return [{ ...item, key: `${kind}:${item.key.substring(scopedPrefix.length)}` }];
-          }
-        }
-        return [];
+        const key = unscopeStorageKey(item.key, prefix);
+        return key === undefined ? [] : [{ ...item, key }];
       });
     },
     getAllKeysPage: async (options: KeyPageOptions = {}) => {
@@ -142,13 +152,8 @@ export function scopedClient(client: SSDiskDBClient, serverId: string): SSDiskDB
       return {
         ...page,
         entries: page.entries.flatMap((item) => {
-          for (const kind of ["s", "h", "z", "l", "st", "pf", "geo", "x", "json"]) {
-            const scopedPrefix = `${kind}:${prefix}`;
-            if (item.key.startsWith(scopedPrefix)) {
-              return [{ ...item, key: `${kind}:${item.key.substring(scopedPrefix.length)}` }];
-            }
-          }
-          return [];
+          const key = unscopeStorageKey(item.key, prefix);
+          return key === undefined ? [] : [{ ...item, key }];
         })
       };
     },
@@ -172,17 +177,7 @@ async function flushNamespace(client: SSDiskDBClient, serverId: string): Promise
   if (core.flushNamespace) return core.flushNamespace(serverId);
   const db = (client as any).db;
   if (!db) throw new Error("Database storage is unavailable");
-  const prefixes = [
-    `s:client:${serverId}:`,
-    `h:client:${serverId}:`,
-    `z:client:${serverId}:`,
-    `l:client:${serverId}:`,
-    `st:client:${serverId}:`,
-    `pf:client:${serverId}:`,
-    `geo:client:${serverId}:`,
-    `x:client:${serverId}:`,
-    `json:client:${serverId}:`
-  ];
+  const prefixes = DATA_PREFIXES.map((kind) => storagePrefix(kind, serverNamespacePrefix(serverId)));
   const dataKeys = new Set<string>();
   for (const prefix of prefixes) {
     for await (const key of db.keys({ gte: prefix, lte: `${prefix}\uffff` })) dataKeys.add(String(key));

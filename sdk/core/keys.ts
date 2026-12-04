@@ -1,14 +1,19 @@
 /**
  * Key Encoder
  *
- * Centralized, deterministic key construction. The on-disk data-key format is
- * UNCHANGED from the original SSDiskDB so that every existing LevelDB database
- * opens and reads without migration:
+ * Centralized, deterministic key construction:
  *
- *   String:          s:<key>
- *   Hash field:      h:<name>:<field>
- *   ZSet member:     z:<name>:<member>
- *   Remote client:   s:client:<serverId>:<key> / h:client:<serverId>:<name>:<field> / z:client:<serverId>:<name>:<member>
+ *   One record per key:  <kind>:<name>          kind is s, l, st, pf, geo, x or json
+ *   Hash field:          h:<escaped name>:<field>
+ *   ZSet member:         z:<escaped name>:<member>
+ *   Remote client:       the name starts with client:<encoded serverId>: (see serverNamespacePrefix)
+ *
+ * In hash and sorted-set keys, '%' and ':' in the name are percent-encoded,
+ * so the name ends at the first ':' and `hset("a:b", "c")` and
+ * `hset("a", "b:c")` are different records. Escaping commutes with
+ * concatenation, so every key whose name starts with a given prefix still
+ * shares one storage prefix (storagePrefix). 0.3 folders are rewritten once
+ * on open (migrateFieldKeys in index.ts).
  *
  * The TTL expiration index uses a separate, ordered namespace so LevelDB range
  * iteration over it is cheap and does not collide with data keys:
@@ -36,12 +41,90 @@ export function dataKey(kind: Kind, name: string, key?: string): string {
   return key === undefined ? `${PREFIX_HASH}:${name}` : `${PREFIX_HASH}:${name}:${key}`;
 }
 
-export function clientDataKey(kind: Kind, serverId: string, name: string, key?: string): string {
-  const base = `${PREFIX_STRING}:client:${serverId}`;
-  if (kind === "string") {
-    return key === undefined ? `${base}:${name}` : `${base}:${name}:${key}`;
+/** The storage prefix of every data kind, in the order the dashboard lists them. */
+export const DATA_PREFIXES: readonly string[] = ["s", "h", "z", "l", "st", "pf", "geo", "x", "json"];
+
+/**
+ * The logical-key prefix of a remote server's namespace: `client:<id>:`.
+ * `%` and `:` in the ID are percent-encoded, so an ID such as `::1` (IPv6)
+ * cannot be read as a shorter ID followed by part of a key.
+ */
+export function serverNamespacePrefix(serverId: string): string {
+  return `${PREFIX_CLIENT}:${serverId.replace(/%/g, "%25").replace(/:/g, "%3A")}:`;
+}
+
+/** Reverses the encoding of {@link serverNamespacePrefix} for one ID segment. */
+export function decodeServerId(encoded: string): string {
+  return encoded.replace(/%3A/g, ":").replace(/%25/g, "%");
+}
+
+/** Escapes '%' and ':' in a hash or sorted-set name. */
+export function escapeKeyName(name: string): string {
+  return name.replace(/%/g, "%25").replace(/:/g, "%3A");
+}
+
+export function unescapeKeyName(escaped: string): string {
+  return escaped.replace(/%3A/g, ":").replace(/%25/g, "%");
+}
+
+const FIELD_KINDS = new Set(["h", "z"]);
+
+/**
+ * The storage key of a record. For hashes and sorted sets, `field` names the
+ * field or member; without it the result is the prefix shared by all of them.
+ */
+export function storageKey(kind: string, name: string, field?: string): string {
+  if (FIELD_KINDS.has(kind)) return `${kind}:${escapeKeyName(name)}:${field ?? ""}`;
+  return `${kind}:${name}`;
+}
+
+/** The storage prefix of every record of `kind` whose logical name starts with `namePrefix`. */
+export function storagePrefix(kind: string, namePrefix: string): string {
+  return FIELD_KINDS.has(kind) ? `${kind}:${escapeKeyName(namePrefix)}` : `${kind}:${namePrefix}`;
+}
+
+export interface ParsedStorageKey {
+  kind: string;
+  /** The logical key name, including any client:<id>: namespace prefix. */
+  name: string;
+  /** Hash field or sorted-set member. */
+  field?: string;
+}
+
+/** Reads a data record's storage key; undefined for TTL index and unknown keys. */
+export function parseStorageKey(rawKey: string): ParsedStorageKey | undefined {
+  const colon = rawKey.indexOf(":");
+  if (colon < 0) return undefined;
+  const kind = rawKey.slice(0, colon);
+  if (!DATA_PREFIXES.includes(kind)) return undefined;
+  const rest = rawKey.slice(colon + 1);
+  if (!FIELD_KINDS.has(kind)) return { kind, name: rest };
+  const end = rest.indexOf(":");
+  if (end < 0) return undefined;
+  return { kind, name: unescapeKeyName(rest.slice(0, end)), field: rest.slice(end + 1) };
+}
+
+/** Splits a logical name into the remote server that owns it ("Local" for none) and its key. */
+export function splitNamespace(name: string): { server: string; key: string } {
+  if (name.startsWith(`${PREFIX_CLIENT}:`)) {
+    const end = name.indexOf(":", PREFIX_CLIENT.length + 1);
+    if (end > PREFIX_CLIENT.length + 1) {
+      return { server: decodeServerId(name.slice(PREFIX_CLIENT.length + 1, end)), key: name.slice(end + 1) };
+    }
   }
-  return key === undefined ? `${PREFIX_HASH}:${base}:${name}` : `${PREFIX_HASH}:${base}:${name}:${key}`;
+  return { server: "Local", key: name };
+}
+
+/** The type name type() reports for a storage kind. */
+export const KIND_TYPE_NAMES: Readonly<Record<string, string>> = {
+  s: "string", h: "hash", z: "zset", l: "list", st: "set", pf: "pf", geo: "geo", x: "stream", json: "json"
+};
+
+export function clientDataKey(kind: Kind, serverId: string, name: string, key?: string): string {
+  const prefix = kind === "string" ? PREFIX_STRING : kind === "hash" ? PREFIX_HASH : PREFIX_ZSET;
+  return prefix === PREFIX_STRING
+    ? storageKey(prefix, `${serverNamespacePrefix(serverId)}${name}`)
+    : storageKey(prefix, `${serverNamespacePrefix(serverId)}${name}`, key);
 }
 
 export function configKey(suffix: string): string {
