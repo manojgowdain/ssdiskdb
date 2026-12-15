@@ -1,0 +1,144 @@
+---
+title: "SSDiskDB hvals in Node.js, Python, Go and Redis"
+description: "hvals: Lists the values of a hash. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB hvals","hvals Node.js","hvals Python","hvals Go","Redis HVALS","Hashes API"]
+slug: /commands/hvals/
+sidebar_label: "hvals"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`hvals(name)` is one of the [hashes](/api/hashes/) operations. Lists the values of a hash.
+
+## What it answers {#answers}
+
+An array of values.
+
+Over the Redis protocol the command is `HVALS`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hvals -d '["profile:1"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hvals/profile:1
+```
+
+```json title="Answer"
+{"result":["Mysuru","Asha"]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hvals("profile:1");
+```
+
+```js title="Answer"
+[ 'Mysuru', 'Asha' ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.hvals("profile:1")
+```
+
+```python title="Answer"
+['Mysuru', 'Asha']
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+values, err := db.HVals(ctx, "profile:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+HVALS profile:1
+```
+
+```text title="Answer"
+1) "Mysuru"
+2) "Asha"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"hvals","args_json":"[\"profile:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+["Mysuru","Asha"]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"hvals","args":["profile:1"]}'
+```
+
+```json title="Answer"
+{"result":["Mysuru","Asha"]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call hvals '["profile:1"]'
+```
+
+```text title="Answer"
+[
+  "Mysuru",
+  "Asha"
+]
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`hset`](/commands/hset/) | Writes one field of a hash. |
+| [`hmset`](/commands/hmset/) | Writes several fields of a hash in one atomic batch. |
+| [`hget`](/commands/hget/) | Reads one field of a hash. |
+| [`hmget`](/commands/hmget/) | Reads several fields of a hash. |
+| [`hgetall`](/commands/hgetall/) | Reads a whole hash. |
+| [`hdel`](/commands/hdel/) | Deletes one field of a hash. |
+| [`hexists`](/commands/hexists/) | Checks whether a hash has a field. |
+| [`hlen`](/commands/hlen/) | Counts the fields of a hash. |
+| [`hkeys`](/commands/hkeys/) | Lists the field names of a hash. |
+| [`hincrby`](/commands/hincrby/) | Adds to a whole number in a hash field, starting from 0. |
+
+## Learn more {#learn-more}
+
+- [Hashes API](/api/hashes/#hvals): every hashes operation on one page
+- [Hashes guide](/features/hashes/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

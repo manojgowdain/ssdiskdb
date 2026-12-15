@@ -1,0 +1,64 @@
+---
+title: "Rate Limiting in Node.js with SSDiskDB"
+description: "Limit each user to N requests a minute in Node.js with an SSDiskDB counter that expires on its own. A complete program, its output, and how each step works."
+keywords: ["rate limiting Node.js", "rate limiter Node.js", "SSDiskDB Node.js", "fixed window rate limit", "request throttling"]
+slug: /how-to/nodejs/rate-limit-requests/
+sidebar_label: "Rate limiting (Node.js)"
+---
+
+A fixed-window rate limiter allows each user a number of requests per minute. It needs one counter per user and minute that every server can see and that cleans itself up, which is an `incr` and an expiry in SSDiskDB. The counters are on disk, so a restart does not hand everyone a fresh allowance.
+
+## Before you start {#before}
+
+Install the package with `npm install @manojgowdain/ssdiskdb`. The program opens an embedded database in `./data`, so it needs no server. To share the data between processes or machines, start a server and replace `new SSDiskDB("./data")` with `await connect("ssdiskdb://<api-key>@localhost:8971/my-app")`; every call below stays the same.
+
+## The program {#program}
+
+```js runnable
+import SSDiskDB from "@manojgowdain/ssdiskdb";
+
+const db = new SSDiskDB("./data");
+const LIMIT = 3; // requests per user per minute
+
+async function allow(user) {
+  const minute = Math.floor(Date.now() / 60_000);
+  const key = `rate:${user}:${minute}`;
+  const count = await db.incr(key);
+  if (count === 1) await db.expire(key, 60_000); // the counter deletes itself
+  return count <= LIMIT;
+}
+
+for (let request = 1; request <= 5; request++) {
+  console.log(`request ${request}: ${(await allow("asha")) ? "allowed" : "rejected"}`);
+}
+await db.close();
+```
+
+```text output
+request 1: allowed
+request 2: allowed
+request 3: allowed
+request 4: rejected
+request 5: rejected
+```
+
+## How it works {#how-it-works}
+
+1. The key names the user and the current minute, so each minute starts a new counter.
+2. `incr` adds 1 and returns the new count in one atomic step: two servers handling requests at once cannot both read 2 and write 3.
+3. The first request of the minute sets a 60-second expiry with `expire`, so old counters disappear without a cleanup job.
+4. A request is allowed while the count is at most the limit.
+
+## Variations {#variations}
+
+- A fixed window lets a user send the limit at the end of one minute and again at the start of the next. For a smoother limit, keep a sorted set of request times per user and count the members of the last 60 seconds.
+- Return the time left with `ttl` on the key to fill a `Retry-After` header.
+
+## Related {#related}
+
+- The same in [Python](/how-to/python/rate-limit-requests/)
+- The same in [Go](/how-to/go/rate-limit-requests/)
+- [Counters](/features/strings/?lang=node)
+- [Expiry (TTL)](/features/ttl-expiration/?lang=node)
+- Commands: [`incr`](/commands/incr/?lang=node), [`expire`](/commands/expire/?lang=node), [`ttl`](/commands/ttl/?lang=node)
+- [Everything for Node.js](/nodejs/)

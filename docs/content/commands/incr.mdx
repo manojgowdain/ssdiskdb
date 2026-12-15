@@ -1,0 +1,130 @@
+---
+title: "SSDiskDB incr in Node.js, Python, Go and Redis"
+description: "incr: Adds to a whole number, starting from 0. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB incr","incr Node.js","incr Python","incr Go","Redis INCR","Counters API"]
+slug: /commands/incr/
+sidebar_label: "incr"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`incr(key, amount?)` is one of the [counters](/api/counters/) operations. Adds to a whole number, starting from 0. The amount is 1 unless given.
+
+## What it answers {#answers}
+
+The new number.
+
+Over the Redis protocol the command is `INCR`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/incr -d '["views"]'
+```
+
+```json title="Answer"
+{"result":11}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.incr("views");
+```
+
+```js title="Answer"
+11
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.incr("views")
+```
+
+```python title="Answer"
+11
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+views, err := db.Incr(ctx, "views")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+INCR views
+```
+
+```text title="Answer"
+(integer) 11
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"incr","args_json":"[\"views\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+11
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"incr","args":["views"]}'
+```
+
+```json title="Answer"
+{"result":11}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call incr '["views"]'
+```
+
+```text title="Answer"
+11
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`decr`](/commands/decr/) | Subtracts from a whole number, starting from 0. |
+| [`incrby`](/commands/incrby/) | Adds an amount to a whole number. |
+| [`decrby`](/commands/decrby/) | Subtracts an amount from a whole number. |
+
+## Learn more {#learn-more}
+
+- [Counters API](/api/counters/#incr): every counters operation on one page
+- [Counters guide](/features/strings/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

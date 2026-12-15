@@ -34,7 +34,7 @@ const currentRoutes = [
   "/api/strings/", "/api/counters/", "/api/keys/", "/api/hashes/", "/api/lists/", "/api/sets/", "/api/sorted-sets/",
   "/api/transactions/", "/api/json/", "/api/streams/", "/api/geospatial/", "/api/bits/", "/api/distinct-counters/",
   "/api/server/", "/guides/run-in-background/", "/guides/backup-to-s3/", "/features/backup-restore/",
-  "/guides/migrate-from-redis/", "/redis-alternative/", "/developer/", "/go/", "/python/", "/nodejs/", "/bun/", "/deno/",
+  "/guides/migrate-from-redis/", "/redis-alternative/", "/developer/", "/go/", "/python/", "/nodejs/", "/bun/", "/deno/", "/commands/", "/commands/hgetall/", "/commands/zincrby/", "/how-to/", "/how-to/go/rate-limit-requests/", "/how-to/python/build-a-job-queue/", "/how-to/nodejs/store-user-sessions/",
 ];
 const routes = [...legacyRoutes, ...currentRoutes, "/reference/", "/ai/"];
 

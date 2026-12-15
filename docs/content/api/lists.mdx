@@ -24,6 +24,8 @@ Adds items to the front of a list.
 
 **Answers:** The new length.
 
+[`lpush` on its own page](/commands/lpush/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -124,6 +126,8 @@ Adds items to the end of a list.
 
 **Answers:** The new length.
 
+[`rpush` on its own page](/commands/rpush/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -223,6 +227,8 @@ ssdiskdb db call rpush '["jobs",["resize","email"]]'
 Takes the first item off a list.
 
 **Answers:** The item, or null if there is none.
+
+[`lpop` on its own page](/commands/lpop/), with related operations.
 
 To wait for an item instead of asking again and again, use `BLPOP` over the Redis protocol.
 
@@ -326,6 +332,8 @@ Takes the last item off a list.
 
 **Answers:** The item, or null if there is none.
 
+[`rpop` on its own page](/commands/rpop/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -425,6 +433,8 @@ ssdiskdb db call rpop '["jobs"]' --yes
 Reads items by position; 0 to -1 is the whole list.
 
 **Answers:** An array of items.
+
+[`lrange` on its own page](/commands/lrange/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -535,6 +545,8 @@ Counts the items of a list.
 
 **Answers:** The length.
 
+[`llen` on its own page](/commands/llen/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -637,6 +649,8 @@ ssdiskdb db call llen '["jobs"]'
 Reads one item by position.
 
 **Answers:** The item, or null if there is none.
+
+[`lindex` on its own page](/commands/lindex/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">

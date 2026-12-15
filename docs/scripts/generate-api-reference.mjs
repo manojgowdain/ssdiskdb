@@ -166,6 +166,11 @@ rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 
 // --- Write the pages ---------------------------------------------------------
 
+/** Operations documented as "The same as <other>." */
+const ALIASES = Object.fromEntries(Object.entries(OPERATION_DOCS)
+  .map(([name, { summary }]) => [name, /^The same as (\w+)\.$/.exec(summary)?.[1]])
+  .filter(([, target]) => target));
+
 const fence = (language, code, title) => `\`\`\`${language}${title ? ` title="${title}"` : ""}\n${code}\n\`\`\``;
 // .mdx: braces and angle brackets in prose would be JSX.
 const prose = (text) => text.replace(/[{}<>*]/g, "\\$&");
@@ -206,7 +211,7 @@ ${prose(summary)}
 
 **Answers:** ${prose(returns)}
 
-${EXAMPLES[name].note ? `${EXAMPLES[name].note}\n\n` : ""}${examples(name)}
+${ALIASES[name] ? "" : `[\`${name}\` on its own page](/commands/${name}/), with related operations.\n\n`}${EXAMPLES[name].note ? `${EXAMPLES[name].note}\n\n` : ""}${examples(name)}
 `;
 }
 
@@ -262,6 +267,112 @@ const table = PAGES.map((page) => `### [${page.label}](/api/${page.file}/) {#${p
 ${page.ops.map((name) => `| [\`${name}\`](/api/${page.file}/#${name}) | ${prose(OPERATION_DOCS[name].summary.replace(/\|/g, "\\|").split(/(?<=\.) /)[0])} |`).join("\n")}
 `).join("\n");
 writeFileSync(index, `${text.slice(0, start)}${marks[0]}\n\n${table}\n${text.slice(end)}`);
+
+// --- One page per operation: /commands/<name>/ ---------------------------------
+// Aliases ("The same as del.") get no page of their own: they are named on the page
+// of the operation they stand for, so no two pages say the same thing.
+const commands = join(docs, "content", "commands");
+rmSync(commands, { recursive: true, force: true });
+mkdirSync(commands, { recursive: true });
+writeFileSync(join(commands, "_category_.json"), `${JSON.stringify({ label: "Commands A–Z", position: 3.6, collapsed: true, link: { type: "doc", id: "commands/index" } }, null, 2)}\n`);
+const pageOf = Object.fromEntries(PAGES.flatMap((page) => page.ops.map((name) => [name, page])));
+const firstSentence = (name) => OPERATION_DOCS[name].summary.split(/(?<=\.) /)[0];
+const aliasesOf = (name) => Object.entries(ALIASES).filter(([, target]) => target === name).map(([alias]) => alias);
+const suffix = " | SSDiskDB";
+
+function commandTitle(name) {
+  const options = [
+    `SSDiskDB ${name} in Node.js, Python, Go and Redis`,
+    `SSDiskDB ${name}: Node.js, Python, Go and Redis`,
+    `SSDiskDB ${name}: Node.js, Python, Go, Redis`,
+    `SSDiskDB ${name} Command with Examples`
+  ];
+  const title = options.find((option) => (option + suffix).length <= 60);
+  assert.ok(title, `no title fits for ${name}`);
+  return title;
+}
+
+function commandDescription(name) {
+  const lead = `${name}: ${firstSentence(name)}`;
+  const tails = [
+    " Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server.",
+    " Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, with real answers.",
+    " Examples in Node.js, Python, Go, Redis and curl, with real answers.",
+    " Examples in Node.js, Python, Go and Redis."
+  ];
+  const description = lead + (tails.find((tail) => (lead + tail).length <= 160) ?? "");
+  assert.ok(description.length >= 70 && description.length <= 160, `${name}: description is ${description.length} characters`);
+  return description;
+}
+
+const commandNames = DATA_OPERATIONS.map(({ name }) => name).filter((name) => !ALIASES[name]).sort((a, b) => a.localeCompare(b));
+for (const name of commandNames) {
+  const page = pageOf[name];
+  const { params, summary, returns } = OPERATION_DOCS[name];
+  const redisName = EXAMPLES[name].redis?.[0];
+  const aliases = aliasesOf(name);
+  const related = page.ops.filter((other) => other !== name && !ALIASES[other]);
+  const keywords = [`SSDiskDB ${name}`, `${name} Node.js`, `${name} Python`, `${name} Go`, ...(redisName ? [`Redis ${redisName}`] : []), `${page.label} API`];
+  writeFileSync(join(commands, `${name}.mdx`), `---
+title: ${JSON.stringify(commandTitle(name))}
+description: ${JSON.stringify(commandDescription(name))}
+keywords: ${JSON.stringify(keywords)}
+slug: /commands/${name}/
+sidebar_label: "${name}"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+\`${name}(${params})\` is one of the [${page.label.toLowerCase()}](/api/${page.file}/) operations. ${prose(summary)}
+
+## What it answers {#answers}
+
+${prose(returns)}${redisName ? `\n\nOver the Redis protocol the command is \`${redisName}\`.` : `\n\nIt has no Redis command; ${EXAMPLES[name].redisNote ? prose(EXAMPLES[name].redisNote.replace(/\.$/, "")).replace(/^./, (c) => c.toLowerCase()) : "use the HTTP API or a native client"}.`}${aliases.length ? `\n\nAlso available as ${aliases.map((alias) => `\`${alias}\``).join(" and ")}, which ${aliases.length > 1 ? "do" : "does"} the same thing.` : ""}
+
+${EXAMPLES[name].note ? `${EXAMPLES[name].note}\n\n` : ""}## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+${examples(name)}
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+${related.map((other) => `| [\`${other}\`](/commands/${other}/) | ${prose(firstSentence(other).replace(/\|/g, "\\|"))} |`).join("\n")}
+
+## Learn more {#learn-more}
+
+- [${page.label} API](/api/${page.file}/#${name}): every ${page.label.toLowerCase()} operation on one page
+- [${page.label} guide](${page.guide}): when to use them, with longer examples
+- [All commands A–Z](/commands/)
+`);
+}
+
+const letters = [...new Set(commandNames.map((name) => name[0].toUpperCase()))];
+writeFileSync(join(commands, "index.mdx"), `---
+title: "SSDiskDB Commands A–Z: Every Operation"
+description: "Every SSDiskDB operation from append to zset on its own page, with examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, and the real answers."
+keywords: ["SSDiskDB commands", "SSDiskDB operations list", "SSDiskDB command reference", "Redis commands in SSDiskDB"]
+slug: /commands/
+sidebar_label: "All commands"
+sidebar_position: 1
+---
+
+{/* Written by scripts/generate-api-reference.mjs. */}
+
+Each operation has a page with its arguments, its answer, examples in every language and the operations that go with it. ${Object.keys(ALIASES).map((alias) => `\`${alias}\``).join(", ")} are other names for operations listed here. To see a whole data type on one page, use the [API reference](/api/).
+
+${letters.map((letter) => `## ${letter} {#${letter.toLowerCase()}}
+
+| Operation | Type | What it does |
+| --- | --- | --- |
+${commandNames.filter((name) => name[0].toUpperCase() === letter).map((name) => `| [\`${name}\`](/commands/${name}/) | ${pageOf[name].label} | ${prose(firstSentence(name).replace(/\|/g, "\\|"))} |`).join("\n")}
+`).join("\n")}`);
+console.log(`Wrote ${commandNames.length} command pages to content/commands/.`);
 
 const goBlocks = Object.entries(EXAMPLES).map(([name, { go }]) => {
   const names = go.split(":=")[0].split(",").map((part) => part.trim());

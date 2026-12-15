@@ -1,0 +1,82 @@
+---
+title: "Count Unique Visitors in Go with SSDiskDB"
+description: "Count unique visitors per day in Go with SSDiskDB distinct counters: PFAdd visitor IDs, then PFCount one day or several days at once for the combined total."
+keywords: ["unique visitors Go", "count distinct Go", "SSDiskDB Go", "HyperLogLog", "daily active users"]
+slug: /how-to/go/count-unique-visitors/
+sidebar_label: "Unique visitors (Go)"
+---
+
+Counting each visitor once means remembering who you have seen. A distinct counter does that in a small, fixed amount of space per day, however many visitors there are, and counts several days together without counting anyone twice.
+
+## Before you start {#before}
+
+Add the client with `go get github.com/manojgowdain/ssdiskdb-go`, start a server (`curl -fsSL https://ssdiskdb.js.org/install.sh | bash`) and create an API key with `ssdiskdb server add my-app`. Replace `<api-key>` with that key; the dashboard's Connect page shows the full address.
+
+## The program {#program}
+
+```go runnable
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+)
+
+func main() {
+	ctx := context.Background()
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	// Add each visitor's ID; repeats are not counted again.
+	if _, err := db.PFAdd(ctx, "visitors:2026-12-14", "asha", "ravi", "mei", "asha"); err != nil {
+		log.Fatal(err)
+	}
+	if _, err := db.PFAdd(ctx, "visitors:2026-12-15", "asha", "lena"); err != nil {
+		log.Fatal(err)
+	}
+
+	for _, days := range [][]string{
+		{"visitors:2026-12-14"},
+		{"visitors:2026-12-15"},
+		{"visitors:2026-12-14", "visitors:2026-12-15"},
+	} {
+		count, err := db.PFCount(ctx, days...)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println(days, count)
+	}
+}
+```
+
+```text output
+[visitors:2026-12-14] 3
+[visitors:2026-12-15] 2
+[visitors:2026-12-14 visitors:2026-12-15] 4
+```
+
+## How it works {#how-it-works}
+
+1. One key per day, named by the date, keeps days apart and makes old days easy to expire.
+2. `PFAdd(ctx, key, ids...)` records visitor IDs; adding someone already seen changes nothing.
+3. `PFCount(ctx, keys...)` counts the distinct IDs of one day, or of several days together: asha visited on both days and is counted once.
+
+## Variations {#variations}
+
+- Distinct counters estimate large counts, within about 1%, in exchange for their small size; they cannot list who visited. When you need the list, use a set and its size instead.
+- `pfmerge` stores the union of several days under a new key, for a monthly total you read often.
+
+## Related {#related}
+
+- The same in [Node.js](/how-to/nodejs/count-unique-visitors/)
+- The same in [Python](/how-to/python/count-unique-visitors/)
+- [Distinct counters API](/api/distinct-counters/?lang=go)
+- [Sets](/features/sets/?lang=go)
+- Commands: [`pfadd`](/commands/pfadd/?lang=go), [`pfcount`](/commands/pfcount/?lang=go), [`pfmerge`](/commands/pfmerge/?lang=go)
+- [Everything for Go](/go/)

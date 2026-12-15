@@ -1,0 +1,131 @@
+---
+title: "SSDiskDB srem in Node.js, Python, Go and Redis"
+description: "srem: Removes members from a set. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB srem","srem Node.js","srem Python","srem Go","Redis SREM","Sets API"]
+slug: /commands/srem/
+sidebar_label: "srem"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`srem(name, values)` is one of the [sets](/api/sets/) operations. Removes members from a set.
+
+## What it answers {#answers}
+
+The number removed.
+
+Over the Redis protocol the command is `SREM`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/srem -d '["tags",["fast"]]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.srem("tags", ["fast"]);
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.srem("tags", "fast")
+```
+
+```python title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+removed, err := db.SRem(ctx, "tags", "fast")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+SREM tags fast
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"srem","args_json":"[\"tags\",[\"fast\"]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"srem","args":["tags",["fast"]]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call srem '["tags",["fast"]]' --yes
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`sadd`](/commands/sadd/) | Adds members to a set. |
+| [`smembers`](/commands/smembers/) | Reads a whole set. |
+| [`sismember`](/commands/sismember/) | Checks whether a set has a member. |
+| [`scard`](/commands/scard/) | Counts the members of a set. |
+
+## Learn more {#learn-more}
+
+- [Sets API](/api/sets/#srem): every sets operation on one page
+- [Sets guide](/features/sets/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

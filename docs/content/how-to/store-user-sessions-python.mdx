@@ -1,0 +1,73 @@
+---
+title: "Store User Sessions in Python with SSDiskDB"
+description: "Store login sessions in Python with SSDiskDB: save a session with ttl_ms, extend it on each request with expire, and delete it when the user signs out."
+keywords: ["session store Python", "user sessions Python", "SSDiskDB Python", "sliding expiration", "login sessions"]
+slug: /how-to/python/store-user-sessions/
+sidebar_label: "Sessions (Python)"
+---
+
+A session is a value under a random ID that expires when the user goes quiet. Every server reads the same sessions, and because they are on disk, users stay signed in through a deploy or restart.
+
+## Before you start {#before}
+
+Install the client with `pip install ssdiskdb`, start a server (`curl -fsSL https://ssdiskdb.js.org/install.sh | bash`) and create an API key with `ssdiskdb server add my-app`. Replace `<api-key>` with that key; the dashboard's Connect page shows the full address.
+
+## The program {#program}
+
+```python runnable
+import time
+import uuid
+
+import ssdiskdb
+
+THIRTY_MINUTES = 30 * 60_000  # milliseconds
+
+
+def create_session(db, user):
+    session_id = uuid.uuid4().hex
+    db.set(f"session:{session_id}", {"user": user, "created_at": time.time()}, ttl_ms=THIRTY_MINUTES)
+    return session_id
+
+
+def load_session(db, session_id):
+    session = db.get(f"session:{session_id}")
+    if session is not None:
+        db.expire(f"session:{session_id}", THIRTY_MINUTES)  # sliding expiry
+    return session
+
+
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+    session_id = create_session(db, "asha")
+    print("signed in:", load_session(db, session_id)["user"])
+    print("expires in over 29 minutes:", db.ttl(f"session:{session_id}") > 29 * 60_000)
+
+    db.delete(f"session:{session_id}")  # sign out
+    print("after sign-out:", load_session(db, session_id))
+```
+
+```text output
+signed in: asha
+expires in over 29 minutes: True
+after sign-out: None
+```
+
+## How it works {#how-it-works}
+
+1. `uuid.uuid4().hex` makes an ID nobody can guess; only the ID goes in the cookie.
+2. `db.set(..., ttl_ms=...)` stores the session and its expiry in one write.
+3. `load_session` reads it and calls `db.expire` again, so the session ends 30 minutes after the last request rather than after sign-in.
+4. `db.delete` signs the user out at once; `db.get` then answers `None`, as it does for an expired session.
+
+## Variations {#variations}
+
+- To end every session of one user, also keep a set `user-sessions:<user>` of their session IDs and delete those keys.
+- Store the session as a hash instead when parts of it change often, so a write touches one field.
+
+## Related {#related}
+
+- The same in [Node.js](/how-to/nodejs/store-user-sessions/)
+- The same in [Go](/how-to/go/store-user-sessions/)
+- [Expiry (TTL)](/features/ttl-expiration/?lang=python)
+- [Strings and keys](/features/strings/?lang=python)
+- Commands: [`set`](/commands/set/?lang=python), [`get`](/commands/get/?lang=python), [`expire`](/commands/expire/?lang=python), [`del`](/commands/del/?lang=python)
+- [Everything for Python](/python/)

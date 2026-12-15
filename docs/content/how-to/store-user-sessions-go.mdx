@@ -1,0 +1,122 @@
+---
+title: "Store User Sessions in Go with SSDiskDB"
+description: "Store login sessions in Go with SSDiskDB: save a typed session with a TTL, read it back with GetAs, extend it on each request, and delete it on sign-out."
+keywords: ["session store Go", "user sessions Go", "SSDiskDB Go", "sliding expiration", "login sessions"]
+slug: /how-to/go/store-user-sessions/
+sidebar_label: "Sessions (Go)"
+---
+
+A session is a value under a random ID that expires when the user goes quiet. Every server reads the same sessions, and because they are on disk, users stay signed in through a deploy or restart.
+
+## Before you start {#before}
+
+Add the client with `go get github.com/manojgowdain/ssdiskdb-go`, start a server (`curl -fsSL https://ssdiskdb.js.org/install.sh | bash`) and create an API key with `ssdiskdb server add my-app`. Replace `<api-key>` with that key; the dashboard's Connect page shows the full address.
+
+## The program {#program}
+
+```go runnable
+package main
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"log"
+	"time"
+
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+)
+
+type Session struct {
+	User      string `json:"user"`
+	CreatedAt int64  `json:"createdAt"`
+}
+
+const sessionTTL = 30 * time.Minute
+
+func createSession(ctx context.Context, db *ssdiskdb.Client, user string) (string, error) {
+	raw := make([]byte, 16)
+	if _, err := rand.Read(raw); err != nil {
+		return "", err
+	}
+	id := hex.EncodeToString(raw)
+	session := Session{User: user, CreatedAt: time.Now().Unix()}
+	if _, err := db.Set(ctx, "session:"+id, session, ssdiskdb.TTL(sessionTTL)); err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
+// loadSession returns ssdiskdb.ErrNotFound for a missing or expired session.
+func loadSession(ctx context.Context, db *ssdiskdb.Client, id string) (Session, error) {
+	session, err := ssdiskdb.GetAs[Session](ctx, db, "session:"+id)
+	if err != nil {
+		return Session{}, err
+	}
+	// Sliding expiry: every request gives the session another 30 minutes.
+	if _, err := db.Expire(ctx, "session:"+id, sessionTTL); err != nil {
+		return Session{}, err
+	}
+	return session, nil
+}
+
+func main() {
+	ctx := context.Background()
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	id, err := createSession(ctx, db, "asha")
+	if err != nil {
+		log.Fatal(err)
+	}
+	session, err := loadSession(ctx, db, id)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("signed in:", session.User)
+
+	left, err := db.TTL(ctx, "session:"+id)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("expires in over 29 minutes:", left > 29*time.Minute)
+
+	if _, err := db.Del(ctx, "session:"+id); err != nil { // sign out
+		log.Fatal(err)
+	}
+	_, err = loadSession(ctx, db, id)
+	fmt.Println("after sign-out, not found:", errors.Is(err, ssdiskdb.ErrNotFound))
+}
+```
+
+```text output
+signed in: asha
+expires in over 29 minutes: true
+after sign-out, not found: true
+```
+
+## How it works {#how-it-works}
+
+1. `crypto/rand` makes an ID nobody can guess; only the ID goes in the cookie.
+2. `Set` with `ssdiskdb.TTL(sessionTTL)` stores the session struct as JSON with its expiry in one write.
+3. `GetAs[Session]` reads it back into the struct, and `Expire` gives it another 30 minutes, so the session ends after the last request rather than after sign-in.
+4. `Del` signs the user out at once; `GetAs` then returns `ssdiskdb.ErrNotFound`, as it does for an expired session.
+
+## Variations {#variations}
+
+- To end every session of one user, also keep a set `user-sessions:<user>` of their session IDs and delete those keys.
+- Store the session as a hash instead when parts of it change often, so a write touches one field.
+
+## Related {#related}
+
+- The same in [Node.js](/how-to/nodejs/store-user-sessions/)
+- The same in [Python](/how-to/python/store-user-sessions/)
+- [Expiry (TTL)](/features/ttl-expiration/?lang=go)
+- [Strings and keys](/features/strings/?lang=go)
+- Commands: [`set`](/commands/set/?lang=go), [`get`](/commands/get/?lang=go), [`expire`](/commands/expire/?lang=go), [`del`](/commands/del/?lang=go)
+- [Everything for Go](/go/)

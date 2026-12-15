@@ -24,6 +24,8 @@ Applies several writes as one, only if every check holds. checks: \{ key, field?
 
 **Answers:** \{ ok, results \}, or \{ ok: false, failedCheck, results: [] \} with nothing written.
 
+[`atomic` on its own page](/commands/atomic/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -130,6 +132,8 @@ ssdiskdb db call atomic '[{"checks":[{"key":"stock","equals":5}],"operations":[{
 Writes a string key only if it still holds the expected value.
 
 **Answers:** true if written, otherwise false.
+
+[`cas` on its own page](/commands/cas/), with related operations.
 
 To write only if the key does not exist, use `setnx`, or pass `undefined` (Node.js), `ssdiskdb.MISSING` (Python) or `ssdiskdb.Missing` (Go) as the expected value.
 

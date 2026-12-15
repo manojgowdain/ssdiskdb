@@ -1,0 +1,133 @@
+---
+title: "SSDiskDB rpush in Node.js, Python, Go and Redis"
+description: "rpush: Adds items to the end of a list. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB rpush","rpush Node.js","rpush Python","rpush Go","Redis RPUSH","Lists API"]
+slug: /commands/rpush/
+sidebar_label: "rpush"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`rpush(name, values)` is one of the [lists](/api/lists/) operations. Adds items to the end of a list.
+
+## What it answers {#answers}
+
+The new length.
+
+Over the Redis protocol the command is `RPUSH`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/rpush -d '["jobs",["resize","email"]]'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.rpush("jobs", ["resize", "email"]);
+```
+
+```js title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.rpush("jobs", "resize", "email")
+```
+
+```python title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+length, err := db.RPush(ctx, "jobs", "resize", "email")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+RPUSH jobs resize email
+```
+
+```text title="Answer"
+(integer) 2
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"rpush","args_json":"[\"jobs\",[\"resize\",\"email\"]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+2
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"rpush","args":["jobs",["resize","email"]]}'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call rpush '["jobs",["resize","email"]]'
+```
+
+```text title="Answer"
+2
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`lpush`](/commands/lpush/) | Adds items to the front of a list. |
+| [`lpop`](/commands/lpop/) | Takes the first item off a list. |
+| [`rpop`](/commands/rpop/) | Takes the last item off a list. |
+| [`lrange`](/commands/lrange/) | Reads items by position; 0 to -1 is the whole list. |
+| [`llen`](/commands/llen/) | Counts the items of a list. |
+| [`lindex`](/commands/lindex/) | Reads one item by position. |
+
+## Learn more {#learn-more}
+
+- [Lists API](/api/lists/#rpush): every lists operation on one page
+- [Lists guide](/features/lists/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

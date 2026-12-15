@@ -1,0 +1,150 @@
+---
+title: "SSDiskDB xrange in Node.js, Python, Go and Redis"
+description: "xrange: Reads entries between two IDs; - and + are the first and last. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, with real answers."
+keywords: ["SSDiskDB xrange","xrange Node.js","xrange Python","xrange Go","Redis XRANGE","Streams API"]
+slug: /commands/xrange/
+sidebar_label: "xrange"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`xrange(key, start?, end?, count?)` is one of the [streams](/api/streams/) operations. Reads entries between two IDs; - and + are the first and last.
+
+## What it answers {#answers}
+
+An array of \{ id, fields \}.
+
+Over the Redis protocol the command is `XRANGE`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/xrange -d '["events","-","+",10]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" 'http://localhost:8971/v1/xrange/events/-/%2B/10'
+```
+
+```json title="Answer"
+{"result":[{"id":"1-0","fields":{"type":"login"}},{"id":"2-0","fields":{"type":"order"}}]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.xrange("events", "-", "+", 10);
+```
+
+```js title="Answer"
+[ { id: '1-0', fields: { type: 'login' } }, { id: '2-0', fields: { type: 'order' } } ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.xrange("events", "-", "+", count=10)
+```
+
+```python title="Answer"
+[StreamEntry(id='1-0', fields={'type': 'login'}), StreamEntry(id='2-0', fields={'type': 'order'})]
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+entries, err := db.XRange(ctx, "events", "-", "+", 10)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+XRANGE events - + COUNT 10
+```
+
+```text title="Answer"
+1) 1) "1-0"
+   2) 1) "type"
+      2) "login"
+2) 1) "2-0"
+   2) 1) "type"
+      2) "order"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"xrange","args_json":"[\"events\",\"-\",\"+\",10]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+[{"id":"1-0","fields":{"type":"login"}},{"id":"2-0","fields":{"type":"order"}}]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"xrange","args":["events","-","+",10]}'
+```
+
+```json title="Answer"
+{"result":[{"id":"1-0","fields":{"type":"login"}},{"id":"2-0","fields":{"type":"order"}}]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call xrange '["events","-","+",10]'
+```
+
+```text title="Answer"
+[
+  {
+    "id": "1-0",
+    "fields": {
+      "type": "login"
+    }
+  },
+  {
+    "id": "2-0",
+    "fields": {
+      "type": "order"
+    }
+  }
+]
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`xadd`](/commands/xadd/) | Appends an entry to a stream. |
+| [`xread`](/commands/xread/) | Reads entries after an ID from one or more streams, as \{ stream: id \}. |
+
+## Learn more {#learn-more}
+
+- [Streams API](/api/streams/#xrange): every streams operation on one page
+- [Streams guide](/features/streams/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

@@ -1,0 +1,132 @@
+---
+title: "SSDiskDB geodist in Node.js, Python, Go and Redis"
+description: "geodist: Measures the distance between two places in m, km or mi. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, with real answers."
+keywords: ["SSDiskDB geodist","geodist Node.js","geodist Python","geodist Go","Redis GEODIST","Geospatial API"]
+slug: /commands/geodist/
+sidebar_label: "geodist"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`geodist(key, first, second, unit?)` is one of the [geospatial](/api/geospatial/) operations. Measures the distance between two places in m, km or mi.
+
+## What it answers {#answers}
+
+The distance, or null if there is none.
+
+Over the Redis protocol the command is `GEODIST`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/geodist -d '["places","Bengaluru","Mysuru","km"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/geodist/places/Bengaluru/Mysuru/km
+```
+
+```json title="Answer"
+{"result":128.016856022779}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.geodist("places", "Bengaluru", "Mysuru", "km");
+```
+
+```js title="Answer"
+128.016856022779
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.geodist("places", "Bengaluru", "Mysuru", "km")
+```
+
+```python title="Answer"
+128.016856022779
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+distance, err := db.GeoDist(ctx, "places", "Bengaluru", "Mysuru", "km")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+GEODIST places Bengaluru Mysuru km
+```
+
+```text title="Answer"
+"128.0530"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"geodist","args_json":"[\"places\",\"Bengaluru\",\"Mysuru\",\"km\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+128.016856022779
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"geodist","args":["places","Bengaluru","Mysuru","km"]}'
+```
+
+```json title="Answer"
+{"result":128.016856022779}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call geodist '["places","Bengaluru","Mysuru","km"]'
+```
+
+```text title="Answer"
+128.016856022779
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`geoadd`](/commands/geoadd/) | Stores places as \{ longitude, latitude, member \}. |
+| [`geosearch`](/commands/geosearch/) | Finds places within a radius of a point. |
+
+## Learn more {#learn-more}
+
+- [Geospatial API](/api/geospatial/#geodist): every geospatial operation on one page
+- [Geospatial guide](/features/geospatial/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

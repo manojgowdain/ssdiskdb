@@ -24,6 +24,8 @@ Reads a string key.
 
 **Answers:** The value, or null if there is none.
 
+[`get` on its own page](/commands/get/), with related operations.
+
 A Redis client receives objects and numbers as their JSON text.
 
 <Tabs groupId="language" queryString="lang">
@@ -131,6 +133,8 @@ Writes a string key. Options: ttl (milliseconds), nx (only if missing), xx (only
 
 **Answers:** 1, or 0 when nx or xx stopped the write; with get, the previous value.
 
+[`set` on its own page](/commands/set/), with related operations.
+
 A Redis client stores text. The native clients store JSON types and bytes, so `get` answers an object again.
 
 <Tabs groupId="language" queryString="lang">
@@ -233,6 +237,8 @@ Writes a string key only if it does not exist.
 
 **Answers:** 1 if written, otherwise 0.
 
+[`setnx` on its own page](/commands/setnx/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -332,6 +338,8 @@ ssdiskdb db call setnx '["lock:1","worker-a",{"ttl":30000}]'
 Writes a string key and answers what it held before.
 
 **Answers:** The previous value, or null if there is none.
+
+[`getset` on its own page](/commands/getset/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -433,6 +441,8 @@ Adds text to the end of a string, creating it if needed.
 
 **Answers:** The new length.
 
+[`append` on its own page](/commands/append/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -532,6 +542,8 @@ ssdiskdb db call append '["log",", stopped"]'
 Measures a string value.
 
 **Answers:** The length, 0 for a missing key.
+
+[`strlen` on its own page](/commands/strlen/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -635,6 +647,8 @@ ssdiskdb db call strlen '["log"]'
 Reads several string keys at once.
 
 **Answers:** An array in the same order, with null for missing keys.
+
+[`mget` on its own page](/commands/mget/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -742,6 +756,8 @@ Writes several string keys in one atomic batch. Each entry is [key, value] or \{
 
 **Answers:** The number of keys written.
 
+[`mset` on its own page](/commands/mset/), with related operations.
+
 Give an entry its own expiry with the object form. Redis's `MSET` has no expiry.
 
 <Tabs groupId="language" queryString="lang">
@@ -844,6 +860,8 @@ Writes several string keys only if none of them exists.
 
 **Answers:** The number written, or 0.
 
+[`msetnx` on its own page](/commands/msetnx/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -943,6 +961,8 @@ ssdiskdb db call msetnx '[[["a",1],["b",2]]]'
 Deletes several string keys in one atomic batch.
 
 **Answers:** The number of keys in the request.
+
+[`mdelete` on its own page](/commands/mdelete/), with related operations.
 
 This deletes string keys only, in one step. Redis's `DEL` deletes keys of every type.
 
@@ -1046,6 +1066,8 @@ Applies \{ type: "set", key, value, ttl \} and \{ type: "delete", key \} operati
 
 **Answers:** The number of keys changed.
 
+[`batch` on its own page](/commands/batch/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -1139,6 +1161,8 @@ ssdiskdb db call batch '[[{"type":"set","key":"final","value":1},{"type":"delete
 Walks through string keys with their values, a page at a time. Options: prefix, limit, cursor.
 
 **Answers:** \{ cursor, entries \}. cursor is null at the end.
+
+[`scan` on its own page](/commands/scan/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">

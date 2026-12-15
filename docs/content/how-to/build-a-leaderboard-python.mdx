@@ -1,0 +1,60 @@
+---
+title: "Build a Leaderboard in Python with SSDiskDB"
+description: "Build a game leaderboard in Python with an SSDiskDB sorted set: add points with zincrby, list the top three with scores, and find a player's rank."
+keywords: ["leaderboard Python", "sorted set leaderboard Python", "SSDiskDB Python", "high score table", "ranking"]
+slug: /how-to/python/build-a-leaderboard/
+sidebar_label: "Leaderboard (Python)"
+---
+
+A sorted set keeps members ordered by a score, so a leaderboard needs no sorting in your code: add points as games finish, then read the top of the set or any player's place. The set is stored on disk, so the table survives restarts.
+
+## Before you start {#before}
+
+Install the client with `pip install ssdiskdb`, start a server (`curl -fsSL https://ssdiskdb.js.org/install.sh | bash`) and create an API key with `ssdiskdb server add my-app`. Replace `<api-key>` with that key; the dashboard's Connect page shows the full address.
+
+## The program {#program}
+
+```python runnable
+import ssdiskdb
+
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+    # Each game adds to the player's score; a new player starts at 0.
+    db.zincrby("leaderboard", "asha", 50)
+    db.zincrby("leaderboard", "ravi", 30)
+    db.zincrby("leaderboard", "mei", 40)
+    db.zincrby("leaderboard", "asha", 20)
+
+    top = db.zrevrange("leaderboard", 0, 2, with_scores=True)
+    for place, (player, score) in enumerate(top, start=1):
+        print(f"{place}. {player} {score:g}")
+
+    rank = db.zrevrank("leaderboard", "ravi")
+    print(f"ravi is number {rank + 1}")
+```
+
+```text output
+1. asha 70
+2. mei 40
+3. ravi 30
+ravi is number 3
+```
+
+## How it works {#how-it-works}
+
+1. `db.zincrby` adds points to a player's score and returns the new score; a player who is not in the set yet starts at 0.
+2. `db.zrevrange(name, 0, 2, with_scores=True)` returns `(member, score)` tuples, highest first. Scores are floats, so `:g` prints 70.0 as 70.
+3. `db.zrevrank` gives a player's place counted from 0 at the top, or `None` if the player has no score.
+
+## Variations {#variations}
+
+- Keep one set per period, such as `leaderboard:2026-12`, and give it an expiry, for weekly or monthly tables.
+- Use the time of a run as the score and the ascending order (`zrange`) for fastest-first tables.
+
+## Related {#related}
+
+- The same in [Node.js](/how-to/nodejs/build-a-leaderboard/)
+- The same in [Go](/how-to/go/build-a-leaderboard/)
+- [Sorted sets](/features/sorted-sets/?lang=python)
+- [Sorted set API](/api/sorted-sets/?lang=python)
+- Commands: [`zincrby`](/commands/zincrby/?lang=python), [`zrevrange`](/commands/zrevrange/?lang=python), [`zrevrank`](/commands/zrevrank/?lang=python)
+- [Everything for Python](/python/)

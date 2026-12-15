@@ -1,0 +1,130 @@
+---
+title: "SSDiskDB incrby in Node.js, Python, Go and Redis"
+description: "incrby: Adds an amount to a whole number. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB incrby","incrby Node.js","incrby Python","incrby Go","Redis INCRBY","Counters API"]
+slug: /commands/incrby/
+sidebar_label: "incrby"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`incrby(key, amount)` is one of the [counters](/api/counters/) operations. Adds an amount to a whole number.
+
+## What it answers {#answers}
+
+The new number.
+
+Over the Redis protocol the command is `INCRBY`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/incrby -d '["views",5]'
+```
+
+```json title="Answer"
+{"result":15}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.incrby("views", 5);
+```
+
+```js title="Answer"
+15
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.incrby("views", 5)
+```
+
+```python title="Answer"
+15
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+views, err := db.IncrBy(ctx, "views", 5)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+INCRBY views 5
+```
+
+```text title="Answer"
+(integer) 15
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"incrby","args_json":"[\"views\",5]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+15
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"incrby","args":["views",5]}'
+```
+
+```json title="Answer"
+{"result":15}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call incrby '["views",5]'
+```
+
+```text title="Answer"
+15
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`incr`](/commands/incr/) | Adds to a whole number, starting from 0. |
+| [`decr`](/commands/decr/) | Subtracts from a whole number, starting from 0. |
+| [`decrby`](/commands/decrby/) | Subtracts an amount from a whole number. |
+
+## Learn more {#learn-more}
+
+- [Counters API](/api/counters/#incrby): every counters operation on one page
+- [Counters guide](/features/strings/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

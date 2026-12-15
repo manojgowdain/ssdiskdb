@@ -1,0 +1,134 @@
+---
+title: "SSDiskDB scard in Node.js, Python, Go and Redis"
+description: "scard: Counts the members of a set. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB scard","scard Node.js","scard Python","scard Go","Redis SCARD","Sets API"]
+slug: /commands/scard/
+sidebar_label: "scard"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`scard(name)` is one of the [sets](/api/sets/) operations. Counts the members of a set.
+
+## What it answers {#answers}
+
+The number of members.
+
+Over the Redis protocol the command is `SCARD`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/scard -d '["tags"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/scard/tags
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.scard("tags");
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.scard("tags")
+```
+
+```python title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+count, err := db.SCard(ctx, "tags")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+SCARD tags
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"scard","args_json":"[\"tags\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"scard","args":["tags"]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call scard '["tags"]'
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`sadd`](/commands/sadd/) | Adds members to a set. |
+| [`srem`](/commands/srem/) | Removes members from a set. |
+| [`smembers`](/commands/smembers/) | Reads a whole set. |
+| [`sismember`](/commands/sismember/) | Checks whether a set has a member. |
+
+## Learn more {#learn-more}
+
+- [Sets API](/api/sets/#scard): every sets operation on one page
+- [Sets guide](/features/sets/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

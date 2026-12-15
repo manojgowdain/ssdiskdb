@@ -1,0 +1,132 @@
+---
+title: "SSDiskDB geoadd in Node.js, Python, Go and Redis"
+description: "geoadd: Stores places as { longitude, latitude, member }. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, with real answers."
+keywords: ["SSDiskDB geoadd","geoadd Node.js","geoadd Python","geoadd Go","Redis GEOADD","Geospatial API"]
+slug: /commands/geoadd/
+sidebar_label: "geoadd"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`geoadd(key, entries)` is one of the [geospatial](/api/geospatial/) operations. Stores places as \{ longitude, latitude, member \}.
+
+## What it answers {#answers}
+
+The number of new places.
+
+Over the Redis protocol the command is `GEOADD`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/geoadd -d '["places",[{"longitude":77.5946,"latitude":12.9716,"member":"Bengaluru"},{"longitude":76.6394,"latitude":12.2958,"member":"Mysuru"}]]'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.geoadd("places", [{ longitude: 77.5946, latitude: 12.9716, member: "Bengaluru" }, { longitude: 76.6394, latitude: 12.2958, member: "Mysuru" }]);
+```
+
+```js title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.geoadd("places", [(77.5946, 12.9716, "Bengaluru"), (76.6394, 12.2958, "Mysuru")])
+```
+
+```python title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+added, err := db.GeoAdd(ctx, "places",
+	ssdiskdb.GeoMember{Longitude: 77.5946, Latitude: 12.9716, Member: "Bengaluru"},
+	ssdiskdb.GeoMember{Longitude: 76.6394, Latitude: 12.2958, Member: "Mysuru"},
+)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+GEOADD places 77.5946 12.9716 Bengaluru 76.6394 12.2958 Mysuru
+```
+
+```text title="Answer"
+(integer) 2
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"geoadd","args_json":"[\"places\",[{\"longitude\":77.5946,\"latitude\":12.9716,\"member\":\"Bengaluru\"},{\"longitude\":76.6394,\"latitude\":12.2958,\"member\":\"Mysuru\"}]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+2
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"geoadd","args":["places",[{"longitude":77.5946,"latitude":12.9716,"member":"Bengaluru"},{"longitude":76.6394,"latitude":12.2958,"member":"Mysuru"}]]}'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call geoadd '["places",[{"longitude":77.5946,"latitude":12.9716,"member":"Bengaluru"},{"longitude":76.6394,"latitude":12.2958,"member":"Mysuru"}]]'
+```
+
+```text title="Answer"
+2
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`geodist`](/commands/geodist/) | Measures the distance between two places in m, km or mi. |
+| [`geosearch`](/commands/geosearch/) | Finds places within a radius of a point. |
+
+## Learn more {#learn-more}
+
+- [Geospatial API](/api/geospatial/#geoadd): every geospatial operation on one page
+- [Geospatial guide](/features/geospatial/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

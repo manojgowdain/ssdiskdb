@@ -1,0 +1,148 @@
+---
+title: "SSDiskDB xread in Node.js, Python, Go and Redis"
+description: "xread: Reads entries after an ID from one or more streams, as { stream: id }. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, with real answers."
+keywords: ["SSDiskDB xread","xread Node.js","xread Python","xread Go","Redis XREAD","Streams API"]
+slug: /commands/xread/
+sidebar_label: "xread"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`xread(streams, count?)` is one of the [streams](/api/streams/) operations. Reads entries after an ID from one or more streams, as \{ stream: id \}.
+
+## What it answers {#answers}
+
+An array of \{ key, entries \}.
+
+Over the Redis protocol the command is `XREAD`.
+
+To wait for new entries, use `XREAD BLOCK` over the Redis protocol.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/xread -d '[{"events":"1-0"},10]'
+```
+
+```json title="Answer"
+{"result":[{"key":"events","entries":[{"id":"2-0","fields":{"type":"order"}}]}]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.xread({ events: "1-0" }, 10);
+```
+
+```js title="Answer"
+[
+  { key: 'events', entries: [ { id: '2-0', fields: { type: 'order' } } ] }
+]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.xread({"events": "1-0"}, count=10)
+```
+
+```python title="Answer"
+{'events': [StreamEntry(id='2-0', fields={'type': 'order'})]}
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+streams, err := db.XRead(ctx, map[string]string{"events": "1-0"}, 10)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+XREAD COUNT 10 STREAMS events 1-0
+```
+
+```text title="Answer"
+1) 1) "events"
+   2) 1) 1) "2-0"
+         2) 1) "type"
+            2) "order"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"xread","args_json":"[{\"events\":\"1-0\"},10]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+[{"key":"events","entries":[{"id":"2-0","fields":{"type":"order"}}]}]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"xread","args":[{"events":"1-0"},10]}'
+```
+
+```json title="Answer"
+{"result":[{"key":"events","entries":[{"id":"2-0","fields":{"type":"order"}}]}]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call xread '[{"events":"1-0"},10]'
+```
+
+```text title="Answer"
+[
+  {
+    "key": "events",
+    "entries": [
+      {
+        "id": "2-0",
+        "fields": {
+          "type": "order"
+        }
+      }
+    ]
+  }
+]
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`xadd`](/commands/xadd/) | Appends an entry to a stream. |
+| [`xrange`](/commands/xrange/) | Reads entries between two IDs; - and + are the first and last. |
+
+## Learn more {#learn-more}
+
+- [Streams API](/api/streams/#xread): every streams operation on one page
+- [Streams guide](/features/streams/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

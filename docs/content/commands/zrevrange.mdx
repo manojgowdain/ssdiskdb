@@ -1,0 +1,155 @@
+---
+title: "SSDiskDB zrevrange: Node.js, Python, Go and Redis"
+description: "zrevrange: Reads members by position, highest score first. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, with real answers."
+keywords: ["SSDiskDB zrevrange","zrevrange Node.js","zrevrange Python","zrevrange Go","Redis ZRANGE","Sorted sets API"]
+slug: /commands/zrevrange/
+sidebar_label: "zrevrange"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`zrevrange(name, start, stop, options?)` is one of the [sorted sets](/api/sorted-sets/) operations. Reads members by position, highest score first.
+
+## What it answers {#answers}
+
+An array of members, or of \{ member, score \}.
+
+Over the Redis protocol the command is `ZRANGE`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zrevrange -d '["scores",0,1,{"withScores":true}]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" 'http://localhost:8971/v1/zrevrange/scores/0/1?withScores=true'
+```
+
+```json title="Answer"
+{"result":[{"member":"mei","score":40},{"member":"ravi","score":25}]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zrevrange("scores", 0, 1, { withScores: true });
+```
+
+```js title="Answer"
+[ { member: 'mei', score: 40 }, { member: 'ravi', score: 25 } ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zrevrange("scores", 0, 1, with_scores=True)
+```
+
+```python title="Answer"
+[('mei', 40.0), ('ravi', 25.0)]
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+top, err := db.ZRevRangeWithScores(ctx, "scores", 0, 1)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZRANGE scores 0 1 REV WITHSCORES
+```
+
+```text title="Answer"
+1) "mei"
+2) "40"
+3) "ravi"
+4) "25"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zrevrange","args_json":"[\"scores\",0,1,{\"withScores\":true}]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+[{"member":"mei","score":40},{"member":"ravi","score":25}]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zrevrange","args":["scores",0,1,{"withScores":true}]}'
+```
+
+```json title="Answer"
+{"result":[{"member":"mei","score":40},{"member":"ravi","score":25}]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zrevrange '["scores",0,1,{"withScores":true}]'
+```
+
+```text title="Answer"
+[
+  {
+    "member": "mei",
+    "score": 40
+  },
+  {
+    "member": "ravi",
+    "score": 25
+  }
+]
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`zset`](/commands/zset/) | Writes a sorted-set member with its score. |
+| [`zget`](/commands/zget/) | Reads a member's score. |
+| [`zscore`](/commands/zscore/) | Reads a member's score. |
+| [`zincrby`](/commands/zincrby/) | Adds to a member's score, starting from 0. |
+| [`zrange`](/commands/zrange/) | Reads members by position, lowest score first. |
+| [`zrangebyscore`](/commands/zrangebyscore/) | Reads members whose score is between min and max, lowest first. |
+| [`zrevrangebyscore`](/commands/zrevrangebyscore/) | Reads members whose score is between max and min, highest first. |
+| [`zrank`](/commands/zrank/) | Finds a member's position, counting from 0 at the lowest score. |
+| [`zrevrank`](/commands/zrevrank/) | Finds a member's position, counting from 0 at the highest score. |
+| [`zcard`](/commands/zcard/) | Counts the members of a sorted set. |
+| [`zcount`](/commands/zcount/) | Counts members whose score is between min and max. |
+| [`zdel`](/commands/zdel/) | Removes a member from a sorted set. |
+| [`zremrangebyscore`](/commands/zremrangebyscore/) | Removes members whose score is between min and max. |
+
+## Learn more {#learn-more}
+
+- [Sorted sets API](/api/sorted-sets/#zrevrange): every sorted sets operation on one page
+- [Sorted sets guide](/features/sorted-sets/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

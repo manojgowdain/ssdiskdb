@@ -1,0 +1,70 @@
+---
+title: "Store User Sessions in Node.js with SSDiskDB"
+description: "Store login sessions in Node.js with SSDiskDB: create a session with a 30-minute expiry, extend it on every request, and delete it on sign-out."
+keywords: ["session store Node.js", "user sessions Node.js", "SSDiskDB Node.js", "sliding expiration", "login sessions"]
+slug: /how-to/nodejs/store-user-sessions/
+sidebar_label: "Sessions (Node.js)"
+---
+
+A session is a value under a random ID that expires when the user goes quiet. Every server reads the same sessions, and because they are on disk, users stay signed in through a deploy or restart.
+
+## Before you start {#before}
+
+Install the package with `npm install @manojgowdain/ssdiskdb`. The program opens an embedded database in `./data`, so it needs no server. To share the data between processes or machines, start a server and replace `new SSDiskDB("./data")` with `await connect("ssdiskdb://<api-key>@localhost:8971/my-app")`; every call below stays the same.
+
+## The program {#program}
+
+```js runnable
+import { randomUUID } from "node:crypto";
+import SSDiskDB from "@manojgowdain/ssdiskdb";
+
+const db = new SSDiskDB("./data");
+const THIRTY_MINUTES = 30 * 60_000;
+
+async function createSession(user) {
+  const id = randomUUID();
+  await db.set(`session:${id}`, { user, createdAt: Date.now() }, { ttl: THIRTY_MINUTES });
+  return id;
+}
+
+async function loadSession(id) {
+  const session = await db.get(`session:${id}`);
+  if (session !== undefined) await db.expire(`session:${id}`, THIRTY_MINUTES); // sliding expiry
+  return session;
+}
+
+const id = await createSession("asha");
+console.log("signed in:", (await loadSession(id)).user);
+console.log("expires in over 29 minutes:", (await db.ttl(`session:${id}`)) > 29 * 60_000);
+
+await db.del(`session:${id}`); // sign out
+console.log("after sign-out:", await loadSession(id));
+await db.close();
+```
+
+```text output
+signed in: asha
+expires in over 29 minutes: true
+after sign-out: undefined
+```
+
+## How it works {#how-it-works}
+
+1. `randomUUID` makes an ID nobody can guess; only the ID goes in the cookie.
+2. `set` with `{ ttl }` stores the session and its expiry in one write.
+3. `loadSession` reads it and calls `expire` again, so the session ends 30 minutes after the last request rather than after sign-in.
+4. `del` signs the user out at once; `get` then answers `undefined`, as it does for an expired session.
+
+## Variations {#variations}
+
+- To end every session of one user, also keep a set `user-sessions:<user>` of their session IDs and delete those keys.
+- Store the session as a hash instead when parts of it change often, so a write touches one field.
+
+## Related {#related}
+
+- The same in [Python](/how-to/python/store-user-sessions/)
+- The same in [Go](/how-to/go/store-user-sessions/)
+- [Expiry (TTL)](/features/ttl-expiration/?lang=node)
+- [Strings and keys](/features/strings/?lang=node)
+- Commands: [`set`](/commands/set/?lang=node), [`get`](/commands/get/?lang=node), [`expire`](/commands/expire/?lang=node), [`del`](/commands/del/?lang=node)
+- [Everything for Node.js](/nodejs/)

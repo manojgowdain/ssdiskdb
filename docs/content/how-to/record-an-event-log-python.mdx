@@ -1,0 +1,59 @@
+---
+title: "Record an Event Log in Python with SSDiskDB"
+description: "Keep an append-only event log in Python with an SSDiskDB stream: add events with xadd, read them in order with xrange, and resume after a known entry ID."
+keywords: ["event log Python", "audit log Python", "SSDiskDB Python", "append-only log", "event stream"]
+slug: /how-to/python/record-an-event-log/
+sidebar_label: "Event log (Python)"
+---
+
+A stream keeps entries in the order they were added, each with an ID that grows over time. That makes it an audit trail or activity feed that readers can page through and resume from where they stopped, unlike a list, which loses entries when they are popped.
+
+## Before you start {#before}
+
+Install the client with `pip install ssdiskdb`, start a server (`curl -fsSL https://ssdiskdb.js.org/install.sh | bash`) and create an API key with `ssdiskdb server add my-app`. Replace `<api-key>` with that key; the dashboard's Connect page shows the full address.
+
+## The program {#program}
+
+```python runnable
+import ssdiskdb
+
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+    # The server gives each entry an ID that grows with time.
+    first = db.xadd("events", {"type": "login", "user": "asha"})
+    db.xadd("events", {"type": "order", "user": "asha"})
+    db.xadd("events", {"type": "logout", "user": "ravi"})
+
+    for entry in db.xrange("events"):
+        print(f"{entry.fields['type']} by {entry.fields['user']}")
+
+    # A reader that has seen the first entry resumes after it: "(" excludes that ID.
+    newer = db.xrange("events", f"({first}", "+")
+    print("after the first:", ", ".join(entry.fields["type"] for entry in newer))
+```
+
+```text output
+login by asha
+order by asha
+logout by ravi
+after the first: order, logout
+```
+
+## How it works {#how-it-works}
+
+1. `db.xadd(key, fields)` appends an entry and returns its ID, such as `1765800000000-0`: the time in milliseconds and a sequence number.
+2. `db.xrange(key)` reads every entry, oldest first, as `StreamEntry` tuples with `id` and `fields`; `count=` limits how many.
+3. Starting a range with `(` and an ID excludes that entry, so a reader that remembers the last ID it handled picks up exactly where it stopped.
+
+## Variations {#variations}
+
+- Store each reader's last ID in a string key, so a restarted worker resumes without reading entries twice.
+- Over the Redis protocol, `XREAD BLOCK` waits for new entries instead of polling.
+
+## Related {#related}
+
+- The same in [Node.js](/how-to/nodejs/record-an-event-log/)
+- The same in [Go](/how-to/go/record-an-event-log/)
+- [Streams](/features/streams/?lang=python)
+- [Stream API](/api/streams/?lang=python)
+- Commands: [`xadd`](/commands/xadd/?lang=python), [`xrange`](/commands/xrange/?lang=python), [`xread`](/commands/xread/?lang=python)
+- [Everything for Python](/python/)

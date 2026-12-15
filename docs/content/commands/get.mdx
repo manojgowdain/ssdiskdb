@@ -1,0 +1,145 @@
+---
+title: "SSDiskDB get in Node.js, Python, Go and Redis"
+description: "get: Reads a string key. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB get","get Node.js","get Python","get Go","Redis GET","Strings API"]
+slug: /commands/get/
+sidebar_label: "get"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`get(key)` is one of the [strings](/api/strings/) operations. Reads a string key.
+
+## What it answers {#answers}
+
+The value, or null if there is none.
+
+Over the Redis protocol the command is `GET`.
+
+A Redis client receives objects and numbers as their JSON text.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/get -d '["user:1"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/get/user:1
+```
+
+```json title="Answer"
+{"result":{"name":"Asha"}}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.get("user:1");
+```
+
+```js title="Answer"
+{ name: 'Asha' }
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.get("user:1")
+```
+
+```python title="Answer"
+{'name': 'Asha'}
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+user, err := db.Get(ctx, "user:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+GET user:1
+```
+
+```text title="Answer"
+"{\"name\":\"Asha\"}"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"get","args_json":"[\"user:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+{"name":"Asha"}
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"get","args":["user:1"]}'
+```
+
+```json title="Answer"
+{"result":{"name":"Asha"}}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call get '["user:1"]'
+```
+
+```text title="Answer"
+{
+  "name": "Asha"
+}
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`set`](/commands/set/) | Writes a string key. |
+| [`setnx`](/commands/setnx/) | Writes a string key only if it does not exist. |
+| [`getset`](/commands/getset/) | Writes a string key and answers what it held before. |
+| [`append`](/commands/append/) | Adds text to the end of a string, creating it if needed. |
+| [`strlen`](/commands/strlen/) | Measures a string value. |
+| [`mget`](/commands/mget/) | Reads several string keys at once. |
+| [`mset`](/commands/mset/) | Writes several string keys in one atomic batch. |
+| [`msetnx`](/commands/msetnx/) | Writes several string keys only if none of them exists. |
+| [`mdelete`](/commands/mdelete/) | Deletes several string keys in one atomic batch. |
+| [`batch`](/commands/batch/) | Applies \{ type: "set", key, value, ttl \} and \{ type: "delete", key \} operations on string keys in one atomic batch. |
+| [`scan`](/commands/scan/) | Walks through string keys with their values, a page at a time. |
+
+## Learn more {#learn-more}
+
+- [Strings API](/api/strings/#get): every strings operation on one page
+- [Strings guide](/features/strings/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

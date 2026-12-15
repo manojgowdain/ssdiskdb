@@ -1,0 +1,134 @@
+---
+title: "SSDiskDB sismember: Node.js, Python, Go and Redis"
+description: "sismember: Checks whether a set has a member. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB sismember","sismember Node.js","sismember Python","sismember Go","Redis SISMEMBER","Sets API"]
+slug: /commands/sismember/
+sidebar_label: "sismember"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`sismember(name, value)` is one of the [sets](/api/sets/) operations. Checks whether a set has a member.
+
+## What it answers {#answers}
+
+true or false.
+
+Over the Redis protocol the command is `SISMEMBER`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/sismember -d '["tags","fast"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/sismember/tags/fast
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.sismember("tags", "fast");
+```
+
+```js title="Answer"
+true
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.sismember("tags", "fast")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+member, err := db.SIsMember(ctx, "tags", "fast")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+SISMEMBER tags fast
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"sismember","args_json":"[\"tags\",\"fast\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+true
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"sismember","args":["tags","fast"]}'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call sismember '["tags","fast"]'
+```
+
+```text title="Answer"
+true
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`sadd`](/commands/sadd/) | Adds members to a set. |
+| [`srem`](/commands/srem/) | Removes members from a set. |
+| [`smembers`](/commands/smembers/) | Reads a whole set. |
+| [`scard`](/commands/scard/) | Counts the members of a set. |
+
+## Learn more {#learn-more}
+
+- [Sets API](/api/sets/#sismember): every sets operation on one page
+- [Sets guide](/features/sets/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

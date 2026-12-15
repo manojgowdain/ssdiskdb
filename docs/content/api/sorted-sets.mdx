@@ -24,6 +24,8 @@ Writes a sorted-set member with its score. Option ttl makes only this member exp
 
 **Answers:** 1.
 
+[`zset` on its own page](/commands/zset/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -123,6 +125,8 @@ ssdiskdb db call zset '["scores","asha",10]'
 Reads a member's score.
 
 **Answers:** The score, or null if there is none.
+
+[`zget` on its own page](/commands/zget/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -227,6 +231,8 @@ Reads a member's score.
 
 **Answers:** The score, or null if there is none.
 
+[`zscore` on its own page](/commands/zscore/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -330,6 +336,8 @@ Adds to a member's score, starting from 0.
 
 **Answers:** The new score.
 
+[`zincrby` on its own page](/commands/zincrby/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -429,6 +437,8 @@ ssdiskdb db call zincrby '["scores","asha",5]'
 Reads members by position, lowest score first. Negative positions count from the end. Option withScores adds scores.
 
 **Answers:** An array of members, or of \{ member, score \}.
+
+[`zrange` on its own page](/commands/zrange/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -536,6 +546,8 @@ ssdiskdb db call zrange '["scores",0,1]'
 Reads members by position, highest score first.
 
 **Answers:** An array of members, or of \{ member, score \}.
+
+[`zrevrange` on its own page](/commands/zrevrange/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -652,6 +664,8 @@ Reads members whose score is between min and max, lowest first. "(10" leaves 10 
 
 **Answers:** An array of members, or of \{ member, score \}.
 
+[`zrangebyscore` on its own page](/commands/zrangebyscore/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -758,6 +772,8 @@ ssdiskdb db call zrangebyscore '["scores","(10","+inf",{"count":10}]'
 Reads members whose score is between max and min, highest first.
 
 **Answers:** An array of members, or of \{ member, score \}.
+
+[`zrevrangebyscore` on its own page](/commands/zrevrangebyscore/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -866,6 +882,8 @@ Finds a member's position, counting from 0 at the lowest score.
 
 **Answers:** The position, or null if there is none.
 
+[`zrank` on its own page](/commands/zrank/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -968,6 +986,8 @@ ssdiskdb db call zrank '["scores","asha"]'
 Finds a member's position, counting from 0 at the highest score.
 
 **Answers:** The position, or null if there is none.
+
+[`zrevrank` on its own page](/commands/zrevrank/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -1072,6 +1092,8 @@ Counts the members of a sorted set.
 
 **Answers:** The number of members.
 
+[`zcard` on its own page](/commands/zcard/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -1174,6 +1196,8 @@ ssdiskdb db call zcard '["scores"]'
 Counts members whose score is between min and max.
 
 **Answers:** The number of members.
+
+[`zcount` on its own page](/commands/zcount/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -1378,6 +1402,8 @@ Removes a member from a sorted set.
 
 **Answers:** 1 if it existed, otherwise 0.
 
+[`zdel` on its own page](/commands/zdel/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -1477,6 +1503,8 @@ ssdiskdb db call zdel '["scores","asha"]' --yes
 Removes members whose score is between min and max.
 
 **Answers:** The number removed.
+
+[`zremrangebyscore` on its own page](/commands/zremrangebyscore/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">

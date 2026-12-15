@@ -24,6 +24,8 @@ Writes one field of a hash. Option ttl makes only this field expire.
 
 **Answers:** 1.
 
+[`hset` on its own page](/commands/hset/), with related operations.
+
 `hset` answers 1 for an existing field too. Over the Redis protocol, `HSET` counts new fields only, as Redis does.
 
 <Tabs groupId="language" queryString="lang">
@@ -126,6 +128,8 @@ Writes several fields of a hash in one atomic batch. Option ttl applies to each 
 
 **Answers:** The number of fields written.
 
+[`hmset` on its own page](/commands/hmset/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -225,6 +229,8 @@ ssdiskdb db call hmset '["profile:1",{"name":"Asha","city":"Mysuru"}]'
 Reads one field of a hash.
 
 **Answers:** The value, or null if there is none.
+
+[`hget` on its own page](/commands/hget/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -329,6 +335,8 @@ Reads several fields of a hash.
 
 **Answers:** An array in the same order, with null for missing fields.
 
+[`hmget` on its own page](/commands/hmget/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -432,6 +440,8 @@ ssdiskdb db call hmget '["profile:1",["name","phone"]]'
 Reads a whole hash.
 
 **Answers:** An object, empty if the hash does not exist.
+
+[`hgetall` on its own page](/commands/hgetall/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -542,6 +552,8 @@ Deletes one field of a hash.
 
 **Answers:** 1 if it existed, otherwise 0.
 
+[`hdel` on its own page](/commands/hdel/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -641,6 +653,8 @@ ssdiskdb db call hdel '["profile:1","city"]' --yes
 Checks whether a hash has a field.
 
 **Answers:** true or false.
+
+[`hexists` on its own page](/commands/hexists/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -745,6 +759,8 @@ Counts the fields of a hash.
 
 **Answers:** The number of fields.
 
+[`hlen` on its own page](/commands/hlen/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -847,6 +863,8 @@ ssdiskdb db call hlen '["profile:1"]'
 Lists the field names of a hash.
 
 **Answers:** An array of names.
+
+[`hkeys` on its own page](/commands/hkeys/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -955,6 +973,8 @@ Lists the values of a hash.
 
 **Answers:** An array of values.
 
+[`hvals` on its own page](/commands/hvals/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -1061,6 +1081,8 @@ ssdiskdb db call hvals '["profile:1"]'
 Adds to a whole number in a hash field, starting from 0.
 
 **Answers:** The new number.
+
+[`hincrby` on its own page](/commands/hincrby/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">

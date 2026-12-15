@@ -1,0 +1,62 @@
+---
+title: "Record an Event Log in Node.js with SSDiskDB"
+description: "Keep an append-only event log in Node.js with an SSDiskDB stream: add events with xadd, read them in order with xrange, and resume after the last one read."
+keywords: ["event log Node.js", "audit log Node.js", "SSDiskDB Node.js", "append-only log", "event stream"]
+slug: /how-to/nodejs/record-an-event-log/
+sidebar_label: "Event log (Node.js)"
+---
+
+A stream keeps entries in the order they were added, each with an ID that grows over time. That makes it an audit trail or activity feed that readers can page through and resume from where they stopped, unlike a list, which loses entries when they are popped.
+
+## Before you start {#before}
+
+Install the package with `npm install @manojgowdain/ssdiskdb`. The program opens an embedded database in `./data`, so it needs no server. To share the data between processes or machines, start a server and replace `new SSDiskDB("./data")` with `await connect("ssdiskdb://<api-key>@localhost:8971/my-app")`; every call below stays the same.
+
+## The program {#program}
+
+```js runnable
+import SSDiskDB from "@manojgowdain/ssdiskdb";
+
+const db = new SSDiskDB("./data");
+
+// The server gives each entry an ID that grows with time.
+const first = await db.xadd("events", { type: "login", user: "asha" });
+await db.xadd("events", { type: "order", user: "asha" });
+await db.xadd("events", { type: "logout", user: "ravi" });
+
+for (const { fields } of await db.xrange("events", "-", "+")) {
+  console.log(`${fields.type} by ${fields.user}`);
+}
+
+// A reader that has seen the first entry resumes after it: "(" excludes that ID.
+const newer = await db.xrange("events", `(${first}`, "+");
+console.log("after the first:", newer.map(({ fields }) => fields.type).join(", "));
+await db.close();
+```
+
+```text output
+login by asha
+order by asha
+logout by ravi
+after the first: order, logout
+```
+
+## How it works {#how-it-works}
+
+1. `xadd(key, fields)` appends an entry and returns its ID, such as `1765800000000-0`: the time in milliseconds and a sequence number.
+2. `xrange(key, "-", "+")` reads every entry, oldest first, as `{ id, fields }` objects; a fourth argument limits how many.
+3. Starting a range with `(` and an ID excludes that entry, so a reader that remembers the last ID it handled picks up exactly where it stopped.
+
+## Variations {#variations}
+
+- Store each reader's last ID in a string key, so a restarted worker resumes without reading entries twice.
+- Over the Redis protocol, `XREAD BLOCK` waits for new entries instead of polling.
+
+## Related {#related}
+
+- The same in [Python](/how-to/python/record-an-event-log/)
+- The same in [Go](/how-to/go/record-an-event-log/)
+- [Streams](/features/streams/?lang=node)
+- [Stream API](/api/streams/?lang=node)
+- Commands: [`xadd`](/commands/xadd/?lang=node), [`xrange`](/commands/xrange/?lang=node), [`xread`](/commands/xread/?lang=node)
+- [Everything for Node.js](/nodejs/)

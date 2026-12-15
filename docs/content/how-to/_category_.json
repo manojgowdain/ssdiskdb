@@ -1,0 +1,9 @@
+{
+  "label": "How-to by language",
+  "position": 2.5,
+  "collapsed": true,
+  "link": {
+    "type": "doc",
+    "id": "how-to/index"
+  }
+}
