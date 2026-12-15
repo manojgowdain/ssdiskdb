@@ -1,4 +1,4 @@
-// Runs every ```js runnable code block in the blog against the SDK build and
+// Runs every ```js runnable code block in the blog and content/how-to/ against the SDK build and
 // checks its output against the ```text block that follows it (if any), so
 // articles never show invented output.
 //
@@ -17,8 +17,11 @@ const requireFromSdk = createRequire(join(sdk, "package.json"));
 const filter = process.argv[2];
 
 const blocks = [];
-for (const name of readdirSync(join(root, "blog")).filter((file) => /\.mdx?$/.test(file) && (!filter || file.includes(filter)))) {
-  const text = readFileSync(join(root, "blog", name), "utf8").replace(/\r\n/g, "\n");
+// The blog, and the how-to recipes in the documentation.
+const sources = [["blog", "blog"], ["content/how-to", join("content", "how-to")]]
+  .flatMap(([label, dir]) => readdirSync(join(root, dir)).map((file) => ({ name: `${label}/${file}`, path: join(root, dir, file) })));
+for (const { name, path } of sources.filter(({ name }) => /\.mdx?$/.test(name) && (!filter || name.includes(filter)))) {
+  const text = readFileSync(path, "utf8").replace(/\r\n/g, "\n");
   const fence = /```(\w+)([^\n]*)\n([\s\S]*?)```/g;
   const found = [...text.matchAll(fence)];
   found.forEach((match, index) => {

@@ -1,0 +1,88 @@
+---
+title: "Build a Leaderboard in Go with SSDiskDB"
+description: "Build a game leaderboard in Go with an SSDiskDB sorted set: add points with ZIncrBy, list the top players with ZRevRangeWithScores, and read a rank."
+keywords: ["leaderboard Go", "sorted set leaderboard Go", "SSDiskDB Go", "high score table", "ranking"]
+slug: /how-to/go/build-a-leaderboard/
+sidebar_label: "Leaderboard (Go)"
+---
+
+A sorted set keeps members ordered by a score, so a leaderboard needs no sorting in your code: add points as games finish, then read the top of the set or any player's place. The set is stored on disk, so the table survives restarts.
+
+## Before you start {#before}
+
+Add the client with `go get github.com/manojgowdain/ssdiskdb-go`, start a server (`curl -fsSL https://ssdiskdb.js.org/install.sh | bash`) and create an API key with `ssdiskdb server add my-app`. Replace `<api-key>` with that key; the dashboard's Connect page shows the full address.
+
+## The program {#program}
+
+```go runnable
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+)
+
+func main() {
+	ctx := context.Background()
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	// Each game adds to the player's score; a new player starts at 0.
+	games := []struct {
+		player string
+		points float64
+	}{{"asha", 50}, {"ravi", 30}, {"mei", 40}, {"asha", 20}}
+	for _, game := range games {
+		if _, err := db.ZIncrBy(ctx, "leaderboard", game.player, game.points); err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	top, err := db.ZRevRangeWithScores(ctx, "leaderboard", 0, 2)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for i, entry := range top {
+		fmt.Printf("%d. %s %g\n", i+1, entry.Member, entry.Score)
+	}
+
+	rank, err := db.ZRevRank(ctx, "leaderboard", "ravi")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("ravi is number %d\n", rank+1)
+}
+```
+
+```text output
+1. asha 70
+2. mei 40
+3. ravi 30
+ravi is number 3
+```
+
+## How it works {#how-it-works}
+
+1. `ZIncrBy` adds points to a player's score and returns the new score; a player who is not in the set yet starts at 0.
+2. `ZRevRangeWithScores(ctx, name, 0, 2)` returns `[]ssdiskdb.ScoredMember` with `Member` and `Score`, highest first.
+3. `ZRevRank` gives a player's place counted from 0 at the top, or `ssdiskdb.ErrNotFound` if the player has no score.
+
+## Variations {#variations}
+
+- Keep one set per period, such as `leaderboard:2026-12`, and give it an expiry, for weekly or monthly tables.
+- Use the time of a run as the score and the ascending order (`zrange`) for fastest-first tables.
+
+## Related {#related}
+
+- The same in [Node.js](/how-to/nodejs/build-a-leaderboard/)
+- The same in [Python](/how-to/python/build-a-leaderboard/)
+- [Sorted sets](/features/sorted-sets/?lang=go)
+- [Sorted set API](/api/sorted-sets/?lang=go)
+- Commands: [`zincrby`](/commands/zincrby/?lang=go), [`zrevrange`](/commands/zrevrange/?lang=go), [`zrevrank`](/commands/zrevrank/?lang=go)
+- [Everything for Go](/go/)

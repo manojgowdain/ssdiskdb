@@ -1,0 +1,129 @@
+---
+title: "SSDiskDB pfcount in Node.js, Python, Go and Redis"
+description: "pfcount: Counts distinct values across one or more counters. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, with real answers."
+keywords: ["SSDiskDB pfcount","pfcount Node.js","pfcount Python","pfcount Go","Redis PFCOUNT","Distinct counters API"]
+slug: /commands/pfcount/
+sidebar_label: "pfcount"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`pfcount(keys)` is one of the [distinct counters](/api/distinct-counters/) operations. Counts distinct values across one or more counters.
+
+## What it answers {#answers}
+
+The exact count.
+
+Over the Redis protocol the command is `PFCOUNT`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/pfcount -d '[["visitors"]]'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.pfcount(["visitors"]);
+```
+
+```js title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.pfcount("visitors")
+```
+
+```python title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+count, err := db.PFCount(ctx, "visitors")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+PFCOUNT visitors
+```
+
+```text title="Answer"
+(integer) 2
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"pfcount","args_json":"[[\"visitors\"]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+2
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"pfcount","args":[["visitors"]]}'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call pfcount '[["visitors"]]'
+```
+
+```text title="Answer"
+2
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`pfadd`](/commands/pfadd/) | Adds values to a distinct-value counter. |
+| [`pfmerge`](/commands/pfmerge/) | Merges counters into destination. |
+
+## Learn more {#learn-more}
+
+- [Distinct counters API](/api/distinct-counters/#pfcount): every distinct counters operation on one page
+- [Distinct counters guide](/features/sets/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

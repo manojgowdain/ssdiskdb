@@ -1,0 +1,129 @@
+---
+title: "SSDiskDB jsonset in Node.js, Python, Go and Redis"
+description: "jsonset: Writes a JSON document, or the part of it at a path such as $.address.city. Examples in Node.js, Python, Go, Redis and curl, with real answers."
+keywords: ["SSDiskDB jsonset","jsonset Node.js","jsonset Python","jsonset Go","Redis JSON.SET","JSON documents API"]
+slug: /commands/jsonset/
+sidebar_label: "jsonset"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`jsonset(key, value, path?)` is one of the [json documents](/api/json/) operations. Writes a JSON document, or the part of it at a path such as $.address.city.
+
+## What it answers {#answers}
+
+true.
+
+Over the Redis protocol the command is `JSON.SET`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/jsonset -d '["cart:1",{"items":2,"user":{"name":"Asha"}}]'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.jsonset("cart:1", { items: 2, user: { name: "Asha" } });
+```
+
+```js title="Answer"
+true
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.jsonset("cart:1", {"items": 2, "user": {"name": "Asha"}})
+```
+
+```python title="Answer"
+None
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+err := db.JSONSet(ctx, "cart:1", "$", map[string]any{"items": 2, "user": map[string]any{"name": "Asha"}})
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+JSON.SET cart:1 $ '{"items":2,"user":{"name":"Asha"}}'
+```
+
+```text title="Answer"
+OK
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"jsonset","args_json":"[\"cart:1\",{\"items\":2,\"user\":{\"name\":\"Asha\"}}]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+true
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"jsonset","args":["cart:1",{"items":2,"user":{"name":"Asha"}}]}'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call jsonset '["cart:1",{"items":2,"user":{"name":"Asha"}}]'
+```
+
+```text title="Answer"
+true
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`jsonget`](/commands/jsonget/) | Reads a JSON document, or the part of it at a path. |
+| [`jsondel`](/commands/jsondel/) | Deletes a JSON document, or the part of it at a path. |
+
+## Learn more {#learn-more}
+
+- [JSON documents API](/api/json/#jsonset): every json documents operation on one page
+- [JSON documents guide](/features/json/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

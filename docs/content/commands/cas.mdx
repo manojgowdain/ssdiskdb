@@ -1,0 +1,124 @@
+---
+title: "SSDiskDB cas in Node.js, Python, Go and Redis"
+description: "cas: Writes a string key only if it still holds the expected value. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, with real answers."
+keywords: ["SSDiskDB cas","cas Node.js","cas Python","cas Go","Transactions API"]
+slug: /commands/cas/
+sidebar_label: "cas"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`cas(key, expected, value, options?)` is one of the [transactions](/api/transactions/) operations. Writes a string key only if it still holds the expected value.
+
+## What it answers {#answers}
+
+true if written, otherwise false.
+
+It has no Redis command; redis clients use `WATCH`, `MULTI` and `EXEC`.
+
+To write only if the key does not exist, use `setnx`, or pass `undefined` (Node.js), `ssdiskdb.MISSING` (Python) or `ssdiskdb.Missing` (Go) as the expected value.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/cas -d '["version",1,2]'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.cas("version", 1, 2);
+```
+
+```js title="Answer"
+true
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.cas("version", 1, 2)
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+swapped, err := db.Cas(ctx, "version", 1, 2)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+Redis clients use `WATCH`, `MULTI` and `EXEC`.
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"cas","args_json":"[\"version\",1,2]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+true
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"cas","args":["version",1,2]}'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call cas '["version",1,2]'
+```
+
+```text title="Answer"
+true
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`atomic`](/commands/atomic/) | Applies several writes as one, only if every check holds. |
+
+## Learn more {#learn-more}
+
+- [Transactions API](/api/transactions/#cas): every transactions operation on one page
+- [Transactions guide](/features/transactions/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

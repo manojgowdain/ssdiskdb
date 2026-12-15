@@ -1,0 +1,132 @@
+---
+title: "SSDiskDB flush in Node.js, Python, Go and Redis"
+description: "flush: Deletes every key the caller can see: for a remote caller, its own namespace. Examples in Node.js, Python, Go, Redis and curl, with real answers."
+keywords: ["SSDiskDB flush","flush Node.js","flush Python","flush Go","Redis FLUSHDB","Server API"]
+slug: /commands/flush/
+sidebar_label: "flush"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`flush()` is one of the [server](/api/server/) operations. Deletes every key the caller can see: for a remote caller, its own namespace.
+
+## What it answers {#answers}
+
+null.
+
+Over the Redis protocol the command is `FLUSHDB`.
+
+Also available as `flushall`, which does the same thing.
+
+With a server ID this deletes that server ID's namespace and nothing else.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/flush -d '[]'
+```
+
+```json title="Answer"
+{"result":null}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.flush();
+```
+
+```js title="Answer"
+undefined
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.flush()
+```
+
+```python title="Answer"
+None
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+err := db.Flush(ctx)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+FLUSHDB
+```
+
+```text title="Answer"
+OK
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"flush","args_json":"[]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+{"$ssdb":"undefined"}
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"flush","args":[]}'
+```
+
+```json title="Answer"
+{"result":null}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call flush --yes
+```
+
+```text title="Answer"
+undefined
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`stats`](/commands/stats/) | Reads the server's counters since it started. |
+
+## Learn more {#learn-more}
+
+- [Server API](/api/server/#flush): every server operation on one page
+- [Server guide](/monitoring/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

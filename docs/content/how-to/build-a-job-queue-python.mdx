@@ -1,0 +1,59 @@
+---
+title: "Build a Job Queue in Python with SSDiskDB"
+description: "Build a persistent job queue in Python with an SSDiskDB list: push jobs with lpush, process the oldest first with rpop, and keep them through restarts."
+keywords: ["job queue Python", "task queue Python", "SSDiskDB Python", "background jobs", "work queue"]
+slug: /how-to/python/build-a-job-queue/
+sidebar_label: "Job queue (Python)"
+---
+
+A list is a queue when you push at one end and pop at the other. Producers anywhere add jobs, a worker takes the oldest, and because the list is on disk, jobs that were waiting are still there after a restart.
+
+## Before you start {#before}
+
+Install the client with `pip install ssdiskdb`, start a server (`curl -fsSL https://ssdiskdb.js.org/install.sh | bash`) and create an API key with `ssdiskdb server add my-app`. Replace `<api-key>` with that key; the dashboard's Connect page shows the full address.
+
+## The program {#program}
+
+```python runnable
+import ssdiskdb
+
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+    # Producers push jobs on the left...
+    db.lpush("jobs", {"id": 1, "task": "send-welcome-email"})
+    db.lpush("jobs", {"id": 2, "task": "resize-avatar"})
+    db.lpush("jobs", {"id": 3, "task": "build-invoice"})
+    print("waiting:", db.llen("jobs"))
+
+    # ...and a worker pops from the right, so the oldest job runs first.
+    while (job := db.rpop("jobs")) is not None:
+        print(f"job {job['id']}: {job['task']}")
+    print("waiting:", db.llen("jobs"))
+```
+
+```text output
+waiting: 3
+job 1: send-welcome-email
+job 2: resize-avatar
+job 3: build-invoice
+waiting: 0
+```
+
+## How it works {#how-it-works}
+
+1. `db.lpush(name, *values)` adds jobs at the head of the list; dicts are stored as JSON.
+2. `db.rpop` takes the job at the tail, the oldest one, and returns `None` when the list is empty.
+3. `db.llen` counts the jobs waiting, which is the number to watch on a dashboard.
+
+## Variations {#variations}
+
+- A job popped by a worker that then crashes is lost. When that matters, move it to a `jobs:processing` list first and remove it when done, or use a stream, which keeps entries after they are read.
+- Over the Redis protocol, `BRPOP` waits for the next job instead of polling.
+
+## Related {#related}
+
+- The same in [Node.js](/how-to/nodejs/build-a-job-queue/)
+- The same in [Go](/how-to/go/build-a-job-queue/)
+- [Lists](/features/lists/?lang=python)
+- [List API](/api/lists/?lang=python)
+- Commands: [`lpush`](/commands/lpush/?lang=python), [`rpop`](/commands/rpop/?lang=python), [`llen`](/commands/llen/?lang=python)
+- [Everything for Python](/python/)

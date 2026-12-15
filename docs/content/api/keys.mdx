@@ -24,6 +24,8 @@ Deletes a key of any type, with all its fields or items. Option type limits it t
 
 **Answers:** 1 if something was deleted, otherwise 0.
 
+[`del` on its own page](/commands/del/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -224,6 +226,8 @@ Checks whether a key of any type exists.
 
 **Answers:** true or false.
 
+[`exists` on its own page](/commands/exists/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -327,6 +331,8 @@ Names the type of a key.
 
 **Answers:** string, hash, zset, list, set, stream, json, pf, geo or none.
 
+[`type` on its own page](/commands/type/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -429,6 +435,8 @@ ssdiskdb db call type '["profile:1"]'
 Makes a key, of any type, expire after this many milliseconds.
 
 **Answers:** true, or false if the key does not exist.
+
+[`expire` on its own page](/commands/expire/), with related operations.
 
 Durations are milliseconds here. Redis's `EXPIRE` takes seconds, and over the Redis protocol SSDiskDB does too.
 
@@ -632,6 +640,8 @@ Makes a key expire at a moment, in milliseconds since 1970.
 
 **Answers:** true, or false if the key does not exist.
 
+[`expireat` on its own page](/commands/expireat/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -731,6 +741,8 @@ true
 Reads how long a key has left.
 
 **Answers:** Milliseconds; -1 if it never expires, -2 if it does not exist.
+
+[`ttl` on its own page](/commands/ttl/), with related operations.
 
 Redis's `TTL` answers in seconds; `PTTL` is the one in milliseconds.
 
@@ -940,6 +952,8 @@ Removes a key's expiry.
 
 **Answers:** true if it had one, otherwise false.
 
+[`persist` on its own page](/commands/persist/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -1039,6 +1053,8 @@ true
 Renames a key, replacing whatever newKey held. Keeps the expiry.
 
 **Answers:** null. A missing key is an error.
+
+[`rename` on its own page](/commands/rename/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -1140,6 +1156,8 @@ Renames a key only if newKey does not exist.
 
 **Answers:** true if renamed, otherwise false.
 
+[`renamenx` on its own page](/commands/renamenx/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -1239,6 +1257,8 @@ true
 Lists every key matching a pattern (\* and ?). Reads the whole keyspace: use scanKeys on a large one.
 
 **Answers:** An array of key names.
+
+[`keys` on its own page](/commands/keys/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -1344,6 +1364,8 @@ ssdiskdb db call keys '["user:*"]'
 Walks through key names a page at a time. Options: cursor, match, count, type.
 
 **Answers:** \{ cursor, keys \}. Pass cursor back until it is "0".
+
+[`scanKeys` on its own page](/commands/scanKeys/), with related operations.
 
 Python's `scan_iter` and Go's `ScanIter` follow the cursor for you.
 
@@ -1456,6 +1478,8 @@ Picks a key at random.
 
 **Answers:** A key name, or null if there is none.
 
+[`randomkey` on its own page](/commands/randomkey/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -1559,6 +1583,8 @@ Counts keys. Reads the whole keyspace.
 
 **Answers:** The number of keys.
 
+[`dbsize` on its own page](/commands/dbsize/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -1661,6 +1687,8 @@ ssdiskdb db call dbsize
 Reads every record of every type. Only for small databases.
 
 **Answers:** An array of \{ key, value \} with storage keys.
+
+[`getAllKeys` on its own page](/commands/getAllKeys/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -1770,6 +1798,8 @@ ssdiskdb db call getAllKeys
 Walks through the records of every type, a page at a time. Options: cursor, limit, search, type.
 
 **Answers:** \{ cursor, entries \} with storage keys such as h:profile:role.
+
+[`getAllKeysPage` on its own page](/commands/getAllKeysPage/), with related operations.
 
 Type names in this operation are `exact-set` and `geospatial`, where `type` and `scanKeys` say `pf` and `geo`.
 

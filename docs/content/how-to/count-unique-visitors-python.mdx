@@ -1,0 +1,54 @@
+---
+title: "Count Unique Visitors in Python with SSDiskDB"
+description: "Count unique visitors per day in Python with SSDiskDB distinct counters: pfadd visitor IDs, pfcount one day, or pfcount several days for the total."
+keywords: ["unique visitors Python", "count distinct Python", "SSDiskDB Python", "HyperLogLog", "daily active users"]
+slug: /how-to/python/count-unique-visitors/
+sidebar_label: "Unique visitors (Python)"
+---
+
+Counting each visitor once means remembering who you have seen. A distinct counter does that in a small, fixed amount of space per day, however many visitors there are, and counts several days together without counting anyone twice.
+
+## Before you start {#before}
+
+Install the client with `pip install ssdiskdb`, start a server (`curl -fsSL https://ssdiskdb.js.org/install.sh | bash`) and create an API key with `ssdiskdb server add my-app`. Replace `<api-key>` with that key; the dashboard's Connect page shows the full address.
+
+## The program {#program}
+
+```python runnable
+import ssdiskdb
+
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+    # Add each visitor's ID; repeats are not counted again.
+    db.pfadd("visitors:2026-12-14", "asha", "ravi", "mei", "asha")
+    db.pfadd("visitors:2026-12-15", "asha", "lena")
+
+    print("14 December:", db.pfcount("visitors:2026-12-14"))
+    print("15 December:", db.pfcount("visitors:2026-12-15"))
+    print("both days:", db.pfcount("visitors:2026-12-14", "visitors:2026-12-15"))
+```
+
+```text output
+14 December: 3
+15 December: 2
+both days: 4
+```
+
+## How it works {#how-it-works}
+
+1. One key per day, named by the date, keeps days apart and makes old days easy to expire.
+2. `db.pfadd(key, *ids)` records visitor IDs; adding someone already seen changes nothing.
+3. `db.pfcount(*keys)` counts the distinct IDs of one day, or of several days together: asha visited on both days and is counted once.
+
+## Variations {#variations}
+
+- Distinct counters estimate large counts, within about 1%, in exchange for their small size; they cannot list who visited. When you need the list, use a set and its size instead.
+- `pfmerge` stores the union of several days under a new key, for a monthly total you read often.
+
+## Related {#related}
+
+- The same in [Node.js](/how-to/nodejs/count-unique-visitors/)
+- The same in [Go](/how-to/go/count-unique-visitors/)
+- [Distinct counters API](/api/distinct-counters/?lang=python)
+- [Sets](/features/sets/?lang=python)
+- Commands: [`pfadd`](/commands/pfadd/?lang=python), [`pfcount`](/commands/pfcount/?lang=python), [`pfmerge`](/commands/pfmerge/?lang=python)
+- [Everything for Python](/python/)

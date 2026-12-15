@@ -1,0 +1,133 @@
+---
+title: "SSDiskDB rpop in Node.js, Python, Go and Redis"
+description: "rpop: Takes the last item off a list. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB rpop","rpop Node.js","rpop Python","rpop Go","Redis RPOP","Lists API"]
+slug: /commands/rpop/
+sidebar_label: "rpop"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`rpop(name)` is one of the [lists](/api/lists/) operations. Takes the last item off a list.
+
+## What it answers {#answers}
+
+The item, or null if there is none.
+
+Over the Redis protocol the command is `RPOP`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/rpop -d '["jobs"]'
+```
+
+```json title="Answer"
+{"result":"report"}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.rpop("jobs");
+```
+
+```js title="Answer"
+'report'
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.rpop("jobs")
+```
+
+```python title="Answer"
+'report'
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+job, err := db.RPop(ctx, "jobs")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+RPOP jobs
+```
+
+```text title="Answer"
+"report"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"rpop","args_json":"[\"jobs\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+"report"
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"rpop","args":["jobs"]}'
+```
+
+```json title="Answer"
+{"result":"report"}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call rpop '["jobs"]' --yes
+```
+
+```text title="Answer"
+"report"
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`lpush`](/commands/lpush/) | Adds items to the front of a list. |
+| [`rpush`](/commands/rpush/) | Adds items to the end of a list. |
+| [`lpop`](/commands/lpop/) | Takes the first item off a list. |
+| [`lrange`](/commands/lrange/) | Reads items by position; 0 to -1 is the whole list. |
+| [`llen`](/commands/llen/) | Counts the items of a list. |
+| [`lindex`](/commands/lindex/) | Reads one item by position. |
+
+## Learn more {#learn-more}
+
+- [Lists API](/api/lists/#rpop): every lists operation on one page
+- [Lists guide](/features/lists/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

@@ -1,0 +1,135 @@
+---
+title: "SSDiskDB atomic in Node.js, Python, Go and Redis"
+description: "atomic: Applies several writes as one, only if every check holds. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, with real answers."
+keywords: ["SSDiskDB atomic","atomic Node.js","atomic Python","atomic Go","Transactions API"]
+slug: /commands/atomic/
+sidebar_label: "atomic"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`atomic(request)` is one of the [transactions](/api/transactions/) operations. Applies several writes as one, only if every check holds. checks: \{ key, field?, equals \} or \{ key, field?, exists \}. operations: set, delete, incr, hset, hdel, hincrby.
+
+## What it answers {#answers}
+
+\{ ok, results \}, or \{ ok: false, failedCheck, results: [] \} with nothing written.
+
+It has no Redis command; redis clients use `WATCH`, `MULTI` and `EXEC`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/atomic -d '[{"checks":[{"key":"stock","equals":5}],"operations":[{"type":"incr","key":"stock","by":-1},{"type":"set","key":"order:1","value":"reserved"}]}]'
+```
+
+```json title="Answer"
+{"result":{"ok":true,"results":[4,1]}}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.atomic({ checks: [{ key: "stock", equals: 5 }], operations: [{ type: "incr", key: "stock", by: -1 }, { type: "set", key: "order:1", value: "reserved" }] });
+```
+
+```js title="Answer"
+{ ok: true, results: [ 4, 1 ] }
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.atomic(
+    [{"type": "incr", "key": "stock", "by": -1}, {"type": "set", "key": "order:1", "value": "reserved"}],
+    checks=[{"key": "stock", "equals": 5}],
+)
+```
+
+```python title="Answer"
+AtomicResult(ok=True, results=[4, 1], failed_check=None)
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+result, err := db.Atomic(ctx,
+	[]ssdiskdb.Check{ssdiskdb.CheckEquals("stock", 5)},
+	ssdiskdb.IncrOp("stock", -1),
+	ssdiskdb.SetOp("order:1", "reserved"),
+)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+Redis clients use `WATCH`, `MULTI` and `EXEC`.
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"atomic","args_json":"[{\"checks\":[{\"key\":\"stock\",\"equals\":5}],\"operations\":[{\"type\":\"incr\",\"key\":\"stock\",\"by\":-1},{\"type\":\"set\",\"key\":\"order:1\",\"value\":\"reserved\"}]}]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+{"ok":true,"results":[4,1]}
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"atomic","args":[{"checks":[{"key":"stock","equals":5}],"operations":[{"type":"incr","key":"stock","by":-1},{"type":"set","key":"order:1","value":"reserved"}]}]}'
+```
+
+```json title="Answer"
+{"result":{"ok":true,"results":[4,1]}}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call atomic '[{"checks":[{"key":"stock","equals":5}],"operations":[{"type":"incr","key":"stock","by":-1},{"type":"set","key":"order:1","value":"reserved"}]}]'
+```
+
+```text title="Answer"
+{
+  "ok": true,
+  "results": [
+    4,
+    1
+  ]
+}
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`cas`](/commands/cas/) | Writes a string key only if it still holds the expected value. |
+
+## Learn more {#learn-more}
+
+- [Transactions API](/api/transactions/#atomic): every transactions operation on one page
+- [Transactions guide](/features/transactions/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

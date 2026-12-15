@@ -1,0 +1,133 @@
+---
+title: "SSDiskDB lpush in Node.js, Python, Go and Redis"
+description: "lpush: Adds items to the front of a list. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB lpush","lpush Node.js","lpush Python","lpush Go","Redis LPUSH","Lists API"]
+slug: /commands/lpush/
+sidebar_label: "lpush"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`lpush(name, values)` is one of the [lists](/api/lists/) operations. Adds items to the front of a list.
+
+## What it answers {#answers}
+
+The new length.
+
+Over the Redis protocol the command is `LPUSH`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/lpush -d '["jobs",["urgent"]]'
+```
+
+```json title="Answer"
+{"result":4}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.lpush("jobs", ["urgent"]);
+```
+
+```js title="Answer"
+4
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.lpush("jobs", "urgent")
+```
+
+```python title="Answer"
+4
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+length, err := db.LPush(ctx, "jobs", "urgent")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+LPUSH jobs urgent
+```
+
+```text title="Answer"
+(integer) 4
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"lpush","args_json":"[\"jobs\",[\"urgent\"]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+4
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"lpush","args":["jobs",["urgent"]]}'
+```
+
+```json title="Answer"
+{"result":4}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call lpush '["jobs",["urgent"]]'
+```
+
+```text title="Answer"
+4
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`rpush`](/commands/rpush/) | Adds items to the end of a list. |
+| [`lpop`](/commands/lpop/) | Takes the first item off a list. |
+| [`rpop`](/commands/rpop/) | Takes the last item off a list. |
+| [`lrange`](/commands/lrange/) | Reads items by position; 0 to -1 is the whole list. |
+| [`llen`](/commands/llen/) | Counts the items of a list. |
+| [`lindex`](/commands/lindex/) | Reads one item by position. |
+
+## Learn more {#learn-more}
+
+- [Lists API](/api/lists/#lpush): every lists operation on one page
+- [Lists guide](/features/lists/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

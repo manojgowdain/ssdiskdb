@@ -1,0 +1,129 @@
+---
+title: "SSDiskDB jsondel in Node.js, Python, Go and Redis"
+description: "jsondel: Deletes a JSON document, or the part of it at a path. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, with real answers."
+keywords: ["SSDiskDB jsondel","jsondel Node.js","jsondel Python","jsondel Go","Redis JSON.DEL","JSON documents API"]
+slug: /commands/jsondel/
+sidebar_label: "jsondel"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`jsondel(key, path?)` is one of the [json documents](/api/json/) operations. Deletes a JSON document, or the part of it at a path.
+
+## What it answers {#answers}
+
+1 if something was deleted, otherwise 0.
+
+Over the Redis protocol the command is `JSON.DEL`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/jsondel -d '["cart:1","$.items"]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.jsondel("cart:1", "$.items");
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.jsondel("cart:1", "$.items")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+deleted, err := db.JSONDel(ctx, "cart:1", "$.items")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+JSON.DEL cart:1 $.items
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"jsondel","args_json":"[\"cart:1\",\"$.items\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"jsondel","args":["cart:1","$.items"]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call jsondel '["cart:1","$.items"]' --yes
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`jsonset`](/commands/jsonset/) | Writes a JSON document, or the part of it at a path such as $.address.city. |
+| [`jsonget`](/commands/jsonget/) | Reads a JSON document, or the part of it at a path. |
+
+## Learn more {#learn-more}
+
+- [JSON documents API](/api/json/#jsondel): every json documents operation on one page
+- [JSON documents guide](/features/json/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

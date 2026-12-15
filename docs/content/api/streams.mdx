@@ -24,6 +24,8 @@ Appends an entry to a stream. Without an ID, or with \*, the time is used.
 
 **Answers:** The entry's ID.
 
+[`xadd` on its own page](/commands/xadd/), with related operations.
+
 Leave the ID out, or pass `*`, to let the server make one from the time.
 
 <Tabs groupId="language" queryString="lang">
@@ -125,6 +127,8 @@ ssdiskdb db call xadd '["events",{"type":"login","user":"asha"},"1700000000000-0
 Reads entries between two IDs; - and + are the first and last.
 
 **Answers:** An array of \{ id, fields \}.
+
+[`xrange` on its own page](/commands/xrange/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -246,6 +250,8 @@ ssdiskdb db call xrange '["events","-","+",10]'
 Reads entries after an ID from one or more streams, as \{ stream: id \}.
 
 **Answers:** An array of \{ key, entries \}.
+
+[`xread` on its own page](/commands/xread/), with related operations.
 
 To wait for new entries, use `XREAD BLOCK` over the Redis protocol.
 

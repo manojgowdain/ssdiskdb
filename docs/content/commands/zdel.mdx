@@ -1,0 +1,142 @@
+---
+title: "SSDiskDB zdel in Node.js, Python, Go and Redis"
+description: "zdel: Removes a member from a sorted set. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB zdel","zdel Node.js","zdel Python","zdel Go","Redis ZREM","Sorted sets API"]
+slug: /commands/zdel/
+sidebar_label: "zdel"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`zdel(name, member)` is one of the [sorted sets](/api/sorted-sets/) operations. Removes a member from a sorted set.
+
+## What it answers {#answers}
+
+1 if it existed, otherwise 0.
+
+Over the Redis protocol the command is `ZREM`.
+
+Also available as `zrem`, which does the same thing.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zdel -d '["scores","asha"]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zdel("scores", "asha");
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zdel("scores", "asha")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+removed, err := db.ZDel(ctx, "scores", "asha")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZREM scores asha
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zdel","args_json":"[\"scores\",\"asha\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zdel","args":["scores","asha"]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zdel '["scores","asha"]' --yes
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`zset`](/commands/zset/) | Writes a sorted-set member with its score. |
+| [`zget`](/commands/zget/) | Reads a member's score. |
+| [`zscore`](/commands/zscore/) | Reads a member's score. |
+| [`zincrby`](/commands/zincrby/) | Adds to a member's score, starting from 0. |
+| [`zrange`](/commands/zrange/) | Reads members by position, lowest score first. |
+| [`zrevrange`](/commands/zrevrange/) | Reads members by position, highest score first. |
+| [`zrangebyscore`](/commands/zrangebyscore/) | Reads members whose score is between min and max, lowest first. |
+| [`zrevrangebyscore`](/commands/zrevrangebyscore/) | Reads members whose score is between max and min, highest first. |
+| [`zrank`](/commands/zrank/) | Finds a member's position, counting from 0 at the lowest score. |
+| [`zrevrank`](/commands/zrevrank/) | Finds a member's position, counting from 0 at the highest score. |
+| [`zcard`](/commands/zcard/) | Counts the members of a sorted set. |
+| [`zcount`](/commands/zcount/) | Counts members whose score is between min and max. |
+| [`zremrangebyscore`](/commands/zremrangebyscore/) | Removes members whose score is between min and max. |
+
+## Learn more {#learn-more}
+
+- [Sorted sets API](/api/sorted-sets/#zdel): every sorted sets operation on one page
+- [Sorted sets guide](/features/sorted-sets/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

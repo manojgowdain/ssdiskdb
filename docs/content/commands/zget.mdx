@@ -1,0 +1,143 @@
+---
+title: "SSDiskDB zget in Node.js, Python, Go and Redis"
+description: "zget: Reads a member's score. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB zget","zget Node.js","zget Python","zget Go","Redis ZSCORE","Sorted sets API"]
+slug: /commands/zget/
+sidebar_label: "zget"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`zget(name, member)` is one of the [sorted sets](/api/sorted-sets/) operations. Reads a member's score.
+
+## What it answers {#answers}
+
+The score, or null if there is none.
+
+Over the Redis protocol the command is `ZSCORE`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zget -d '["scores","asha"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zget/scores/asha
+```
+
+```json title="Answer"
+{"result":10}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zget("scores", "asha");
+```
+
+```js title="Answer"
+10
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zget("scores", "asha")
+```
+
+```python title="Answer"
+10.0
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+score, err := db.ZGet(ctx, "scores", "asha")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZSCORE scores asha
+```
+
+```text title="Answer"
+"10"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zget","args_json":"[\"scores\",\"asha\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+10
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zget","args":["scores","asha"]}'
+```
+
+```json title="Answer"
+{"result":10}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zget '["scores","asha"]'
+```
+
+```text title="Answer"
+10
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`zset`](/commands/zset/) | Writes a sorted-set member with its score. |
+| [`zscore`](/commands/zscore/) | Reads a member's score. |
+| [`zincrby`](/commands/zincrby/) | Adds to a member's score, starting from 0. |
+| [`zrange`](/commands/zrange/) | Reads members by position, lowest score first. |
+| [`zrevrange`](/commands/zrevrange/) | Reads members by position, highest score first. |
+| [`zrangebyscore`](/commands/zrangebyscore/) | Reads members whose score is between min and max, lowest first. |
+| [`zrevrangebyscore`](/commands/zrevrangebyscore/) | Reads members whose score is between max and min, highest first. |
+| [`zrank`](/commands/zrank/) | Finds a member's position, counting from 0 at the lowest score. |
+| [`zrevrank`](/commands/zrevrank/) | Finds a member's position, counting from 0 at the highest score. |
+| [`zcard`](/commands/zcard/) | Counts the members of a sorted set. |
+| [`zcount`](/commands/zcount/) | Counts members whose score is between min and max. |
+| [`zdel`](/commands/zdel/) | Removes a member from a sorted set. |
+| [`zremrangebyscore`](/commands/zremrangebyscore/) | Removes members whose score is between min and max. |
+
+## Learn more {#learn-more}
+
+- [Sorted sets API](/api/sorted-sets/#zget): every sorted sets operation on one page
+- [Sorted sets guide](/features/sorted-sets/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

@@ -1,0 +1,131 @@
+---
+title: "SSDiskDB setbit in Node.js, Python, Go and Redis"
+description: "setbit: Writes one bit of a string value. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB setbit","setbit Node.js","setbit Python","setbit Go","Redis SETBIT","Bits API"]
+slug: /commands/setbit/
+sidebar_label: "setbit"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`setbit(key, offset, bit)` is one of the [bits](/api/bits/) operations. Writes one bit of a string value.
+
+## What it answers {#answers}
+
+The bit that was there.
+
+Over the Redis protocol the command is `SETBIT`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/setbit -d '["flags",7,1]'
+```
+
+```json title="Answer"
+{"result":0}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.setbit("flags", 7, 1);
+```
+
+```js title="Answer"
+0
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.setbit("flags", 7, 1)
+```
+
+```python title="Answer"
+0
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+previous, err := db.SetBit(ctx, "flags", 7, 1)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+SETBIT flags 7 1
+```
+
+```text title="Answer"
+(integer) 0
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"setbit","args_json":"[\"flags\",7,1]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+0
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"setbit","args":["flags",7,1]}'
+```
+
+```json title="Answer"
+{"result":0}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call setbit '["flags",7,1]'
+```
+
+```text title="Answer"
+0
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`getbit`](/commands/getbit/) | Reads one bit of a string value. |
+| [`bitcount`](/commands/bitcount/) | Counts the bits that are 1. |
+| [`bitop`](/commands/bitop/) | Combines keys bit by bit with AND, OR or XOR and stores the result. |
+| [`bitfield`](/commands/bitfield/) | Reads (GET), writes (SET) or adds to (INCRBY) single bits at given offsets. |
+
+## Learn more {#learn-more}
+
+- [Bits API](/api/bits/#setbit): every bits operation on one page
+- [Bits guide](/features/bit-operations/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

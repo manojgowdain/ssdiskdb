@@ -1,0 +1,150 @@
+---
+title: "SSDiskDB scan in Node.js, Python, Go and Redis"
+description: "scan: Walks through string keys with their values, a page at a time. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, with real answers."
+keywords: ["SSDiskDB scan","scan Node.js","scan Python","scan Go","Strings API"]
+slug: /commands/scan/
+sidebar_label: "scan"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`scan(options?)` is one of the [strings](/api/strings/) operations. Walks through string keys with their values, a page at a time. Options: prefix, limit, cursor.
+
+## What it answers {#answers}
+
+\{ cursor, entries \}. cursor is null at the end.
+
+It has no Redis command; redis clients use `SCAN` for the names, then `MGET`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/scan -d '[{"prefix":"user:","limit":100}]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" 'http://localhost:8971/v1/scan?prefix=user:&limit=100'
+```
+
+```json title="Answer"
+{"result":{"cursor":null,"entries":[{"key":"user:1","value":"Asha"},{"key":"user:2","value":"Ravi"}]}}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.scan({ prefix: "user:", limit: 100 });
+```
+
+```js title="Answer"
+{
+  cursor: null,
+  entries: [ { key: 'user:1', value: 'Asha' }, { key: 'user:2', value: 'Ravi' } ]
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.scan(prefix="user:", limit=100)
+```
+
+```python title="Answer"
+ScanResult(cursor=None, entries=[('user:1', 'Asha'), ('user:2', 'Ravi')])
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+page, err := db.Scan(ctx, ssdiskdb.ScanOptions{Prefix: "user:", Limit: 100})
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+Redis clients use `SCAN` for the names, then `MGET`.
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"scan","args_json":"[{\"prefix\":\"user:\",\"limit\":100}]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+{"cursor":null,"entries":[{"key":"user:1","value":"Asha"},{"key":"user:2","value":"Ravi"}]}
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"scan","args":[{"prefix":"user:","limit":100}]}'
+```
+
+```json title="Answer"
+{"result":{"cursor":null,"entries":[{"key":"user:1","value":"Asha"},{"key":"user:2","value":"Ravi"}]}}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call scan '[{"prefix":"user:","limit":100}]'
+```
+
+```text title="Answer"
+{
+  "cursor": null,
+  "entries": [
+    {
+      "key": "user:1",
+      "value": "Asha"
+    },
+    {
+      "key": "user:2",
+      "value": "Ravi"
+    }
+  ]
+}
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`get`](/commands/get/) | Reads a string key. |
+| [`set`](/commands/set/) | Writes a string key. |
+| [`setnx`](/commands/setnx/) | Writes a string key only if it does not exist. |
+| [`getset`](/commands/getset/) | Writes a string key and answers what it held before. |
+| [`append`](/commands/append/) | Adds text to the end of a string, creating it if needed. |
+| [`strlen`](/commands/strlen/) | Measures a string value. |
+| [`mget`](/commands/mget/) | Reads several string keys at once. |
+| [`mset`](/commands/mset/) | Writes several string keys in one atomic batch. |
+| [`msetnx`](/commands/msetnx/) | Writes several string keys only if none of them exists. |
+| [`mdelete`](/commands/mdelete/) | Deletes several string keys in one atomic batch. |
+| [`batch`](/commands/batch/) | Applies \{ type: "set", key, value, ttl \} and \{ type: "delete", key \} operations on string keys in one atomic batch. |
+
+## Learn more {#learn-more}
+
+- [Strings API](/api/strings/#scan): every strings operation on one page
+- [Strings guide](/features/strings/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

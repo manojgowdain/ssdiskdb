@@ -24,6 +24,8 @@ Reads the server's counters since it started.
 
 **Answers:** An object of counters.
 
+[`stats` on its own page](/commands/stats/), with related operations.
+
 The counters cover the work of the whole server, not only yours.
 
 The answer is an object with these counters: `reads`, `writes`, `deletes`, `expiredKeys`, `cacheHits`, `cacheMisses`, `operationsPerSecond`, `activeConnections`, `bytesRead`, `bytesWritten`, `ttlCleanupRuns`, `ttlCleanupKeysDeleted`, `errors`, `readLatency`, `writeLatency`, `operations`, `uptimeMs`, `unsupportedCommands`.
@@ -100,6 +102,8 @@ ssdiskdb db call stats
 Deletes every key the caller can see: for a remote caller, its own namespace.
 
 **Answers:** null.
+
+[`flush` on its own page](/commands/flush/), with related operations.
 
 With a server ID this deletes that server ID's namespace and nothing else.
 

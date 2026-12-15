@@ -1,0 +1,56 @@
+---
+title: "Count Unique Visitors in Node.js with SSDiskDB"
+description: "Count unique visitors per day in Node.js with SSDiskDB distinct counters: add visitor IDs with pfadd, count one day or several with pfcount."
+keywords: ["unique visitors Node.js", "count distinct Node.js", "SSDiskDB Node.js", "HyperLogLog", "daily active users"]
+slug: /how-to/nodejs/count-unique-visitors/
+sidebar_label: "Unique visitors (Node.js)"
+---
+
+Counting each visitor once means remembering who you have seen. A distinct counter does that in a small, fixed amount of space per day, however many visitors there are, and counts several days together without counting anyone twice.
+
+## Before you start {#before}
+
+Install the package with `npm install @manojgowdain/ssdiskdb`. The program opens an embedded database in `./data`, so it needs no server. To share the data between processes or machines, start a server and replace `new SSDiskDB("./data")` with `await connect("ssdiskdb://<api-key>@localhost:8971/my-app")`; every call below stays the same.
+
+## The program {#program}
+
+```js runnable
+import SSDiskDB from "@manojgowdain/ssdiskdb";
+
+const db = new SSDiskDB("./data");
+
+// Add each visitor's ID; repeats are not counted again.
+await db.pfadd("visitors:2026-12-14", ["asha", "ravi", "mei", "asha"]);
+await db.pfadd("visitors:2026-12-15", ["asha", "lena"]);
+
+console.log("14 December:", await db.pfcount(["visitors:2026-12-14"]));
+console.log("15 December:", await db.pfcount(["visitors:2026-12-15"]));
+console.log("both days:", await db.pfcount(["visitors:2026-12-14", "visitors:2026-12-15"]));
+await db.close();
+```
+
+```text output
+14 December: 3
+15 December: 2
+both days: 4
+```
+
+## How it works {#how-it-works}
+
+1. One key per day, named by the date, keeps days apart and makes old days easy to expire.
+2. `pfadd(key, [ids])` records visitor IDs; adding someone already seen changes nothing.
+3. `pfcount([keys])` counts the distinct IDs of one day, or of several days together: asha visited on both days and is counted once.
+
+## Variations {#variations}
+
+- Distinct counters estimate large counts, within about 1%, in exchange for their small size; they cannot list who visited. When you need the list, use a set and its size instead.
+- `pfmerge` stores the union of several days under a new key, for a monthly total you read often.
+
+## Related {#related}
+
+- The same in [Python](/how-to/python/count-unique-visitors/)
+- The same in [Go](/how-to/go/count-unique-visitors/)
+- [Distinct counters API](/api/distinct-counters/?lang=node)
+- [Sets](/features/sets/?lang=node)
+- Commands: [`pfadd`](/commands/pfadd/?lang=node), [`pfcount`](/commands/pfcount/?lang=node), [`pfmerge`](/commands/pfmerge/?lang=node)
+- [Everything for Node.js](/nodejs/)

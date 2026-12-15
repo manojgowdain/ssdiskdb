@@ -1,0 +1,144 @@
+---
+title: "SSDiskDB mget in Node.js, Python, Go and Redis"
+description: "mget: Reads several string keys at once. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB mget","mget Node.js","mget Python","mget Go","Redis MGET","Strings API"]
+slug: /commands/mget/
+sidebar_label: "mget"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`mget(keys)` is one of the [strings](/api/strings/) operations. Reads several string keys at once.
+
+## What it answers {#answers}
+
+An array in the same order, with null for missing keys.
+
+Over the Redis protocol the command is `MGET`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/mget -d '[["a","b","missing"]]'
+```
+
+```json title="Answer"
+{"result":[1,2,null]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.mget(["a", "b", "missing"]);
+```
+
+```js title="Answer"
+[ 1, 2, undefined ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.mget(["a", "b", "missing"])
+```
+
+```python title="Answer"
+[1, 2, None]
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+values, err := db.MGet(ctx, "a", "b", "missing")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+MGET a b missing
+```
+
+```text title="Answer"
+1) "1"
+2) "2"
+3) (nil)
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"mget","args_json":"[[\"a\",\"b\",\"missing\"]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+[1,2,{"$ssdb":"undefined"}]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"mget","args":[["a","b","missing"]]}'
+```
+
+```json title="Answer"
+{"result":[1,2,null]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call mget '[["a","b","missing"]]'
+```
+
+```text title="Answer"
+[
+  1,
+  2,
+  null
+]
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`get`](/commands/get/) | Reads a string key. |
+| [`set`](/commands/set/) | Writes a string key. |
+| [`setnx`](/commands/setnx/) | Writes a string key only if it does not exist. |
+| [`getset`](/commands/getset/) | Writes a string key and answers what it held before. |
+| [`append`](/commands/append/) | Adds text to the end of a string, creating it if needed. |
+| [`strlen`](/commands/strlen/) | Measures a string value. |
+| [`mset`](/commands/mset/) | Writes several string keys in one atomic batch. |
+| [`msetnx`](/commands/msetnx/) | Writes several string keys only if none of them exists. |
+| [`mdelete`](/commands/mdelete/) | Deletes several string keys in one atomic batch. |
+| [`batch`](/commands/batch/) | Applies \{ type: "set", key, value, ttl \} and \{ type: "delete", key \} operations on string keys in one atomic batch. |
+| [`scan`](/commands/scan/) | Walks through string keys with their values, a page at a time. |
+
+## Learn more {#learn-more}
+
+- [Strings API](/api/strings/#mget): every strings operation on one page
+- [Strings guide](/features/strings/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

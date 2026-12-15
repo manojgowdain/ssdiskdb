@@ -1,0 +1,129 @@
+---
+title: "SSDiskDB pfmerge in Node.js, Python, Go and Redis"
+description: "pfmerge: Merges counters into destination. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB pfmerge","pfmerge Node.js","pfmerge Python","pfmerge Go","Redis PFMERGE","Distinct counters API"]
+slug: /commands/pfmerge/
+sidebar_label: "pfmerge"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`pfmerge(destination, sources)` is one of the [distinct counters](/api/distinct-counters/) operations. Merges counters into destination.
+
+## What it answers {#answers}
+
+The count of the merged counter.
+
+Over the Redis protocol the command is `PFMERGE`.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/pfmerge -d '["week",["monday","tuesday"]]'
+```
+
+```json title="Answer"
+{"result":3}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.pfmerge("week", ["monday", "tuesday"]);
+```
+
+```js title="Answer"
+3
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.pfmerge("week", "monday", "tuesday")
+```
+
+```python title="Answer"
+3
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+count, err := db.PFMerge(ctx, "week", "monday", "tuesday")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+PFMERGE week monday tuesday
+```
+
+```text title="Answer"
+OK
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"pfmerge","args_json":"[\"week\",[\"monday\",\"tuesday\"]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+3
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"pfmerge","args":["week",["monday","tuesday"]]}'
+```
+
+```json title="Answer"
+{"result":3}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call pfmerge '["week",["monday","tuesday"]]'
+```
+
+```text title="Answer"
+3
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`pfadd`](/commands/pfadd/) | Adds values to a distinct-value counter. |
+| [`pfcount`](/commands/pfcount/) | Counts distinct values across one or more counters. |
+
+## Learn more {#learn-more}
+
+- [Distinct counters API](/api/distinct-counters/#pfmerge): every distinct counters operation on one page
+- [Distinct counters guide](/features/sets/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

@@ -1,0 +1,97 @@
+---
+title: "Record an Event Log in Go with SSDiskDB"
+description: "Keep an append-only event log in Go with an SSDiskDB stream: XAdd events, read them in order with XRange, and resume after the last entry ID a reader saw."
+keywords: ["event log Go", "audit log Go", "SSDiskDB Go", "append-only log", "event stream"]
+slug: /how-to/go/record-an-event-log/
+sidebar_label: "Event log (Go)"
+---
+
+A stream keeps entries in the order they were added, each with an ID that grows over time. That makes it an audit trail or activity feed that readers can page through and resume from where they stopped, unlike a list, which loses entries when they are popped.
+
+## Before you start {#before}
+
+Add the client with `go get github.com/manojgowdain/ssdiskdb-go`, start a server (`curl -fsSL https://ssdiskdb.js.org/install.sh | bash`) and create an API key with `ssdiskdb server add my-app`. Replace `<api-key>` with that key; the dashboard's Connect page shows the full address.
+
+## The program {#program}
+
+```go runnable
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"strings"
+
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+)
+
+func main() {
+	ctx := context.Background()
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	// An empty ID lets the server give each entry an ID that grows with time.
+	first, err := db.XAdd(ctx, "events", "", map[string]any{"type": "login", "user": "asha"})
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, event := range []map[string]any{
+		{"type": "order", "user": "asha"},
+		{"type": "logout", "user": "ravi"},
+	} {
+		if _, err := db.XAdd(ctx, "events", "", event); err != nil {
+			log.Fatal(err)
+		}
+	}
+
+	entries, err := db.XRange(ctx, "events", "-", "+", 0)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, entry := range entries {
+		fmt.Printf("%v by %v\n", entry.Fields["type"], entry.Fields["user"])
+	}
+
+	// A reader that has seen the first entry resumes after it: "(" excludes that ID.
+	newer, err := db.XRange(ctx, "events", "("+first, "+", 0)
+	if err != nil {
+		log.Fatal(err)
+	}
+	types := make([]string, 0, len(newer))
+	for _, entry := range newer {
+		types = append(types, fmt.Sprint(entry.Fields["type"]))
+	}
+	fmt.Println("after the first:", strings.Join(types, ", "))
+}
+```
+
+```text output
+login by asha
+order by asha
+logout by ravi
+after the first: order, logout
+```
+
+## How it works {#how-it-works}
+
+1. `XAdd(ctx, key, "", fields)` appends an entry and returns its ID, such as `1765800000000-0`: the time in milliseconds and a sequence number.
+2. `XRange(ctx, key, "-", "+", 0)` reads every entry, oldest first, as `[]ssdiskdb.StreamEntry` with `ID` and `Fields`; a count above 0 limits how many.
+3. Starting a range with `(` and an ID excludes that entry, so a reader that remembers the last ID it handled picks up exactly where it stopped.
+
+## Variations {#variations}
+
+- Store each reader's last ID in a string key, so a restarted worker resumes without reading entries twice.
+- Over the Redis protocol, `XREAD BLOCK` waits for new entries instead of polling.
+
+## Related {#related}
+
+- The same in [Node.js](/how-to/nodejs/record-an-event-log/)
+- The same in [Python](/how-to/python/record-an-event-log/)
+- [Streams](/features/streams/?lang=go)
+- [Stream API](/api/streams/?lang=go)
+- Commands: [`xadd`](/commands/xadd/?lang=go), [`xrange`](/commands/xrange/?lang=go), [`xread`](/commands/xread/?lang=go)
+- [Everything for Go](/go/)

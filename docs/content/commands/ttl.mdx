@@ -1,0 +1,148 @@
+---
+title: "SSDiskDB ttl in Node.js, Python, Go and Redis"
+description: "ttl: Reads how long a key has left. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB ttl","ttl Node.js","ttl Python","ttl Go","Redis PTTL","Keys and expiry API"]
+slug: /commands/ttl/
+sidebar_label: "ttl"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`ttl(key)` is one of the [keys and expiry](/api/keys/) operations. Reads how long a key has left.
+
+## What it answers {#answers}
+
+Milliseconds; -1 if it never expires, -2 if it does not exist.
+
+Over the Redis protocol the command is `PTTL`.
+
+Also available as `pttl`, which does the same thing.
+
+Redis's `TTL` answers in seconds; `PTTL` is the one in milliseconds.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/ttl -d '["session:1"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/ttl/session:1
+```
+
+```json title="Answer"
+{"result":59998}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.ttl("session:1");
+```
+
+```js title="Answer"
+59998
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.ttl("session:1")
+```
+
+```python title="Answer"
+59998
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+left, err := db.TTL(ctx, "session:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+PTTL session:1
+```
+
+```text title="Answer"
+(integer) 59998
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"ttl","args_json":"[\"session:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+59998
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"ttl","args":["session:1"]}'
+```
+
+```json title="Answer"
+{"result":59998}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call ttl '["session:1"]'
+```
+
+```text title="Answer"
+59998
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`del`](/commands/del/) | Deletes a key of any type, with all its fields or items. |
+| [`exists`](/commands/exists/) | Checks whether a key of any type exists. |
+| [`type`](/commands/type/) | Names the type of a key. |
+| [`expire`](/commands/expire/) | Makes a key, of any type, expire after this many milliseconds. |
+| [`expireat`](/commands/expireat/) | Makes a key expire at a moment, in milliseconds since 1970. |
+| [`persist`](/commands/persist/) | Removes a key's expiry. |
+| [`rename`](/commands/rename/) | Renames a key, replacing whatever newKey held. |
+| [`renamenx`](/commands/renamenx/) | Renames a key only if newKey does not exist. |
+| [`keys`](/commands/keys/) | Lists every key matching a pattern (\* and ?). |
+| [`scanKeys`](/commands/scanKeys/) | Walks through key names a page at a time. |
+| [`randomkey`](/commands/randomkey/) | Picks a key at random. |
+| [`dbsize`](/commands/dbsize/) | Counts keys. |
+| [`getAllKeys`](/commands/getAllKeys/) | Reads every record of every type. |
+| [`getAllKeysPage`](/commands/getAllKeysPage/) | Walks through the records of every type, a page at a time. |
+
+## Learn more {#learn-more}
+
+- [Keys and expiry API](/api/keys/#ttl): every keys and expiry operation on one page
+- [Keys and expiry guide](/features/ttl-expiration/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

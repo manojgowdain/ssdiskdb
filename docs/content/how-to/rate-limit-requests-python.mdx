@@ -1,0 +1,65 @@
+---
+title: "Rate Limiting in Python with SSDiskDB"
+description: "Limit each user to N requests a minute in Python with SSDiskDB: incr a counter per user and minute, let it expire. A complete program and its real output."
+keywords: ["rate limiting Python", "rate limiter Python", "SSDiskDB Python", "fixed window rate limit", "request throttling"]
+slug: /how-to/python/rate-limit-requests/
+sidebar_label: "Rate limiting (Python)"
+---
+
+A fixed-window rate limiter allows each user a number of requests per minute. It needs one counter per user and minute that every server can see and that cleans itself up, which is an `incr` and an expiry in SSDiskDB. The counters are on disk, so a restart does not hand everyone a fresh allowance.
+
+## Before you start {#before}
+
+Install the client with `pip install ssdiskdb`, start a server (`curl -fsSL https://ssdiskdb.js.org/install.sh | bash`) and create an API key with `ssdiskdb server add my-app`. Replace `<api-key>` with that key; the dashboard's Connect page shows the full address.
+
+## The program {#program}
+
+```python runnable
+import time
+
+import ssdiskdb
+
+LIMIT = 3  # requests per user per minute
+
+
+def allow(db, user):
+    key = f"rate:{user}:{int(time.time() // 60)}"
+    count = db.incr(key)
+    if count == 1:
+        db.expire(key, 60_000)  # the counter deletes itself
+    return count <= LIMIT
+
+
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+    for request in range(1, 6):
+        print(f"request {request}:", "allowed" if allow(db, "asha") else "rejected")
+```
+
+```text output
+request 1: allowed
+request 2: allowed
+request 3: allowed
+request 4: rejected
+request 5: rejected
+```
+
+## How it works {#how-it-works}
+
+1. The key names the user and the current minute, so each minute starts a new counter.
+2. `db.incr` adds 1 and returns the new count in one atomic step: two workers handling requests at once cannot both read 2 and write 3.
+3. The first request of the minute sets a 60-second expiry with `db.expire`, which takes milliseconds, so old counters disappear without a cleanup job.
+4. A request is allowed while the count is at most the limit.
+
+## Variations {#variations}
+
+- A fixed window lets a user send the limit at the end of one minute and again at the start of the next. For a smoother limit, keep a sorted set of request times per user and count the members of the last 60 seconds.
+- Return the time left with `ttl` on the key to fill a `Retry-After` header.
+
+## Related {#related}
+
+- The same in [Node.js](/how-to/nodejs/rate-limit-requests/)
+- The same in [Go](/how-to/go/rate-limit-requests/)
+- [Counters](/features/strings/?lang=python)
+- [Expiry (TTL)](/features/ttl-expiration/?lang=python)
+- Commands: [`incr`](/commands/incr/?lang=python), [`expire`](/commands/expire/?lang=python), [`ttl`](/commands/ttl/?lang=python)
+- [Everything for Python](/python/)

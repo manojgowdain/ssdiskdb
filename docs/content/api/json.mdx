@@ -24,6 +24,8 @@ Writes a JSON document, or the part of it at a path such as $.address.city.
 
 **Answers:** true.
 
+[`jsonset` on its own page](/commands/jsonset/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -123,6 +125,8 @@ true
 Reads a JSON document, or the part of it at a path.
 
 **Answers:** The value, or null if there is none.
+
+[`jsonget` on its own page](/commands/jsonget/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
@@ -226,6 +230,8 @@ ssdiskdb db call jsonget '["cart:1","$.user.name"]'
 Deletes a JSON document, or the part of it at a path.
 
 **Answers:** 1 if something was deleted, otherwise 0.
+
+[`jsondel` on its own page](/commands/jsondel/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">

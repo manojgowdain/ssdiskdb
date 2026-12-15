@@ -1,0 +1,61 @@
+---
+title: "Build a Leaderboard in Node.js with SSDiskDB"
+description: "Build a game leaderboard in Node.js with an SSDiskDB sorted set: add points, read the top players with their scores, and find any player's rank."
+keywords: ["leaderboard Node.js", "sorted set leaderboard Node.js", "SSDiskDB Node.js", "high score table", "ranking"]
+slug: /how-to/nodejs/build-a-leaderboard/
+sidebar_label: "Leaderboard (Node.js)"
+---
+
+A sorted set keeps members ordered by a score, so a leaderboard needs no sorting in your code: add points as games finish, then read the top of the set or any player's place. The set is stored on disk, so the table survives restarts.
+
+## Before you start {#before}
+
+Install the package with `npm install @manojgowdain/ssdiskdb`. The program opens an embedded database in `./data`, so it needs no server. To share the data between processes or machines, start a server and replace `new SSDiskDB("./data")` with `await connect("ssdiskdb://<api-key>@localhost:8971/my-app")`; every call below stays the same.
+
+## The program {#program}
+
+```js runnable
+import SSDiskDB from "@manojgowdain/ssdiskdb";
+
+const db = new SSDiskDB("./data");
+
+// Each game adds to the player's score; a new player starts at 0.
+await db.zincrby("leaderboard", "asha", 50);
+await db.zincrby("leaderboard", "ravi", 30);
+await db.zincrby("leaderboard", "mei", 40);
+await db.zincrby("leaderboard", "asha", 20);
+
+const top = await db.zrevrange("leaderboard", 0, 2, { withScores: true });
+top.forEach(({ member, score }, index) => console.log(`${index + 1}. ${member} ${score}`));
+
+const rank = await db.zrevrank("leaderboard", "ravi");
+console.log(`ravi is number ${rank + 1}`);
+await db.close();
+```
+
+```text output
+1. asha 70
+2. mei 40
+3. ravi 30
+ravi is number 3
+```
+
+## How it works {#how-it-works}
+
+1. `zincrby` adds points to a player's score and returns the new score; a player who is not in the set yet starts at 0.
+2. `zrevrange(name, 0, 2, { withScores: true })` reads the three highest scores as `{ member, score }` objects, highest first.
+3. `zrevrank` gives a player's place counted from 0 at the top, or `undefined` if the player has no score.
+
+## Variations {#variations}
+
+- Keep one set per period, such as `leaderboard:2026-12`, and give it an expiry, for weekly or monthly tables.
+- Use the time of a run as the score and the ascending order (`zrange`) for fastest-first tables.
+
+## Related {#related}
+
+- The same in [Python](/how-to/python/build-a-leaderboard/)
+- The same in [Go](/how-to/go/build-a-leaderboard/)
+- [Sorted sets](/features/sorted-sets/?lang=node)
+- [Sorted set API](/api/sorted-sets/?lang=node)
+- Commands: [`zincrby`](/commands/zincrby/?lang=node), [`zrevrange`](/commands/zrevrange/?lang=node), [`zrevrank`](/commands/zrevrank/?lang=node)
+- [Everything for Node.js](/nodejs/)

@@ -1,0 +1,131 @@
+---
+title: "SSDiskDB xadd in Node.js, Python, Go and Redis"
+description: "xadd: Appends an entry to a stream. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB xadd","xadd Node.js","xadd Python","xadd Go","Redis XADD","Streams API"]
+slug: /commands/xadd/
+sidebar_label: "xadd"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`xadd(key, fields, id?)` is one of the [streams](/api/streams/) operations. Appends an entry to a stream. Without an ID, or with \*, the time is used.
+
+## What it answers {#answers}
+
+The entry's ID.
+
+Over the Redis protocol the command is `XADD`.
+
+Leave the ID out, or pass `*`, to let the server make one from the time.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/xadd -d '["events",{"type":"login","user":"asha"},"1700000000000-0"]'
+```
+
+```json title="Answer"
+{"result":"1700000000000-0"}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.xadd("events", { type: "login", user: "asha" }, "1700000000000-0");
+```
+
+```js title="Answer"
+'1700000000000-0'
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.xadd("events", {"type": "login", "user": "asha"}, id="1700000000000-0")
+```
+
+```python title="Answer"
+'1700000000000-0'
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+id, err := db.XAdd(ctx, "events", "1700000000000-0", map[string]any{"type": "login", "user": "asha"})
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+XADD events 1700000000000-0 type login user asha
+```
+
+```text title="Answer"
+"1700000000000-0"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"xadd","args_json":"[\"events\",{\"type\":\"login\",\"user\":\"asha\"},\"1700000000000-0\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+"1700000000000-0"
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"xadd","args":["events",{"type":"login","user":"asha"},"1700000000000-0"]}'
+```
+
+```json title="Answer"
+{"result":"1700000000000-0"}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call xadd '["events",{"type":"login","user":"asha"},"1700000000000-0"]'
+```
+
+```text title="Answer"
+"1700000000000-0"
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`xrange`](/commands/xrange/) | Reads entries between two IDs; - and + are the first and last. |
+| [`xread`](/commands/xread/) | Reads entries after an ID from one or more streams, as \{ stream: id \}. |
+
+## Learn more {#learn-more}
+
+- [Streams API](/api/streams/#xadd): every streams operation on one page
+- [Streams guide](/features/streams/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

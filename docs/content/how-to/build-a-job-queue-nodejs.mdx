@@ -1,0 +1,63 @@
+---
+title: "Build a Job Queue in Node.js with SSDiskDB"
+description: "Build a persistent job queue in Node.js with an SSDiskDB list: producers push jobs, a worker pops the oldest first, and nothing is lost on restart."
+keywords: ["job queue Node.js", "task queue Node.js", "SSDiskDB Node.js", "background jobs", "work queue"]
+slug: /how-to/nodejs/build-a-job-queue/
+sidebar_label: "Job queue (Node.js)"
+---
+
+A list is a queue when you push at one end and pop at the other. Producers anywhere add jobs, a worker takes the oldest, and because the list is on disk, jobs that were waiting are still there after a restart.
+
+## Before you start {#before}
+
+Install the package with `npm install @manojgowdain/ssdiskdb`. The program opens an embedded database in `./data`, so it needs no server. To share the data between processes or machines, start a server and replace `new SSDiskDB("./data")` with `await connect("ssdiskdb://<api-key>@localhost:8971/my-app")`; every call below stays the same.
+
+## The program {#program}
+
+```js runnable
+import SSDiskDB from "@manojgowdain/ssdiskdb";
+
+const db = new SSDiskDB("./data");
+
+// Producers push jobs on the left...
+await db.lpush("jobs", [{ id: 1, task: "send-welcome-email" }]);
+await db.lpush("jobs", [{ id: 2, task: "resize-avatar" }]);
+await db.lpush("jobs", [{ id: 3, task: "build-invoice" }]);
+console.log("waiting:", await db.llen("jobs"));
+
+// ...and a worker pops from the right, so the oldest job runs first.
+let job;
+while ((job = await db.rpop("jobs")) !== undefined) {
+  console.log(`job ${job.id}: ${job.task}`);
+}
+console.log("waiting:", await db.llen("jobs"));
+await db.close();
+```
+
+```text output
+waiting: 3
+job 1: send-welcome-email
+job 2: resize-avatar
+job 3: build-invoice
+waiting: 0
+```
+
+## How it works {#how-it-works}
+
+1. `lpush(name, [values])` adds jobs at the head of the list; any JSON value works, so a job is a plain object.
+2. `rpop` takes the job at the tail, the oldest one, and returns `undefined` when the list is empty.
+3. `llen` counts the jobs waiting, which is the number to watch on a dashboard.
+
+## Variations {#variations}
+
+- A job popped by a worker that then crashes is lost. When that matters, move it to a `jobs:processing` list first and remove it when done, or use a stream, which keeps entries after they are read.
+- Over the Redis protocol, `BRPOP` waits for the next job instead of polling.
+
+## Related {#related}
+
+- The same in [Python](/how-to/python/build-a-job-queue/)
+- The same in [Go](/how-to/go/build-a-job-queue/)
+- [Lists](/features/lists/?lang=node)
+- [List API](/api/lists/?lang=node)
+- Commands: [`lpush`](/commands/lpush/?lang=node), [`rpop`](/commands/rpop/?lang=node), [`llen`](/commands/llen/?lang=node)
+- [Everything for Node.js](/nodejs/)

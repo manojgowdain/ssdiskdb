@@ -1,0 +1,105 @@
+---
+title: "SSDiskDB stats in Node.js, Python, Go and Redis"
+description: "stats: Reads the server's counters since it started. Examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, each with the answer from a running server."
+keywords: ["SSDiskDB stats","stats Node.js","stats Python","stats Go","Server API"]
+slug: /commands/stats/
+sidebar_label: "stats"
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`stats()` is one of the [server](/api/server/) operations. Reads the server's counters since it started.
+
+## What it answers {#answers}
+
+An object of counters.
+
+It has no Redis command; redis clients use `INFO`.
+
+The counters cover the work of the whole server, not only yours.
+
+## Examples {#examples}
+
+Every answer below came from a running SSDiskDB server when this page was built. Pick your language; the choice carries to every other page. How to connect and sign in is on the [API overview](/api/).
+
+The answer is an object with these counters: `reads`, `writes`, `deletes`, `expiredKeys`, `cacheHits`, `cacheMisses`, `operationsPerSecond`, `activeConnections`, `bytesRead`, `bytesWritten`, `ttlCleanupRuns`, `ttlCleanupKeysDeleted`, `errors`, `readLatency`, `writeLatency`, `operations`, `uptimeMs`, `unsupportedCommands`.
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/stats -d '[]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/stats
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.stats();
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.stats()
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+stats, err := db.Stats(ctx)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+Redis clients use `INFO`.
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"stats","args_json":"[]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"stats","args":[]}'
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call stats
+```
+
+</TabItem>
+</Tabs>
+
+## Related operations {#related}
+
+| Operation | What it does |
+| --- | --- |
+| [`flush`](/commands/flush/) | Deletes every key the caller can see: for a remote caller, its own namespace. |
+
+## Learn more {#learn-more}
+
+- [Server API](/api/server/#stats): every server operation on one page
+- [Server guide](/monitoring/): when to use them, with longer examples
+- [All commands A–Z](/commands/)

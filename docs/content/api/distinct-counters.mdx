@@ -24,6 +24,8 @@ Adds values to a distinct-value counter. Counts are exact, so it grows with the 
 
 **Answers:** 1 if the count changed, otherwise 0.
 
+[`pfadd` on its own page](/commands/pfadd/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -124,6 +126,8 @@ Counts distinct values across one or more counters.
 
 **Answers:** The exact count.
 
+[`pfcount` on its own page](/commands/pfcount/), with related operations.
+
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
@@ -223,6 +227,8 @@ ssdiskdb db call pfcount '[["visitors"]]'
 Merges counters into destination.
 
 **Answers:** The count of the merged counter.
+
+[`pfmerge` on its own page](/commands/pfmerge/), with related operations.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">

@@ -1,0 +1,97 @@
+---
+title: "Build a Job Queue in Go with SSDiskDB"
+description: "Build a persistent job queue in Go with an SSDiskDB list: LPush jobs from any service, RPop the oldest in a worker, and stop when ErrNotFound says it is empty."
+keywords: ["job queue Go", "task queue Go", "SSDiskDB Go", "background jobs", "work queue"]
+slug: /how-to/go/build-a-job-queue/
+sidebar_label: "Job queue (Go)"
+---
+
+A list is a queue when you push at one end and pop at the other. Producers anywhere add jobs, a worker takes the oldest, and because the list is on disk, jobs that were waiting are still there after a restart.
+
+## Before you start {#before}
+
+Add the client with `go get github.com/manojgowdain/ssdiskdb-go`, start a server (`curl -fsSL https://ssdiskdb.js.org/install.sh | bash`) and create an API key with `ssdiskdb server add my-app`. Replace `<api-key>` with that key; the dashboard's Connect page shows the full address.
+
+## The program {#program}
+
+```go runnable
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+)
+
+func main() {
+	ctx := context.Background()
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	// Producers push jobs on the left...
+	tasks := []string{"send-welcome-email", "resize-avatar", "build-invoice"}
+	for i, task := range tasks {
+		if _, err := db.LPush(ctx, "jobs", map[string]any{"id": i + 1, "task": task}); err != nil {
+			log.Fatal(err)
+		}
+	}
+	waiting, err := db.LLen(ctx, "jobs")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("waiting:", waiting)
+
+	// ...and a worker pops from the right, so the oldest job runs first.
+	for {
+		value, err := db.RPop(ctx, "jobs")
+		if errors.Is(err, ssdiskdb.ErrNotFound) {
+			break // the queue is empty
+		}
+		if err != nil {
+			log.Fatal(err)
+		}
+		job := value.(map[string]any)
+		fmt.Printf("job %v: %v\n", job["id"], job["task"])
+	}
+
+	waiting, err = db.LLen(ctx, "jobs")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("waiting:", waiting)
+}
+```
+
+```text output
+waiting: 3
+job 1: send-welcome-email
+job 2: resize-avatar
+job 3: build-invoice
+waiting: 0
+```
+
+## How it works {#how-it-works}
+
+1. `LPush(ctx, name, values...)` adds jobs at the head of the list; anything `encoding/json` can marshal works.
+2. `RPop` takes the job at the tail, the oldest one. A JSON object comes back as `map[string]any`, and an empty list gives `ssdiskdb.ErrNotFound`.
+3. `LLen` counts the jobs waiting, which is the number to watch on a dashboard.
+
+## Variations {#variations}
+
+- A job popped by a worker that then crashes is lost. When that matters, move it to a `jobs:processing` list first and remove it when done, or use a stream, which keeps entries after they are read.
+- Over the Redis protocol, `BRPOP` waits for the next job instead of polling.
+
+## Related {#related}
+
+- The same in [Node.js](/how-to/nodejs/build-a-job-queue/)
+- The same in [Python](/how-to/python/build-a-job-queue/)
+- [Lists](/features/lists/?lang=go)
+- [List API](/api/lists/?lang=go)
+- Commands: [`lpush`](/commands/lpush/?lang=go), [`rpop`](/commands/rpop/?lang=go), [`llen`](/commands/llen/?lang=go)
+- [Everything for Go](/go/)
