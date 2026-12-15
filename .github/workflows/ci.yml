@@ -188,10 +188,10 @@ jobs:
           cache-dependency-path: sdk/package-lock.json
       - run: npm ci && npm run build
         working-directory: sdk
-      # 3.9 is the oldest supported Python.
+      # The oldest Python the runner offers (3.9 is no longer available on Ubuntu 26.04).
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.9"
+          python-version: "3.10"
       - name: Python client
         working-directory: python-sdk
         run: |

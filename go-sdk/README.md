@@ -1,5 +1,7 @@
 # SSDiskDB client for Go
 
+> Published as [`github.com/manojgowdain/ssdiskdb-go`](https://github.com/manojgowdain/ssdiskdb-go) ([pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go)). This folder is the working copy that this repository's tests and documentation use; releases are made from that repository.
+
 A small client for [SSDiskDB](https://github.com/manojgowdain/ssdiskdb), a disk-based key-value database with Redis-like data types.
 
 - Go 1.21 or newer, standard library only.
@@ -10,7 +12,7 @@ It talks to the server's HTTP port (8971 by default). The embedded mode of the N
 ## Install
 
 ```bash
-go get github.com/manojgowdain/ssdiskdb/go-sdk
+go get github.com/manojgowdain/ssdiskdb-go
 ```
 
 ## Connect
@@ -32,7 +34,7 @@ import (
 	"log"
 	"time"
 
-	ssdiskdb "github.com/manojgowdain/ssdiskdb/go-sdk"
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
 )
 
 type User struct {

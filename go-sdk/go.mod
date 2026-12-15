@@ -1,3 +1,3 @@
-module github.com/manojgowdain/ssdiskdb/go-sdk
+module github.com/manojgowdain/ssdiskdb-go
 
 go 1.21

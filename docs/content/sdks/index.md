@@ -13,7 +13,7 @@ SSDiskDB has official clients for three languages, and every other language can 
 | --- | --- | --- | --- |
 | [Node.js and TypeScript](/sdks/nodejs/) | `npm install @manojgowdain/ssdiskdb` (also JSR for Deno) | yes | HTTP, HTTPS or gRPC |
 | [Python](/sdks/python/) 3.9+ | `pip install ssdiskdb` | no | HTTP or HTTPS |
-| [Go](/sdks/go/) 1.21+ | `go get github.com/manojgowdain/ssdiskdb/go-sdk` | no | HTTP or HTTPS |
+| [Go](/sdks/go/) 1.21+ | `go get github.com/manojgowdain/ssdiskdb-go` | no | HTTP or HTTPS |
 
 All three connect with the same address, `ssdiskdb://<api-key>@host:8971/<server-id>`, keep the type of your values (numbers, objects, bytes), and work inside the server ID's namespace. The Python and Go clients are new in 0.5.
 

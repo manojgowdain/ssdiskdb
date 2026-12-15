@@ -5,6 +5,15 @@ const { setTimeout: sleep } = require("node:timers/promises");
 const { createClient } = require("redis");
 const { openDb } = require("./helpers.cjs");
 
+// Waits until check() is true, for messages that arrive on another connection.
+async function eventually(check, ms = 3000) {
+  const end = Date.now() + ms;
+  while (!(await check())) {
+    if (Date.now() > end) return;
+    await sleep(10);
+  }
+}
+
 async function setup(t, { RESP = 2, server = {} } = {}) {
   const { db } = await openDb(t);
   const address = await db.startRespServer({ host: "127.0.0.1", port: 0, ...server });
@@ -52,13 +61,13 @@ test("Pub/Sub: channels, patterns, binary-safe unsubscribe, and the native API o
     assert.equal(await redis.publish("news", "one"), 1);
     assert.equal(await redis.publish("user:7", "two"), 1);
     assert.equal(await db.publish("news", "native"), 1);
-    await sleep(50);
+    await eventually(() => seen.length >= 3);
     assert.deepEqual(seen, [["news", "one"], ["user:7", "two"], ["news", "native"]]);
     assert.deepEqual(await redis.pubSubChannels(), ["news"]);
     await subscriber.unsubscribe("news");
     assert.equal(await redis.publish("news", "gone"), 0);
     subscriber.destroy();
-    await sleep(50);
+    await eventually(async () => (await redis.publish("user:7", "probe")) === 0);
     assert.equal(await redis.publish("user:7", "gone"), 0, "a closed connection leaves no subscription behind");
   }
 });
@@ -264,7 +273,8 @@ test("a server ID and API key sign a Redis client in to the same keys as the nat
   await listener.subscribe("news", (message) => seen.push(message));
   assert.equal(await main.publish("news", "main"), 0);
   assert.equal(await scoped.publish("news", "scoped"), 1);
-  await sleep(30);
+  await eventually(() => seen.length >= 1);
+  await sleep(30); // and nothing more arrives
   assert.deepEqual(seen, ["scoped"]);
   await assert.rejects(open("web-1:wrong-key-value@"), /WRONGPASS/);
   // Blocking the server in the dashboard cuts off connections already open.

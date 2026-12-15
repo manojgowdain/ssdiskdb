@@ -275,7 +275,7 @@ import (
 	"context"
 	"time"
 
-	ssdiskdb "github.com/manojgowdain/ssdiskdb/go-sdk"
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
 )
 
 // docsExamples holds the Go examples of the documentation, so that they compile.
