@@ -12,10 +12,10 @@ SSDiskDB has official clients for three languages, and every other language can 
 | Client | Install | Runs the database inside your process | Connects to a server |
 | --- | --- | --- | --- |
 | [Node.js and TypeScript](/sdks/nodejs/) | `npm install @manojgowdain/ssdiskdb` (also JSR for Deno) | yes | HTTP, HTTPS or gRPC |
-| [Python](/sdks/python/) 3.9+ | `pip install ssdiskdb` | no | HTTP or HTTPS |
-| [Go](/sdks/go/) 1.21+ | `go get github.com/manojgowdain/ssdiskdb-go` | no | HTTP or HTTPS |
+| [Python](/sdks/python/) 3.9+ ([PyPI](https://pypi.org/project/ssdiskdb/)) | `pip install ssdiskdb` | no | HTTP or HTTPS |
+| [Go](/sdks/go/) 1.21+ ([pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go)) | `go get github.com/manojgowdain/ssdiskdb-go` | no | HTTP or HTTPS |
 
-All three connect with the same address, `ssdiskdb://<api-key>@host:8971/<server-id>`, keep the type of your values (numbers, objects, bytes), and work inside the server ID's namespace. The Python and Go clients are new in 0.5.
+All three connect with the same address, `ssdiskdb://<api-key>@host:8971/<server-id>`, keep the type of your values (numbers, objects, bytes), and work inside the server ID's namespace. The Python client (0.1.0) is on PyPI and the Go client (v0.1.0) is a Go module in [its own repository](https://github.com/manojgowdain/ssdiskdb-go). Both work with SSDiskDB 0.4.1 and newer.
 
 ## Every other language {#other}
 
@@ -31,11 +31,11 @@ The [API reference](/api/) shows each operation over HTTP, gRPC, the Redis proto
 
 ### Is there a Python client? {#faq-1}
 
-Yes, since 0.5: [Python client](/sdks/python/), with a synchronous and an asyncio API. redis-py works too.
+Yes: `pip install ssdiskdb` installs the [Python client](/sdks/python/), with a synchronous and an asyncio API. redis-py works too.
 
 ### Is there a Go client? {#faq-2}
 
-Yes, since 0.5: [Go client](/sdks/go/). go-redis can also connect over the Redis protocol.
+Yes: `go get github.com/manojgowdain/ssdiskdb-go` installs the [Go client](/sdks/go/). go-redis can also connect over the Redis protocol.
 
 ### Is the Node.js package written in TypeScript? {#faq-3}
 

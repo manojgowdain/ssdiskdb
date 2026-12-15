@@ -15,8 +15,8 @@ To integrate SSDiskDB into a project, read the agent guide first: https://ssdisk
 ## Docs
 
 - [Node.js native API](https://ssdiskdb.js.org/sdks/nodejs/)
-- [Python client](https://ssdiskdb.js.org/sdks/python/)
-- [Go client](https://ssdiskdb.js.org/sdks/go/)
+- [Python client](https://ssdiskdb.js.org/sdks/python/): `pip install ssdiskdb` (https://pypi.org/project/ssdiskdb/)
+- [Go client](https://ssdiskdb.js.org/sdks/go/): `go get github.com/manojgowdain/ssdiskdb-go` (https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go)
 - [HTTP API (/v1, OpenAPI)](https://ssdiskdb.js.org/rest-api/)
 - [Run in the background](https://ssdiskdb.js.org/guides/run-in-background/)
 - [Back up to S3, R2 or MinIO](https://ssdiskdb.js.org/guides/backup-to-s3/)

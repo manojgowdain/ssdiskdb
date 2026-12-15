@@ -230,8 +230,8 @@ Read https://ssdiskdb.js.org/ai/ and integrate SSDiskDB into this project.
 | Folder | What it holds |
 | --- | --- |
 | [`sdk/`](sdk/) | The npm/JSR package: the library, the `ssdiskdb` CLI and the dashboard. Its [README](sdk/README.md) is the full API guide. |
-| [`python-sdk/`](python-sdk/) | The Python client (`pip install ssdiskdb`). |
-| [`go-sdk/`](go-sdk/) | The Go client (`github.com/manojgowdain/ssdiskdb-go`). |
+| [`python-sdk/`](python-sdk/) | The Python client, on [PyPI](https://pypi.org/project/ssdiskdb/) (`pip install ssdiskdb`). |
+| [`go-sdk/`](go-sdk/) | Working copy of the Go client, released from [ssdiskdb-go](https://github.com/manojgowdain/ssdiskdb-go) (`go get github.com/manojgowdain/ssdiskdb-go`). |
 | [`docs/`](docs/) | The documentation site, <https://ssdiskdb.js.org> (Docusaurus). |
 | `test.js` | An end-to-end test of every feature against a running server. Set `DB_URL` in `.env.local` (`ssdiskdb+grpc://…@localhost:8972/<id>` or `ssdiskdb://…@localhost:8971/<id>`), then run `node test.js`. |
 

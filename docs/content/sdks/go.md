@@ -8,13 +8,23 @@ sidebar_position: 3
 
 The Go client talks to an SSDiskDB server over HTTP or HTTPS. It has every data operation, takes a `context.Context` on every call, returns errors that work with `errors.Is` and `errors.As`, and uses only the standard library. It needs Go 1.21 or newer.
 
-The client is new in SSDiskDB 0.5. Its own tests run in the project's CI; the examples in this documentation are compiled there too.
+| Module | Version | Reference | Works with |
+| --- | --- | --- | --- |
+| [`github.com/manojgowdain/ssdiskdb-go`](https://github.com/manojgowdain/ssdiskdb-go) | v0.1.0 | [pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go) | SSDiskDB 0.4.1 and newer; operations added in 0.5 need a 0.5 server |
+
+Its CI checks Go 1.21 and the latest Go, and runs the integration tests and examples against a real server; the Go examples in this documentation are compiled there too. Until 1.0, a minor version may change the API; the [changelog](https://github.com/manojgowdain/ssdiskdb-go/blob/main/CHANGELOG.md) says how.
 
 ## Install {#install}
 
 ```bash
-go get github.com/manojgowdain/ssdiskdb-go
+go get github.com/manojgowdain/ssdiskdb-go@latest
 ```
+
+```go
+import ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+```
+
+Runnable programs are in the repository's [`examples/`](https://github.com/manojgowdain/ssdiskdb-go/tree/main/examples) folder.
 
 You also need a running server: `ssdiskdb start`, or the [background service](/guides/run-in-background/) the install script sets up.
 
@@ -140,6 +150,7 @@ go-redis has not been tested against SSDiskDB yet; node-redis, ioredis and redis
 
 ## Related documentation {#related}
 
+- [Package reference on pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go) and the [source repository](https://github.com/manojgowdain/ssdiskdb-go)
 - [API reference: every operation in Go](/api/)
 - [Python client](/sdks/python/)
 - [Node.js client](/sdks/nodejs/)
