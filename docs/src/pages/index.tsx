@@ -16,9 +16,9 @@ const movedSections = new Set([
 ]);
 
 const languages: Array<{ title: string; to: string; install: string; text: string }> = [
-  { title: "Node.js", to: "/sdks/nodejs/", install: "npm install @manojgowdain/ssdiskdb", text: "JavaScript and TypeScript, embedded in your process or connected to a server. Every feature." },
-  { title: "Python", to: "/guides/get-started-python/", install: "pip install ssdiskdb", text: "Synchronous and asyncio clients with type hints. Python 3.9+." },
-  { title: "Go", to: "/guides/get-started-go/", install: "go get github.com/manojgowdain/ssdiskdb-go", text: "Context on every call, typed values, standard library only. Go 1.21+." },
+  { title: "Node.js", to: "/nodejs/", install: "npm install @manojgowdain/ssdiskdb", text: "JavaScript and TypeScript, embedded in your process or connected to a server. Every feature." },
+  { title: "Python", to: "/python/", install: "pip install ssdiskdb", text: "Synchronous and asyncio clients with type hints. Python 3.9+." },
+  { title: "Go", to: "/go/", install: "go get github.com/manojgowdain/ssdiskdb-go", text: "Context on every call, typed values, standard library only. Go 1.21+." },
   { title: "Any language", to: "/rest-api/", install: "curl -u my-app:<api-key> localhost:8971/v1/get/user:1", text: "Plain HTTP: one URL per operation, with an OpenAPI description to generate a client." },
   { title: "Redis libraries", to: "/resp/", install: "redis://my-app:<api-key>@localhost:6379", text: "Java, .NET, Rust, PHP, Ruby: keep the Redis client you already use." },
 ];
