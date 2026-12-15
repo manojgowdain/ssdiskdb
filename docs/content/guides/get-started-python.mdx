@@ -1,0 +1,116 @@
+---
+title: "Get Started with SSDiskDB in Python"
+description: "Install SSDiskDB and the Python client, register your app, then store, read, expire and count data from Python in five minutes, with asyncio and errors too."
+keywords: ["SSDiskDB Python tutorial","Python key value database","pip install ssdiskdb","Python persistent cache","SSDiskDB Python quickstart","Redis alternative Python"]
+slug: /guides/get-started-python/
+---
+
+This guide takes a Python developer from nothing to a working program: a server running in the background, an API key for your app, and the [Python client](/sdks/python/) storing and reading data.
+
+## 1. Start the server {#server}
+
+SSDiskDB is a server written in Node.js. The installer brings Node.js along if you don't have it and keeps the server running in the background:
+
+```bash
+curl -fsSL https://ssdiskdb.js.org/install.sh | bash      # Linux, macOS, Git Bash
+irm https://ssdiskdb.js.org/install.ps1 | iex             # Windows PowerShell
+```
+
+The dashboard is now at [http://localhost:8971](http://localhost:8971). To run the server in a terminal instead: `npx @manojgowdain/ssdiskdb start`.
+
+## 2. Register your app {#register}
+
+Each application gets a server ID and an API key. Its keys live in their own namespace:
+
+```bash
+ssdiskdb server add my-app
+```
+
+The command prints the API key once. Keep it in an environment variable or a secret store, not in your code.
+
+## 3. Install the client {#install}
+
+```bash
+pip install ssdiskdb
+```
+
+It needs Python 3.9 or newer and has no dependencies.
+
+## 4. Store and read data {#first-program}
+
+```python runnable
+import ssdiskdb
+
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+    # Any JSON value: dicts, lists, numbers, strings, booleans, None
+    db.set("user:1", {"name": "Asha", "plan": "pro"})
+    print(db.get("user:1")["name"])
+
+    # Expires after 30 minutes
+    db.set("session:9", {"user": 1}, ttl_ms=30 * 60_000)
+    print(db.ttl("session:9") > 0)
+
+    # Counters, hashes and leaderboards
+    db.incr("views")
+    print(db.incr("views"))
+    db.hset("user:1:profile", "city", "Mysuru")
+    print(db.hgetall("user:1:profile"))
+    db.zset("scores", "asha", 42)
+    db.zset("scores", "ravi", 17)
+    print(db.zrevrange("scores", 0, 9, with_scores=True))
+
+    print(db.get("missing"))
+```
+
+```text output
+Asha
+True
+2
+{'city': 'Mysuru'}
+[('asha', 42.0), ('ravi', 17.0)]
+None
+```
+
+Replace `<api-key>` with your key. `ssdiskdb.connect` checks the server and the key straight away, so a mistake shows up on the first line.
+
+## 5. Handle errors {#errors}
+
+```python runnable
+import ssdiskdb
+
+try:
+    ssdiskdb.connect("ssdiskdb://wrong-key@localhost:8971/my-app")
+except ssdiskdb.AuthenticationError:
+    print("the API key or server ID is wrong")
+```
+
+```text output
+the API key or server ID is wrong
+```
+
+The other errors are `OperationError` (the server refused the operation), `SSDiskDBConnectionError` (the server is unreachable) and `ConfigurationError` (a wrong address). All derive from `SSDiskDBError`.
+
+## 6. Use it with asyncio {#asyncio}
+
+```python runnable
+import asyncio
+from ssdiskdb import AsyncSSDiskDB
+
+async def main():
+    async with await AsyncSSDiskDB.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+        await db.set("greeting", "hello")
+        print(await db.get("greeting"))
+
+asyncio.run(main())
+```
+
+```text output
+hello
+```
+
+## Next steps {#next}
+
+- [Python client reference](/sdks/python/): every option and operation.
+- [API reference](/api/): every operation, with Python on each page. Choose **Python** on any code tab and the whole site follows.
+- [Cache API responses](/guides/how-to-use-ssdiskdb-as-cache/), [set expiry](/guides/how-to-set-ttl-in-ssdiskdb/) and [store JSON](/guides/how-to-store-json/).
+- Already using redis-py? It connects too: see [Redis compatibility](/resp/).

@@ -1,5 +1,6 @@
 import { noteServerTime } from "./time";
 import { fromWire } from "./wire";
+import type { ConnectionInfo, ConnectionSettings } from "./snippets";
 
 export type Role = "admin" | "senior" | "junior";
 
@@ -254,6 +255,11 @@ export const api = {
     const reply = await request<{ result: unknown }>("/api/operations", { method: "POST", body: { method, args, confirmed, wire: 2 } });
     return fromWire(reply.result);
   },
+
+  connection: () => request<ConnectionInfo>("/api/connection"),
+  saveConnection: (settings: ConnectionSettings) => request<ConnectionInfo>("/api/connection", { method: "PUT", body: settings }),
+  uploadCertificate: (cert: string, key: string) => request<ConnectionInfo>("/api/connection/tls", { method: "POST", body: { cert, key } }),
+  removeCertificate: () => request<ConnectionInfo>("/api/connection/tls", { method: "DELETE" }),
 
   servers: () => request<AllowedServer[]>("/api/servers"),
   addServer: (address: string, apiKey?: string) =>

@@ -3,6 +3,8 @@ import Link from "@docusaurus/Link";
 import Layout from "@theme/Layout";
 import CodeBlock from "@theme/CodeBlock";
 import Heading from "@theme/Heading";
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
 import styles from "./index.module.css";
 
 // The old single-page site linked to /#<section>. Those sections now live on
@@ -13,14 +15,23 @@ const movedSections = new Set([
   "deployment", "troubleshooting", "compatibility", "sdk-support", "references",
 ]);
 
+const languages: Array<{ title: string; to: string; install: string; text: string }> = [
+  { title: "Node.js", to: "/sdks/nodejs/", install: "npm install @manojgowdain/ssdiskdb", text: "JavaScript and TypeScript, embedded in your process or connected to a server. Every feature." },
+  { title: "Python", to: "/guides/get-started-python/", install: "pip install ssdiskdb", text: "Synchronous and asyncio clients with type hints. Python 3.9+." },
+  { title: "Go", to: "/guides/get-started-go/", install: "go get github.com/manojgowdain/ssdiskdb-go", text: "Context on every call, typed values, standard library only. Go 1.21+." },
+  { title: "Any language", to: "/rest-api/", install: "curl -u my-app:<api-key> localhost:8971/v1/get/user:1", text: "Plain HTTP: one URL per operation, with an OpenAPI description to generate a client." },
+  { title: "Redis libraries", to: "/resp/", install: "redis://my-app:<api-key>@localhost:6379", text: "Java, .NET, Rust, PHP, Ruby: keep the Redis client you already use." },
+];
+
 const directory: Array<{ title: string; to: string; text: string }> = [
-  { title: "Features", to: "/features/", text: "LevelDB storage, TTL, cache, data structures, and local Pub/Sub." },
-  { title: "Guides", to: "/guides/", text: "Install, set TTL, use Pub/Sub, connect over gRPC, and configure TLS." },
-  { title: "API and protocols", to: "/protocols/", text: "The native API, gRPC, HTTP RPC, and Redis-compatible RESP2." },
+  { title: "API reference", to: "/api/", text: "All 94 operations with real answers in Node.js, Python, Go, Redis, HTTP, gRPC and the CLI." },
+  { title: "Features", to: "/features/", text: "Storage, expiry, the cache, every data structure, transactions and Pub/Sub." },
+  { title: "Guides", to: "/guides/", text: "Install, run in the background, cache, set expiry, back up to S3 and enable TLS." },
+  { title: "Protocols", to: "/protocols/", text: "HTTP and HTTPS, gRPC, and the Redis protocol (RESP2 and RESP3)." },
   { title: "Migrate from Redis", to: "/guides/migrate-from-redis/", text: "Keep your Redis client, check command support, copy and verify data with TTLs." },
   { title: "Operations", to: "/architecture/storage-durability/", text: "Durability, backups, health and integrity checks, metrics and limitations." },
   { title: "Security", to: "/security/", text: "Review authentication, access control, TLS, and known gaps." },
-  { title: "Developer tools", to: "/developer-tools/", text: "Use the CLI, browser dashboard, and Node.js package." },
+  { title: "Developer tools", to: "/developer-tools/", text: "The dashboard, the CLI and the client libraries." },
   { title: "Use cases", to: "/use-cases/", text: "Caching, persistent storage, and moving workloads from Redis." },
   { title: "Blog", to: "/blog/", text: "Tested tutorials: caching, TTLs, queues, rate limits, sessions, backups and production setup." },
   { title: "Redis alternative", to: "/redis-alternative/", text: "How a disk-based store compares with Redis, honestly, and when each one fits." },
@@ -28,8 +39,8 @@ const directory: Array<{ title: string; to: string; text: string }> = [
 
 const traits: Array<{ title: string; text: string }> = [
   { title: "Disk-backed", text: "Values are stored in LevelDB and survive orderly process restarts. Capacity is bounded by the filesystem and storage-engine constraints." },
-  { title: "Single-process ownership", text: "Only one process can open a given database directory for writing. Share access through a server transport rather than opening the same path from multiple app processes." },
-  { title: "Explicit trade-offs", text: "Single node today, a subset of Redis commands, and SSD latency for keys that are not cached. Every limitation is documented." },
+  { title: "One server, every language", text: "Run it as a server and reach the same keys from Node.js, Python, Go, curl or any Redis library, each app in its own namespace." },
+  { title: "Explicit trade-offs", text: "Single node today, no Lua scripts, and SSD latency for keys that are not cached. Every limitation is documented." },
 ];
 
 const tiers: Array<{ title: string; text: string }> = [
@@ -41,30 +52,69 @@ const tiers: Array<{ title: string; text: string }> = [
 const architecture = `Usual cache:   Application → Redis / RAM → Database
 SSDiskDB:      Application → SSDiskDB → cache (RAM, optional) → LevelDB → SSD / NVMe`;
 
-const quickStart = `import SSDiskDB from "@manojgowdain/ssdiskdb";
+const quickStarts: Array<{ value: string; label: string; language: string; install: string; code: string }> = [
+  {
+    value: "node", label: "Node.js", language: "js", install: "npm install @manojgowdain/ssdiskdb",
+    code: `import SSDiskDB from "@manojgowdain/ssdiskdb";
 
+// Embedded: the database lives in ./data/ssdiskdb, inside your process.
+// To use a server instead: await SSDiskDB.connect("ssdiskdb://<api-key>@localhost:8971/my-app")
 const db = new SSDiskDB("./data/ssdiskdb");
-try {
-  await db.set("user:1", "Manoj");
-  console.log(await db.get("user:1")); // "Manoj"
-  await db.set("session:9", { userId: 1 }, { ttl: 60_000 });
-} finally {
-  await db.close();
-}`;
+await db.set("user:1", { name: "Asha" });
+console.log(await db.get("user:1"));                    // { name: 'Asha' }
+await db.set("session:9", { userId: 1 }, { ttl: 60_000 }); // expires in 60 s
+await db.close();`,
+  },
+  {
+    value: "python", label: "Python", language: "python", install: "pip install ssdiskdb",
+    code: `import ssdiskdb
 
-const redisStart = `import { createClient } from "redis";
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+    db.set("user:1", {"name": "Asha"})
+    print(db.get("user:1"))                              # {'name': 'Asha'}
+    db.set("session:9", {"userId": 1}, ttl_ms=60_000)    # expires in 60 s`,
+  },
+  {
+    value: "go", label: "Go", language: "go", install: "go get github.com/manojgowdain/ssdiskdb-go",
+    code: `db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+if err != nil {
+	return err
+}
+defer db.Close()
 
-// npx ssdiskdb start --resp-port 6380
-const client = createClient({ url: "redis://localhost:6380", RESP: 2 });
+if _, err := db.Set(ctx, "user:1", User{Name: "Asha"}); err != nil {
+	return err
+}
+user, err := ssdiskdb.GetAs[User](ctx, db, "user:1")    // User{Name: "Asha"}
+_, err = db.Set(ctx, "session:9", map[string]any{"userId": 1}, ssdiskdb.TTL(time.Minute))`,
+  },
+  {
+    value: "redis", label: "Redis", language: "js", install: "npm install redis   # or redis-py, go-redis, Jedis, Lettuce…",
+    code: `import { createClient } from "redis";
+
+// my-app is your server ID; the dashboard's Connect page shows your exact URL.
+// The Redis port is open when SSDiskDB runs as a service (ssdiskdb service install);
+// with "ssdiskdb start" in a terminal, add --resp-port 6379.
+const client = createClient({ url: "redis://my-app:<api-key>@localhost:6379" });
 await client.connect();
-await client.set("user:1", "Manoj");
-console.log(await client.get("user:1"));`;
+await client.set("user:1", JSON.stringify({ name: "Asha" }));
+console.log(await client.get("user:1"));                 // {"name":"Asha"}
+await client.quit();`,
+  },
+  {
+    value: "http", label: "HTTP", language: "bash", install: "# nothing to install",
+    code: `curl -u my-app:<api-key> http://localhost:8971/v1/set -d '["user:1", {"name": "Asha"}]'
+curl -u my-app:<api-key> http://localhost:8971/v1/get/user:1
+# {"result":{"name":"Asha"}}`,
+  },
+];
 
-function Card({ title, to, children }: { title: string; to?: string; children: ReactNode }) {
+function Card({ title, to, children, footer, className }: { title: string; to?: string; children: ReactNode; footer?: ReactNode; className?: string }) {
   return (
-    <article className={styles.card}>
+    <article className={className ? `${styles.card} ${className}` : styles.card}>
       <Heading as="h3">{to ? <Link to={to}>{title}</Link> : title}</Heading>
       <p>{children}</p>
+      {footer}
     </article>
   );
 }
@@ -78,7 +128,7 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title="Persistent Storage. Intelligent Caching."
-      description="SSDiskDB is an open-source, disk-first key-value database for Node.js on LevelDB: persistent storage, intelligent caching and Redis-compatible connectivity."
+      description="SSDiskDB is an open-source, disk-first key-value database on LevelDB for Node.js, Python, Go and any Redis client: persistent storage and smart caching."
     >
       <header className={styles.hero} id="top">
         <div className="container">
@@ -95,6 +145,8 @@ export default function Home(): ReactNode {
           <ul className={styles.pills}>
             <li><Link to="/ai/">For AI agents: ssdiskdb.js.org/ai</Link></li>
             <li><a href="https://www.npmjs.com/package/@manojgowdain/ssdiskdb">npm: @manojgowdain/ssdiskdb</a></li>
+            <li><a href="https://pypi.org/project/ssdiskdb/">PyPI: ssdiskdb</a></li>
+            <li><a href="https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go">Go: ssdiskdb-go</a></li>
             <li><a href="https://jsr.io/@manojgowdain/ssdiskdb">JSR package</a></li>
             <li><a href="https://github.com/manojgowdain/ssdiskdb">Source and issues</a></li>
             <li><a href="https://github.com/manojgowdain/ssdiskdb/blob/main/LICENSE">Apache-2.0</a></li>
@@ -103,11 +155,31 @@ export default function Home(): ReactNode {
       </header>
 
       <main className="container margin-vert--lg">
+        <section id="languages" className={styles.section}>
+          <Heading as="h2">Choose your language</Heading>
+          <p>
+            Pick yours on any code tab and every page of these docs follows: the API reference, the features and the guides.
+          </p>
+          <div className={`${styles.grid} ${styles.languageGrid}`}>
+            {languages.map((language) => (
+              <Card
+                key={language.title}
+                title={language.title}
+                to={language.to}
+                className={styles.languageCard}
+                footer={<code className={styles.install}>{language.install}</code>}
+              >
+                {language.text}
+              </Card>
+            ))}
+          </div>
+        </section>
+
         <div className="alert alert--info margin-bottom--lg" role="note">
-          <strong>Coming from Redis?</strong> Point your existing Redis client at SSDiskDB's RESP2 listener and copy
-          your data with <code>npx ssdiskdb migrate redis</code>. SSDiskDB implements a{" "}
-          <Link to="/resp/">subset of Redis commands</Link>; check yours with{" "}
-          <code>npx ssdiskdb migrate commands</code> and read the <Link to="/guides/migrate-from-redis/">migration guide</Link>.
+          <strong>Coming from Redis?</strong> Point your Redis client at SSDiskDB (RESP2 and RESP3) and copy your data
+          with <code>npx ssdiskdb migrate redis</code>. Most commands work, including <code>WATCH</code>/<code>MULTI</code>,
+          Pub/Sub and blocking pops; Lua scripts do not. Check yours with <code>npx ssdiskdb migrate commands</code> and
+          read the <Link to="/guides/migrate-from-redis/">migration guide</Link>.
         </div>
 
         <section id="why" className={styles.section}>
@@ -127,7 +199,7 @@ export default function Home(): ReactNode {
             <Link to="/use-cases/caching/">caching guide</Link> for the cache-aside pattern, or give your AI coding
             agent the <Link to="/ai/">integration guide for AI agents</Link>. The idea behind SSDiskDB is in the blog
             post <a href="https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching">SSDiskDB: Disk-Backed Caching for Node.js with SSD/NVMe</a> by{" "}
-            <a href="https://manojgowda.in/">Manoj Gowda</a>.
+            <Link to="/developer/">Manoj Gowda</Link>.
           </p>
         </section>
 
@@ -145,17 +217,18 @@ export default function Home(): ReactNode {
         <section id="introduction" className={styles.section}>
           <Heading as="h2">Introduction</Heading>
           <p>
-            Use SSDiskDB embedded in a Node.js process with the native API (recommended), or run it as a server
-            reached over gRPC, HTTP RPC or the Redis protocol, managed from a dashboard and CLI. It adds atomic
-            batches, consistent encrypted backups, health and integrity checks, and Prometheus metrics.
+            Run SSDiskDB as a server, in the background with one command, and reach it from Node.js, Python, Go, any
+            Redis library or plain HTTP; or embed it in a Node.js process. A dashboard and CLI manage keys, expiry,
+            storage and backups. It adds atomic batches, consistent encrypted backups to S3 or R2, health and
+            integrity checks, and Prometheus metrics.
           </p>
           <div className={styles.grid}>
             {traits.map((trait) => <Card key={trait.title} title={trait.title}>{trait.text}</Card>)}
           </div>
           <Heading as="h3" id="motivation">What it is suited for</Heading>
           <p>
-            Use SSDiskDB when a Node.js service needs embedded persistent key-value storage, optional TTLs, scans, or a
-            small local store without operating a separate database process. Evaluate write amplification, disk
+            Use SSDiskDB when your services need persistent key-value storage or a cache that outgrows RAM, with
+            expiry on every type, scans and leaderboards, shared by applications in different languages. Evaluate write amplification, disk
             capacity, and operational recovery for your own workload before production use.
           </p>
           <p>
@@ -166,16 +239,24 @@ export default function Home(): ReactNode {
 
         <section id="quick-start" className={styles.section}>
           <Heading as="h2">Quick start</Heading>
-          <Heading as="h3">Native API (recommended)</Heading>
-          <CodeBlock language="bash">npm install @manojgowdain/ssdiskdb</CodeBlock>
-          <CodeBlock language="js">{quickStart}</CodeBlock>
           <p>
-            <code>new SSDiskDB()</code> with no arguments uses <code>./ssdb-local-db</code>; <code>connect()</code> from
-            earlier versions works the same way. Values can be any JSON value or a <code>Buffer</code>.
+            Start a server with <code>curl -fsSL https://ssdiskdb.js.org/install.sh | bash</code> (Windows:{" "}
+            <code>irm https://ssdiskdb.js.org/install.ps1 | iex</code>), register your app with{" "}
+            <code>ssdiskdb server add my-app</code>, then:
           </p>
-          <Heading as="h3">Redis-compatible API</Heading>
-          <CodeBlock language="js">{redisStart}</CodeBlock>
-          <p>Data written either way is visible to the other.</p>
+          <Tabs groupId="language" queryString="lang">
+            {quickStarts.map((entry) => (
+              <TabItem key={entry.value} value={entry.value} label={entry.label}>
+                <CodeBlock language="bash">{entry.install}</CodeBlock>
+                <CodeBlock language={entry.language}>{entry.code}</CodeBlock>
+              </TabItem>
+            ))}
+          </Tabs>
+          <p>
+            Data written one way is read by all the others. Step by step:{" "}
+            <Link to="/guides/get-started-python/">Python</Link>, <Link to="/guides/get-started-go/">Go</Link>,{" "}
+            <Link to="/sdks/nodejs/">Node.js</Link>.
+          </p>
         </section>
       </main>
     </Layout>

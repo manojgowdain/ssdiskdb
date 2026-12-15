@@ -1,0 +1,80 @@
+---
+title: "Fix TTL Not Working or Expiring Too Fast"
+description: "Why an SSDiskDB key does not expire, or expires too soon: seconds versus milliseconds, set clearing a TTL, keepTtl, per-field expiry and checking with pttl."
+keywords: ["SSDiskDB TTL not working","debug key expiration","TTL milliseconds Node.js","check SSDiskDB ttl result","why did my SSDiskDB key not expire","debug ttl expiration in LevelDB"]
+slug: /troubleshooting/ttl-not-working/
+sidebar_position: 1
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+When a key seems not to expire, first check the duration unit and the actual `ttl()` return value. SSDiskDB TTL durations are milliseconds; a value intended as seconds expires far too soon (`ttl_ms=30` in Python is 30 milliseconds), and seconds multiplied wrongly can make it much longer. The Go client takes a `time.Duration`, such as `ssdiskdb.TTL(30*time.Second)`, so the unit is always explicit there.
+
+## How it works {#how-it-works}
+
+Confirm the same key and database path are used for write and read. Check `ttl(key)` while the record is live, verify the `ttl` option was passed to `set`, then inspect whether `-1` indicates a persistent key or `-2` indicates missing/expired data (in Go, `ssdiskdb.NoExpiry` and `ssdiskdb.ErrNotFound`).
+
+A `set` without a TTL removes the key's expiry. To overwrite a value and keep its expiry, pass `keepTtl: true` in Node.js, `keep_ttl=True` in Python or `ssdiskdb.KeepTTL()` in Go.
+
+## Example {#example}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+await db.set("debug:session", "value", { ttl: 5_000 });
+console.log(await db.ttl("debug:session")); // remaining milliseconds
+await new Promise(resolve => setTimeout(resolve, 5_100));
+console.log(await db.get("debug:session")); // undefined after expiry
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+db.set("debug:session", "value", ttl_ms=5_000)
+print(db.ttl("debug:session"))  # remaining milliseconds
+time.sleep(5.1)
+print(db.get("debug:session"))  # None after expiry
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+if _, err := db.Set(ctx, "debug:session", "value", ssdiskdb.TTL(5*time.Second)); err != nil {
+	return err
+}
+left, err := db.TTL(ctx, "debug:session")
+if err != nil {
+	return err
+}
+fmt.Println(left) // remaining time, such as 4.998s
+time.Sleep(5100 * time.Millisecond)
+_, err = db.Get(ctx, "debug:session")
+fmt.Println(errors.Is(err, ssdiskdb.ErrNotFound)) // true after expiry
+```
+
+</TabItem>
+</Tabs>
+
+## Limitations and trade-offs {#limitations}
+
+Physical deletion may happen in a bounded cleanup pass, but reads treat the key as expired at its deadline. TTL is not a callback or job scheduler; if observed data persists, verify the database path and inspect recent set/expire calls.
+
+## Frequently asked questions {#faq}
+
+### Is TTL specified in seconds? {#faq-1}
+
+No. SSDiskDB accepts TTL durations in milliseconds.
+
+### Why does `ttl()` return `-1`? {#faq-2}
+
+The key exists but has no expiration; use the TTL option on write or call `expire`. The Go client returns `ssdiskdb.NoExpiry` (which is `-1`) in that case.
+
+## Related documentation {#related}
+
+- [How to Set TTL in SSDiskDB](/guides/how-to-set-ttl-in-ssdiskdb/)
+- [TTL and Key Expiration in SSDiskDB](/features/ttl-expiration/)
+- [Persistent Storage for Node.js with SSDiskDB](/features/persistent-storage/)

@@ -24,7 +24,7 @@ Writes a sorted-set member with its score. Option ttl makes only this member exp
 
 **Answers:** 1.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -124,7 +124,7 @@ Reads a member's score.
 
 **Answers:** The score, or null if there is none.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -227,7 +227,7 @@ Reads a member's score.
 
 **Answers:** The score, or null if there is none.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -330,7 +330,7 @@ Adds to a member's score, starting from 0.
 
 **Answers:** The new score.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -430,7 +430,7 @@ Reads members by position, lowest score first. Negative positions count from the
 
 **Answers:** An array of members, or of \{ member, score \}.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -537,7 +537,7 @@ Reads members by position, highest score first.
 
 **Answers:** An array of members, or of \{ member, score \}.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -652,7 +652,7 @@ Reads members whose score is between min and max, lowest first. "(10" leaves 10 
 
 **Answers:** An array of members, or of \{ member, score \}.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -759,7 +759,7 @@ Reads members whose score is between max and min, highest first.
 
 **Answers:** An array of members, or of \{ member, score \}.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -866,7 +866,7 @@ Finds a member's position, counting from 0 at the lowest score.
 
 **Answers:** The position, or null if there is none.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -969,7 +969,7 @@ Finds a member's position, counting from 0 at the highest score.
 
 **Answers:** The position, or null if there is none.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1072,7 +1072,7 @@ Counts the members of a sorted set.
 
 **Answers:** The number of members.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1175,7 +1175,7 @@ Counts members whose score is between min and max.
 
 **Answers:** The number of members.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1278,7 +1278,7 @@ The same as zdel.
 
 **Answers:** 1 if it existed, otherwise 0.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1378,7 +1378,7 @@ Removes a member from a sorted set.
 
 **Answers:** 1 if it existed, otherwise 0.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1478,7 +1478,7 @@ Removes members whose score is between min and max.
 
 **Answers:** The number removed.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash

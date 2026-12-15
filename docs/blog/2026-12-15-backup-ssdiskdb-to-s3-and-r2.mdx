@@ -1,0 +1,191 @@
+---
+slug: backup-ssdiskdb-to-s3-and-r2
+title: "Back Up SSDiskDB to Amazon S3 and Cloudflare R2"
+description: "Off-site SSDiskDB backups from the dashboard or the CLI: schedules with retention, passphrase encryption, restore with a safety copy, and S3 or R2 setup steps."
+keywords: ["SSDiskDB backup S3", "Cloudflare R2 database backup", "schedule database backups retention", "encrypted database backup", "restore SSDiskDB backup", "S3-compatible backup", "ssdiskdb backups"]
+tags: [operations, tutorial]
+authors: [ssdiskdb]
+date: 2026-12-15
+---
+
+SSDiskDB 0.5 manages its own backups: a **Backups** page in the dashboard and an `ssdiskdb backups` command, both working on the same files and settings. You can take a backup, encrypt it, schedule it with retention, copy it to Amazon S3, Cloudflare R2 or any S3-compatible storage, and restore it with a safety copy taken first. This post goes through each step, with CLI output from a test run.
+
+{/* truncate */}
+
+## Before you start {#before}
+
+- Backups are run by the server that owns the database: the [background service](/guides/run-in-background/) or `ssdiskdb start`. Scheduled backups run only while it runs.
+- In the dashboard, the [Backups page](/dashboard/#backups) is for the **admin** account.
+- The CLI finds the database through `--path <folder>`. With the background service installed, you can leave `--path` out. When the server is running, the CLI hands the work to it.
+
+Applications keep reading and writing while a backup is taken; the backup holds the data exactly as it was when it started.
+
+## Take a backup {#create}
+
+In the dashboard: **Backups**, **Back up now**, **Back up**. In a terminal:
+
+```bash
+ssdiskdb backups create
+```
+
+```text
+Backup ssdiskdb-20261215T161529950Z.ssdbak: 8 records, 483 B
+```
+
+Each backup is one `.ssdbak` file in the `backups` folder inside the database folder (`~/.ssdiskdb/data/backups` for the service). The name tells you where it came from: `ssdiskdb-*` you took by hand, `auto-*` the schedule took, `before-restore-*` a restore saved. A backup holds keys, values and their expiry; accounts, allowed servers and the bucket connection are not part of it.
+
+## Encrypt it {#encrypt}
+
+An encrypted backup is useless to anyone without its passphrase, which matters once copies leave the server. In the dashboard, tick **Encrypt it with a passphrase**. In a terminal, the passphrase comes from `SSDISKDB_BACKUP_PASSPHRASE` or a file, never from the command line:
+
+```bash
+printf '%s\n' 'a-long-passphrase' > ~/.ssdiskdb-passphrase && chmod 600 ~/.ssdiskdb-passphrase
+ssdiskdb backups create --encrypt --passphrase-file ~/.ssdiskdb-passphrase
+```
+
+```text
+Backup ssdiskdb-20261215T161534563Z.ssdbak: 8 records, 623 B
+```
+
+SSDiskDB does not store the passphrase anywhere. Put it in your password manager: **without it, nobody can restore the backup.** Scheduled backups are encrypted when the server itself has `SSDISKDB_BACKUP_PASSPHRASE` in its environment; for the service, put it in an `--env-file` (see [Change the settings](/blog/run-ssdiskdb-as-a-background-service/#settings)).
+
+## Schedule backups with retention {#schedule}
+
+In the dashboard, the **Schedule** panel takes an interval (every hour, 6 hours, 12 hours, day, week, or any number of minutes from 5), how many backups to keep, and whether to copy each one to your bucket. In a terminal:
+
+```bash
+ssdiskdb backups schedule --every 1440 --keep 7            # daily, keep 7
+ssdiskdb backups schedule --every 360 --keep 14 --upload   # every 6 hours, keep 14, copy to the bucket
+ssdiskdb backups schedule --off
+```
+
+```text
+Backing up every 1440 min, keeping 7, while the server runs.
+```
+
+How it behaves:
+
+- The first scheduled backup is taken right away, then one per interval. If the server was off when one was due, it is taken as soon as the server starts.
+- **Retention deletes only `auto-*` backups**, on the server and in the bucket separately. Backups you took by hand, safety copies and files you added are never deleted for you.
+- `schedule` sets every setting at once: `--upload` is off unless you pass it.
+- A failed scheduled backup shows in the Schedule panel, in `ssdiskdb backups`, and in the server log as `[SSDiskDB] Scheduled backup failed: …`.
+
+List what you have:
+
+```bash
+ssdiskdb backups
+```
+
+```text
+Backups in /home/you/.ssdiskdb/data/backups
+
+  ssdiskdb-20261215T161534563Z.ssdbak      623 B  here  (encrypted)
+  auto-20261215T161531562Z.ssdbak      483 B  here
+  ssdiskdb-20261215T161529950Z.ssdbak      483 B  here
+
+Schedule: every 1440 min, keeping 7. It runs while 'ssdiskdb start' or the service runs.
+Last scheduled backup: 2026-12-15T16:15:31.562Z
+```
+
+"here" is the server; with a bucket connected, copies there show as "storage".
+
+## Connect S3 or R2 {#connect}
+
+A backup on the same disk as the database does not survive that disk. SSDiskDB copies backups to any service that speaks the S3 protocol. It signs requests itself (Signature Version 4), so nothing else needs installing. You need a bucket, created first in your provider's console, and keys that may only **list** it and **put, get and delete** objects in it.
+
+| Service | Endpoint | Region |
+| --- | --- | --- |
+| Amazon S3 | `https://s3.<region>.amazonaws.com` | The bucket's region, such as `eu-west-1` |
+| Cloudflare R2 | `https://<account-id>.r2.cloudflarestorage.com` | `auto` |
+| Backblaze B2, Wasabi, DigitalOcean Spaces, MinIO | See the [S3 guide](/guides/backup-to-s3/#connect-values) | |
+
+**Amazon S3:** create an IAM user just for SSDiskDB with a policy that allows `s3:ListBucket` on the bucket and `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` on its folder, then create an access key for that user. The [S3 guide](/guides/backup-to-s3/#aws-policy) has a ready-made policy.
+
+**Cloudflare R2:** in the Cloudflare dashboard, open **R2**, create the bucket, note the **Account ID**, then under **Manage R2 API Tokens** create a token with **Object Read & Write** on that bucket only. Copy the **Access Key ID** and **Secret Access Key**; the secret is shown once.
+
+Then connect. In the dashboard: **Backups**, **Your bucket**, **Connect a bucket**, pick the service, fill in the fields and choose **Test and connect**. In a terminal, the keys come from environment variables:
+
+```bash
+read -r -p "Access key ID: " AWS_ACCESS_KEY_ID
+read -r -s -p "Secret access key: " AWS_SECRET_ACCESS_KEY; echo
+export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+
+# Amazon S3
+ssdiskdb backups connect --endpoint https://s3.eu-west-1.amazonaws.com \
+  --region eu-west-1 --bucket my-backups --folder ssdiskdb/production
+
+# Cloudflare R2
+ssdiskdb backups connect --endpoint https://<account-id>.r2.cloudflarestorage.com \
+  --region auto --bucket my-backups --folder ssdiskdb/production
+```
+
+Before saving anything, SSDiskDB tests the keys: it writes a small test file, lists the folder and deletes the file. Only if all three work is the connection kept, with `Connected to <bucket>. The keys can write, list and delete.` Otherwise it says what failed, such as a wrong secret, a missing permission or a wrong region.
+
+The keys are stored on the server, in the database folder's settings, and the secret is never shown again. Give them only the permissions above. Several servers can share one bucket if each uses its own `--folder`.
+
+Copy backups either way:
+
+```bash
+ssdiskdb backups create --upload                                   # take one and copy it
+ssdiskdb backups upload ssdiskdb-20261215T161529950Z.ssdbak        # copy an existing one
+ssdiskdb backups fetch ssdiskdb-20261215T161529950Z.ssdbak         # bring one back
+```
+
+## Restore, with a safety copy {#restore}
+
+Before a restore changes anything, SSDiskDB saves the current data as `before-restore-<time>.ssdbak`. If the restore was a mistake, restore that file.
+
+There are two modes: **replace** deletes every key and loads the backup; **merge** overwrites only the keys in the backup and keeps the rest. In the dashboard, choose **Restore…** next to a backup; replacing asks you to type `replace`. In a terminal, `--yes` confirms:
+
+```bash
+ssdiskdb backups restore ssdiskdb-20261215T161529950Z.ssdbak
+```
+
+```text
+Error: This replaces all current data with ssdiskdb-20261215T161529950Z.ssdbak. Add --yes to confirm.
+```
+
+```bash
+ssdiskdb backups restore ssdiskdb-20261215T161529950Z.ssdbak --yes --merge
+```
+
+```text
+Restored 8 records (merge). The data from before is in before-restore-20261215T161535646Z.ssdbak
+```
+
+An encrypted backup needs its passphrase, and the check happens before any data changes:
+
+```bash
+ssdiskdb backups restore ssdiskdb-20261215T161534563Z.ssdbak --yes
+ssdiskdb backups restore ssdiskdb-20261215T161534563Z.ssdbak --yes --passphrase-file ~/.ssdiskdb-passphrase
+```
+
+```text
+Error: This backup is encrypted. Enter its passphrase.
+Restored 8 records (replace). The data from before is in before-restore-20261215T161541732Z.ssdbak
+```
+
+The safety copy of an encrypted restore is **encrypted with the same passphrase**, so the data you replaced is not left lying around in the clear. Other guarantees:
+
+- The whole file is verified first. A damaged file or a wrong passphrase stops the restore, and your data stays as it was.
+- A backup that is only in the bucket is copied to the server first.
+- While the restore writes, applications can read, but their writes get a `READONLY` error.
+- Keys that expired since the backup was taken are left out.
+
+## Test your restores {#test}
+
+A backup you have never restored is a hope, not a backup. Every so often, start a server with an empty database on a spare machine (`ssdiskdb start --path ./restore-test`), add a recent file with **Add from a file…** on its Backups page (or copy it into `./restore-test/backups`), restore it, and check a few keys you know. The file is portable: restoring on another server is also how you move a database.
+
+## Limits {#limits}
+
+- SSDiskDB is a **single server** without replication; backups are your recovery plan, so keep copies off the machine.
+- A scheduled backup runs only while the server runs.
+- One upload to the bucket can be at most 5 GB; for a larger backup, use your provider's upload tool.
+- Google Cloud Storage's S3-compatible API should work but has not been tested.
+
+## Related {#related}
+
+- [Back up to S3, R2, B2 or MinIO](/guides/backup-to-s3/): the full guide
+- [Backup and restore](/features/backup-restore/): what is inside a backup
+- [Dashboard: Backups page](/dashboard/#backups)
+- [SSDiskDB as a background service](/blog/run-ssdiskdb-as-a-background-service/)

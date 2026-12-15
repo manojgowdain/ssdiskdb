@@ -1,0 +1,151 @@
+---
+title: "How to Use Hashes in SSDiskDB (Examples)"
+description: "Step-by-step SSDiskDB hash examples: create a hash, read and update fields, count and increment, give fields their own TTL and delete a whole hash safely."
+keywords: ["how to use hashes in SSDiskDB","SSDiskDB hset hget example","Node.js hash field API","persistent hash records","store fields with hset in SSDiskDB","read hash values with hgetall"]
+slug: /guides/how-to-use-hashes/
+sidebar_position: 10
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+Hash methods are useful when an application wants to address fields under a shared collection name. SSDiskDB stores these fields in its Hash family, and the Node.js, Python and Go clients all have the same hash operations.
+
+## How it works {#how-it-works}
+
+Use `hset(name, field, value)` for an individual field, `hget` to read it, and `hgetall` when the whole field map is needed. Use `hmset` to write a record of field/value pairs. In Go the names are `HSet`, `HGet`, `HGetAll` and `HMSet`, with a `ctx` first.
+
+## Example {#example}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hmset("profile:42", {
+  displayName: "Mina",
+  role: "editor",
+});
+const role = await db.hget("profile:42", "role");
+const profile = await db.hgetall("profile:42");
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+db.hmset("profile:42", {"displayName": "Mina", "role": "editor"})
+role = db.hget("profile:42", "role")
+profile = db.hgetall("profile:42")
+print(role)
+print(profile)
+```
+
+```text output
+editor
+{'displayName': 'Mina', 'role': 'editor'}
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+if _, err := db.HMSet(ctx, "profile:42", map[string]any{"displayName": "Mina", "role": "editor"}); err != nil {
+	return err
+}
+role, err := db.HGet(ctx, "profile:42", "role")
+if err != nil {
+	return err
+}
+profile, err := db.HGetAll(ctx, "profile:42")
+if err != nil {
+	return err
+}
+fmt.Println(role)
+fmt.Println(profile)
+```
+
+```text output
+editor
+map[displayName:Mina role:editor]
+```
+
+</TabItem>
+</Tabs>
+
+## Counters, per-field TTL and deleting a hash {#more}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hincrby("profile:42", "logins", 1);                 // atomic field counter
+await db.hset("profile:42", "otp", "123456", { ttl: 60_000 }); // only this field expires
+await db.hlen("profile:42");                                  // number of live fields
+await db.del("profile:42", { type: "hash" });                  // delete every field
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+db.hincrby("profile:42", "logins", 1)                     # atomic field counter
+db.hset("profile:42", "otp", "123456", ttl_ms=60_000)     # only this field expires
+print(db.hlen("profile:42"))                              # number of live fields
+print(db.delete("profile:42", type="hash"))               # delete every field
+```
+
+```text output
+2
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+if _, err := db.HIncrBy(ctx, "profile:42", "logins", 1); err != nil { // atomic field counter
+	return err
+}
+if err := db.HSet(ctx, "profile:42", "otp", "123456", ssdiskdb.TTL(time.Minute)); err != nil { // only this field expires
+	return err
+}
+fields, err := db.HLen(ctx, "profile:42") // number of live fields
+if err != nil {
+	return err
+}
+fmt.Println(fields)
+deleted, err := db.DelType(ctx, "profile:42", "hash") // delete every field
+if err != nil {
+	return err
+}
+fmt.Println(deleted)
+```
+
+```text output
+2
+true
+```
+
+</TabItem>
+</Tabs>
+
+## Limitations and trade-offs {#limitations}
+
+Hash support is not full Redis parity. Methods are available in the Node.js, Python and Go clients, over HTTP RPC and over gRPC. Confirm result and TTL semantics in the API reference.
+
+## Frequently asked questions {#faq}
+
+### Can I store an object with `hset`? {#faq-1}
+
+Each call stores one field value; use `hmset` for multiple fields or the String `set` API for a whole object.
+
+### Does gRPC support `hgetall`? {#faq-2}
+
+Yes, through the generic `Call` RPC.
+
+## Related documentation {#related}
+
+- [Hashes in SSDiskDB](/features/hashes/)
+- [SSDiskDB HTTP API](/rest-api/)
+- [SSDiskDB gRPC API](/grpc/)
+- [SSDiskDB API Reference](/api/)

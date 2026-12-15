@@ -24,7 +24,7 @@ Deletes a key of any type, with all its fields or items. Option type limits it t
 
 **Answers:** 1 if something was deleted, otherwise 0.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -124,7 +124,7 @@ The same as del.
 
 **Answers:** 1 if something was deleted, otherwise 0.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -224,7 +224,7 @@ Checks whether a key of any type exists.
 
 **Answers:** true or false.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -327,7 +327,7 @@ Names the type of a key.
 
 **Answers:** string, hash, zset, list, set, stream, json, pf, geo or none.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -432,7 +432,7 @@ Makes a key, of any type, expire after this many milliseconds.
 
 Durations are milliseconds here. Redis's `EXPIRE` takes seconds, and over the Redis protocol SSDiskDB does too.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -532,7 +532,7 @@ The same as expire.
 
 **Answers:** true, or false if the key does not exist.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -632,7 +632,7 @@ Makes a key expire at a moment, in milliseconds since 1970.
 
 **Answers:** true, or false if the key does not exist.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -734,7 +734,7 @@ Reads how long a key has left.
 
 Redis's `TTL` answers in seconds; `PTTL` is the one in milliseconds.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -837,7 +837,7 @@ The same as ttl.
 
 **Answers:** Milliseconds; -1 if it never expires, -2 if it does not exist.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -940,7 +940,7 @@ Removes a key's expiry.
 
 **Answers:** true if it had one, otherwise false.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1040,7 +1040,7 @@ Renames a key, replacing whatever newKey held. Keeps the expiry.
 
 **Answers:** null. A missing key is an error.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1140,7 +1140,7 @@ Renames a key only if newKey does not exist.
 
 **Answers:** true if renamed, otherwise false.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1240,7 +1240,7 @@ Lists every key matching a pattern (\* and ?). Reads the whole keyspace: use sca
 
 **Answers:** An array of key names.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1347,7 +1347,7 @@ Walks through key names a page at a time. Options: cursor, match, count, type.
 
 Python's `scan_iter` and Go's `ScanIter` follow the cursor for you.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1456,7 +1456,7 @@ Picks a key at random.
 
 **Answers:** A key name, or null if there is none.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1559,7 +1559,7 @@ Counts keys. Reads the whole keyspace.
 
 **Answers:** The number of keys.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1662,7 +1662,7 @@ Reads every record of every type. Only for small databases.
 
 **Answers:** An array of \{ key, value \} with storage keys.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1773,7 +1773,7 @@ Walks through the records of every type, a page at a time. Options: cursor, limi
 
 Type names in this operation are `exact-set` and `geospatial`, where `type` and `scanKeys` say `pf` and `geo`.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash

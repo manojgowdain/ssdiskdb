@@ -24,7 +24,7 @@ Applies several writes as one, only if every check holds. checks: \{ key, field?
 
 **Answers:** \{ ok, results \}, or \{ ok: false, failedCheck, results: [] \} with nothing written.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -133,7 +133,7 @@ Writes a string key only if it still holds the expected value.
 
 To write only if the key does not exist, use `setnx`, or pass `undefined` (Node.js), `ssdiskdb.MISSING` (Python) or `ssdiskdb.Missing` (Go) as the expected value.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash

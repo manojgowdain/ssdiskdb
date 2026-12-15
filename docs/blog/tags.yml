@@ -30,3 +30,19 @@ comparison:
   label: Comparison
   permalink: /comparison
   description: Honest comparisons between SSDiskDB, Redis and other key-value stores, with trade-offs.
+python:
+  label: Python
+  permalink: /python
+  description: Using SSDiskDB from Python with the ssdiskdb client from PyPI or with redis-py, including caching and asyncio.
+go:
+  label: Go
+  permalink: /go
+  description: Using SSDiskDB from Go with the ssdiskdb-go client or with a Redis library, including HTTP handlers and contexts.
+http:
+  label: HTTP API
+  permalink: /http
+  description: Reading and writing SSDiskDB data over the /v1 HTTP API with curl or any HTTP library, with OpenAPI.
+release:
+  label: Release
+  permalink: /release
+  description: SSDiskDB release announcements - what is new in each version, how to upgrade and what the limits are.

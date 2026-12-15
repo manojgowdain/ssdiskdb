@@ -1,0 +1,187 @@
+---
+slug: run-ssdiskdb-as-a-background-service
+title: "SSDiskDB as a Background Service on Any OS"
+description: "Install SSDiskDB with one command and keep it running: systemd on Linux, launchd on macOS, a sign-in entry on Windows, plus status, logs, upgrade and uninstall."
+keywords: ["SSDiskDB service", "run database in background", "SSDiskDB systemd", "SSDiskDB launchd", "SSDiskDB Windows startup", "install SSDiskDB one command", "ssdiskdb service install"]
+tags: [operations, tutorial]
+authors: [ssdiskdb]
+date: 2026-12-15
+---
+
+`ssdiskdb start` runs the server only while its terminal is open. Since 0.5, `ssdiskdb service install` runs the same server in the background: it starts now, restarts after a crash, and comes back after a reboot or your next sign-in. This post covers the one-line installers, what the service looks like on Linux, macOS and Windows, and the day-to-day commands: status, logs, settings, upgrades and removal.
+
+{/* truncate */}
+
+## Install with one command {#install}
+
+The installers put the `ssdiskdb` command on your machine and start the background service. Both are short plain-text scripts you can read first.
+
+**Linux, macOS or Git Bash on Windows:**
+
+```bash
+curl -fsSL https://ssdiskdb.js.org/install.sh | bash
+```
+
+**Windows PowerShell:**
+
+```powershell
+irm https://ssdiskdb.js.org/install.ps1 | iex
+```
+
+They check for Node.js 20.19.0 or newer (and install it with your package manager, Homebrew or winget when it is missing), install the npm package `@manojgowdain/ssdiskdb` globally, and run `ssdiskdb service install`. No administrator rights are needed for the service itself.
+
+If you already have the package installed globally, the last step alone is enough:
+
+```bash
+ssdiskdb service install
+```
+
+At the end you see the addresses and a one-time link to create the dashboard's admin account:
+
+```text
+SSDiskDB is running in the background (Windows sign-in entry).
+  Dashboard  http://localhost:8971
+  Redis      redis://default:…@localhost:6379
+  Data       C:\Users\you\.ssdiskdb\data
+  Log        C:\Users\you\.ssdiskdb\logs\ssdiskdb.log
+
+Create your admin account (this link works once):
+  http://localhost:8971/setup?token=…
+```
+
+Open the link, create the account, and the [dashboard](/dashboard/) is ready. By default everything listens on `127.0.0.1`, so only this machine can connect.
+
+## How it runs on each system {#systems}
+
+The operating system is detected for you:
+
+| System | What it sets up | Starts | After a crash |
+| --- | --- | --- | --- |
+| Linux with systemd | A user unit in `~/.config/systemd/user/ssdiskdb.service`, or a system unit in `/etc/systemd/system/` when run as root | At login (user unit) or at boot (system unit) | systemd restarts it after 2 seconds |
+| macOS | A launchd agent in `~/Library/LaunchAgents/org.js.ssdiskdb.ssdiskdb.plist`, or a daemon in `/Library/LaunchDaemons/` as root | At login (agent) or boot (daemon) | launchd restarts it |
+| Windows | A hidden start-up entry in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` that starts a small supervisor | When you sign in | The supervisor restarts it, backing off up to 30 seconds |
+| Linux without systemd | A detached supervised process | Not after a reboot: call `ssdiskdb service start` from a start-up script | The supervisor restarts it |
+
+Two things to know:
+
+- **Linux user units** normally run only while you are logged in. The installer tries `loginctl enable-linger` so the server starts at boot; if that is not allowed, run `sudo loginctl enable-linger $USER` yourself.
+- **Windows starts it at sign-in, not at boot.** If the machine restarts and nobody signs in, the server is not running. For a Windows server that must run unattended, use Task Scheduler or a service wrapper around `ssdiskdb start`, or [Docker](/guides/how-to-run-ssdiskdb-with-docker/).
+
+## Day-to-day commands {#commands}
+
+```bash
+ssdiskdb service status            # running? pid, uptime, health, addresses
+ssdiskdb service status --json     # the same for scripts; exit code 0 running, 3 not
+ssdiskdb service logs              # last 50 lines
+ssdiskdb service logs --follow     # keep printing until Ctrl+C
+ssdiskdb service url               # the Redis address, password included
+ssdiskdb service restart
+ssdiskdb service stop              # stops now; it starts again at the next boot or sign-in
+ssdiskdb service start
+```
+
+A healthy `status` looks like this:
+
+```text
+ssdiskdb is running (pid 14764, up 4 s, health ok).
+  Managed by Windows sign-in entry
+  Dashboard  http://localhost:8971
+  Data       C:\Users\you\.ssdiskdb\data
+  Log        C:\Users\you\.ssdiskdb\logs\ssdiskdb.log
+```
+
+The log is `~/.ssdiskdb/logs/ssdiskdb.log`; it rolls over to `ssdiskdb.log.1` at 10 MB. If you missed the setup link, `ssdiskdb service logs` shows it again while no admin account exists.
+
+## Where things live {#files}
+
+Everything sits in `~/.ssdiskdb` (`C:\Users\<you>\.ssdiskdb` on Windows): the database in `data/`, its backups in `data/backups/`, the log in `logs/`, and the service's settings in `services/`. Set `SSDISKDB_HOME` before installing to keep it elsewhere, for example `/srv/ssdiskdb`.
+
+With the service installed, CLI commands such as `ssdiskdb usage` and `ssdiskdb backups` find its data folder on their own, so you rarely need `--path`.
+
+## Connect your applications {#connect}
+
+The service opens three ports on `127.0.0.1`:
+
+- **8971**: the dashboard and the [HTTP API](/rest-api/), used by the [Python](/sdks/python/) and [Go](/sdks/go/) clients.
+- **8972**: gRPC.
+- **6379** (or 6380 if 6379 is taken): the [Redis protocol](/resp/), with a generated password.
+
+Register each application to get its own namespace and API key:
+
+```bash
+ssdiskdb server add my-app
+```
+
+Then connect with `ssdiskdb://<api-key>@localhost:8971/my-app` from the native clients, or `redis://my-app:<api-key>@localhost:6379` from any Redis library. The password that `ssdiskdb service url` prints opens the main keyspace instead; it is kept when you reinstall, so connected apps keep working.
+
+## Change the settings {#settings}
+
+Run `service install` again with the options you want. It accepts most options of `ssdiskdb start`:
+
+```bash
+ssdiskdb service install --port 9000 --cache 100000 --resp-port 6380
+```
+
+Options you pass **replace** the earlier ones (the data folder and the Redis password are kept), so list every option you want each time. Without options, `install` keeps the old ones and restarts.
+
+Secrets never go on the command line, where other users could read them. Put them in a file readable only by you and pass `--env-file`:
+
+```bash
+# ~/ssdiskdb.env
+SSDISKDB_RESP_PASSWORD=choose-a-long-password
+SSDISKDB_BACKUP_PASSPHRASE=another-long-passphrase
+```
+
+```bash
+chmod 600 ~/ssdiskdb.env
+ssdiskdb service install --env-file ~/ssdiskdb.env --resp-port 6379
+```
+
+With `--env-file`, no password is generated and the Redis port opens only if you pass `--resp-port`. `--no-redis` leaves it closed. To accept other machines, add `--host 0.0.0.0` together with TLS and a firewall; the Redis port needs a password and TLS for any address other than `127.0.0.1`.
+
+Several services can run side by side with `--name`, each with its own data, log and ports:
+
+```bash
+ssdiskdb service install --name staging --port 9100 --grpc-port 9101 --resp-port 6390
+ssdiskdb service status --name staging
+```
+
+## Upgrade {#upgrade}
+
+Run the installer again. It stops the service, installs the newest version and starts the service with the options it had. Your data, accounts and settings stay. By hand:
+
+```bash
+ssdiskdb service stop
+npm install -g @manojgowdain/ssdiskdb@latest
+ssdiskdb service install
+```
+
+Stop the service first: on Windows, npm cannot replace files that a running server has open. If you upgrade or move Node.js itself, run `ssdiskdb service install` again so the service uses the new one. Do not install the service from `npx`, whose cache can be cleared under it.
+
+Coming from 0.4? Read [Upgrade to 0.5](/guides/upgrade-to-0-5/) first, and take a [backup](/guides/backup-to-s3/).
+
+## Uninstall {#uninstall}
+
+```bash
+ssdiskdb service uninstall
+npm uninstall -g @manojgowdain/ssdiskdb
+```
+
+The first command stops the server and removes the systemd unit, launchd file or Windows entry, together with the generated Redis password. Your data, backups and logs in `~/.ssdiskdb` are **kept**; delete the folder yourself if you want them gone.
+
+## Troubleshooting {#troubleshooting}
+
+| Problem | What to do |
+| --- | --- |
+| `Port 8971 is already in use` | Another program, or `ssdiskdb start` in a terminal, has the port. Stop it or pass `--port`. |
+| `The server did not start within 30 seconds` | The last log lines are printed with it; `ssdiskdb service logs --lines 100` shows more. |
+| Gone after a reboot on Linux | Enable lingering for your user, or install as root. |
+| Not running after a Windows restart | It starts at sign-in. Sign in, or run `ssdiskdb service start`. |
+
+## Related {#related}
+
+- [Run SSDiskDB in the background](/guides/run-in-background/): every option and file
+- [How to install SSDiskDB](/guides/how-to-install-ssdiskdb/)
+- [Dashboard guide](/dashboard/)
+- [Back up to S3 or R2](/guides/backup-to-s3/)
+- [Redis compatibility](/resp/)

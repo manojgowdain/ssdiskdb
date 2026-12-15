@@ -1,0 +1,121 @@
+---
+title: "In-Process Publish/Subscribe in SSDiskDB"
+description: "SSDiskDB Pub/Sub: subscribe to channels and glob patterns and publish messages within one Node.js process, with delivery semantics and remote limitations."
+keywords: ["SSDiskDB Pub/Sub","in-process Node.js publish subscribe","local event messaging","JavaScript Pub/Sub API","publish and subscribe to SSDiskDB messages","local Node.js Pub/Sub example"]
+slug: /features/publish-subscribe/
+sidebar_position: 15
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+SSDiskDB provides local `publish`, `subscribe`, and pattern-subscription methods backed by an in-process broker. It lets code using the embedded Node.js API deliver messages to current listeners in the same process. Python and Go programs, and Node.js programs that talk to a server, publish and subscribe through the server's [Redis protocol](/resp/#pubsub) instead.
+
+## How it works {#how-it-works}
+
+Subscribe with a callback before publishing. The returned subscription can be unsubscribed; the client also tracks subscriptions for its own unsubscribe and close lifecycle. Delivery occurs synchronously within the process broker.
+
+## Example {#example}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+const sub = await db.subscribe("orders", message => {
+  console.log("received:", message);
+});
+await db.publish("orders", "created");
+sub.unsubscribe();
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+The Python client has no publish or subscribe method. Use a Redis library (redis-py) against the server's [Redis port](/resp/#pubsub), where `SUBSCRIBE`, `PSUBSCRIBE` and `PUBLISH` work across processes:
+
+```python
+import redis
+
+r = redis.Redis.from_url("redis://my-app:<api-key>@localhost:6379", decode_responses=True)
+pubsub = r.pubsub()
+pubsub.subscribe("orders")
+for message in pubsub.listen():
+    if message["type"] == "subscribe":  # the subscription is active
+        r.publish("orders", "created")
+    elif message["type"] == "message":
+        print("received:", message["data"])
+        break
+pubsub.unsubscribe("orders")
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+The Go client has no publish or subscribe method. Use a Redis library (go-redis) against the server's [Redis port](/resp/#pubsub), where `SUBSCRIBE`, `PSUBSCRIBE` and `PUBLISH` work across processes:
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	"github.com/redis/go-redis/v9"
+)
+
+func main() {
+	ctx := context.Background()
+	opt, err := redis.ParseURL("redis://my-app:<api-key>@localhost:6379")
+	if err != nil {
+		log.Fatal(err)
+	}
+	rdb := redis.NewClient(opt)
+	defer rdb.Close()
+
+	sub := rdb.Subscribe(ctx, "orders")
+	defer sub.Close()
+	if _, err := sub.Receive(ctx); err != nil { // wait until the subscription is active
+		log.Fatal(err)
+	}
+	if err := rdb.Publish(ctx, "orders", "created").Err(); err != nil {
+		log.Fatal(err)
+	}
+	msg, err := sub.ReceiveMessage(ctx)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("received:", msg.Payload)
+}
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```bash
+redis-cli -u "redis://my-app:<api-key>@localhost:6379" subscribe orders        # terminal 1
+redis-cli -u "redis://my-app:<api-key>@localhost:6379" publish orders created  # terminal 2
+```
+
+</TabItem>
+</Tabs>
+
+## Limitations and trade-offs {#limitations}
+
+Messages are not persisted or replayed. The embedded broker does not deliver across processes; remote HTTP, gRPC, Python and Go clients have no Pub/Sub, so use the Redis protocol, where `SUBSCRIBE` and `PUBLISH` work between processes ([Redis compatibility](/resp/#pubsub)). `unsubscribe(channel)` removes every listener the client added to the channel; a subscription handle removes only its own. Do not use it as a durable broker or job queue.
+
+## Frequently asked questions {#faq}
+
+### Does Pub/Sub work across Node.js processes? {#faq-1}
+
+Not through the embedded API: its broker and subscribers are held in memory in one process. Between processes, and from any language, use `SUBSCRIBE` and `PUBLISH` over the [Redis protocol](/resp/#pubsub).
+
+### Are messages stored for offline subscribers? {#faq-2}
+
+No. Pub/Sub is live callback delivery, not a persistent event log.
+
+## Related documentation {#related}
+
+- [How to Publish and Subscribe Messages in SSDiskDB](/guides/how-to-use-pubsub/)
+- [Streams in SSDiskDB](/features/streams/)
+- [SSDiskDB Use Cases](/use-cases/)

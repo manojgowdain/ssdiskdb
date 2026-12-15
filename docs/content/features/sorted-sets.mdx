@@ -1,0 +1,134 @@
+---
+title: "Sorted Sets and Score Ranges in SSDiskDB"
+description: "SSDiskDB sorted sets keep members ordered by a LevelDB score index: top-N, rank and score-range queries, reverse ranges, increments and range removal."
+keywords: ["SSDiskDB sorted sets","Node.js leaderboard database","LevelDB sorted-set index","zrangebyscore Node.js","persistent member scores","get sorted-set rank in Node.js"]
+slug: /features/sorted-sets/
+sidebar_position: 10
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+A sorted set maps members to numeric scores and keeps them ordered by score. Since 0.5 every set has a **score index** in LevelDB, so range queries read only the part of the set they return.
+
+## Methods {#methods}
+
+| Method | Result |
+| --- | --- |
+| `zset(name, member, score, { ttl? })` | add or update (Redis `ZADD`) |
+| `zscore(name, member)` / `zget` | score or `undefined` |
+| `zincrby(name, member, increment)` | new score (atomic; a missing member starts at 0) |
+| `zrange(name, start, stop, { withScores? })` | members by rank, lowest first; negative indexes count from the end |
+| `zrevrange(name, start, stop, { withScores? })` | highest first |
+| `zrangebyscore(name, min, max, { withScores?, offset?, count? })` | members with min ≤ score ≤ max |
+| `zrevrangebyscore(name, max, min, options)` | the same, highest first |
+| `zcount(name, min, max)` | members in the score range |
+| `zrank(name, member)` / `zrevrank` | 0-based rank, or `undefined` |
+| `zcard(name)` | number of members |
+| `zrem(name, member)` / `zdel` | 1 if removed |
+| `zremrangebyscore(name, min, max)` | members removed (one batch) |
+
+Score bounds are numbers or strings: `"-inf"`, `"+inf"`, and `"(5"` for an exclusive bound.
+
+The table uses the Node.js names. Python uses the same names with `with_scores=True` (pairs of `(member, score)`), `ttl_ms=` and `None` for a missing member. Go has `ZSet`, `ZScore`, `ZIncrBy`, `ZRange`, `ZRevRange`, `ZRangeByScore`, `ZRevRangeByScore` (bounds in an `ssdiskdb.ScoreRange`, as strings), `ZCount`, `ZRank`, `ZRevRank`, `ZCard`, `ZRem` and `ZRemRangeByScore`; the `…WithScores` variants return `[]ssdiskdb.ScoredMember`, and a missing member is `ssdiskdb.ErrNotFound`.
+
+## Example {#example}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zset("leaderboard", "ada", 120);
+await db.zset("leaderboard", "grace", 95);
+await db.zincrby("leaderboard", "grace", 40);
+await db.zrevrange("leaderboard", 0, 9, { withScores: true });
+// [{ member: "grace", score: 135 }, { member: "ada", score: 120 }]
+await db.zrangebyscore("leaderboard", "(100", "+inf");    // ["ada", "grace"]
+await db.zrevrank("leaderboard", "ada");                  // 1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+db.zset("leaderboard", "ada", 120)
+db.zset("leaderboard", "grace", 95)
+db.zincrby("leaderboard", "grace", 40)
+print(db.zrevrange("leaderboard", 0, 9, with_scores=True))
+print(db.zrangebyscore("leaderboard", "(100", "+inf"))
+print(db.zrevrank("leaderboard", "ada"))
+```
+
+```text output
+[('grace', 135.0), ('ada', 120.0)]
+['ada', 'grace']
+1
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+if err := db.ZSet(ctx, "leaderboard", "ada", 120); err != nil {
+	return err
+}
+if err := db.ZSet(ctx, "leaderboard", "grace", 95); err != nil {
+	return err
+}
+if _, err := db.ZIncrBy(ctx, "leaderboard", "grace", 40); err != nil {
+	return err
+}
+top, err := db.ZRevRangeWithScores(ctx, "leaderboard", 0, 9)
+if err != nil {
+	return err
+}
+for _, entry := range top {
+	fmt.Println(entry.Member, entry.Score)
+}
+above, err := db.ZRangeByScore(ctx, "leaderboard", ssdiskdb.ScoreRange{Min: "(100", Max: "+inf"})
+if err != nil {
+	return err
+}
+fmt.Println(above)
+rank, err := db.ZRevRank(ctx, "leaderboard", "ada")
+if err != nil {
+	return err
+}
+fmt.Println(rank)
+```
+
+```text output
+grace 135
+ada 120
+[ada grace]
+1
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZADD leaderboard 120 ada 95 grace
+ZINCRBY leaderboard 40 grace
+ZREVRANGE leaderboard 0 9 WITHSCORES
+ZRANGEBYSCORE leaderboard (100 +inf
+ZREVRANK leaderboard ada
+```
+
+</TabItem>
+</Tabs>
+
+## How it works {#how-it-works}
+
+Each member is a record `z:<name>:<member>` holding its score, plus an index row `zs:<name>:<score>:<member>` whose score is encoded so that LevelDB's byte order equals numeric order. Both are written in one batch. Range queries walk the index forwards or backwards and stop at the bound; equal scores are ordered by member bytes, as in Redis. Expired members are skipped at once and their index rows are removed by TTL cleanup.
+
+On 20,000 members a top-10 range takes about 0.8 ms (65 ms in 0.4, which loaded and sorted the whole set). `zcard`, `zrank` and `zrevrank` still count index rows, so they are O(n).
+
+## Limitations {#limitations}
+
+Scores must be finite numbers. Lexicographic ranges (`ZRANGEBYLEX`) and set operations (`ZUNIONSTORE`, `ZINTERSTORE`) are not implemented. A database opened by 0.4 after 0.5 needs `ssdiskdb check --repair` before range queries are trusted again ([upgrade guide](/guides/upgrade-to-0-5/)).
+
+## Related documentation {#related}
+
+- [Transactions](/features/transactions/)
+- [Redis compatibility](/resp/)

@@ -1,0 +1,117 @@
+---
+title: "How to Publish and Subscribe in SSDiskDB"
+description: "Publish and subscribe to messages with SSDiskDB in Node.js: channels, glob patterns, unsubscribing, the dashboard Pub/Sub page and in-process delivery limits."
+keywords: ["how to use Pub/Sub in SSDiskDB","publish message with Node.js","subscribe to SSDiskDB messages","local JavaScript messaging","how to publish a message in SSDiskDB","how to subscribe to a Node.js channel"]
+slug: /guides/how-to-use-pubsub/
+sidebar_position: 3
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+SSDiskDB has two ways to publish and subscribe. The embedded Node.js API is a local in-process callback broker, for simple notifications between components that share one Node.js process. The server's [Redis port](/resp/#pubsub) speaks Redis Pub/Sub, so any language reaches it with its usual Redis library. Neither is durable messaging between services.
+
+## How it works {#how-it-works}
+
+Subscribe before publishing: a message reaches only the subscribers listening at that moment. In Node.js, `subscribe` returns an object with `unsubscribe`; clean up subscriptions during component or client shutdown. Pattern subscriptions are also available (`PSUBSCRIBE` over Redis).
+
+The Python and Go clients talk to the server over HTTP and have no publish or subscribe. Use redis-py or go-redis against the Redis port instead, signed in with the same server ID and API key: `redis://<server-id>:<api-key>@localhost:6379`. Channels belong to the server ID, like its keys. Turn the Redis port on as described in [Redis compatibility](/resp/#start).
+
+## Example {#example}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+const subscription = await db.subscribe("orders", message => {
+  console.log("order event:", message);
+});
+
+const receiverCount = await db.publish("orders", "created");
+console.log("listeners reached:", receiverCount);
+subscription.unsubscribe();
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+The Python client has no Pub/Sub; use [redis-py](https://pypi.org/project/redis/) (`pip install redis`) on the Redis port:
+
+```python
+import redis
+
+r = redis.Redis.from_url("redis://my-app:<api-key>@localhost:6379", decode_responses=True)
+pubsub = r.pubsub()
+pubsub.subscribe("orders")
+pubsub.get_message(timeout=1)  # the subscribe confirmation
+
+print("listeners reached:", r.publish("orders", "created"))
+message = pubsub.get_message(timeout=1)
+print("order event:", message["data"])
+pubsub.unsubscribe("orders")
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+The Go client has no Pub/Sub; use [go-redis](https://github.com/redis/go-redis) (`go get github.com/redis/go-redis/v9`) on the Redis port:
+
+```go
+opt, err := redis.ParseURL("redis://my-app:<api-key>@localhost:6379")
+if err != nil {
+	return err
+}
+rdb := redis.NewClient(opt)
+defer rdb.Close()
+
+sub := rdb.Subscribe(ctx, "orders")
+defer sub.Close()
+if _, err := sub.Receive(ctx); err != nil { // wait until subscribed
+	return err
+}
+
+receivers, err := rdb.Publish(ctx, "orders", "created").Result()
+if err != nil {
+	return err
+}
+fmt.Println("listeners reached:", receivers)
+message := <-sub.Channel()
+fmt.Println("order event:", message.Payload)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```bash
+# terminal 1
+redis-cli -u redis://my-app:<api-key>@localhost:6379 SUBSCRIBE orders
+
+# terminal 2
+redis-cli -u redis://my-app:<api-key>@localhost:6379 PUBLISH orders created
+```
+
+</TabItem>
+</Tabs>
+
+Messages that the embedded Node.js API publishes inside the server process reach Redis subscribers too.
+
+## Limitations and trade-offs {#limitations}
+
+A message is not persisted, retried, or replayed: a subscriber that is not connected misses it. The embedded Node.js API delivers only within its own process. Remote HTTP and gRPC clients, including the Python and Go clients, reject Pub/Sub; use the Redis port. Use a dedicated broker when delivery guarantees are required.
+
+## Frequently asked questions {#faq}
+
+### How do I receive a published message? {#faq-1}
+
+In Node.js, register a callback with `await db.subscribe(channel, callback)` before publishing. From Python, Go or any other language, `SUBSCRIBE` to the channel with a Redis library on the Redis port.
+
+### Can I use Pub/Sub for background jobs? {#faq-2}
+
+No. It has no durable queue, acknowledgment, retry, or multi-worker coordination.
+
+## Related documentation {#related}
+
+- [Local Pub/Sub Messaging in SSDiskDB](/features/publish-subscribe/)
+- [Streams in SSDiskDB](/features/streams/)
+- [SSDiskDB Protocols](/protocols/)
+- [Redis compatibility: Pub/Sub](/resp/#pubsub)

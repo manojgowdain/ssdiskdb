@@ -29,6 +29,7 @@ import {
 import { callControl, isLevelLockedError, isProcessAlive } from "../core/control.ts";
 import { runServiceCommand, servicePath } from "./service.ts";
 import { formatUsage } from "./usage.ts";
+import { readUploadedTls } from "../dashboard/connection.ts";
 import { runBackupsCommand } from "./backups.ts";
 
 /**
@@ -653,9 +654,11 @@ async function main() {
           if (Boolean(tlsKeyPath) !== Boolean(tlsCertPath)) {
             throw new Error("TLS requires both --tls-key and --tls-cert");
           }
+          // Without flags, use the certificate uploaded on the dashboard's Connect page, if any.
           const tlsFiles = tlsKeyPath && tlsCertPath
             ? { key: readFileSync(tlsKeyPath), cert: readFileSync(tlsCertPath) }
-            : undefined;
+            : readUploadedTls(dbPath);
+          if (tlsFiles && !tlsKeyPath) console.log(`Using the HTTPS certificate uploaded from the dashboard (${join(dbPath, "tls")}).`);
 
           const host = getFlagValue("--host") || process.env.SSDISKDB_HOST || undefined;
           await client.startDashboard(port, tlsFiles, host);

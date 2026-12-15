@@ -209,3 +209,9 @@ jobs:
           test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
           go vet ./...
           go test -race ./...
+      - name: Python and Go examples in the documentation
+        run: |
+          node docs/scripts/check-language-examples.mjs
+          node docs/scripts/check-language-examples.mjs --go-out go-sdk/internal/docsexamples
+          (cd go-sdk && go vet ./...)
+          node docs/scripts/check-language-examples.mjs --run-go go-sdk/internal/docsexamples

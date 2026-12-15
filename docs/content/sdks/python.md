@@ -12,6 +12,8 @@ The Python client talks to an SSDiskDB server over HTTP or HTTPS. It has every d
 | --- | --- | --- | --- |
 | [`ssdiskdb` on PyPI](https://pypi.org/project/ssdiskdb/) | 0.1.0 | [`python-sdk/`](https://github.com/manojgowdain/ssdiskdb/tree/main/python-sdk) | SSDiskDB 0.4.1 and newer; operations added in 0.5 need a 0.5 server |
 
+New to SSDiskDB? [Get started in Python](/guides/get-started-python/) walks from installing the server to a working program. On every other page of these docs, choose the **Python** tab once and the whole site shows Python.
+
 ## Install {#install}
 
 ```bash

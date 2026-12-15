@@ -26,7 +26,7 @@ Writes one field of a hash. Option ttl makes only this field expire.
 
 `hset` answers 1 for an existing field too. Over the Redis protocol, `HSET` counts new fields only, as Redis does.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -126,7 +126,7 @@ Writes several fields of a hash in one atomic batch. Option ttl applies to each 
 
 **Answers:** The number of fields written.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -226,7 +226,7 @@ Reads one field of a hash.
 
 **Answers:** The value, or null if there is none.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -329,7 +329,7 @@ Reads several fields of a hash.
 
 **Answers:** An array in the same order, with null for missing fields.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -433,7 +433,7 @@ Reads a whole hash.
 
 **Answers:** An object, empty if the hash does not exist.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -542,7 +542,7 @@ Deletes one field of a hash.
 
 **Answers:** 1 if it existed, otherwise 0.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -642,7 +642,7 @@ Checks whether a hash has a field.
 
 **Answers:** true or false.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -745,7 +745,7 @@ Counts the fields of a hash.
 
 **Answers:** The number of fields.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -848,7 +848,7 @@ Lists the field names of a hash.
 
 **Answers:** An array of names.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -955,7 +955,7 @@ Lists the values of a hash.
 
 **Answers:** An array of values.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1062,7 +1062,7 @@ Adds to a whole number in a hash field, starting from 0.
 
 **Answers:** The new number.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash

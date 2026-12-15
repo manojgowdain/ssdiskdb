@@ -1,0 +1,224 @@
+---
+slug: ssdiskdb-0-5-every-language
+title: "SSDiskDB 0.5: Use It from Any Language"
+description: "What's new in SSDiskDB 0.5: an HTTP API with OpenAPI, Redis RESP3 sign-in, Python and Go clients, a background service, S3 and R2 backups and a new dashboard."
+keywords: ["SSDiskDB 0.5", "SSDiskDB release", "SSDiskDB Python client", "SSDiskDB Go client", "Redis RESP3 compatible database", "database HTTP API OpenAPI", "self-hosted Redis alternative"]
+tags: [release, python, go, http, redis]
+authors: [ssdiskdb]
+date: 2026-12-15
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+Until now, SSDiskDB was mostly a Node.js story: an embedded database, or a server that Node.js clients talked to. Version 0.5 opens it to every language. There is an HTTP API with an OpenAPI description, a Redis protocol listener that existing Redis libraries sign in to, official Python and Go clients, a one-command install that runs the server in the background, backups to S3 and R2, and a redesigned dashboard. This post sums up what is new and gets you connected from your language in a few minutes.
+
+{/* truncate */}
+
+:::note Where to get it
+
+The Python client (`pip install ssdiskdb`, 0.1.0) and the Go client (`go get github.com/manojgowdain/ssdiskdb-go`, v0.1.0) are published. SSDiskDB 0.5 itself is on the [GitHub main branch](https://github.com/manojgowdain/ssdiskdb); npm serves 0.4.1 until the 0.5 package is released. Both clients also work with a 0.4.1 server; operations added in 0.5 need a 0.5 server.
+
+:::
+
+## What's new {#whats-new}
+
+### An HTTP API for any language {#http-api}
+
+Every data operation now has its own URL under `/v1`, on the dashboard's port (8971). `POST /v1/<operation>` takes the arguments as a JSON array; operations that only read also answer `GET`; and `/v1/kv/<key>` reads, writes and deletes a key of any type. `GET /v1/openapi.json` describes it all in OpenAPI 3.1, so Postman, Swagger UI or a client generator can use it directly. Sign in with Basic authentication (`curl -u my-app:<api-key>`), a Bearer token or an `X-API-Key` header.
+
+Walkthrough: [Query SSDiskDB with curl](/blog/query-ssdiskdb-with-curl/). Reference: [HTTP API](/rest-api/).
+
+### Redis protocol, RESP2 and RESP3, with per-app sign-in {#redis}
+
+Redis libraries connect unchanged. The listener speaks RESP2 and RESP3 (`HELLO 3`), and covers 170 commands: strings, hashes, lists, sets, sorted sets, streams, geospatial, HyperLogLog, a few `JSON.*` commands, `WATCH`/`MULTI`/`EXEC`, pub/sub, and blocking commands such as `BLPOP` and `XREAD BLOCK`. A connection signs in as an application with `redis://<server-id>:<api-key>@localhost:6379` and then sees exactly that application's keys, the same ones its HTTP, gRPC and native clients see.
+
+node-redis, ioredis and redis-py were tested against a running server. Walkthrough: [Use redis-py and go-redis with SSDiskDB](/blog/redis-py-and-go-redis-with-ssdiskdb/). Reference: [Redis compatibility](/resp/).
+
+### Python and Go clients {#clients}
+
+Two new official clients, both version 0.1.0 and both without dependencies:
+
+- **Python**: `pip install ssdiskdb`. Python 3.9 or newer, a thread-safe `SSDiskDB` class and `AsyncSSDiskDB` for asyncio, type hints throughout. [Reference](/sdks/python/), [get started](/guides/get-started-python/), and a post on [persistent caching in Python](/blog/python-persistent-cache/).
+- **Go**: `go get github.com/manojgowdain/ssdiskdb-go`. Go 1.21 or newer, standard library only, a `context.Context` on every call, `errors.Is`-friendly errors and generic `GetAs[T]`. [Reference](/sdks/go/), [get started](/guides/get-started-go/), [pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go), and a post on a [cache-aside HTTP handler in Go](/blog/go-cache-aside-http-handler/).
+
+Both talk to the server over HTTP or HTTPS, never repeat a write that may already have been applied, and offer `atomic()` and `cas()` for all-or-nothing writes.
+
+### A background service and one-line installers {#service}
+
+```bash
+curl -fsSL https://ssdiskdb.js.org/install.sh | bash      # Linux, macOS, Git Bash
+irm https://ssdiskdb.js.org/install.ps1 | iex             # Windows PowerShell
+```
+
+The installers set up Node.js if needed, install the package and run `ssdiskdb service install`, which keeps the server running in the background: systemd on Linux, launchd on macOS, a hidden sign-in entry on Windows. It opens the dashboard on 8971, gRPC on 8972 and a Redis port on 6379 with a generated password. `ssdiskdb service status|logs|url|restart|uninstall` manage it. Walkthrough: [SSDiskDB as a background service](/blog/run-ssdiskdb-as-a-background-service/).
+
+### Backups to S3, R2 and friends {#backups}
+
+The dashboard's new **Backups** page and the `ssdiskdb backups` command take backups (optionally encrypted with a passphrase), schedule them with retention, restore them in replace or merge mode with an automatic `before-restore-*` safety copy, and copy them to AWS S3, Cloudflare R2 or any S3-compatible storage. Walkthrough: [Back up SSDiskDB to S3 and R2](/blog/backup-ssdiskdb-to-s3-and-r2/).
+
+### A redesigned dashboard {#dashboard}
+
+The [dashboard](/dashboard/) has light and dark themes and an Overview whose widgets you can move, resize and hide. Every key shows when it expires, and you can change the expiry of one key or many at once. A **Storage** page shows the size by type, namespace and key, the files on disk, free space and what expires when (`ssdiskdb usage` prints the same in a terminal). The **Connect** page has ready-made connection code, and admins get maintenance actions: compact, check, read-only and clearing the cache.
+
+### And more {#more}
+
+- Sorted sets got a score index and `zrevrange`, `zrangebyscore`, `zcount`, `zincrby` and friends.
+- `atomic()` and `cas()`: conditional, all-or-nothing writes in one batch.
+- Cache policies `lfu`, byte limits and second-hit admission.
+- `--durability sync`, read-only mode, integrity checks and repair.
+- Per-operation p50/p95/p99 latencies, and a Prometheus endpoint at `/metrics`.
+
+The [changelog](https://github.com/manojgowdain/ssdiskdb/blob/main/sdk/CHANGELOG.md) has the complete list. Coming from 0.4? Read [Upgrade to 0.5](/guides/upgrade-to-0-5/) first.
+
+## Quick start from your language {#quick-start}
+
+Start a server (the installer above, or `npx @manojgowdain/ssdiskdb start` in a terminal), then register your application. The command prints its API key once:
+
+```bash
+ssdiskdb server add my-app
+```
+
+Now store a value that expires in an hour, read it back and count something:
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+import { connect } from "@manojgowdain/ssdiskdb";
+
+const db = await connect(`ssdiskdb://${process.env.API_KEY}@localhost:8971/my-app`);
+await db.set("user:1", { name: "Asha", plan: "pro" }, { ttl: 3_600_000 });
+console.log(await db.get("user:1"));
+console.log(await db.incr("views"));
+await db.close();
+```
+
+```text
+{ name: 'Asha', plan: 'pro' }
+1
+```
+
+Node.js can also open a database folder directly, with no server: see the [Node.js client](/sdks/nodejs/).
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```bash
+pip install ssdiskdb
+```
+
+```python runnable
+import ssdiskdb
+
+db = ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app")
+db.set("user:1", {"name": "Asha", "plan": "pro"}, ttl_ms=3_600_000)
+print(db.get("user:1"))
+print(db.incr("views"))
+db.close()
+```
+
+```text output
+{'name': 'Asha', 'plan': 'pro'}
+1
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```bash
+go get github.com/manojgowdain/ssdiskdb-go
+```
+
+```go runnable
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+)
+
+func main() {
+	ctx := context.Background()
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	user := map[string]any{"name": "Asha", "plan": "pro"}
+	if _, err := db.Set(ctx, "user:1", user, ssdiskdb.TTL(time.Hour)); err != nil {
+		log.Fatal(err)
+	}
+	stored, err := db.Get(ctx, "user:1")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(stored)
+
+	views, err := db.Incr(ctx, "views")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(views)
+}
+```
+
+```text output
+map[name:Asha plan:pro]
+1
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+Any Redis library or `redis-cli`, signed in with the server ID and API key:
+
+```bash
+redis-cli -u "redis://my-app:<api-key>@localhost:6379" SET user:1 Asha EX 3600
+redis-cli -u "redis://my-app:<api-key>@localhost:6379" GET user:1
+redis-cli -u "redis://my-app:<api-key>@localhost:6379" INCR views
+```
+
+A server started in a terminal needs `--resp-port 6379` to open the Redis port; the background service opens it for you.
+
+</TabItem>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "my-app:$API_KEY" -X PUT 'http://localhost:8971/v1/kv/user:1?ttl=3600000' \
+  -H 'Content-Type: application/json' -d '{"name": "Asha", "plan": "pro"}'
+curl -u "my-app:$API_KEY" http://localhost:8971/v1/get/user:1
+curl -u "my-app:$API_KEY" http://localhost:8971/v1/incr -d '["views"]'
+```
+
+```json
+{"ok":true}
+{"result":{"name":"Asha","plan":"pro"}}
+{"result":1}
+```
+
+</TabItem>
+</Tabs>
+
+All of these see the same `my-app` namespace: a key written from Python is there for Go, curl and a Redis library. Open the dashboard at [http://localhost:8971](http://localhost:8971) to watch the keys appear, with their expiry counting down.
+
+## Honest limits {#limits}
+
+- **One server.** SSDiskDB runs on a single machine. There is no clustering, sharding or replication; plan your recovery around [backups](/guides/backup-to-s3/).
+- **No Lua.** `EVAL`, `EVALSHA` and `FUNCTION` are not supported, so libraries built on them, such as BullMQ and redis-py's `Lock`, do not work. Stream consumer groups and databases other than 0 are missing too. The [Redis page](/resp/#not-supported) lists every gap.
+- **Python and Go are remote clients.** Only Node.js can embed the database in its own process; Python and Go need a running server and pay a network round trip per call. They have no pub/sub or `MULTI` of their own; use a Redis library on the Redis port for those.
+- **The clients are new.** Python and Go are at 0.1.0. go-redis, Jedis, Lettuce and StackExchange.Redis have not been tested against the Redis port yet.
+- **The Windows service starts at sign-in**, not at boot.
+
+## Get started {#next}
+
+- [API reference](/api/): every operation, with Node.js, Python, Go, Redis and HTTP tabs. Pick your language once and the whole site follows.
+- [Get started in Python](/guides/get-started-python/) or [in Go](/guides/get-started-go/)
+- [Run in the background](/guides/run-in-background/)
+- [Back up to S3, R2 or B2](/guides/backup-to-s3/)
+- [Dashboard guide](/dashboard/)

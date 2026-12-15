@@ -26,7 +26,7 @@ Reads a string key.
 
 A Redis client receives objects and numbers as their JSON text.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -133,7 +133,7 @@ Writes a string key. Options: ttl (milliseconds), nx (only if missing), xx (only
 
 A Redis client stores text. The native clients store JSON types and bytes, so `get` answers an object again.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -233,7 +233,7 @@ Writes a string key only if it does not exist.
 
 **Answers:** 1 if written, otherwise 0.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -333,7 +333,7 @@ Writes a string key and answers what it held before.
 
 **Answers:** The previous value, or null if there is none.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -433,7 +433,7 @@ Adds text to the end of a string, creating it if needed.
 
 **Answers:** The new length.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -533,7 +533,7 @@ Measures a string value.
 
 **Answers:** The length, 0 for a missing key.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -636,7 +636,7 @@ Reads several string keys at once.
 
 **Answers:** An array in the same order, with null for missing keys.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -744,7 +744,7 @@ Writes several string keys in one atomic batch. Each entry is [key, value] or \{
 
 Give an entry its own expiry with the object form. Redis's `MSET` has no expiry.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -844,7 +844,7 @@ Writes several string keys only if none of them exists.
 
 **Answers:** The number written, or 0.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -946,7 +946,7 @@ Deletes several string keys in one atomic batch.
 
 This deletes string keys only, in one step. Redis's `DEL` deletes keys of every type.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1046,7 +1046,7 @@ Applies \{ type: "set", key, value, ttl \} and \{ type: "delete", key \} operati
 
 **Answers:** The number of keys changed.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -1140,7 +1140,7 @@ Walks through string keys with their values, a page at a time. Options: prefix, 
 
 **Answers:** \{ cursor, entries \}. cursor is null at the end.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash

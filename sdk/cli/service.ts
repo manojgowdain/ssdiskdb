@@ -429,7 +429,10 @@ function redisUrl(service: ServiceDefinition): string | undefined {
 function dashboardUrl(service: ServiceDefinition): string {
   const host = flagValue(service.startArgs, "--host") ?? "127.0.0.1";
   const shown = ["127.0.0.1", "0.0.0.0", "::", "::1"].includes(host) ? "localhost" : host;
-  return `${service.startArgs.includes("--tls-key") ? "https" : "http"}://${shown}:${service.port}`;
+  // HTTPS from --tls-key, or from a certificate uploaded on the dashboard's Connect page.
+  const dataPath = flagValue(service.startArgs, "--path");
+  const uploaded = dataPath !== undefined && fs.existsSync(path.join(dataPath, "tls", "cert.pem")) && fs.existsSync(path.join(dataPath, "tls", "key.pem"));
+  return `${service.startArgs.includes("--tls-key") || uploaded ? "https" : "http"}://${shown}:${service.port}`;
 }
 
 async function install(name: string, args: string[]): Promise<void> {

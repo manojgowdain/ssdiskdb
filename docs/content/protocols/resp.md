@@ -127,14 +127,14 @@ Clients then use `rediss://` (two s) and must trust the certificate. TLS 1.2 or 
 
 ## Connect from your language {#connect}
 
-Every example uses a server ID and its API key. Replace `<server-id>` and `<api-key>`, or use `default` and the listener password for the main keyspace. Read the address from your configuration rather than writing the key into code.
+Every example signs in as `my-app`, the server ID created with `ssdiskdb server add my-app`, using its API key: replace both with yours, or use `default` and the listener password for the main keyspace. Your exact Redis URL, with the real key and port, is on the dashboard's **Connect** page under *Redis libraries*. The Redis port is open when SSDiskDB runs as a service (`ssdiskdb service install`: port 6379, or 6380 if a Redis already uses 6379). With `ssdiskdb start` in a terminal it is off until you add `--resp-port 6379`. Read the URL from your configuration (for example a `REDIS_URL` environment variable) rather than writing the key into code.
 
 ### node-redis {#node-redis}
 
 ```js
 import { createClient } from "redis";
 
-const redis = createClient({ url: "redis://<server-id>:<api-key>@localhost:6379" });
+const redis = createClient({ url: "redis://my-app:<api-key>@localhost:6379" });
 redis.on("error", (err) => console.error(err));
 await redis.connect();
 
@@ -149,7 +149,7 @@ Tested with node-redis 6.4 (which uses RESP3 by default) and 5.12 (RESP2 by defa
 ```js
 import Redis from "ioredis";
 
-const redis = new Redis("redis://<server-id>:<api-key>@localhost:6379");
+const redis = new Redis("redis://my-app:<api-key>@localhost:6379");
 
 await redis.set("user:1", "Ada", "EX", 3600);
 console.log(await redis.get("user:1")); // Ada
@@ -162,7 +162,7 @@ Tested with ioredis 6.2.
 ```python
 import redis
 
-r = redis.Redis.from_url("redis://<server-id>:<api-key>@localhost:6379", decode_responses=True)
+r = redis.Redis.from_url("redis://my-app:<api-key>@localhost:6379", decode_responses=True)
 
 r.set("user:1", "Ada", ex=3600)
 print(r.get("user:1"))  # Ada
@@ -175,7 +175,7 @@ import asyncio
 import redis.asyncio as redis
 
 async def main():
-    r = redis.Redis.from_url("redis://<server-id>:<api-key>@localhost:6379", decode_responses=True)
+    r = redis.Redis.from_url("redis://my-app:<api-key>@localhost:6379", decode_responses=True)
     await r.set("user:1", "Ada", ex=3600)
     print(await r.get("user:1"))  # Ada
     await r.aclose()
@@ -200,7 +200,7 @@ import (
 
 func main() {
 	ctx := context.Background()
-	opt, err := redis.ParseURL("redis://<server-id>:<api-key>@localhost:6379")
+	opt, err := redis.ParseURL("redis://my-app:<api-key>@localhost:6379")
 	if err != nil {
 		panic(err)
 	}
@@ -221,7 +221,7 @@ go-redis has not been tested against SSDiskDB yet. Its handshake (`HELLO 3`, `CL
 import redis.clients.jedis.JedisPooled;
 import java.net.URI;
 
-JedisPooled jedis = new JedisPooled(URI.create("redis://<server-id>:<api-key>@localhost:6379"));
+JedisPooled jedis = new JedisPooled(URI.create("redis://my-app:<api-key>@localhost:6379"));
 jedis.setex("user:1", 3600, "Ada");
 System.out.println(jedis.get("user:1"));
 ```
@@ -231,7 +231,7 @@ System.out.println(jedis.get("user:1"));
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.api.sync.RedisCommands;
 
-RedisClient client = RedisClient.create("redis://<server-id>:<api-key>@localhost:6379");
+RedisClient client = RedisClient.create("redis://my-app:<api-key>@localhost:6379");
 RedisCommands<String, String> redis = client.connect().sync();
 redis.setex("user:1", 3600, "Ada");
 System.out.println(redis.get("user:1"));
@@ -255,8 +255,8 @@ Not tested against SSDiskDB. If the library sends administrative commands that S
 ### redis-cli {#redis-cli}
 
 ```bash
-redis-cli -u "redis://<server-id>:<api-key>@localhost:6379" set user:1 Ada EX 3600
-redis-cli -u "redis://<server-id>:<api-key>@localhost:6379" get user:1
+redis-cli -u "redis://my-app:<api-key>@localhost:6379" set user:1 Ada EX 3600
+redis-cli -u "redis://my-app:<api-key>@localhost:6379" get user:1
 ```
 
 For TLS: `redis-cli --tls --cacert cert.pem -u "rediss://…"`. redis-cli was not part of these tests. The listener also accepts inline commands, so `PING` typed into `nc localhost 6379` answers `+PONG`.
@@ -282,7 +282,7 @@ Libraries built on Lua scripts (`EVAL`, `EVALSHA`, `FUNCTION`), such as job queu
 These are all 170 commands the listener accepts, taken from the server's command table. Anything else answers `ERR unknown command '<name>'`. A running server lists them:
 
 ```bash
-redis-cli -u "redis://<server-id>:<api-key>@localhost:6379" COMMAND LIST
+redis-cli -u "redis://my-app:<api-key>@localhost:6379" COMMAND LIST
 ```
 
 Each family links to its page in the [API reference](/api/), which shows every operation with its Redis equivalent and the HTTP, gRPC and SDK forms.

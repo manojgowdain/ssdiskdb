@@ -1,0 +1,115 @@
+---
+title: "How SSDiskDB Uses LevelDB for Storage"
+description: "Why SSDiskDB is built on LevelDB: sorted keys, write-ahead log, LSM-tree compaction on SSD, the key layout it uses and what the folder lock means for you."
+keywords: ["LevelDB storage in SSDiskDB","LevelDB Node.js database","embedded key-value storage","disk-based JavaScript database","how SSDiskDB stores data in LevelDB","LevelDB storage directory for Node.js"]
+slug: /features/leveldb-storage/
+sidebar_position: 1
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+SSDiskDB uses LevelDB as its on-disk key-value engine. LevelDB runs inside the SSDiskDB server (or inside a Node.js application that embeds SSDiskDB); it is not a separate Redis server or a SQLite wrapper. Python and Go programs reach it through the server.
+
+## How it works {#how-it-works}
+
+SSDiskDB encodes logical keys with storage-family prefixes, serializes values, and writes records to a LevelDB directory. Optional TTL metadata is accompanied by ordered index rows; selected multi-record operations use LevelDB batches. One process must own a given directory for writes.
+
+## Example {#example}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+An embedded database opens the folder in your own process:
+
+```js
+import { connect } from "@manojgowdain/ssdiskdb";
+
+const db = await connect({ storagePath: "./data/ssdiskdb" });
+try {
+  await db.set("user:42", { active: true });
+  console.log(await db.get("user:42"));
+} finally {
+  await db.close();
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+The Python client talks to a server, which owns the LevelDB folder (`ssdiskdb start --path ./data/ssdiskdb`):
+
+```python runnable
+import ssdiskdb
+
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+    db.set("user:42", {"active": True})
+    print(db.get("user:42"))
+```
+
+```text output
+{'active': True}
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+The Go client talks to a server, which owns the LevelDB folder (`ssdiskdb start --path ./data/ssdiskdb`):
+
+```go runnable
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+)
+
+func main() {
+	ctx := context.Background()
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	if _, err := db.Set(ctx, "user:42", map[string]any{"active": true}); err != nil {
+		log.Fatal(err)
+	}
+	user, err := db.Get(ctx, "user:42")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(user)
+}
+```
+
+```text output
+map[active:true]
+```
+
+</TabItem>
+</Tabs>
+
+## Limitations and trade-offs {#limitations}
+
+LevelDB provides local persistence, not multi-node replication or shared multi-process write coordination. Some collection families rewrite a serialized value when changed. Back up data with the built-in [backups](/features/backup-restore/), which take a consistent snapshot while the database is in use.
+
+## Frequently asked questions {#faq}
+
+### Does SSDiskDB use SQLite? {#faq-1}
+
+Not for data. Records live in LevelDB. Accounts, allowed servers and dashboard sessions live in a small SQLite file, `ssdiskdb-config.sqlite`, in the same folder, so the CLI can manage them while the server runs.
+
+### Can two services open the same data directory? {#faq-2}
+
+No. Treat the directory as owned by one process and share access through a supported server transport.
+
+## Related documentation {#related}
+
+- [Persistent Storage for Node.js with SSDiskDB](/features/persistent-storage/)
+- [SSDiskDB Architecture](/architecture/)
+- [TTL and Key Expiration in SSDiskDB](/features/ttl-expiration/)
+- [How to Install SSDiskDB for Node.js](/guides/how-to-install-ssdiskdb/)
