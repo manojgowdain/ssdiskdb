@@ -125,9 +125,10 @@ jobs:
         run: bun tests/runtimes/client.ts ssdiskdb+grpc://ci-runtime-key@localhost:8972/my-app
       - name: Bun's RedisClient on the Redis port
         run: bun tests/runtimes/bun-redis.ts redis://my-app:ci-runtime-key@localhost:6379
-      # The Deno page promises that --allow-net is the only permission needed.
-      - name: Deno, over HTTP, with network permission only
-        run: deno run --node-modules-dir=none --allow-net tests/runtimes/client.ts ssdiskdb://ci-runtime-key@localhost:8971/my-app
+      # The Deno page says these two permissions are all the client needs: --allow-env
+      # because @grpc/grpc-js reads GRPC_* settings from the environment when it loads.
+      - name: Deno, over HTTP, with network and environment permissions
+        run: deno run --node-modules-dir=none --allow-net --allow-env tests/runtimes/client.ts ssdiskdb://ci-runtime-key@localhost:8971/my-app
 
   docs:
     name: Documentation site
