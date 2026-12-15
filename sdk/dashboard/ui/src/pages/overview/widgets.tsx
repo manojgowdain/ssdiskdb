@@ -7,7 +7,7 @@ import { LineChart } from "../../components/LineChart";
 import { diskState, expiryRows } from "../../disk";
 import { typeLabel } from "../../keys";
 import type { WidgetId } from "../../preferences";
-import { nodeSnippet, redisUrl } from "../../snippets";
+import { buildTarget, nodeSnippet, redisUrlOf } from "../../snippets";
 import { WIDGET_TITLES } from "./WidgetFrame";
 
 export interface Loaded<T> { data?: T; error: string | null }
@@ -210,8 +210,8 @@ function ConnectApp() {
   return (
     <Panel id="connect" action={<PageLink to="connect">All languages</PageLink>}>
       <div className="snippet-pair">
-        <Snippet title="Node.js" code={nodeSnippet(window.location)} />
-        <Snippet title="Any Redis library" code={`# Open already if SSDiskDB runs as a service\nnpx ssdiskdb start --resp-port 6379\n\n# Then point your library at\n${redisUrl}`} />
+        <Snippet title="Node.js" code={nodeSnippet(buildTarget(window.location))} />
+        <Snippet title="Any Redis library" code={`# Open already if SSDiskDB runs as a service\nnpx ssdiskdb start --resp-port 6379\n\n# Then point your library at\n${redisUrlOf(buildTarget(window.location))}`} />
       </div>
     </Panel>
   );

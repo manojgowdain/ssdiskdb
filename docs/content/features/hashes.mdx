@@ -1,0 +1,109 @@
+---
+title: "Hashes in SSDiskDB: Fields, Counters, TTLs"
+description: "SSDiskDB hashes store one record per field: set and read fields, atomic hmset, single-read hmget, field counters with hincrby, and a separate TTL per field."
+keywords: ["SSDiskDB hashes","Node.js hash field storage","persistent JavaScript object fields","LevelDB hash API","how to use hset and hget in SSDiskDB","store hash fields in LevelDB"]
+slug: /features/hashes/
+sidebar_position: 7
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+A hash is a named set of fields. Each field is its own LevelDB record (`h:<name>:<field>`), so large hashes are cheap to update one field at a time.
+
+## Methods {#methods}
+
+| Method | Result |
+| --- | --- |
+| `hset(name, field, value, { ttl? })` | 1 |
+| `hget(name, field)` | the value, or `undefined` |
+| `hmset(name, { field: value, … }, { ttl? })` | number of fields written; **one atomic batch** |
+| `hmget(name, [fields])` | values in order (`undefined` for missing), one storage read |
+| `hgetall(name)` | `{ field: value }` |
+| `hkeys(name)` / `hvals(name)` / `hlen(name)` | field names / values / count |
+| `hexists(name, field)` | boolean |
+| `hincrby(name, field, amount)` | new integer value (atomic) |
+| `hdel(name, field)` | 1 if it existed, else 0 |
+
+The table uses the Node.js names. Python uses the same names with `ttl_ms=` for the expiry and `None` for a missing field; Go uses `HSet`, `HGet`, `HMSet`, `HMGet`, `HGetAll`, `HKeys`, `HVals`, `HLen`, `HExists`, `HIncrBy` and `HDel`, with `ssdiskdb.TTL(d)` for the expiry and `ssdiskdb.ErrNotFound` for a missing field.
+
+Field-level conditions and multi-key updates are available through [`atomic()`](/features/transactions/) (`hset`, `hdel`, `hincrby` operations with `field`).
+
+## Example {#example}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hmset("profile:42", { role: "editor", team: "core" });
+await db.hincrby("profile:42", "logins", 1);
+await db.hmget("profile:42", ["role", "missing"]); // ["editor", undefined]
+await db.hgetall("profile:42");                  // { logins: 1, role: "editor", team: "core" }
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+db.hmset("profile:42", {"role": "editor", "team": "core"})
+db.hincrby("profile:42", "logins", 1)
+print(db.hmget("profile:42", ["role", "missing"]))
+print(db.hgetall("profile:42"))
+```
+
+```text output
+['editor', None]
+{'logins': 1, 'role': 'editor', 'team': 'core'}
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+if _, err := db.HMSet(ctx, "profile:42", map[string]any{"role": "editor", "team": "core"}); err != nil {
+	return err
+}
+if _, err := db.HIncrBy(ctx, "profile:42", "logins", 1); err != nil {
+	return err
+}
+values, err := db.HMGet(ctx, "profile:42", "role", "missing")
+if err != nil {
+	return err
+}
+fmt.Println(values)
+profile, err := db.HGetAll(ctx, "profile:42")
+if err != nil {
+	return err
+}
+fmt.Println(profile)
+```
+
+```text output
+[editor <nil>]
+map[logins:1 role:editor team:core]
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+HSET profile:42 role editor team core
+HINCRBY profile:42 logins 1
+HMGET profile:42 role missing
+HGETALL profile:42
+```
+
+</TabItem>
+</Tabs>
+
+## Notes {#notes}
+
+- Hash names may contain `:`; `hset("a:b", "c", 1)` and `hset("a", "b:c", 1)` are different records.
+- A TTL applies per field. `expire(name, ms)` sets it on every field.
+- Every method works in the Node.js, Python and Go clients, over HTTP RPC, gRPC and the Redis protocol (`HSET`, `HMGET`, `HINCRBY`, …).
+
+## Related documentation {#related}
+
+- [How to Use Hashes in SSDiskDB](/guides/how-to-use-hashes/)
+- [Transactions](/features/transactions/)
+- [String Key-Value API in SSDiskDB](/features/strings/)

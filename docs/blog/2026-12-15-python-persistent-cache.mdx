@@ -1,0 +1,253 @@
+---
+slug: python-persistent-cache
+title: "Persistent Caching in Python with SSDiskDB"
+description: "Cache slow Python calls in SSDiskDB: a cache-aside function, a small decorator with TTL and invalidation, an asyncio version, and what to know about the client."
+keywords: ["Python persistent cache", "Python cache decorator with TTL", "cache-aside pattern Python", "disk-based cache Python", "SSDiskDB Python", "asyncio cache Python", "Redis alternative Python"]
+tags: [python, caching, tutorial]
+authors: [ssdiskdb]
+date: 2026-12-15
+---
+
+`functools.lru_cache` forgets everything when the process restarts, and every Gunicorn or Celery worker keeps its own copy. This post moves those caches into SSDiskDB with the Python client: one cache that survives restarts, is shared by every process, and lives on disk instead of in RAM. You get a cache-aside function, a decorator with a TTL, and an asyncio version, all tested against a running server.
+
+{/* truncate */}
+
+## What you need {#setup}
+
+- An SSDiskDB 0.5 server. The installer starts one in the background: see [Run in the background](/guides/run-in-background/).
+- A server ID and its API key for your application: `ssdiskdb server add my-app` prints the key.
+- The Python client, version 0.1.0, which needs Python 3.9 or newer and nothing else:
+
+```bash
+pip install ssdiskdb
+```
+
+The [Python get-started guide](/guides/get-started-python/) walks through these steps in more detail. In the examples, replace `<api-key>` with your key, and read it from an environment variable in real code.
+
+## Cache-aside in ten lines {#cache-aside}
+
+Cache-aside means: look in the cache, and only on a miss call the slow function and store its result with an expiry.
+
+```python runnable
+import time
+import ssdiskdb
+
+db = ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app")
+
+
+def fetch_exchange_rate(currency):
+    """Stands in for something slow: an HTTP API, a big SQL query, a model."""
+    time.sleep(0.5)
+    return {"currency": currency, "per_usd": 83.2}
+
+
+def exchange_rate(currency):
+    key = f"rate:{currency}"
+    cached = db.get(key)
+    if cached is not None:
+        return cached, "cache"
+    value = fetch_exchange_rate(currency)
+    db.set(key, value, ttl_ms=10 * 60 * 1000)  # expires in 10 minutes
+    return value, "source"
+
+
+print(exchange_rate("INR"))
+print(exchange_rate("INR"))
+print(db.ttl("rate:INR") > 9 * 60 * 1000)
+db.close()
+```
+
+```text output
+({'currency': 'INR', 'per_usd': 83.2}, 'source')
+({'currency': 'INR', 'per_usd': 83.2}, 'cache')
+True
+```
+
+The dictionary goes in and comes out as a dictionary: values are JSON types (`dict`, `list`, `str`, numbers, `bool`, `None`) or `bytes`. Durations are **milliseconds**; `ttl_ms` also accepts a `timedelta`. A key with an expiry is deleted when it runs out, so stale entries clean themselves up.
+
+## A decorator with a TTL {#decorator}
+
+Writing the lookup by hand in every function gets old. This decorator builds the key from the function's name and arguments, stores the result for `ttl`, and adds an `invalidate()` for when the source data changes:
+
+```python runnable
+import functools
+import hashlib
+import json
+import logging
+import time
+from datetime import timedelta
+
+import ssdiskdb
+
+log = logging.getLogger(__name__)
+db = ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app")
+
+
+def cached(db, ttl, *, prefix=None):
+    """Cache a function's result in SSDiskDB for `ttl` (milliseconds or a timedelta)."""
+
+    def decorate(fn):
+        name = prefix or f"cache:{fn.__module__}.{fn.__qualname__}"
+
+        def key_for(args, kwargs):
+            raw = json.dumps([args, kwargs], sort_keys=True, default=str)
+            return f"{name}:{hashlib.sha256(raw.encode()).hexdigest()[:24]}"
+
+        @functools.wraps(fn)
+        def wrapper(*args, **kwargs):
+            key = key_for(args, kwargs)
+            try:
+                hit = db.get(key)
+            except ssdiskdb.SSDiskDBError as error:
+                log.warning("cache read failed, calling %s directly: %s", name, error)
+                return fn(*args, **kwargs)
+            if hit is not None:
+                return hit["value"]
+            value = fn(*args, **kwargs)
+            try:
+                db.set(key, {"value": value}, ttl_ms=ttl)
+            except ssdiskdb.SSDiskDBError as error:
+                log.warning("cache write failed for %s: %s", name, error)
+            return value
+
+        wrapper.invalidate = lambda *args, **kwargs: db.delete(key_for(args, kwargs))
+        return wrapper
+
+    return decorate
+
+
+calls = 0
+
+
+@cached(db, ttl=timedelta(minutes=10))
+def monthly_report(user_id, *, month):
+    global calls
+    calls += 1
+    time.sleep(0.3)  # the expensive part
+    return {"user": user_id, "month": month, "orders": 12}
+
+
+print(monthly_report(42, month="2026-11"))
+print(monthly_report(42, month="2026-11"))
+print(monthly_report(7, month="2026-11")["user"])
+print("ran", calls, "times")
+
+monthly_report.invalidate(42, month="2026-11")
+monthly_report(42, month="2026-11")
+print("ran", calls, "times")
+db.close()
+```
+
+```text output
+{'user': 42, 'month': '2026-11', 'orders': 12}
+{'user': 42, 'month': '2026-11', 'orders': 12}
+7
+ran 2 times
+ran 3 times
+```
+
+Design choices worth keeping when you adapt it:
+
+- **The result is wrapped as `{"value": ...}`.** A stored `None` and a missing key both read as `None`, so without the wrapper a function that returns `None` would never be served from the cache.
+- **The key is a hash of the arguments**, so long arguments make short keys. `default=str` keeps unusual arguments (dates, UUIDs) from raising; make sure their `str()` is stable.
+- **Cache failures fall back to the function.** If the server is down or slow, `SSDiskDBError` (the base of every client error) is logged and the real function runs. Your app gets slower, not broken.
+- **Return JSON types.** A tuple comes back as a list, and a dataclass must be turned into a dict first (`dataclasses.asdict`). Integers beyond 2^53 − 1 raise `ValueError`; store them as strings.
+
+Because the keys share the prefix `cache:<module>.<function>`, you can find them with `db.scan_iter(match="cache:*")` or in the dashboard's [Keys page](/dashboard/#keys), where the Expires column counts down each entry.
+
+## Keep one worker recomputing {#stampede}
+
+When a popular entry expires, every worker misses at the same moment and they all run the slow function. A short lock with `nx=True` (write only if the key does not exist) lets one of them do it:
+
+```python snippet
+got_lock = db.set("lock:monthly_report:42", "worker-1", nx=True, ttl_ms=10_000)
+print(got_lock)
+
+# A second worker trying at the same time:
+print(db.set("lock:monthly_report:42", "worker-2", nx=True, ttl_ms=10_000))
+```
+
+```text output
+True
+False
+```
+
+The worker that gets `True` recomputes and stores the value; the others wait briefly and read the cache again, or serve the old value if you keep one. The lock's own TTL frees it if that worker crashes.
+
+## The asyncio version {#asyncio}
+
+`AsyncSSDiskDB` has the same methods, to be awaited. The decorator changes only in its `await`s:
+
+```python runnable
+import asyncio
+import functools
+import hashlib
+import json
+from datetime import timedelta
+
+from ssdiskdb import AsyncSSDiskDB
+
+
+def cached_async(db, ttl):
+    def decorate(fn):
+        name = f"cache:{fn.__module__}.{fn.__qualname__}"
+
+        @functools.wraps(fn)
+        async def wrapper(*args, **kwargs):
+            raw = json.dumps([args, kwargs], sort_keys=True, default=str)
+            key = f"{name}:{hashlib.sha256(raw.encode()).hexdigest()[:24]}"
+            hit = await db.get(key)
+            if hit is not None:
+                return hit["value"]
+            value = await fn(*args, **kwargs)
+            await db.set(key, {"value": value}, ttl_ms=ttl)
+            return value
+
+        return wrapper
+
+    return decorate
+
+
+async def main():
+    async with await AsyncSSDiskDB.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+        calls = []
+
+        @cached_async(db, ttl=timedelta(minutes=5))
+        async def weather(city):
+            calls.append(city)
+            await asyncio.sleep(0.5)  # a slow upstream API
+            return {"city": city, "temp_c": 24}
+
+        cities = ["Mysuru", "Pune", "Delhi"]
+        first = await asyncio.gather(*(weather(city) for city in cities))
+        second = await asyncio.gather(*(weather(city) for city in cities))
+        print(first == second)
+        print(len(calls), "upstream calls")
+
+
+asyncio.run(main())
+```
+
+```text output
+True
+3 upstream calls
+```
+
+`AsyncSSDiskDB` runs the synchronous client in the event loop's default thread pool (`asyncio.to_thread`). It never blocks the loop, but the pool's size limits how many calls run at once. That is fine for caching; for thousands of concurrent calls, raise the pool size with `loop.set_default_executor`.
+
+## Things to know {#limits}
+
+- **It is a remote client.** The Python package talks to the server's HTTP port (8971). Each cache lookup is a network round trip, so cache things that are clearly slower than that: API calls, heavy queries, rendering. There is no embedded mode in Python; that exists only in the Node.js package.
+- **One client per process is enough.** `SSDiskDB` is thread-safe and keeps up to 10 connections open for reuse.
+- **Writes are never repeated after a connection failure.** If a write may or may not have reached the server, the client raises `SSDiskDBConnectionError` with `outcome_unknown=True`. For a cache that is harmless: the next read misses or hits.
+- **Namespaces.** Everything your server ID writes lives in its own namespace, and `flush()` deletes only that namespace.
+- **Single server.** SSDiskDB runs on one machine; there is no clustering or replication. Back it up with [scheduled backups](/guides/backup-to-s3/).
+- **Version 0.1.0.** The client is new. The [Python client reference](/sdks/python/) lists every method; report anything missing on GitHub.
+
+## Related {#related}
+
+- [Python client reference](/sdks/python/)
+- [Get started with SSDiskDB in Python](/guides/get-started-python/)
+- [API reference](/api/): every operation, with a Python tab
+- [Cache API responses](/guides/how-to-use-ssdiskdb-as-cache/)
+- Already using redis-py? It connects too: see [Redis compatibility](/resp/)

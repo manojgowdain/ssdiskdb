@@ -1,0 +1,318 @@
+---
+slug: query-ssdiskdb-with-curl
+title: "Query SSDiskDB with curl and the HTTP API"
+description: "Read and write SSDiskDB data with curl: the /v1/kv key resource, POST /v1/<op> for every operation, GET for reads, three sign-in styles, errors and OpenAPI."
+keywords: ["SSDiskDB curl", "SSDiskDB HTTP API", "key value database REST API", "database HTTP API curl examples", "SSDiskDB OpenAPI", "call database from any language", "Basic authentication API key"]
+tags: [http, tutorial]
+authors: [ssdiskdb]
+date: 2026-12-15
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+SSDiskDB 0.5 has an HTTP API under `/v1`: every data operation is a URL, reads also answer `GET`, and an OpenAPI description comes with it. That means curl, a shell script, a monitoring check or any language with an HTTP library can use the database without a driver. This post walks through it with curl, showing the real answers of a running server.
+
+{/* truncate */}
+
+## Before you start {#setup}
+
+The HTTP API is served on the dashboard's port, 8971 by default. Every request signs in as a **server ID** with its **API key**. Create one on the server:
+
+```bash
+ssdiskdb server add my-app
+```
+
+It prints the API key once. The examples read both from the shell:
+
+```bash
+export SERVER_ID=my-app
+export API_KEY=<the printed key>
+```
+
+Everything you write lands in `my-app`'s own namespace. Other server IDs and the dashboard's main keyspace are invisible to it.
+
+## The key resource: /v1/kv {#kv}
+
+The quickest way to store and read one key. `PUT` writes the request body as the value: JSON is stored as JSON, text as text.
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" -X PUT http://localhost:8971/v1/kv/user:1 \
+  -H 'Content-Type: application/json' -d '{"name": "Asha", "plan": "pro"}'
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/kv/user:1
+```
+
+```json
+{"ok":true}
+{"key":"user:1","type":"string","ttl":null,"value":{"name":"Asha","plan":"pro"}}
+```
+
+Add `?ttl=` in milliseconds to make the key expire. The answer's `ttl` is the time left, or `null` for a key that never expires:
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" -X PUT 'http://localhost:8971/v1/kv/session:9?ttl=3600000' \
+  -H 'Content-Type: text/plain' -d 'signed in'
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/kv/session:9
+```
+
+```json
+{"ok":true}
+{"key":"session:9","type":"string","ttl":3599703,"value":"signed in"}
+```
+
+`GET /v1/kv/<key>` reads a key of **any** type: a list comes back as an array, a hash as an object, a sorted set as members with scores. `DELETE` removes it:
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" -X DELETE http://localhost:8971/v1/kv/session:9
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/kv/session:9
+```
+
+```json
+{"deleted":true}
+{"error":"There is no such key"}
+```
+
+The second request answers with status `404`.
+
+## Any operation: POST /v1/&lt;operation&gt; {#operations}
+
+All 94 operations, from `incrby` to `zrevrange` and `atomic`, have a URL of their own. The body is a JSON array of the arguments, in the order the [API reference](/api/) shows, and the answer is always `{"result": ...}`:
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/incrby -d '["views", 5]'
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hset -d '["profile:1", "city", "Mysuru"]'
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zset -d '["scores", "asha", 42]'
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zset -d '["scores", "ravi", 17]'
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/rpush -d '["jobs", ["resize:42", "resize:43"]]'
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/set -d '["greeting", "hello", {"ttl": 60000}]'
+```
+
+```json
+{"result":5}
+{"result":1}
+{"result":1}
+{"result":1}
+{"result":2}
+{"result":1}
+```
+
+Options go in a JSON object as the last argument, like `{"ttl": 60000}` above. Note that `rpush` takes its values **as an array**.
+
+All-or-nothing writes work the same way. This one adds a view and records who did it, but only if `views` is still 5:
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/atomic -d '[{
+  "checks": [{"key": "views", "equals": 5}],
+  "operations": [{"type": "incr", "key": "views", "by": 1}, {"type": "set", "key": "last", "value": "asha"}]
+}]'
+```
+
+```json
+{"result":{"ok":true,"results":[6,1]}}
+```
+
+## Reads with GET {#get}
+
+Operations that only read also answer `GET`, with each argument as a path segment and options as query parameters. That is handy in a browser, a health check or anything that can only send `GET`:
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hgetall/profile:1
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/lrange/jobs/0/-1
+curl -u "$SERVER_ID:$API_KEY" 'http://localhost:8971/v1/zrevrange/scores/0/9?withScores=true'
+curl -u "$SERVER_ID:$API_KEY" 'http://localhost:8971/v1/scanKeys?match=user:*&count=100'
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/ttl/greeting
+```
+
+```json
+{"result":{"city":"Mysuru"}}
+{"result":["resize:42","resize:43"]}
+{"result":[{"member":"asha","score":42},{"member":"ravi","score":17}]}
+{"result":{"cursor":"0","keys":["user:1"]}}
+{"result":58000}
+```
+
+For arguments that do not fit in a path, such as the list of keys of `mget`, send the whole argument array as `args`:
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" -G http://localhost:8971/v1/mget \
+  --data-urlencode 'args=[["user:1","views","missing"]]'
+```
+
+```json
+{"result":[{"name":"Asha","plan":"pro"},6,null]}
+```
+
+A `GET` never changes data. Sending one to an operation that writes answers `405`:
+
+```json
+{"error":"set changes data: send it with POST"}
+```
+
+## Three ways to sign in {#auth}
+
+Use whichever your tool supports best. All three were checked against the same server:
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/get/views                    # Basic
+curl -H "Authorization: Bearer $API_KEY" -H "X-Server-Id: $SERVER_ID" \
+  http://localhost:8971/v1/get/views                                                  # Bearer
+curl -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" \
+  http://localhost:8971/v1/get/views                                                  # API key header
+```
+
+Each answers `{"result":6}`. Without credentials the answer is `401`, and with a wrong key `403`:
+
+```json
+{"error":"Send your server ID and API key: Authorization: Bearer <api-key> with X-Server-Id, or Basic authentication"}
+{"error":"This server ID and API key are not allowed"}
+```
+
+Keep the key on servers, never in a web page: anyone could copy it from there. On another machine, use HTTPS (start the server with `--tls-cert` and `--tls-key`, or put it behind a reverse proxy), because Basic authentication sends the key with every request.
+
+## Errors {#errors}
+
+Errors are JSON with a message and an HTTP status you can branch on:
+
+| Status | When | Example |
+| --- | --- | --- |
+| `400` | Wrong arguments, or an operation on the wrong kind of value | `{"error":"ERR value is not an integer or out of range"}` |
+| `401` / `403` | Missing or refused credentials | see above |
+| `404` | Unknown key on `/v1/kv`, or unknown operation | `{"error":"There is no operation called nosuchop. GET /v1 lists them."}` |
+| `405` | `GET` on an operation that writes | `{"error":"set changes data: send it with POST"}` |
+
+The [API overview](/api/#errors) has the full table, including `413` for a body over 16 MiB and `503` for a read-only database.
+
+## OpenAPI and the operation list {#openapi}
+
+Two endpoints describe the API and need no sign-in:
+
+- `GET /v1/openapi.json` is an OpenAPI 3.1 description of every route.
+- `GET /v1` lists the operations as JSON, each with its arguments, what it returns and whether it accepts `GET`.
+
+```bash
+curl -s http://localhost:8971/v1/openapi.json -o ssdiskdb-openapi.json
+curl -s http://localhost:8971/v1
+```
+
+```json
+{"documentation":"https://ssdiskdb.js.org/rest-api/","openapi":"/v1/openapi.json","operations":[{"name":"get","category":"Strings and keys","methods":["GET","POST"],"params":"key","summary":"Reads a string key.","returns":"The value, or null if there is none.","example":["key"]}, …]}
+```
+
+Import the description into Postman, Insomnia or Swagger UI to try requests, put it in an API gateway, or feed it to a client generator for a language without an SSDiskDB client.
+
+## From your language {#languages}
+
+Any HTTP library works. Node.js, Python and Go have native clients that handle bytes, retries and errors for you ([Python](/sdks/python/), [Go](/sdks/go/)), but a few lines of plain HTTP are enough for a script or a language without a client:
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+const auth = "Basic " + Buffer.from(`my-app:${process.env.API_KEY}`).toString("base64");
+const response = await fetch("http://localhost:8971/v1/incrby", {
+  method: "POST",
+  headers: { Authorization: auth, "Content-Type": "application/json" },
+  body: JSON.stringify(["views", 1]),
+});
+if (!response.ok) throw new Error(`${response.status}: ${(await response.json()).error}`);
+const { result } = await response.json();
+console.log(result);
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+import base64, json, os, urllib.request
+
+def call(operation, *args):
+    token = base64.b64encode(f"my-app:{os.environ['API_KEY']}".encode()).decode()
+    request = urllib.request.Request(
+        f"http://localhost:8971/v1/{operation}",
+        data=json.dumps(args).encode(),
+        headers={"Authorization": f"Basic {token}", "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:
+        return json.load(response)["result"]
+
+print(call("incrby", "views", 1))
+print(call("hgetall", "profile:1"))
+```
+
+`urlopen` raises `urllib.error.HTTPError` for a `4xx` or `5xx` answer; its body holds the `error` message.
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+)
+
+func call(operation string, args ...any) (json.RawMessage, error) {
+	if args == nil {
+		args = []any{} // send [] rather than null
+	}
+	body, err := json.Marshal(args)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequest(http.MethodPost, "http://localhost:8971/v1/"+operation, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.SetBasicAuth("my-app", os.Getenv("API_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+
+	var answer struct {
+		Result json.RawMessage `json:"result"`
+		Error  string          `json:"error"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&answer); err != nil {
+		return nil, err
+	}
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("%s: %s (status %d)", operation, answer.Error, res.StatusCode)
+	}
+	return answer.Result, nil
+}
+
+func main() {
+	views, err := call("incrby", "views", 1)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(string(views))
+}
+```
+
+</TabItem>
+</Tabs>
+
+The Node.js and Python versions were run against a test server; the Go version uses only the standard library and was not compiled for this post.
+
+## Things to know {#limits}
+
+- **One server.** The HTTP API talks to one SSDiskDB server; there is no cluster to route between.
+- **No pub/sub or `MULTI` over HTTP.** Use `atomic` for all-or-nothing writes, or a Redis library on the [Redis port](/resp/) for pub/sub and blocking pops.
+- **Bytes.** Inside a JSON body, bytes are written `{"$ssdb": "buffer", "base64": "..."}`. A whole value stored as bytes through `/v1/kv` comes back raw, with `Content-Type: application/octet-stream`.
+- **`/api/rpc`** is the older single endpoint the native clients use. It does the same work; `/v1` adds `GET`, the key resource and OpenAPI.
+
+## Related {#related}
+
+- [HTTP API reference](/rest-api/)
+- [API reference: every operation](/api/), with an HTTP tab on each page
+- [Python client](/sdks/python/) and [Go client](/sdks/go/)
+- [Redis compatibility](/resp/)

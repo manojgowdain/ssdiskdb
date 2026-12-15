@@ -1,0 +1,94 @@
+---
+title: "SSDiskDB Authentication, Roles and API Keys"
+description: "How SSDiskDB authenticates: no default credentials, scrypt-hashed dashboard accounts with roles, sign-in throttling, per-application API keys and namespaces."
+keywords: ["SSDiskDB authentication","database API key access control","dashboard role-based access","server identity authorization","configure SSDiskDB API authentication","restrict remote database access by server ID"]
+slug: /security/authentication/
+sidebar_position: 2
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+SSDiskDB separates dashboard login from application transport authorization. Dashboard users can have roles; remote HTTP, gRPC and Redis-protocol clients identify themselves with a registered server ID and API key.
+
+## How it works {#how-it-works}
+
+Register the expected caller in the database-owning server, retain its API key securely, then send the key and server ID with remote calls. Every remote caller is confined to its own namespace: `client:<server ID>:`, or `client:<IP address>:` when the request names no server ID. No remote caller reaches the root keyspace.
+
+## Example {#example}
+
+Register the caller once with `ssdiskdb server add orders-service`, which prints its API key, and keep the key in an environment variable or a secret store. Each client then sends the key and server ID:
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+const db = await connect({
+  grpcTarget: "db.internal:8972",
+  apiKey: process.env.SSDISKDB_API_KEY,
+  serverId: "orders-service",
+});
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+import os
+import ssdiskdb
+
+db = ssdiskdb.connect(
+    "http://db.internal:8971",
+    api_key=os.environ["SSDISKDB_API_KEY"],
+    server_id="orders-service",
+)
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+db, err := ssdiskdb.Connect(ctx, "http://db.internal:8971",
+	ssdiskdb.WithAPIKey(os.Getenv("SSDISKDB_API_KEY")),
+	ssdiskdb.WithServerID("orders-service"),
+)
+if err != nil {
+	return err // errors.Is(err, ssdiskdb.ErrAuthentication) for a wrong key or server ID
+}
+defer db.Close()
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```bash
+# The server ID is the username, the API key the password.
+# Off this machine the Redis port requires TLS, hence rediss://
+redis-cli --tls -u "rediss://orders-service:$SSDISKDB_API_KEY@db.internal:6379" PING
+```
+
+</TabItem>
+</Tabs>
+
+The Python and Go clients talk to the HTTP port (8971); the address can also carry both values, as in `ssdiskdb://<api-key>@db.internal:8971/orders-service`. A wrong key or server ID raises `ssdiskdb.AuthenticationError` in Python and returns `ssdiskdb.ErrAuthentication` in Go. Use `https://` or `ssdiskdb+https://` when the server has a [TLS certificate](/security/tls/).
+
+## Limitations and trade-offs {#limitations}
+
+Dashboard role checks do not replace transport API-key validation. Passwords are stored as salted scrypt hashes, sessions are stored in the database folder's SQLite file, and repeated failed sign-ins are throttled (`429` with `Retry-After`). There is no audit log. Plan network controls and secret rotation for deployment.
+
+## Frequently asked questions {#faq}
+
+### Are dashboard accounts the same as API-key identities? {#faq-1}
+
+No. Dashboard login and application transport authorization are separate authentication surfaces.
+
+### What does the `Local` server identity mean? {#faq-2}
+
+`Local` (or no server ID) means the caller has no named identity. The server then matches the API key against the caller's IP address registration, and scopes the caller to `client:<IP address>:`. It never grants access to the root keyspace.
+
+## Related documentation {#related}
+
+- [SSDiskDB TLS and HTTPS Configuration](/security/tls/)
+- [SSDiskDB HTTP API](/rest-api/)
+- [SSDiskDB gRPC API](/grpc/)
+- [SSDiskDB Dashboard](/dashboard/)

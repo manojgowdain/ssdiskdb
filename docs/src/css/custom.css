@@ -35,3 +35,15 @@
 .navbar__logo img {
   height: 2rem;
 }
+
+/* Keep every navbar label on one line; long labels used to wrap at laptop widths. */
+.navbar__item,
+.navbar__link {
+  white-space: nowrap;
+}
+
+/* Go code is indented with tabs; show them 4 columns wide, as editors and pkg.go.dev do. */
+pre,
+code {
+  tab-size: 4;
+}

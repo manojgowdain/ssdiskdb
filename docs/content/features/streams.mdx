@@ -1,0 +1,81 @@
+---
+title: "Streams in SSDiskDB: Append-Only Event Logs"
+description: "Append events to SSDiskDB streams with xadd, read ID ranges with xrange and resume after a position with xread, with ID rules and size limits explained."
+keywords: ["SSDiskDB streams","Node.js append-only event records","xadd xrange xread","persistent stream API","append an event with xadd in SSDiskDB","read stream entries with xrange"]
+slug: /features/streams/
+sidebar_position: 14
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+SSDiskDB includes `xadd`, `xrange`, and `xread` methods for stream-like records. Entries carry an ID and a fields object and are stored as a serialized collection.
+
+## How it works {#how-it-works}
+
+Append fields with `xadd` (`XAdd` in Go); the server generates a `<ms>-<seq>` ID if `*` (or nothing, or an empty string in Go) is passed, and generated IDs never go backwards. An explicit ID must be greater than the stream's last ID. `xrange` returns entries between two IDs, inclusive, and optionally limits the count. `xread` returns the entries after the given ID of each stream.
+
+## Example {#example}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+const id = await db.xadd("audit", { action: "login", userId: 42 });
+const events = await db.xrange("audit", "-", "+", 100);
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+entry_id = db.xadd("audit", {"action": "login", "userId": 42})
+events = db.xrange("audit", "-", "+", count=100)
+print(events[0].id == entry_id, events[0].fields)
+```
+
+```text output
+True {'action': 'login', 'userId': 42}
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+id, err := db.XAdd(ctx, "audit", "", map[string]any{"action": "login", "userId": 42})
+if err != nil {
+	return err
+}
+events, err := db.XRange(ctx, "audit", "-", "+", 100)
+if err != nil {
+	return err
+}
+fmt.Println(events[0].ID == id, events[0].Fields)
+```
+
+```text output
+true map[action:login userId:42]
+```
+
+</TabItem>
+</Tabs>
+
+## Limitations and trade-offs {#limitations}
+
+Consumer groups and ACK are absent. The SSDiskDB clients have no blocking reads or trimming; the Redis protocol has `XREAD BLOCK` and `XTRIM` ([Redis compatibility](/resp/#cmd-streams)). Whole-value serialization makes large streams expensive to update. The API is available in the Node.js, Python and Go clients, over HTTP RPC, over gRPC and over the Redis protocol (`XADD`, `XRANGE`, `XREAD`).
+
+## Frequently asked questions {#faq}
+
+### Are stream consumer groups supported? {#faq-1}
+
+No. Consumer groups and acknowledgment workflows are not implemented.
+
+### Is SSDiskDB Streams a Redis Streams replacement? {#faq-2}
+
+No. This is a limited stream-like API with different storage and command semantics.
+
+## Related documentation {#related}
+
+- [Local Pub/Sub Messaging in SSDiskDB](/features/publish-subscribe/)
+- [Lists in SSDiskDB](/features/lists/)
+- [SSDiskDB Architecture](/architecture/)

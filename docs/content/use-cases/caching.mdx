@@ -1,0 +1,159 @@
+---
+title: "Using SSDiskDB as a Persistent Cache Layer"
+description: "Use SSDiskDB as a persistent cache in front of your primary database: cache-aside, TTLs, warm restarts, sizing the in-memory layer and invalidation patterns."
+keywords: ["SSDiskDB caching","persistent Node.js cache","LevelDB API response cache","cache values with TTL","cache API responses with SSDiskDB","use LevelDB as a Node.js cache"]
+slug: /use-cases/caching/
+sidebar_position: 2
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+SSDiskDB can store application cache entries persistently and expire them with TTL. Its optional in-memory cache (LRU or LFU) is a separate optimization inside the SSDiskDB process, in front of LevelDB; neither feature provides distributed cache coordination.
+
+## Why cache on the SSD {#why}
+
+The usual cache lives in RAM (`Application → Redis / RAM → Database`). RAM is very fast, but it gets expensive as the cached data grows. SSDiskDB stores cache entries on the server's SSD or NVMe instead, so the cache can be larger than memory and is still there after a restart:
+
+```text
+Application → SSDiskDB → optional cache (RAM) → LevelDB → SSD / NVMe
+```
+
+Use RAM, through the optional in-memory cache, for the hottest keys. Use the SSD for the larger body of reusable data. Your primary database stays the source of truth. A request then flows like this:
+
+```text
+API request → SSDiskDB: cache hit? → yes → return the data
+                                   → no  → query the primary database
+                                           → store the result in SSDiskDB with a TTL
+                                           → return the data
+```
+
+## How it works {#how-it-works}
+
+Use a stable namespaced key, serialize the response value through `set`, and provide a TTL in milliseconds. Use application logic for cache invalidation when source data changes. Avoid caching sensitive responses without an explicit data-protection policy.
+
+## Example {#example}
+
+A reusable cache-aside helper: read the key, and on a miss call the loader, store its result for one minute and return it.
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+async function cacheAside(db, key, loadFromSource) {
+  const cached = await db.get(key);
+  if (cached !== undefined) return cached;
+
+  const value = await loadFromSource();
+  await db.set(key, value, { ttl: 60_000 });
+  return value;
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+def cache_aside(db, key, load_from_source):
+    cached = db.get(key)
+    if cached is not None:
+        return cached
+
+    value = load_from_source()
+    db.set(key, value, ttl_ms=60_000)
+    return value
+
+report = cache_aside(db, "report:2026-12", lambda: {"orders": 42})
+print(report)
+```
+
+```text output
+{'orders': 42}
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go runnable
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"time"
+
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+)
+
+func cacheAside[T any](ctx context.Context, db *ssdiskdb.Client, key string, load func(context.Context) (T, error)) (T, error) {
+	cached, err := ssdiskdb.GetAs[T](ctx, db, key)
+	if err == nil {
+		return cached, nil
+	}
+	if !errors.Is(err, ssdiskdb.ErrNotFound) {
+		return cached, err
+	}
+
+	value, err := load(ctx)
+	if err != nil {
+		return value, err
+	}
+	if _, err := db.Set(ctx, key, value, ssdiskdb.TTL(time.Minute)); err != nil {
+		return value, err
+	}
+	return value, nil
+}
+
+type Report struct {
+	Orders int `json:"orders"`
+}
+
+func main() {
+	ctx := context.Background()
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	report, err := cacheAside(ctx, db, "report:2026-12", func(ctx context.Context) (Report, error) {
+		return Report{Orders: 42}, nil // your primary database query
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(report.Orders)
+}
+```
+
+```text output
+42
+```
+
+</TabItem>
+</Tabs>
+
+In Python a stored `None` reads the same as a miss; in Go a miss is `ssdiskdb.ErrNotFound`. The [cache guide](/guides/how-to-use-ssdiskdb-as-cache/) walks through a complete `getUser` function in each language.
+
+## Limitations and trade-offs {#limitations}
+
+This example is application-level caching, not middleware or an HTTP response-cache product. There is no cross-process invalidation, stampede prevention, per-key locking contract for application logic, or cache-control policy integration.
+
+## Frequently asked questions {#faq}
+
+### Can SSDiskDB cache API responses? {#faq-1}
+
+Yes, an application can store response values under keys and set TTL; the project does not ship a dedicated HTTP caching middleware.
+
+### Is the in-memory cache a shared cache? {#faq-2}
+
+No. It is bounded and local to the process.
+
+## Related documentation {#related}
+
+- [TTL and Key Expiration in SSDiskDB](/features/ttl-expiration/)
+- [SSDiskDB In-Memory Cache](/features/in-memory-cache/)
+- [How to Cache API Responses with SSDiskDB](/guides/how-to-use-ssdiskdb-as-cache/)
+- [SSDiskDB Performance](/performance/)

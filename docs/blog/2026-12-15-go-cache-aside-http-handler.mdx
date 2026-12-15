@@ -1,0 +1,205 @@
+---
+slug: go-cache-aside-http-handler
+title: "Go Cache-Aside HTTP Handler with SSDiskDB"
+description: "Build a Go net/http handler that caches responses in SSDiskDB: one shared client, GetAs and ErrNotFound, TTLs, context deadlines and a safe fallback on errors."
+keywords: ["Go cache-aside pattern", "golang HTTP handler cache", "net/http caching Go", "Go persistent cache", "SSDiskDB Go client", "context timeout cache Go", "Redis alternative Go"]
+tags: [go, caching, tutorial]
+authors: [ssdiskdb]
+date: 2026-12-15
+---
+
+A Go service that calls a slow backend on every request pays for it in latency and in load on that backend. This post puts SSDiskDB in front of it with the cache-aside pattern, inside a plain `net/http` handler: one shared client, typed reads with `GetAs`, `ErrNotFound` for misses, a TTL on every entry and context deadlines so a slow cache never slows the page.
+
+{/* truncate */}
+
+## What you need {#setup}
+
+- An SSDiskDB 0.5 server, for example the [background service](/guides/run-in-background/), and a server ID with its API key (`ssdiskdb server add my-app`).
+- Go 1.21 or newer and the Go client, version 0.1.0, which uses only the standard library:
+
+```bash
+go get github.com/manojgowdain/ssdiskdb-go
+```
+
+The [Go get-started guide](/guides/get-started-go/) covers these steps, and the [package documentation](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go) lists every method.
+
+## The pattern {#pattern}
+
+For each request:
+
+1. Read the entry from SSDiskDB with a short deadline of its own.
+2. Found: answer with it.
+3. `ErrNotFound`: load from the source, store the result with a TTL, answer.
+4. Any other cache error (server down, timeout): log it and load from the source. The cache is an optimisation, never a reason to fail the request.
+
+## The handler {#handler}
+
+This program is complete. It calls the handler twice through `httptest`, so you can run it without opening a port:
+
+```go runnable
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"time"
+
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+)
+
+type Product struct {
+	ID    string  `json:"id"`
+	Name  string  `json:"name"`
+	Price float64 `json:"price"`
+}
+
+// loadProduct stands in for the slow part: a SQL query or another service.
+func loadProduct(ctx context.Context, id string) (Product, error) {
+	select {
+	case <-time.After(200 * time.Millisecond):
+		return Product{ID: id, Name: "Desk lamp", Price: 24.5}, nil
+	case <-ctx.Done():
+		return Product{}, ctx.Err()
+	}
+}
+
+const (
+	cacheTimeout = 100 * time.Millisecond // the most a cache call may add to a request
+	productTTL   = 5 * time.Minute
+)
+
+type server struct {
+	db *ssdiskdb.Client // one client, shared by every request
+}
+
+func (s *server) product(w http.ResponseWriter, r *http.Request) {
+	id := r.URL.Query().Get("id")
+	if id == "" {
+		http.Error(w, "missing id", http.StatusBadRequest)
+		return
+	}
+	key := "product:" + id
+
+	// 1. Try the cache, with its own short deadline.
+	ctx, cancel := context.WithTimeout(r.Context(), cacheTimeout)
+	cached, err := ssdiskdb.GetAs[Product](ctx, s.db, key)
+	cancel()
+	switch {
+	case err == nil:
+		w.Header().Set("X-Cache", "HIT")
+		writeJSON(w, cached)
+		return
+	case !errors.Is(err, ssdiskdb.ErrNotFound):
+		log.Printf("cache read %s: %v", key, err) // go on without the cache
+	}
+
+	// 2. Load from the source, bounded by the request's own context.
+	product, err := loadProduct(r.Context(), id)
+	if err != nil {
+		http.Error(w, "could not load the product", http.StatusBadGateway)
+		return
+	}
+
+	// 3. Store it for next time. A failed write only costs a future miss.
+	ctx, cancel = context.WithTimeout(r.Context(), cacheTimeout)
+	if _, err := s.db.Set(ctx, key, product, ssdiskdb.TTL(productTTL)); err != nil {
+		log.Printf("cache write %s: %v", key, err)
+	}
+	cancel()
+
+	w.Header().Set("X-Cache", "MISS")
+	writeJSON(w, product)
+}
+
+func writeJSON(w http.ResponseWriter, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(value); err != nil {
+		log.Printf("write response: %v", err)
+	}
+}
+
+func main() {
+	ctx := context.Background()
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	s := &server{db: db}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/product", s.product)
+
+	for i := 0; i < 2; i++ {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/product?id=42", nil))
+		fmt.Println(rec.Code, rec.Header().Get("X-Cache"), strings.TrimSpace(rec.Body.String()))
+	}
+}
+```
+
+```text output
+200 MISS {"id":"42","name":"Desk lamp","price":24.5}
+200 HIT {"id":"42","name":"Desk lamp","price":24.5}
+```
+
+The first request takes the 200 ms of `loadProduct`; the second is answered from SSDiskDB.
+
+## Why each piece is there {#details}
+
+**One shared client.** `ssdiskdb.Connect` checks the server and the API key once, at start-up, so a wrong key fails fast instead of on the first request. A `*ssdiskdb.Client` is safe for concurrent use and keeps its HTTP connections open for reuse. Create it in `main` and hand it to your handlers; do not connect per request.
+
+**`GetAs[T]` and `ErrNotFound`.** `GetAs` reads the key and decodes it into your type by the rules of `encoding/json`. A missing (or expired) key returns `ErrNotFound`, which you test with `errors.Is`. Every other error means something went wrong with the cache itself.
+
+**`TTL` on every write.** `ssdiskdb.TTL(5*time.Minute)` makes the entry expire on its own. Without it the key never expires, even if it had an expiry before. Pick the TTL from how stale the data may be, and delete the key (`db.Del(ctx, key)`) when you change the product, so the next request reloads it.
+
+**Two kinds of deadline.** `r.Context()` is cancelled when the client goes away, so passing it on stops work nobody waits for. The extra `context.WithTimeout` around each cache call caps what the cache may cost. When the deadline passes, the client returns a `*ssdiskdb.ConnectionError` that wraps the cause, so `errors.Is(err, context.DeadlineExceeded)` works. The client also has its own limit per call, 30 seconds by default (`ssdiskdb.WithTimeout`).
+
+**Failed writes are not repeated.** If a write was sent and no answer came back, the client returns a `*ssdiskdb.ConnectionError` with `OutcomeUnknown` set and does not retry on its own. For a cache entry that is fine: log it and move on.
+
+## Serve it {#serve}
+
+In a real service, the same handler goes behind an `http.Server` with timeouts. Read the address from the environment instead of writing the key into code:
+
+```go
+db, err := ssdiskdb.Connect(ctx, os.Getenv("SSDISKDB_URL")) // ssdiskdb://<api-key>@localhost:8971/my-app
+if err != nil {
+	log.Fatal(err)
+}
+defer db.Close()
+
+s := &server{db: db}
+mux := http.NewServeMux()
+mux.HandleFunc("/product", s.product)
+
+srv := &http.Server{
+	Addr:              ":8080",
+	Handler:           mux,
+	ReadHeaderTimeout: 5 * time.Second,
+	WriteTimeout:      10 * time.Second,
+}
+log.Fatal(srv.ListenAndServe())
+```
+
+If many requests miss the same key at once, they all call `loadProduct`. To let only one of them load it, wrap the load in `golang.org/x/sync/singleflight`, keyed by the cache key.
+
+## Things to know {#limits}
+
+- **A remote client.** The Go package talks to the server's HTTP port, so a cache read is a network round trip. Cache things that are clearly slower than that. There is no embedded mode in Go.
+- **Values.** Store anything `encoding/json` can marshal. Read back untyped, numbers are `float64`; `GetAs` and `Decode` convert to your types.
+- **No pub/sub or `MULTI` in this client.** For all-or-nothing writes, use `db.Atomic`. If you need pub/sub from Go, a Redis library can use SSDiskDB's [Redis port](/resp/).
+- **Single server.** SSDiskDB runs on one machine, without replication. Schedule [backups](/guides/backup-to-s3/).
+- **Version 0.1.0.** The client is new; the [Go client reference](/sdks/go/) has the full list of methods.
+
+## Related {#related}
+
+- [Go client reference](/sdks/go/)
+- [Get started with SSDiskDB in Go](/guides/get-started-go/)
+- [API reference](/api/), with a Go tab on every operation
+- [Use go-redis with SSDiskDB](/blog/redis-py-and-go-redis-with-ssdiskdb/)

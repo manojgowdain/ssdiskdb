@@ -1,0 +1,138 @@
+---
+title: "How to Store JSON Objects in SSDiskDB"
+description: "Store JavaScript objects in SSDiskDB as JSON values or documents, update nested fields with dotted paths, and pick between JSON values, hashes and documents."
+keywords: ["store JSON in SSDiskDB","SSDiskDB JSON document example","Node.js persistent JSON storage","jsonset jsonget","how to store a JSON document in LevelDB","read a nested JSON path in SSDiskDB"]
+slug: /guides/how-to-store-json/
+sidebar_position: 8
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+There are two useful JSON patterns in SSDiskDB: store an object (a JavaScript object, a Python `dict` or a Go struct or map) with the ordinary String `set` API, or use `jsonset` and `jsonget` for whole documents and simple paths.
+
+## How it works {#how-it-works}
+
+Use String methods when the application reads and writes the complete value. Use JSON-family methods when simple dot-path access helps. Both approaches persist to the server's LevelDB storage, whichever client you use.
+
+## Example {#example}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+await db.jsonset("user:42", {
+  profile: { name: "Mina", active: true },
+});
+const active = await db.jsonget("user:42", "$.profile.active");
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+db.jsonset("user:42", {"profile": {"name": "Mina", "active": True}})
+active = db.jsonget("user:42", "$.profile.active")
+print(active)
+```
+
+```text output
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+user := map[string]any{"profile": map[string]any{"name": "Mina", "active": true}}
+if err := db.JSONSet(ctx, "user:42", "$", user); err != nil {
+	return err
+}
+active, err := db.JSONGet(ctx, "user:42", "$.profile.active")
+if err != nil {
+	return err
+}
+fmt.Println(active)
+```
+
+```text output
+true
+```
+
+</TabItem>
+</Tabs>
+
+In Go, `JSONGet` returns `any` (here a `bool`); use `ssdiskdb.Decode[T]` to turn a whole document into your own struct.
+
+## Update nested fields {#paths}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+await db.jsonset("user:42", false, "$.profile.active");    // dotted path
+await db.jsonset("order:7", { items: [{ sku: "A1", qty: 1 }] });
+await db.jsonset("order:7", 2, "$.items.0.qty");            // array index as a segment
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+db.jsonset("order:7", {"items": [{"sku": "A1", "qty": 1}]})
+db.jsonset("order:7", 2, "$.items.0.qty")  # array index as a segment
+print(db.jsonget("order:7"))
+```
+
+```text output
+{'items': [{'sku': 'A1', 'qty': 2}]}
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+order := map[string]any{"items": []any{map[string]any{"sku": "A1", "qty": 1}}}
+if err := db.JSONSet(ctx, "order:7", "$", order); err != nil {
+	return err
+}
+if err := db.JSONSet(ctx, "order:7", "$.items.0.qty", 2); err != nil { // array index as a segment
+	return err
+}
+qty, err := db.JSONGet(ctx, "order:7", "$.items.0.qty")
+if err != nil {
+	return err
+}
+fmt.Println(qty)
+```
+
+```text output
+2
+```
+
+</TabItem>
+</Tabs>
+
+Note the order of the arguments: value before path in Node.js and Python (`jsonset(key, value, path)`), path before value in Go (`JSONSet(ctx, key, path, value)`).
+
+Bracket syntax (`$.items[0]`) is not supported. For records with independently updated fields, a [hash](/features/hashes/) may fit better; see [JSON values, hashes or documents](/blog/json-documents-vs-hashes/).
+
+## Limitations and trade-offs {#limitations}
+
+JSON path support is intentionally simple and is not RedisJSON syntax, an indexing engine, or a schema validator. The Node.js, Python and Go clients, HTTP RPC and gRPC expose these methods; RESP does not. Paths that use `__proto__`, `constructor` or `prototype` are refused.
+
+## Frequently asked questions {#faq}
+
+### Should I use `set` or `jsonset` for objects? {#faq-1}
+
+Use `set` for whole-value reads/writes; use JSON methods when the supported simple path operations are useful.
+
+### Does SSDiskDB support RedisJSON? {#faq-2}
+
+No. It has a smaller JSON API and does not claim module compatibility.
+
+## Related documentation {#related}
+
+- [JSON Documents in SSDiskDB](/features/json/)
+- [String Key-Value API in SSDiskDB](/features/strings/)
+- [SSDiskDB HTTP API](/rest-api/)

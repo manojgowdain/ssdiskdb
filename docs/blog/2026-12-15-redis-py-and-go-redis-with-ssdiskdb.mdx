@@ -1,0 +1,517 @@
+---
+slug: redis-py-and-go-redis-with-ssdiskdb
+title: "Use redis-py and go-redis with SSDiskDB"
+description: "Connect redis-py, go-redis or node-redis to SSDiskDB with a server ID sign-in: WATCH and MULTI, pub/sub and blocking pops work, Lua does not, keys are shared."
+keywords: ["redis-py SSDiskDB", "go-redis SSDiskDB", "Redis compatible database Python", "Redis compatible database Go", "Redis protocol RESP3 server", "Redis alternative without Lua", "redis-py WATCH MULTI"]
+tags: [redis, python, go, tutorial]
+authors: [ssdiskdb]
+date: 2026-12-15
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+SSDiskDB 0.5 speaks the Redis protocol, RESP2 and RESP3, so the Redis library your Python or Go code already uses can connect to it unchanged. This post shows the connection string that signs in as one application, which commands behave as you expect (transactions with `WATCH`, pub/sub, blocking pops), the one big thing that does not work (Lua), and how the same keys are visible to SSDiskDB's own Python and Go clients.
+
+{/* truncate */}
+
+## Open the Redis port {#redis-port}
+
+The [background service](/guides/run-in-background/) opens a Redis port on 127.0.0.1 by default, 6379 (or 6380 if 6379 is taken). A server started in a terminal opens one only when you ask:
+
+```bash
+ssdiskdb start --resp-port 6379
+```
+
+If a real Redis already runs on 6379 on the same machine, give SSDiskDB another port.
+
+## Sign in as your application {#sign-in}
+
+Every application gets a server ID and an API key, the same credentials the HTTP API, gRPC and the native clients use:
+
+```bash
+ssdiskdb server add my-app      # prints the API key once
+```
+
+Use them as the Redis username and password:
+
+```text
+redis://my-app:<api-key>@localhost:6379
+```
+
+That connection sees exactly the keys of the `my-app` namespace, and nothing of other server IDs. A wrong key is refused with `WRONGPASS`; redis-py raises `AuthenticationError: invalid username-password pair or user is disabled.`
+
+The other way in, `redis://default:<password>@localhost:6379` with the password that `ssdiskdb service url` prints, opens the server's main keyspace instead (shown as "Local" in the dashboard). Prefer one server ID per application: it keeps apps apart, and blocking the server ID in the dashboard cuts off its open Redis connections within a second.
+
+## Connect and run commands {#connect}
+
+Put the address in an environment variable (`REDIS_URL` below) rather than in your code.
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+import { createClient } from "redis";
+
+const redis = createClient({ url: process.env.REDIS_URL });
+redis.on("error", (err) => console.error(err));
+await redis.connect();
+
+await redis.set("user:1", "Asha", { EX: 3600 });
+console.log(await redis.get("user:1"));
+console.log(await redis.ttl("user:1"));
+await redis.hSet("profile:1", { city: "Mysuru", plan: "pro" });
+console.log(await redis.hGetAll("profile:1"));
+await redis.zAdd("scores", [{ score: 42, value: "asha" }, { score: 17, value: "ravi" }]);
+console.log(await redis.zRangeWithScores("scores", 0, 9, { REV: true }));
+```
+
+```text
+Asha
+3600
+{ city: 'Mysuru', plan: 'pro' }
+[ { value: 'asha', score: 42 }, { value: 'ravi', score: 17 } ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+import os
+import redis
+
+r = redis.Redis.from_url(os.environ["REDIS_URL"], decode_responses=True)
+
+r.set("user:1", "Asha", ex=3600)
+print(r.get("user:1"))
+print(r.ttl("user:1"))
+r.hset("profile:1", mapping={"city": "Mysuru", "plan": "pro"})
+print(r.hgetall("profile:1"))
+r.zadd("scores", {"asha": 42, "ravi": 17})
+print(r.zrevrange("scores", 0, 9, withscores=True))
+```
+
+```text
+Asha
+3600
+{'city': 'Mysuru', 'plan': 'pro'}
+[('asha', 42.0), ('ravi', 17.0)]
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"os"
+	"time"
+
+	"github.com/redis/go-redis/v9"
+)
+
+func main() {
+	ctx := context.Background()
+	opt, err := redis.ParseURL(os.Getenv("REDIS_URL"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	rdb := redis.NewClient(opt)
+	defer rdb.Close()
+
+	if err := rdb.Set(ctx, "user:1", "Asha", time.Hour).Err(); err != nil {
+		log.Fatal(err)
+	}
+	name, err := rdb.Get(ctx, "user:1").Result()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(name)
+
+	if err := rdb.HSet(ctx, "profile:1", map[string]any{"city": "Mysuru", "plan": "pro"}).Err(); err != nil {
+		log.Fatal(err)
+	}
+	profile, err := rdb.HGetAll(ctx, "profile:1").Result()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(profile)
+
+	err = rdb.ZAdd(ctx, "scores", redis.Z{Score: 42, Member: "asha"}, redis.Z{Score: 17, Member: "ravi"}).Err()
+	if err != nil {
+		log.Fatal(err)
+	}
+	top, err := rdb.ZRevRangeWithScores(ctx, "scores", 0, 9).Result()
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, z := range top {
+		fmt.Println(z.Member, z.Score)
+	}
+}
+```
+
+go-redis has **not been tested** against SSDiskDB yet. Its handshake (`HELLO 3`, `CLIENT SETINFO`) and integer `SCAN` cursors are supported by the server, but try your own workload before you rely on it.
+
+</TabItem>
+</Tabs>
+
+The Node.js and Python outputs come from runs against an SSDiskDB 0.5 server with node-redis 6.4.0 and redis-py 8.2.1 (which use RESP3 and RESP2 respectively). The [Redis compatibility page](/resp/) lists all 170 supported commands.
+
+## Transactions with WATCH {#watch}
+
+`WATCH` makes `MULTI`/`EXEC` conditional: if a watched key changes before `EXEC`, nothing runs and the client retries. Here an order takes one item from stock only if nobody else changed the stock in between:
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+import { WatchError } from "redis";
+
+await redis.set("stock", "5");
+
+async function reserve(orderId) {
+  for (;;) {
+    await redis.watch("stock");
+    const stock = Number(await redis.get("stock"));
+    if (stock <= 0) {
+      await redis.unwatch();
+      return false;
+    }
+    try {
+      await redis.multi().set("stock", String(stock - 1)).rPush("orders", orderId).exec();
+      return true;
+    } catch (err) {
+      if (err instanceof WatchError) continue; // "stock" changed: try again
+      throw err;
+    }
+  }
+}
+
+console.log(await reserve("order:1"));
+console.log(await redis.get("stock"), await redis.lRange("orders", 0, -1));
+```
+
+```text
+true
+4 [ 'order:1' ]
+```
+
+`WATCH` belongs to a connection. When many requests share one client, give each transaction its own connection (`redis.duplicate()` or a pool).
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+r.set("stock", 5)
+
+def reserve(order_id):
+    with r.pipeline() as pipe:
+        while True:
+            try:
+                pipe.watch("stock")
+                stock = int(pipe.get("stock"))
+                if stock <= 0:
+                    pipe.unwatch()
+                    return False
+                pipe.multi()
+                pipe.set("stock", stock - 1)
+                pipe.rpush("orders", order_id)
+                pipe.execute()
+                return True
+            except redis.WatchError:
+                continue  # "stock" changed: try again
+
+print(reserve("order:1"))
+print(r.get("stock"), r.lrange("orders", 0, -1))
+```
+
+```text
+True
+4 ['order:1']
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+// import "errors"
+func reserve(ctx context.Context, rdb *redis.Client, orderID string) (bool, error) {
+	for {
+		reserved := false
+		err := rdb.Watch(ctx, func(tx *redis.Tx) error {
+			stock, err := tx.Get(ctx, "stock").Int()
+			if err != nil {
+				return err
+			}
+			if stock <= 0 {
+				return nil
+			}
+			_, err = tx.TxPipelined(ctx, func(pipe redis.Pipeliner) error {
+				pipe.Set(ctx, "stock", stock-1, 0)
+				pipe.RPush(ctx, "orders", orderID)
+				return nil
+			})
+			reserved = err == nil
+			return err
+		}, "stock")
+		if errors.Is(err, redis.TxFailedErr) {
+			continue // "stock" changed: try again
+		}
+		return reserved, err
+	}
+}
+```
+
+Not tested against SSDiskDB (see above).
+
+</TabItem>
+</Tabs>
+
+Two differences from Redis are worth knowing. `MULTI`/`EXEC` is isolated from other **Redis** connections, but writes from the HTTP API, gRPC or the native clients can land between two queued commands; if those clients write the same keys, use an [atomic batch](/api/transactions/) instead. And `WATCH` compares contents: a write that leaves the key exactly as it was does not abort the transaction. A read-modify-write retry loop like the one above is not affected.
+
+## Pub/sub {#pubsub}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+const sub = redis.duplicate();
+await sub.connect();
+await sub.subscribe("orders", (message, channel) => console.log(channel, message));
+
+console.log(await redis.publish("orders", "order:1 paid")); // subscribers reached
+```
+
+```text
+orders order:1 paid
+1
+```
+
+The message can arrive before the reply to `PUBLISH`, as in this run.
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+pubsub = r.pubsub()
+pubsub.subscribe("orders")
+pubsub.get_message(timeout=1)  # the subscribe confirmation
+
+print(r.publish("orders", "order:1 paid"))  # subscribers reached
+message = pubsub.get_message(timeout=1)
+print(message["channel"], message["data"])
+pubsub.close()
+```
+
+```text
+1
+orders order:1 paid
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+sub := rdb.Subscribe(ctx, "orders")
+defer sub.Close()
+if _, err := sub.Receive(ctx); err != nil { // wait for the subscription
+	log.Fatal(err)
+}
+
+if err := rdb.Publish(ctx, "orders", "order:1 paid").Err(); err != nil {
+	log.Fatal(err)
+}
+msg, err := sub.ReceiveMessage(ctx)
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(msg.Channel, msg.Payload)
+```
+
+Not tested against SSDiskDB.
+
+</TabItem>
+</Tabs>
+
+Channels belong to the server ID, like keys: a client signed in as `my-app` hears only `my-app`'s channels. Messages are not stored, so a subscriber that is not connected misses them, as in Redis. SSDiskDB's own Python and Go clients have no pub/sub, so this is the way to use it from those languages.
+
+## Blocking pops for a simple queue {#blocking}
+
+`BLPOP`, `BRPOP`, `BLMOVE`, `BZPOPMIN`, `BZPOPMAX` and `XREAD BLOCK` wait for data and wake as soon as any client writes the key, including the HTTP API and the native clients. Each pushed item goes to exactly one waiting consumer:
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+await redis.rPush("jobs", ["resize:42", "resize:43"]);
+
+for (;;) {
+  const item = await redis.blPop("jobs", 1); // wait up to 1 second
+  if (item === null) break;
+  console.log("working on", item.element);
+}
+```
+
+```text
+working on resize:42
+working on resize:43
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+r.rpush("jobs", "resize:42", "resize:43")
+
+while True:
+    item = r.blpop(["jobs"], timeout=1)  # wait up to 1 second
+    if item is None:
+        break
+    queue, job = item
+    print("working on", job)
+```
+
+```text
+working on resize:42
+working on resize:43
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+if err := rdb.RPush(ctx, "jobs", "resize:42", "resize:43").Err(); err != nil {
+	log.Fatal(err)
+}
+
+for {
+	item, err := rdb.BLPop(ctx, time.Second, "jobs").Result() // wait up to 1 second
+	if errors.Is(err, redis.Nil) {
+		break
+	}
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println("working on", item[1]) // item[0] is the list name
+}
+```
+
+Not tested against SSDiskDB.
+
+</TabItem>
+</Tabs>
+
+A popped job is gone: if the worker crashes before finishing it, it is lost. For jobs that must not be lost, move them to a "processing" list with `BLMOVE` and remove them when done.
+
+## Share keys with the native clients {#shared-keys}
+
+A Redis connection signed in as `my-app` and SSDiskDB's own client for `my-app` read and write the **same keys**. You can keep the Redis library where it works and use the native client for what it adds: typed JSON values, `atomic()` and `cas()`, and HTTPS through any proxy.
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+import { connect } from "@manojgowdain/ssdiskdb";
+
+const db = await connect(process.env.SSDISKDB_URL); // ssdiskdb://<api-key>@localhost:8971/my-app
+
+await redis.set("greeting", "hello from node-redis");
+console.log(await db.get("greeting"));
+
+await db.set("user:2", { name: "Ravi", plan: "free" });
+console.log(await redis.get("user:2"));
+```
+
+```text
+hello from node-redis
+{"name":"Ravi","plan":"free"}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+import ssdiskdb
+
+db = ssdiskdb.connect(os.environ["SSDISKDB_URL"])  # ssdiskdb://<api-key>@localhost:8971/my-app
+
+r.set("greeting", "hello from redis-py")
+print(db.get("greeting"))
+
+db.set("user:2", {"name": "Ravi", "plan": "free"})
+print(r.get("user:2"))
+
+r.set("visits", 7)
+print(repr(db.get("visits")))
+print(db.incr("visits"))
+```
+
+```text
+hello from redis-py
+{"name":"Ravi","plan":"free"}
+'7'
+8
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+// import ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+db, err := ssdiskdb.Connect(ctx, os.Getenv("SSDISKDB_URL")) // ssdiskdb://<api-key>@localhost:8971/my-app
+if err != nil {
+	log.Fatal(err)
+}
+defer db.Close()
+
+if err := rdb.Set(ctx, "greeting", "hello from go-redis", 0).Err(); err != nil {
+	log.Fatal(err)
+}
+greeting, err := db.Get(ctx, "greeting")
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(greeting)
+
+if _, err := db.Set(ctx, "user:2", map[string]any{"name": "Ravi", "plan": "free"}); err != nil {
+	log.Fatal(err)
+}
+user, err := rdb.Get(ctx, "user:2").Result()
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(user) // {"name":"Ravi","plan":"free"}
+```
+
+The go-redis half is not tested against SSDiskDB.
+
+</TabItem>
+</Tabs>
+
+What crosses over, and how:
+
+- **Redis writes text.** `SET visits 7` stores the string `"7"`, which the native clients read as `'7'`; `incr` still works on it.
+- **Native objects read as JSON text.** A dict or struct stored with the native client comes back from `GET` as its JSON, `{"name":"Ravi","plan":"free"}`. Parse it, or keep each key to one kind of client.
+- **The namespace must match.** The native clients always work inside their server ID. A Redis connection signed in with `default` and the listener password sees the main keyspace, not `my-app`'s keys.
+
+## What does not work {#not-supported}
+
+- **Lua scripts.** `EVAL`, `EVALSHA`, `SCRIPT` and `FUNCTION` answer `unknown command`. Anything built on them fails: BullMQ cannot add a job, and redis-py's `Lock` acquires (it uses `SET NX`) but fails on `release()` with `unknown command 'EVALSHA'`. A plain `SET NX PX` lock that you release with `DEL` works, without the safety of checking the token.
+- **Stream consumer groups** (`XGROUP`, `XREADGROUP`, `XACK`), **cluster mode**, **replication** and **databases other than 0**. SSDiskDB is a single server.
+- **One name can hold several types.** There is no `WRONGTYPE`: a string and a hash can share a name, and `DEL` removes both.
+- **Integers** are limited to ±(2^53 − 1), and sorted-set scores must be finite.
+
+Before switching an existing app, ask your current Redis which commands it actually uses: `npx ssdiskdb migrate commands --source redis://localhost:6379` marks each one `ok` or `UNSUPPORTED`. After switching, `ssdiskdb info` counts any unknown commands the app still sends. See [Migrate from Redis](/guides/migrate-from-redis/).
+
+## Related {#related}
+
+- [Redis compatibility](/resp/): sign-in, TLS, every command and every difference
+- [Python client](/sdks/python/) and [Go client](/sdks/go/)
+- [API reference](/api/), with the Redis equivalent of every operation
+- [Run SSDiskDB in the background](/guides/run-in-background/)
+- [Allowed servers in the dashboard](/dashboard/#servers)

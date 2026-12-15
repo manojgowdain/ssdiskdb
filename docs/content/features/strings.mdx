@@ -1,0 +1,88 @@
+---
+title: "Strings and Keys in SSDiskDB: Set, Get, Incr"
+description: "The SSDiskDB string API: set with NX, XX and TTL options, get, append, counters, renames, key types and expiry commands that work across every data type."
+keywords: ["SSDiskDB string API","Node.js key-value database","JavaScript persistent key value","LevelDB string records","store JSON value in SSDiskDB","set and get a persistent Node.js key"]
+slug: /features/strings/
+sidebar_position: 6
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+The String family is SSDiskDB's primary key-value interface. Values can be any JSON-compatible value (objects, arrays, strings, numbers, booleans, null) or raw bytes (a Node.js `Buffer`, Python `bytes`, Go `[]byte`); the keys are persisted in the server's LevelDB store.
+
+## How it works {#how-it-works}
+
+Open a client, call `set` and `get`, and close it when the application is finished. String APIs also include existence, deletion, expiry, bulk operations, and prefix scans; the scan API is preferable to collecting every key for large datasets.
+
+## Example {#example}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+await db.set("profile:42", { name: "Ravi", active: true });
+const profile = await db.get("profile:42");
+const found = await db.exists("profile:42");
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+db.set("profile:42", {"name": "Ravi", "active": True})
+profile = db.get("profile:42")
+found = db.exists("profile:42")
+print(profile, found)
+```
+
+```text output
+{'name': 'Ravi', 'active': True} True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+if _, err := db.Set(ctx, "profile:42", map[string]any{"name": "Ravi", "active": true}); err != nil {
+	return err
+}
+profile, err := db.Get(ctx, "profile:42") // ssdiskdb.ErrNotFound if the key is missing
+if err != nil {
+	return err
+}
+found, err := db.Exists(ctx, "profile:42")
+if err != nil {
+	return err
+}
+fmt.Println(profile, found)
+```
+
+```text output
+map[active:true name:Ravi] true
+```
+
+</TabItem>
+</Tabs>
+
+A missing key reads as `undefined` in Node.js, `None` in Python and `ssdiskdb.ErrNotFound` in Go. In Go, `ssdiskdb.GetAs[T]` reads the value straight into your own type.
+
+## Limitations and trade-offs {#limitations}
+
+String key helpers such as `keys`, `dbsize`, and `type` are not a unified view of every advanced structure. Redis-inspired names do not imply Redis-compatible return values or error behavior.
+
+## Frequently asked questions {#faq}
+
+### Can String values contain objects? {#faq-1}
+
+Yes. JSON-compatible values are serialized; bytes (`Buffer`, `bytes`, `[]byte`) are stored as binary values.
+
+### How should a large keyspace be inspected? {#faq-2}
+
+Use bounded `scan` or `streamScan` for String records (`scan_values_iter` in Python, `Scan` in Go), or `getAllKeysPage` for recognized storage types (`get_all_keys_page`, `GetAllKeysPage`).
+
+## Related documentation {#related}
+
+- [TTL and Key Expiration in SSDiskDB](/features/ttl-expiration/)
+- [Batch Operations in SSDiskDB](/features/batch-operations/)
+- [SSDiskDB API Reference](/api/)

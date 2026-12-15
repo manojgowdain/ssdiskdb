@@ -1,0 +1,88 @@
+---
+title: "Does SSDiskDB Support TTL and Key Expiry?"
+description: "Yes: every SSDiskDB data type supports a time-to-live in milliseconds, stored on disk so it survives restarts, with lazy expiry on read and background cleanup."
+keywords: ["does SSDiskDB support TTL","SSDiskDB expiration support","Node.js key TTL","set key expiration","how to set key expiration in SSDiskDB","what does SSDiskDB ttl return"]
+slug: /questions/does-ssdiskdb-support-ttl/
+sidebar_position: 3
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+Yes. `set`, `hset` and `zset` accept a TTL in milliseconds (the `ttl` option in Node.js, `ttl_ms=` in Python, `ssdiskdb.TTL(d)` with a `time.Duration` in Go), and `ttl`, `expire` and `persist` work on a key of any type.
+
+## How it works {#how-it-works}
+
+Expiration metadata is recorded with the data and indexed for bounded cleanup. Reads treat a key whose deadline has passed as absent, even if a background pass has not yet removed the underlying storage record.
+
+## Example {#example}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+await db.set("token:1", "secret", { ttl: 30_000 });
+const msLeft = await db.ttl("token:1");
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+db.set("token:1", "secret", ttl_ms=30_000)
+ms_left = db.ttl("token:1")
+print(0 < ms_left <= 30_000)
+```
+
+```text output
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+if _, err := db.Set(ctx, "token:1", "secret", ssdiskdb.TTL(30*time.Second)); err != nil {
+	return err
+}
+left, err := db.TTL(ctx, "token:1") // a time.Duration
+if err != nil {
+	return err
+}
+fmt.Println(left > 0 && left <= 30*time.Second)
+```
+
+```text output
+true
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+SET token:1 secret PX 30000
+PTTL token:1
+```
+
+</TabItem>
+</Tabs>
+
+## Limitations and trade-offs {#limitations}
+
+TTL is a duration in milliseconds, not a precise job scheduler. The Node.js, Python and Go clients, the HTTP API, gRPC and the Redis protocol all set and read expiry.
+
+## Frequently asked questions {#faq}
+
+### What is the TTL unit? {#faq-1}
+
+Milliseconds. The Go client takes a `time.Duration` and converts it for you; over the Redis protocol, `EXPIRE` and `EX` take seconds as in Redis.
+
+### Can expiration be removed? {#faq-2}
+
+Yes, call `persist(key)` (`db.Persist(ctx, key)` in Go) on a live key of any type.
+
+## Related documentation {#related}
+
+- [TTL and Key Expiration in SSDiskDB](/features/ttl-expiration/)
+- [How to Set TTL in SSDiskDB](/guides/how-to-set-ttl-in-ssdiskdb/)
+- [Troubleshoot TTL Not Working in SSDiskDB](/troubleshooting/ttl-not-working/)

@@ -418,3 +418,19 @@ pre.value { background: var(--bg); border: 1px solid var(--border); border-radiu
   .bar-fill, .meter-fill, .legend-line, .swatch { forced-color-adjust: none; }
   .choice input:checked + span { outline: 2px solid; }
 }
+
+/* Connect page: each address on its own line, copy button beside it, hint below. */
+.addresses { display: grid; gap: .85rem; margin: .9rem 0 0; }
+.address-row { display: grid; grid-template-columns: minmax(7.5rem, max-content) 1fr; gap: .2rem 1rem; align-items: center; }
+.address-row dt { color: var(--muted); font-size: .85rem; }
+.address-row dd { margin: 0; display: flex; align-items: center; gap: .4rem; min-width: 0; }
+.address-row .address-hint { grid-column: 2; display: block; }
+.address-value { overflow-wrap: anywhere; padding: .35rem .55rem; border-radius: 7px; background: var(--panel-2); font-size: .84rem; }
+.inline-label { display: inline-flex; align-items: center; gap: .45rem; font-size: .88rem; }
+.inline-label select { width: auto; }
+.danger-text { color: var(--danger); }
+@media (max-width: 640px) {
+  .address-row { grid-template-columns: 1fr; }
+  .address-row .address-hint { grid-column: 1; }
+}
+.toolbar input[type="checkbox"], .toolbar input[type="radio"] { min-width: 0; width: 1.05rem; }

@@ -1,0 +1,185 @@
+---
+title: "Get Started with SSDiskDB in Go"
+description: "Install SSDiskDB and the Go client, register your app, then store, read, expire and count data from Go in five minutes, with typed values, errors and contexts."
+keywords: ["SSDiskDB Go tutorial","Go key value database","go get ssdiskdb","golang persistent cache","SSDiskDB Go quickstart","Redis alternative Go"]
+slug: /guides/get-started-go/
+---
+
+This guide takes a Go developer from nothing to a working program: a server running in the background, an API key for your app, and the [Go client](/sdks/go/) storing and reading data.
+
+## 1. Start the server {#server}
+
+SSDiskDB is a server written in Node.js. The installer brings Node.js along if you don't have it and keeps the server running in the background:
+
+```bash
+curl -fsSL https://ssdiskdb.js.org/install.sh | bash      # Linux, macOS, Git Bash
+irm https://ssdiskdb.js.org/install.ps1 | iex             # Windows PowerShell
+```
+
+The dashboard is now at [http://localhost:8971](http://localhost:8971). To run the server in a terminal instead: `npx @manojgowdain/ssdiskdb start`.
+
+## 2. Register your app {#register}
+
+Each application gets a server ID and an API key. Its keys live in their own namespace:
+
+```bash
+ssdiskdb server add my-app
+```
+
+The command prints the API key once. Keep it in an environment variable or a secret store, not in your code.
+
+## 3. Add the module {#install}
+
+```bash
+go mod init example.com/hello    # in a new folder
+go get github.com/manojgowdain/ssdiskdb-go
+```
+
+It needs Go 1.21 or newer and has no dependencies outside the standard library.
+
+## 4. Store and read data {#first-program}
+
+Save this as `main.go` and run it with `go run .`:
+
+```go runnable
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"time"
+
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+)
+
+type User struct {
+	Name string `json:"name"`
+	Plan string `json:"plan"`
+}
+
+func main() {
+	ctx := context.Background()
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	// Any value encoding/json can marshal; read it back into your type.
+	if _, err := db.Set(ctx, "user:1", User{Name: "Asha", Plan: "pro"}); err != nil {
+		log.Fatal(err)
+	}
+	user, err := ssdiskdb.GetAs[User](ctx, db, "user:1")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(user.Name)
+
+	// Expires after 30 minutes
+	if _, err := db.Set(ctx, "session:9", map[string]any{"user": 1}, ssdiskdb.TTL(30*time.Minute)); err != nil {
+		log.Fatal(err)
+	}
+	left, err := db.TTL(ctx, "session:9")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(left > 29*time.Minute)
+
+	// Counters, hashes and leaderboards
+	if _, err := db.Incr(ctx, "views"); err != nil {
+		log.Fatal(err)
+	}
+	views, err := db.Incr(ctx, "views")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(views)
+
+	if err := db.HSet(ctx, "user:1:profile", "city", "Mysuru"); err != nil {
+		log.Fatal(err)
+	}
+	profile, err := db.HGetAll(ctx, "user:1:profile")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(profile)
+
+	if err := db.ZSet(ctx, "scores", "asha", 42); err != nil {
+		log.Fatal(err)
+	}
+	if err := db.ZSet(ctx, "scores", "ravi", 17); err != nil {
+		log.Fatal(err)
+	}
+	top, err := db.ZRevRangeWithScores(ctx, "scores", 0, 9)
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, entry := range top {
+		fmt.Println(entry.Member, entry.Score)
+	}
+
+	if _, err := db.Get(ctx, "missing"); errors.Is(err, ssdiskdb.ErrNotFound) {
+		fmt.Println("missing: not found")
+	}
+}
+```
+
+```text output
+Asha
+true
+2
+map[city:Mysuru]
+asha 42
+ravi 17
+missing: not found
+```
+
+Replace `<api-key>` with your key, ideally read from an environment variable. `Connect` checks the server and the key straight away, so a mistake shows up at once. A `Client` is safe for concurrent use: create one and share it.
+
+## 5. Handle errors {#errors}
+
+```go runnable
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+)
+
+func main() {
+	_, err := ssdiskdb.Connect(context.Background(), "ssdiskdb://wrong-key@localhost:8971/my-app")
+	if errors.Is(err, ssdiskdb.ErrAuthentication) {
+		fmt.Println("the API key or server ID is wrong")
+	}
+}
+```
+
+```text output
+the API key or server ID is wrong
+```
+
+The others are `ErrNotFound`, `*OperationError` (the server refused the operation; `errors.As` gives you its status) and `*ConnectionError` (the server is unreachable; `OutcomeUnknown` tells you a write may or may not have happened). The client never repeats a write on its own.
+
+## 6. Set deadlines with a context {#context}
+
+Every call takes a `context.Context` and stops when it is cancelled or its deadline passes:
+
+```go
+ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+defer cancel()
+value, err := db.Get(ctx, "user:1")
+```
+
+In an HTTP handler, pass `r.Context()`, so the call stops when the client goes away.
+
+## Next steps {#next}
+
+- [Go client reference](/sdks/go/) and the [package documentation on pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go).
+- [API reference](/api/): every operation, with Go on each page. Choose **Go** on any code tab and the whole site follows.
+- [Cache API responses](/guides/how-to-use-ssdiskdb-as-cache/), [set expiry](/guides/how-to-set-ttl-in-ssdiskdb/) and [store JSON](/guides/how-to-store-json/).
+- Already using go-redis? It connects too: see [Redis compatibility](/resp/).

@@ -26,7 +26,7 @@ Appends an entry to a stream. Without an ID, or with \*, the time is used.
 
 Leave the ID out, or pass `*`, to let the server make one from the time.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -126,7 +126,7 @@ Reads entries between two IDs; - and + are the first and last.
 
 **Answers:** An array of \{ id, fields \}.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -249,7 +249,7 @@ Reads entries after an ID from one or more streams, as \{ stream: id \}.
 
 To wait for new entries, use `XREAD BLOCK` over the Redis protocol.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash

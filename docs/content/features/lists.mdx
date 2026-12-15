@@ -1,0 +1,81 @@
+---
+title: "Lists in SSDiskDB: Push, Pop and Ranges"
+description: "Use SSDiskDB lists for small queues and ordered collections: lpush, rpush, lpop, rpop, lrange, llen and lindex, and why lists should stay small in size."
+keywords: ["SSDiskDB lists","Node.js list data structure","persistent list storage","LevelDB list operations","use lpush and rpush with SSDiskDB","read list values with lrange"]
+slug: /features/lists/
+sidebar_position: 8
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+Every SSDiskDB client provides list methods including `lpush`, `rpush`, `lpop`, `rpop`, `lrange`, `llen`, and `lindex`. Lists preserve order and can be useful for modest application collections. In Python and Go, `lpush` and `rpush` take the values as separate arguments (`LPush`, `RPush`, `LPop`, `RPop`, `LRange`, `LLen`, `LIndex` in Go).
+
+## How it works {#how-it-works}
+
+List methods read the current serialized array, modify it, then write the updated value. This provides a simple API, but the operation cost grows with the collection because the list is stored as a whole value.
+
+## Example {#example}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+await db.rpush("recent-events", ["created", "validated"]);
+const events = await db.lrange("recent-events", 0, -1);
+console.log(events);
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+db.rpush("recent-events", "created", "validated")
+events = db.lrange("recent-events", 0, -1)
+print(events)
+```
+
+```text output
+['created', 'validated']
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+if _, err := db.RPush(ctx, "recent-events", "created", "validated"); err != nil {
+	return err
+}
+events, err := db.LRange(ctx, "recent-events", 0, -1)
+if err != nil {
+	return err
+}
+fmt.Println(events)
+```
+
+```text output
+[created validated]
+```
+
+</TabItem>
+</Tabs>
+
+## Limitations and trade-offs {#limitations}
+
+This is not a durable distributed job queue. The SSDiskDB clients have no blocking pops (the Redis protocol has `BLPOP` and `BRPOP`), and there are no consumer groups, visibility timeouts, or multi-worker coordination. Large lists can incur write amplification, because each change rewrites the whole list.
+
+## Frequently asked questions {#faq}
+
+### Can lists be used as background job queues? {#faq-1}
+
+Only for simple local experiments; SSDiskDB does not implement queue guarantees, blocking consumers, acknowledgements, or distributed workers.
+
+### Are list methods available over gRPC? {#faq-2}
+
+Yes, through the generic `Call` RPC.
+
+## Related documentation {#related}
+
+- [Sets in SSDiskDB](/features/sets/)
+- [Streams in SSDiskDB](/features/streams/)
+- [SSDiskDB Protocols](/protocols/)

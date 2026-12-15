@@ -1,0 +1,170 @@
+---
+title: "Atomic Batches and Compare-and-Set in SSDiskDB"
+description: "SSDiskDB transactions: all-or-nothing atomic() batches with conditions, compare-and-set, atomic counters and MULTI/EXEC, with exact guarantees and limits."
+keywords: ["SSDiskDB transactions","atomic batch Node.js","compare and set LevelDB","conditional writes key-value","SSDiskDB cas","SSDiskDB atomic"]
+slug: /features/transactions/
+sidebar_position: 4
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+SSDiskDB offers four tools for writes that must not interleave or half-apply. They are **not** full ACID transactions across arbitrary reads and writes: the guarantees of each are listed below.
+
+## atomic(): conditional multi-key batches {#atomic}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+const result = await db.atomic({
+  checks: [
+    { key: "stock:42", equals: 3 },         // value deep-equals 3
+    { key: "order:7", exists: false }       // key must not exist
+  ],
+  operations: [
+    { type: "incr", key: "stock:42", by: -1 },
+    { type: "set", key: "order:7", value: { item: 42 }, ttl: 86_400_000 },
+    { type: "hset", key: "user:1", field: "lastOrder", value: "order:7" },
+    { type: "hincrby", key: "user:1", field: "orders" }
+  ]
+});
+// { ok: true, results: [2, 1, 1, 1] }   or   { ok: false, failedCheck: 0, results: [] }
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+db.set("stock:42", 3)
+result = db.atomic(
+    [
+        {"type": "incr", "key": "stock:42", "by": -1},
+        {"type": "set", "key": "order:7", "value": {"item": 42}, "ttl_ms": 86_400_000},
+        {"type": "hset", "key": "user:1", "field": "lastOrder", "value": "order:7"},
+        {"type": "hincrby", "key": "user:1", "field": "orders"},
+    ],
+    checks=[
+        {"key": "stock:42", "equals": 3},  # value deep-equals 3
+        {"key": "order:7", "exists": False},  # key must not exist
+    ],
+)
+print(result)
+```
+
+```text output
+AtomicResult(ok=True, results=[2, 1, 1, 1], failed_check=None)
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+if _, err := db.Set(ctx, "stock:42", 3); err != nil {
+	return err
+}
+result, err := db.Atomic(ctx,
+	[]ssdiskdb.Check{
+		ssdiskdb.CheckEquals("stock:42", 3),   // value deep-equals 3
+		ssdiskdb.CheckExists("order:7", false), // key must not exist
+	},
+	ssdiskdb.IncrOp("stock:42", -1),
+	ssdiskdb.SetOp("order:7", map[string]any{"item": 42}, ssdiskdb.TTL(24*time.Hour)),
+	ssdiskdb.HSetOp("user:1", "lastOrder", "order:7"),
+	ssdiskdb.HIncrOp("user:1", "orders", 1),
+)
+if err != nil {
+	return err
+}
+fmt.Println(result.OK, result.Results) // when OK is false, result.FailedCheck is the index of the failed check
+```
+
+```text output
+true [2 1 1 1]
+```
+
+</TabItem>
+</Tabs>
+
+Operations: `set` (with `ttl` or `keepTtl`), `delete`, `incr` (`by`, default 1), `hset`, `hdel`, `hincrby`. Checks and operations address string keys, or hash fields with `field`. Python takes the same dicts with `ttl_ms` and `keep_ttl`; Go builds them with `SetOp`, `SetKeepTTLOp`, `DeleteOp`, `IncrOp`, `HSetOp`, `HDelOp`, `HIncrOp` and the checks `CheckEquals`, `CheckExists`, `CheckFieldEquals`, `CheckFieldExists`.
+
+**Guarantees**
+
+- **All or nothing.** The operations are committed as one LevelDB write batch. If a check fails, or any operation fails (a non-integer `incr`, an invalid TTL), nothing is written. After a crash, LevelDB recovery restores either the whole batch or none of it.
+- **Isolated per key.** Every checked or written key is locked for the whole call, so no other SSDiskDB operation in this process can change them between the checks and the commit.
+- **Ordered.** Operations apply in order to an in-memory view, so later operations see earlier ones (`set` then `incr` on the same key).
+- **Durable** according to [`storage.durability`](/architecture/storage-durability/).
+
+**Not guaranteed**
+
+- Keys outside the request are not locked; a read you made before calling `atomic()` may be stale. Put the condition in `checks` instead.
+- Lists, sets, sorted sets and other types are not covered by `atomic()`.
+- At most 10,000 checks and operations per call.
+
+## cas(): compare-and-set {#cas}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+const current = await db.get("config:version");
+const written = await db.cas("config:version", current, current + 1); // true or false
+await db.cas("lock:job-7", undefined, "worker-3", { ttl: 30_000 });     // only if absent
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+db.set("config:version", 1)
+current = db.get("config:version")
+written = db.cas("config:version", current, current + 1)  # True or False
+db.cas("lock:job-7", ssdiskdb.MISSING, "worker-3", ttl_ms=30_000)  # only if absent
+print(written, db.get("config:version"))
+```
+
+```text output
+True 2
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+if _, err := db.Set(ctx, "config:version", 1); err != nil {
+	return err
+}
+current, err := ssdiskdb.GetAs[int](ctx, db, "config:version")
+if err != nil {
+	return err
+}
+written, err := db.Cas(ctx, "config:version", current, current+1) // true or false
+if err != nil {
+	return err
+}
+if _, err := db.Cas(ctx, "lock:job-7", ssdiskdb.Missing, "worker-3", ssdiskdb.TTL(30*time.Second)); err != nil { // only if absent
+	return err
+}
+fmt.Println(written)
+```
+
+```text output
+true
+```
+
+</TabItem>
+</Tabs>
+
+`cas` stores the new value only if the current value deep-equals `expected` (or the key is absent when `expected` is `undefined` in Node.js, `ssdiskdb.MISSING` in Python or `ssdiskdb.Missing` in Go; Python's `None` and Go's `nil` mean a stored null). It is `atomic()` with one check, so it has the same guarantees. Under contention exactly one writer wins; retry the losers in a loop.
+
+## Atomic counters {#counters}
+
+`incr`, `decr`, `incrby`, `decrby` and `hincrby` read and write under the key's lock; concurrent increments are never lost. `zincrby` does the same for sorted-set scores.
+
+## batch() and mset() {#batch}
+
+`batch([{ type: "set" | "delete", key, value?, ttl? }])` and `mset` write string keys in one LevelDB batch: all or nothing, with no conditions.
+
+## MULTI / EXEC {#multi}
+
+`multi()` queues every write until `exec()`; reads run at once. `watch()` aborts `exec()` if a watched string key changed. **Queued writes run one after another, not as one batch**: if one fails, the earlier ones stay applied, and there is no rollback. Prefer `atomic()` for new code. `multi()` exists only in the Node.js client: the Python and Go clients use `atomic()` / `Atomic` and `cas()` / `Cas` instead. Over the Redis protocol, `MULTI`/`EXEC` are per connection with the same semantics, and `WATCH` is not supported.

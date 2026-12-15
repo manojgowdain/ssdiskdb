@@ -54,7 +54,7 @@ ERR unknown command 'OBJECT'
 { OBJECT: 1 }
 ```
 
-In a real deployment, start the listener with `npx ssdiskdb start --resp-port 6380` and use `redis://localhost:6380`.
+In a real deployment, run SSDiskDB as a service (`ssdiskdb service install`, which opens port 6379, or 6380 while Redis holds 6379) or start it with `npx ssdiskdb start --resp-port 6379`. Sign in as your app with `redis://my-app:<api-key>@localhost:6379`, where `my-app` is the server ID from `ssdiskdb server add my-app`; the dashboard's Connect page shows the exact URL. Without a username and key, a client lands in the main keyspace shared by everything on the server.
 
 ## Finding unsupported commands before you switch {#check}
 

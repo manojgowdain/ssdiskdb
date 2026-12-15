@@ -28,7 +28,7 @@ The counters cover the work of the whole server, not only yours.
 
 The answer is an object with these counters: `reads`, `writes`, `deletes`, `expiredKeys`, `cacheHits`, `cacheMisses`, `operationsPerSecond`, `activeConnections`, `bytesRead`, `bytesWritten`, `ttlCleanupRuns`, `ttlCleanupKeysDeleted`, `errors`, `readLatency`, `writeLatency`, `operations`, `uptimeMs`, `unsupportedCommands`.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -103,7 +103,7 @@ Deletes every key the caller can see: for a remote caller, its own namespace.
 
 With a server ID this deletes that server ID's namespace and nothing else.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash
@@ -203,7 +203,7 @@ The same as flush.
 
 **Answers:** null.
 
-<Tabs groupId="api" queryString>
+<Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
 
 ```bash

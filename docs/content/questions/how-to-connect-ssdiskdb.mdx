@@ -1,0 +1,120 @@
+---
+title: "How Do I Connect to SSDiskDB from My App?"
+description: "Connect to SSDiskDB embedded with new SSDiskDB(), to a server over HTTP or gRPC with an API key, from Python or Go, or with any Redis client."
+keywords: ["how to connect to SSDiskDB","SSDiskDB Node.js connection","connect to LevelDB database","remote SSDiskDB client","connect SSDiskDB from TypeScript","connect to SSDiskDB gRPC server"]
+slug: /questions/how-to-connect-ssdiskdb/
+sidebar_position: 6
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+A Node.js application can open a database folder in its own process: install the package and call `connect` with a local storage path. Every other application, in Node.js, Python, Go or any language, connects to a running SSDiskDB server with a server ID and its API key (create both with `ssdiskdb server add my-app`).
+
+## How it works {#how-it-works}
+
+Local clients (Node.js only) open the LevelDB directory directly and must be its only process owner. The Python and Go clients, and the Node.js client given an `ssdiskdb://` address, connect to a server process over HTTP (or HTTPS with `ssdiskdb+https://`) using a registered API key and server ID. Redis libraries connect to the server's Redis port with the same server ID and key.
+
+## Example {#example}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+import { connect } from "@manojgowdain/ssdiskdb";
+
+// In-process, on a local folder
+const db = await connect({ storagePath: "./data" });
+// or to a running server:
+// const db = await connect("ssdiskdb://<api-key>@localhost:8971/my-app");
+try {
+  await db.set("hello", "world");
+} finally {
+  await db.close();
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python runnable
+import ssdiskdb
+
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+    db.set("hello", "world")
+    print(db.get("hello"))
+```
+
+```text output
+world
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go runnable
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+)
+
+func main() {
+	ctx := context.Background()
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	if _, err := db.Set(ctx, "hello", "world"); err != nil {
+		log.Fatal(err)
+	}
+	value, err := db.Get(ctx, "hello")
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(value)
+}
+```
+
+```text output
+world
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```bash
+redis-cli -u redis://my-app:<api-key>@localhost:6379 SET hello world
+```
+
+</TabItem>
+</Tabs>
+
+Install the clients with `npm install @manojgowdain/ssdiskdb`, `pip install ssdiskdb` or `go get github.com/manojgowdain/ssdiskdb-go`. See [Get started in Python](/guides/get-started-python/) and [Get started in Go](/guides/get-started-go/).
+
+## Limitations and trade-offs {#limitations}
+
+Do not open the same local LevelDB directory from multiple independent writers. Remote HTTP is SSDiskDB-specific RPC. Both it and gRPC run the operation catalog. `multi()` transactions and Pub/Sub are available only to an embedded Node.js database; remote clients, including Python and Go, use `atomic` and `cas` for conditional writes, and a Redis library for Pub/Sub.
+
+## Frequently asked questions {#faq}
+
+### Which connection should I use for a single Node.js app? {#faq-1}
+
+Use a local client with a dedicated storage directory.
+
+### What do remote connections need? {#faq-2}
+
+The listener must be running, and the client needs the registered API key and server ID, which go into the address: `ssdiskdb://<api-key>@host:8971/<server-id>`.
+
+## Related documentation {#related}
+
+- [SSDiskDB Node.js SDK](/sdks/nodejs/), [Python client](/sdks/python/) and [Go client](/sdks/go/)
+- [SSDiskDB gRPC API](/grpc/)
+- [SSDiskDB HTTP API](/rest-api/)
+- [SSDiskDB Authentication and Access Control](/security/authentication/)

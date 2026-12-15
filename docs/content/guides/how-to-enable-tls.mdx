@@ -1,0 +1,113 @@
+---
+title: "How to Enable TLS and HTTPS for SSDiskDB"
+description: "Serve the SSDiskDB dashboard over HTTPS and gRPC over TLS, secure the Redis-protocol listener, use mutual TLS, and configure clients to verify certificates."
+keywords: ["enable TLS in SSDiskDB","SSDiskDB HTTPS setup","database TLS certificate configuration","gRPC mutual TLS","how to enable HTTPS in SSDiskDB","configure SSL certificates for SSDiskDB"]
+slug: /guides/how-to-enable-tls/
+sidebar_position: 6
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+TLS configuration depends on which SSDiskDB listener you use. This guide demonstrates dashboard HTTPS; gRPC and RESP expose their own TLS options and require matching client configuration where appropriate.
+
+## How it works {#how-it-works}
+
+Read a private key and certificate from protected files at runtime, then pass them to `startDashboard`. For gRPC use `privateKey` and `certChain` on the server and `grpcTls` on the client. Configure mutual TLS only when you can issue and validate client certificates.
+
+## Example {#example}
+
+An embedded Node.js database serves its dashboard and HTTP API over HTTPS like this:
+
+```js
+import { readFileSync } from "node:fs";
+import { connect } from "@manojgowdain/ssdiskdb";
+
+const db = await connect({ storagePath: "./data" });
+await db.startDashboard(8971, {
+  key: readFileSync(process.env.SSDISKDB_TLS_KEY),
+  cert: readFileSync(process.env.SSDISKDB_TLS_CERT),
+});
+```
+
+If your application is written in Python or Go, or you run SSDiskDB as a standalone server, start the server with the same certificate instead: `ssdiskdb start --tls-key FILE --tls-cert FILE` (see the [FAQ](#faq-1) below).
+
+### Upload the certificate from the dashboard {#dashboard-upload}
+
+No files to copy and no flags to remember: on the dashboard's **Connect** page, under **HTTPS certificate**, choose the certificate and its private key (PEM) and upload them. SSDiskDB checks that they belong together, keeps them in the database folder, and uses them every time it starts without `--tls-key` and `--tls-cert`. Restart once (`ssdiskdb service restart`) to switch to HTTPS; later renewals apply without a restart. Set your domain under **Public address** on the same page and every address and code sample there follows it. See [Upload an HTTPS certificate](/dashboard/#certificate).
+
+Behind Cloudflare, NGINX or Caddy you don't need a certificate on SSDiskDB at all: let the proxy serve HTTPS, forward to `http://127.0.0.1:8971`, and choose *A proxy in front* on the Connect page.
+
+## Connect a client over HTTPS {#client}
+
+Use an `ssdiskdb+https://` address. A certificate from a public authority needs nothing else; for a private certificate authority, give the client its CA certificate.
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+import { connect } from "@manojgowdain/ssdiskdb";
+
+const db = await connect(`ssdiskdb+https://${process.env.SSDISKDB_API_KEY}@db.example.com:8971/my-app`);
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+import os
+import ssl
+import ssdiskdb
+
+db = ssdiskdb.connect(
+    f"ssdiskdb+https://{os.environ['SSDISKDB_API_KEY']}@db.example.com:8971/my-app",
+    ssl_context=ssl.create_default_context(cafile="ca.pem"),  # only for a private CA
+)
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+// Only for a private CA; imports crypto/tls and crypto/x509.
+caPEM, err := os.ReadFile("ca.pem")
+if err != nil {
+	return err
+}
+roots := x509.NewCertPool()
+if !roots.AppendCertsFromPEM(caPEM) {
+	return errors.New("no certificate found in ca.pem")
+}
+db, err := ssdiskdb.Connect(ctx,
+	"ssdiskdb+https://"+os.Getenv("SSDISKDB_API_KEY")+"@db.example.com:8971/my-app",
+	ssdiskdb.WithTLSConfig(&tls.Config{RootCAs: roots}),
+)
+if err != nil {
+	return err
+}
+defer db.Close()
+```
+
+</TabItem>
+</Tabs>
+
+## Limitations and trade-offs {#limitations}
+
+The dashboard does not automatically redirect HTTP to HTTPS or renew certificates. Keep private keys out of Git and logs. Authentication and TLS solve different problems; use API keys and dashboard roles as appropriate too.
+
+## Frequently asked questions {#faq}
+
+### Does the CLI have a dashboard TLS flag? {#faq-1}
+
+Yes. `ssdiskdb start --tls-key FILE --tls-cert FILE` (or `SSDISKDB_TLS_KEY`/`SSDISKDB_TLS_CERT`) serves the dashboard over HTTPS and gRPC over TLS with one certificate. Session cookies then carry `Secure`. Without the flags, a certificate [uploaded from the dashboard](#dashboard-upload) is used.
+
+### Does SSDiskDB encrypt stored values? {#faq-2}
+
+No. Client-side value encryption was removed. TLS protects transport; use disk or volume encryption for stored data.
+
+## Related documentation {#related}
+
+- [SSDiskDB TLS and HTTPS Configuration](/security/tls/)
+- [SSDiskDB Authentication and Access Control](/security/authentication/)
+- [SSDiskDB gRPC API](/grpc/)
+- [Redis compatibility](/resp/)

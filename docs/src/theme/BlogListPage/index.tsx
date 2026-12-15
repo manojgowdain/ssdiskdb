@@ -36,11 +36,12 @@ export default function BlogListPage(props: Props): ReactNode {
         <header className="margin-bottom--lg">
           <Heading as="h1">SSDiskDB Blog</Heading>
           <p>
-            Tutorials and explanations for SSDiskDB, the disk-first key-value database for Node.js: persistent
-            caching, TTLs, data structures, transactions, backups, production setup and moving from Redis. Every
-            runnable example is executed against the current release before publishing. New to SSDiskDB? Start with{" "}
-            <Link to="/blog/getting-started-with-ssdiskdb/">Getting Started</Link> or the{" "}
-            <Link to="/guides/how-to-install-ssdiskdb/">installation guide</Link>.
+            Tutorials and explanations for SSDiskDB, the disk-first key-value database, with examples in Node.js,
+            Python, Go, Redis libraries and curl: persistent caching, TTLs, data structures, transactions, backups,
+            production setup and moving from Redis. Marked examples are run against a real server before publishing.
+            New to SSDiskDB? Start with{" "}
+            <Link to="/blog/getting-started-with-ssdiskdb/">Getting Started</Link>, or get started in{" "}
+            <Link to="/guides/get-started-python/">Python</Link> or <Link to="/guides/get-started-go/">Go</Link>.
           </p>
         </header>
         <BlogPostItems items={items} />

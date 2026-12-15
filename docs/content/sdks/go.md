@@ -14,6 +14,8 @@ The Go client talks to an SSDiskDB server over HTTP or HTTPS. It has every data 
 
 Its CI checks Go 1.21 and the latest Go, and runs the integration tests and examples against a real server; the Go examples in this documentation are compiled there too. Until 1.0, a minor version may change the API; the [changelog](https://github.com/manojgowdain/ssdiskdb-go/blob/main/CHANGELOG.md) says how.
 
+New to SSDiskDB? [Get started in Go](/guides/get-started-go/) walks from installing the server to a working program. On every other page of these docs, choose the **Go** tab once and the whole site shows Go.
+
 ## Install {#install}
 
 ```bash

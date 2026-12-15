@@ -74,3 +74,29 @@
 .card p {
   margin: 0;
 }
+
+/* Five language cards share one row on laptops, then wrap evenly. */
+.languageGrid {
+  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
+}
+
+.languageCard {
+  display: flex;
+  flex-direction: column;
+}
+
+.languageCard p {
+  flex: 1;
+}
+
+/* The install line sits at the bottom of each card and wraps anywhere rather than overflowing. */
+.install {
+  display: block;
+  margin-top: 0.9rem;
+  padding: 0.45rem 0.6rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  border-radius: 6px;
+}

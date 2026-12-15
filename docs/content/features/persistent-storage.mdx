@@ -1,0 +1,93 @@
+---
+title: "Persistent Key-Value Storage for Node.js"
+description: "SSDiskDB keeps every key on disk so data survives restarts and crashes: what persistence means, durability options, and how it differs from an in-memory store."
+keywords: ["persistent Node.js key-value storage","disk-backed JavaScript database","embedded database persistence","LevelDB persistence","persist Node.js data across restarts","local persistent key-value database"]
+slug: /features/persistent-storage/
+sidebar_position: 2
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+A local SSDiskDB client writes records to a LevelDB directory instead of keeping the entire database solely in process memory. Reopening the same directory lets an application read records left by a previous orderly shutdown.
+
+## How it works {#how-it-works}
+
+Choose a stable storage path and give it to the server (`ssdiskdb start --path ./data/app-db`), or to `connect` when a Node.js application embeds the database; use the client API, and close it during shutdown. Persistence is local to that directory; a container deployment must mount a persistent volume at the configured path if data must survive container replacement.
+
+## Example {#example}
+
+```bash
+ssdiskdb start --path ./data/app-db
+```
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+A Node.js application can also open the folder itself instead of using a server:
+
+```js
+const db = await connect({ storagePath: "./data/app-db" });
+try {
+  await db.set("settings:theme", "dark");
+} finally {
+  await db.close();
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+The Python client stores its data in the folder of the server it connects to:
+
+```python snippet
+db.set("settings:theme", "dark")
+print(db.get("settings:theme"))
+```
+
+```text output
+dark
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+The Go client stores its data in the folder of the server it connects to:
+
+```go snippet
+if _, err := db.Set(ctx, "settings:theme", "dark"); err != nil {
+	return err
+}
+theme, err := db.Get(ctx, "settings:theme")
+if err != nil {
+	return err
+}
+fmt.Println(theme)
+```
+
+```text output
+dark
+```
+
+</TabItem>
+</Tabs>
+
+## Limitations and trade-offs {#limitations}
+
+Persistence alone does not provide replication or high availability; schedule [backups](/features/backup-restore/) and copy them off the host. Do not have independent processes write to the same LevelDB directory. Validate recovery and backup procedures for the deployment rather than treating process restart as a backup strategy.
+
+## Frequently asked questions {#faq}
+
+### Will data survive a Node.js process restart? {#faq-1}
+
+Records are stored in LevelDB and are available when the same database directory is reopened, assuming the storage remains intact.
+
+### Does persistence mean SSDiskDB is a distributed database? {#faq-2}
+
+No. The current storage engine is embedded and single-process-owned.
+
+## Related documentation {#related}
+
+- [LevelDB Storage in SSDiskDB](/features/leveldb-storage/)
+- [Run SSDiskDB with Docker Compose](/guides/how-to-run-ssdiskdb-with-docker/)
+- [SSDiskDB Architecture](/architecture/)

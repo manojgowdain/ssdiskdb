@@ -13,6 +13,11 @@ import { fromWire, toWire } from "../core/wire-json.ts";
 import { BackupBusyError } from "../core/backup-manager.ts";
 import type { BackupManager } from "../core/backup-manager.ts";
 import { handleHttpApi } from "./http-api.ts";
+import {
+  certificateCovers, checkCertificate, readSettings, readUploadedTls, removeUploadedTls, saveUploadedTls,
+  summarize, validateSettings, writeSettings
+} from "./connection.ts";
+import type { Listeners } from "./connection.ts";
 import { pipeline } from "node:stream/promises";
 import { DASHBOARD_UI_ASSETS } from "./ui-assets.generated.ts";
 import {
@@ -130,6 +135,8 @@ function parseCookies(cookieHeader?: string): Record<string, string> {
 
 export interface DashboardServer {
   close(): Promise<void>;
+  /** The port it listens on (the one chosen by the system when asked for port 0). */
+  port?: number;
   /** One-time token for the first-run setup page while no admin account exists. */
   getSetupToken?(): string | undefined;
 }
@@ -304,6 +311,11 @@ export function startDashboardServer(
 ): Promise<DashboardServer> {
   const config = configOf(client);
   const sessions = new SessionStore(config);
+  // The certificate the dashboard serves now; an upload from the Connect page replaces it in place.
+  let currentTls = tls;
+  // Whether that certificate is the one uploaded from the Connect page (not --tls-key/--tls-cert).
+  const uploadedAtStart = readUploadedTls((client as any).storagePath);
+  let tlsFromUpload = Boolean(tls && uploadedAtStart && String(uploadedAtStart.cert).trim() === String(tls.cert).trim());
   let setupToken: string | undefined;
 
   /** True while a local database has no admin account yet. */
@@ -1240,6 +1252,72 @@ export function startDashboardServer(
         return verifyPassword(adminPassword, admin.passwordHash).ok;
       };
 
+      // Connect page: the real listeners, the public address and the HTTPS certificate.
+      if (url === "/api/connection" || url === "/api/connection/tls") {
+        const sessionData = sessions.get(parseCookies(req.headers.cookie).session);
+        const storagePath = (client as any).storagePath as string | undefined;
+        if (!config || !storagePath || sessionData?.connectionUri || dedicatedRemote) {
+          return sendText(501, "Connection settings are only available on the server that owns the database");
+        }
+        const describe = () => {
+          const listeners: Listeners = typeof (client as any).listeners === "function" ? (client as any).listeners() : {};
+          const settings = readSettings(config) ?? { https: listeners.dashboard?.tls ? "server" as const : "none" as const };
+          const uploaded = readUploadedTls(storagePath);
+          let certificate: ReturnType<typeof summarize> | undefined;
+          if (uploaded) {
+            try { certificate = summarize(new crypto.X509Certificate(uploaded.cert)); } catch { certificate = undefined; }
+          }
+          const source = !currentTls ? null : tlsFromUpload ? "dashboard" : "flags";
+          return {
+            listeners,
+            settings,
+            canEdit: role === "admin",
+            tls: {
+              active: Boolean(currentTls),
+              // "flags": --tls-key/--tls-cert, which win over an uploaded certificate at start.
+              source,
+              uploaded: certificate ?? null,
+              coversDomain: certificate && settings.domain ? certificateCovers(certificate.names, settings.domain) : null,
+              // An upload starts HTTPS, and a removal stops it, only when the server restarts.
+              restartNeeded: Boolean(uploaded && !currentTls) || (!uploaded && source === "dashboard")
+            }
+          };
+        };
+        if (method === "GET") return sendJson(200, describe());
+        if (role !== "admin") return sendText(403, "Forbidden: only the administrator can change how apps connect");
+        try {
+          if (url === "/api/connection" && method === "PUT") {
+            writeSettings(config, validateSettings(await readJsonBody()));
+            return sendJson(200, describe());
+          }
+          if (url === "/api/connection/tls" && method === "POST") {
+            const remote = req.socket.remoteAddress ?? "";
+            const loopback = remote === "127.0.0.1" || remote === "::1" || remote === "::ffff:127.0.0.1";
+            if (!currentTls && !loopback) {
+              return sendText(400, "Upload the private key from the server's own machine or over HTTPS: on plain HTTP it would cross the network unencrypted. Or copy the files to the server and start it with --tls-key and --tls-cert.");
+            }
+            const payload = await readJsonBody();
+            checkCertificate(payload.cert, payload.key);
+            saveUploadedTls(storagePath, payload.cert, payload.key);
+            let applied: "now" | "restart" = "restart";
+            if (currentTls && "setSecureContext" in server) {
+              (server as https.Server).setSecureContext({ key: payload.key, cert: payload.cert, ...(currentTls.ca ? { ca: currentTls.ca } : {}) });
+              currentTls = { ...currentTls, key: payload.key, cert: payload.cert };
+              tlsFromUpload = true;
+              applied = "now";
+            }
+            return sendJson(200, { ...describe(), applied });
+          }
+          if (url === "/api/connection/tls" && method === "DELETE") {
+            removeUploadedTls(storagePath);
+            return sendJson(200, describe());
+          }
+        } catch (error: any) {
+          return sendText(400, error.message);
+        }
+        return sendText(405, "Method not allowed");
+      }
+
       // API: Get Allowed Servers List
       if (url === "/api/servers" && method === "GET") {
         try {
@@ -1631,7 +1709,9 @@ export function startDashboardServer(
       : http.createServer(handler);
 
     server.listen({ port, ...(host ? { host } : {}) }, () => {
+      const bound = server.address();
       resolve({
+        port: typeof bound === "object" && bound ? bound.port : port,
         getSetupToken: () => (setupRequired() ? ensureSetupToken() : undefined),
         close: () => {
           for (const stream of eventStreams) stream.end();

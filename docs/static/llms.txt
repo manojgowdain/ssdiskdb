@@ -11,6 +11,8 @@ To integrate SSDiskDB into a project, read the agent guide first: https://ssdisk
 - [Reference](https://ssdiskdb.js.org/reference/): every option, method, CLI command and limit
 - [API reference](https://ssdiskdb.js.org/api/): all 94 operations over HTTP, gRPC, Redis, the CLI and in Node.js, Python and Go
 - [Install](https://ssdiskdb.js.org/guides/how-to-install-ssdiskdb/): npm, Deno/JSR, install scripts with a background service, Docker
+- [Get started in Python](https://ssdiskdb.js.org/guides/get-started-python/) and [in Go](https://ssdiskdb.js.org/guides/get-started-go/): server to working program in five minutes
+- Every docs page with code has Node.js, Python and Go tabs; add `?lang=python` or `?lang=go` to a URL to open that language
 
 ## Docs
 
@@ -20,7 +22,7 @@ To integrate SSDiskDB into a project, read the agent guide first: https://ssdisk
 - [HTTP API (/v1, OpenAPI)](https://ssdiskdb.js.org/rest-api/)
 - [Run in the background](https://ssdiskdb.js.org/guides/run-in-background/)
 - [Back up to S3, R2 or MinIO](https://ssdiskdb.js.org/guides/backup-to-s3/)
-- [Dashboard](https://ssdiskdb.js.org/dashboard/)
+- [Dashboard](https://ssdiskdb.js.org/dashboard/): its Connect page gives the exact URLs and code for each language, a custom domain, and HTTPS certificate upload
 - [Caching with SSDiskDB](https://ssdiskdb.js.org/use-cases/caching/)
 - [In-memory cache (LRU/LFU)](https://ssdiskdb.js.org/features/in-memory-cache/)
 - [TTL and expiration](https://ssdiskdb.js.org/features/ttl-expiration/)
@@ -41,6 +43,11 @@ To integrate SSDiskDB into a project, read the agent guide first: https://ssdisk
 - [Redis alternative overview](https://ssdiskdb.js.org/redis-alternative/)
 - [SSDiskDB vs Redis](https://ssdiskdb.js.org/blog/ssdiskdb-vs-redis/)
 - [Getting started](https://ssdiskdb.js.org/blog/getting-started-with-ssdiskdb/)
+- [SSDiskDB 0.5: use it from any language](https://ssdiskdb.js.org/blog/ssdiskdb-0-5-every-language/)
+- [Persistent caching in Python](https://ssdiskdb.js.org/blog/python-persistent-cache/)
+- [Go cache-aside HTTP handler](https://ssdiskdb.js.org/blog/go-cache-aside-http-handler/)
+- [Query SSDiskDB with curl](https://ssdiskdb.js.org/blog/query-ssdiskdb-with-curl/)
+- [redis-py and go-redis with SSDiskDB](https://ssdiskdb.js.org/blog/redis-py-and-go-redis-with-ssdiskdb/)
 - [All articles](https://ssdiskdb.js.org/blog/)
 
 ## Project
@@ -48,3 +55,4 @@ To integrate SSDiskDB into a project, read the agent guide first: https://ssdisk
 - [Source and issues](https://github.com/manojgowdain/ssdiskdb)
 - [npm package](https://www.npmjs.com/package/@manojgowdain/ssdiskdb)
 - [JSR package](https://jsr.io/@manojgowdain/ssdiskdb)
+- [Developer: Manoj Gowda](https://ssdiskdb.js.org/developer/)

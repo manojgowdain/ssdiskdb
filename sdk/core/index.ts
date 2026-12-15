@@ -5,6 +5,10 @@ import { fromWire, toWire } from "./wire-json.ts";
 import { isDeepStrictEqual } from "node:util";
 import type { Level } from "level";
 import { startDashboardServer, DashboardServer, DashboardTlsOptions } from "../dashboard/server.ts";
+import type { Listeners } from "../dashboard/connection.ts";
+
+/** The port of a "host:port" or "[v6]:port" address. */
+const portOf = (address: string): number => Number(address.slice(address.lastIndexOf(":") + 1));
 import { encodeRecord, decodeRecord } from "./codec.ts";
 import { jsonPathDelete, jsonPathGet, jsonPathSet, parseJsonPath } from "./json-path.ts";
 import { DATA_OPERATIONS } from "./operation-catalog.ts";
@@ -596,6 +600,8 @@ export class DatabaseCore implements SSDiskDBClient {
   private dashboardServer?: DashboardServer;
   private grpcServer?: GrpcServerHandle;
   private respServer?: RespServerHandle;
+  /** What start*Server opened, for the dashboard's Connect page. */
+  private readonly openListeners: Listeners = {};
   private ttlEngine: TTLEngine;
   private metrics = new Metrics();
   private cache: RecordCache;
@@ -1538,13 +1544,29 @@ export class DatabaseCore implements SSDiskDBClient {
   }
 
   async startGrpcServer(options: GrpcServerOptions = {}): Promise<string> {
-    if (!this.grpcServer) this.grpcServer = await createGrpcServer(this, options);
+    if (!this.grpcServer) {
+      this.grpcServer = await createGrpcServer(this, options);
+      this.openListeners.grpc = { port: portOf(this.grpcServer.address), tls: Boolean(options.privateKey) };
+    }
     return this.grpcServer.address;
   }
 
   async startRespServer(options: RespServerOptions = {}): Promise<string> {
-    if (!this.respServer) this.respServer = await createRespServer(this, options);
+    if (!this.respServer) {
+      this.respServer = await createRespServer(this, options);
+      this.openListeners.resp = {
+        port: portOf(this.respServer.address),
+        host: options.host ?? "127.0.0.1",
+        tls: Boolean(options.tls),
+        password: Boolean(options.password)
+      };
+    }
     return this.respServer.address;
+  }
+
+  /** The listeners this process opened: dashboard and HTTP API, gRPC, and the Redis port. */
+  listeners(): Listeners {
+    return JSON.parse(JSON.stringify(this.openListeners));
   }
 
   private validateTtl(ttl: number): number {
@@ -3237,6 +3259,7 @@ export class DatabaseCore implements SSDiskDBClient {
       return;
     }
     this.dashboardServer = await startDashboardServer(this, port, () => this.getCredentials(), tls, host);
+    this.openListeners.dashboard = { port: this.dashboardServer.port ?? port, ...(host ? { host } : {}), tls: Boolean(tls) };
     if (this.storagePath && this.configStore) this.backups().start();
   }
 

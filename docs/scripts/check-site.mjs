@@ -28,7 +28,15 @@ const legacyRoutes = [
   "/guides/", "/questions/", "/troubleshooting/", "/developer-tools/",
 ];
 // /ai/ is the integration guide for AI coding agents ("read https://ssdiskdb.js.org/ai/ and integrate it").
-const routes = [...legacyRoutes, "/reference/", "/ai/"];
+// Pages added since: the language entry points, the API reference and the operations guides.
+const currentRoutes = [
+  "/sdks/python/", "/sdks/go/", "/guides/get-started-python/", "/guides/get-started-go/",
+  "/api/strings/", "/api/counters/", "/api/keys/", "/api/hashes/", "/api/lists/", "/api/sets/", "/api/sorted-sets/",
+  "/api/transactions/", "/api/json/", "/api/streams/", "/api/geospatial/", "/api/bits/", "/api/distinct-counters/",
+  "/api/server/", "/guides/run-in-background/", "/guides/backup-to-s3/", "/features/backup-restore/",
+  "/guides/migrate-from-redis/", "/redis-alternative/", "/developer/",
+];
+const routes = [...legacyRoutes, ...currentRoutes, "/reference/", "/ai/"];
 
 const failures = [];
 const fail = (message) => failures.push(message);
@@ -60,8 +68,8 @@ for (const route of routes) {
 
 if (read("CNAME").trim() !== "ssdiskdb.js.org") fail("CNAME must be ssdiskdb.js.org");
 // `curl -fsSL https://ssdiskdb.js.org/install.sh | bash` is the documented installer URL.
-for (const script of ["install.sh", "docker-install.sh"]) {
-  if (!existsSync(join(build, script)) || !read(script).startsWith("#!")) fail(`${script} must be served from the site root`);
+for (const script of ["install.sh", "docker-install.sh", "install.ps1"]) {
+  if (!existsSync(join(build, script)) || !(script.endsWith(".ps1") || read(script).startsWith("#!"))) fail(`${script} must be served from the site root`);
 }
 if (!read("robots.txt").includes(`Sitemap: ${origin}/sitemap.xml`)) fail("robots.txt must point at the sitemap");
 // llms.txt (https://llmstxt.org) is where AI tools look first; it must lead to the agent guide.
@@ -69,7 +77,7 @@ if (!existsSync(join(build, "llms.txt")) || !read("llms.txt").startsWith("# SSDi
   fail("llms.txt must be served from the site root and link to /ai/");
 }
 const home = read("index.html");
-for (const link of ["https://www.npmjs.com/package/@manojgowdain/ssdiskdb", "https://jsr.io/@manojgowdain/ssdiskdb", "/ai/"]) {
+for (const link of ["https://www.npmjs.com/package/@manojgowdain/ssdiskdb", "https://jsr.io/@manojgowdain/ssdiskdb", "https://pypi.org/project/ssdiskdb/", "https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go", "/guides/get-started-python/", "/guides/get-started-go/", "/ai/"]) {
   if (!home.includes(link)) fail(`home page must link to ${link}`);
 }
 

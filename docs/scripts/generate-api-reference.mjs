@@ -193,7 +193,7 @@ function examples(name) {
     ["rpc", "HTTP RPC", `${fence("bash", `curl ${url}/api/rpc \\\n  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \\\n  -d ${shell({ action: name, args })}`)}${answer("json", JSON.stringify({ result: result.json }))}`],
     ["cli", "CLI", `${fence("bash", `ssdiskdb db call ${name}${args.length ? ` ${shell(args)}` : ""}${getDataOperation(name).requiresConfirmation ? " --yes" : ""}`)}${answer("text", result.cli)}`]
   ];
-  return `${counters ? `${counters}\n\n` : ""}<Tabs groupId="api" queryString>\n${tabs.map(([value, label, body]) => `<TabItem value="${value}" label="${label}">\n\n${body}\n\n</TabItem>`).join("\n")}\n</Tabs>`;
+  return `${counters ? `${counters}\n\n` : ""}<Tabs groupId="language" queryString="lang">\n${tabs.map(([value, label, body]) => `<TabItem value="${value}" label="${label}">\n\n${body}\n\n</TabItem>`).join("\n")}\n</Tabs>`;
 }
 
 function operation(name) {
