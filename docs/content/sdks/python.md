@@ -8,13 +8,17 @@ sidebar_position: 2
 
 The Python client talks to an SSDiskDB server over HTTP or HTTPS. It has every data operation, type hints for all of them, a thread-safe client and one for asyncio, and no dependencies outside the standard library. It needs Python 3.9 or newer.
 
-The client is new in SSDiskDB 0.5. Until it is on PyPI, install it from the repository: `pip install "git+https://github.com/manojgowdain/ssdiskdb#subdirectory=python-sdk"`.
+| Package | Version | Source | Works with |
+| --- | --- | --- | --- |
+| [`ssdiskdb` on PyPI](https://pypi.org/project/ssdiskdb/) | 0.1.0 | [`python-sdk/`](https://github.com/manojgowdain/ssdiskdb/tree/main/python-sdk) | SSDiskDB 0.4.1 and newer; operations added in 0.5 need a 0.5 server |
 
 ## Install {#install}
 
 ```bash
 pip install ssdiskdb
 ```
+
+With Poetry or uv: `poetry add ssdiskdb` or `uv add ssdiskdb`. Check the install with `python -c "import ssdiskdb; print(ssdiskdb.__version__)"`.
 
 You also need a running server: `ssdiskdb start`, or the [background service](/guides/run-in-background/) the install script sets up. Unlike the Node.js package, the Python client cannot run the database inside your process.
 
@@ -136,6 +140,7 @@ Choose this client for typed values (numbers and dicts come back as such) and fo
 
 ## Related documentation {#related}
 
+- [ssdiskdb on PyPI](https://pypi.org/project/ssdiskdb/) and its [changelog](https://github.com/manojgowdain/ssdiskdb/blob/main/python-sdk/CHANGELOG.md)
 - [API reference: every operation in Python](/api/)
 - [Go client](/sdks/go/)
 - [Node.js client](/sdks/nodejs/)
