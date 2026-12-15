@@ -93,6 +93,42 @@ jobs:
       - run: deno check --node-modules-dir=none mod.ts
       - run: deno publish --dry-run --allow-dirty
 
+  runtimes:
+    name: Bun and Deno clients
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: sdk/package-lock.json
+      - uses: oven-sh/setup-bun@v2
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: npm ci
+      - run: npm run build
+      - name: Start a server for the clients
+        run: |
+          node dist/cjs/cli/index.js server add my-app ci-runtime-key --path "$RUNNER_TEMP/db"
+          node dist/cjs/cli/index.js start --path "$RUNNER_TEMP/db" --port 8971 --resp-port 6379 > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://localhost:8971/health && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/server.log"; exit 1
+      - name: Bun, over HTTP
+        run: bun tests/runtimes/client.ts ssdiskdb://ci-runtime-key@localhost:8971/my-app
+      - name: Bun, over gRPC
+        run: bun tests/runtimes/client.ts ssdiskdb+grpc://ci-runtime-key@localhost:8972/my-app
+      - name: Bun's RedisClient on the Redis port
+        run: bun tests/runtimes/bun-redis.ts redis://my-app:ci-runtime-key@localhost:6379
+      # The Deno page promises that --allow-net is the only permission needed.
+      - name: Deno, over HTTP, with network permission only
+        run: deno run --node-modules-dir=none --allow-net tests/runtimes/client.ts ssdiskdb://ci-runtime-key@localhost:8971/my-app
+
   docs:
     name: Documentation site
     runs-on: ubuntu-latest

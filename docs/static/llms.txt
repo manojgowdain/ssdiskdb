@@ -11,6 +11,7 @@ To integrate SSDiskDB into a project, read the agent guide first: https://ssdisk
 - [Reference](https://ssdiskdb.js.org/reference/): every option, method, CLI command and limit
 - [API reference](https://ssdiskdb.js.org/api/): all 94 operations over HTTP, gRPC, Redis, the CLI and in Node.js, Python and Go
 - [Install](https://ssdiskdb.js.org/guides/how-to-install-ssdiskdb/): npm, Deno/JSR, install scripts with a background service, Docker
+- Language hubs: [Go](https://ssdiskdb.js.org/go/), [Python](https://ssdiskdb.js.org/python/), [Node.js](https://ssdiskdb.js.org/nodejs/), [Bun](https://ssdiskdb.js.org/bun/), [Deno](https://ssdiskdb.js.org/deno/)
 - [Get started in Python](https://ssdiskdb.js.org/guides/get-started-python/) and [in Go](https://ssdiskdb.js.org/guides/get-started-go/): server to working program in five minutes
 - Every docs page with code has Node.js, Python and Go tabs; add `?lang=python` or `?lang=go` to a URL to open that language
 
