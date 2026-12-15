@@ -13,7 +13,7 @@ The client is new in SSDiskDB 0.5. Its own tests run in the project's CI; the ex
 ## Install {#install}
 
 ```bash
-go get github.com/manojgowdain/ssdiskdb/go-sdk
+go get github.com/manojgowdain/ssdiskdb-go
 ```
 
 You also need a running server: `ssdiskdb start`, or the [background service](/guides/run-in-background/) the install script sets up.
@@ -37,7 +37,7 @@ import (
 	"os"
 	"time"
 
-	ssdiskdb "github.com/manojgowdain/ssdiskdb/go-sdk"
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
 )
 
 type User struct {

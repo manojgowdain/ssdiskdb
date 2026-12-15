@@ -65,7 +65,7 @@ db = SSDiskDB.from_url("${address(place)}")
 db.set("user:1", {"name": "Ada"})
 print(db.get("user:1"))`;
 
-const goSnippet = (place: Place) => `// go get github.com/manojgowdain/ssdiskdb/go-sdk
+const goSnippet = (place: Place) => `// go get github.com/manojgowdain/ssdiskdb-go
 package main
 
 import (
@@ -74,7 +74,7 @@ import (
 	"log"
 	"time"
 
-	ssdiskdb "github.com/manojgowdain/ssdiskdb/go-sdk"
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
 )
 
 func main() {

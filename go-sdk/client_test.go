@@ -34,7 +34,7 @@ func TestEncode(t *testing.T) {
 		{map[string]any{"$ssdb": 1}, `{"$ssdb":"object","value":{"$ssdb":1}}`},
 		{map[string]string{"$ssdb": "buffer"}, `{"$ssdb":"object","value":{"$ssdb":"buffer"}}`},
 		{user{Name: "Asha"}, `{"name":"Asha"}`},
-		{[]string{"é", "🚀"}, `["é","🚀"]`},
+		{[]string{"é", "🚀"}, `["\u00e9","\ud83d\ude80"]`},
 		{1.5, `1.5`},
 		{int64(1)<<53 - 1, `9007199254740991`},
 		{json.RawMessage(`{"x":[true]}`), `{"x":[true]}`},
@@ -212,7 +212,7 @@ func TestRequestFormat(t *testing.T) {
 	if err != nil || !stored {
 		t.Fatalf("got %v, %v", stored, err)
 	}
-	want := `{"action":"set","args":["é",{"$ssdb":"buffer","base64":"dg=="},{"nx":true,"ttl":1500}],"wire":2}`
+	want := `{"action":"set","args":["\u00e9",{"$ssdb":"buffer","base64":"dg=="},{"nx":true,"ttl":1500}],"wire":2}`
 	if got := server.requests()[0]; got != want {
 		t.Errorf("sent %s, want %s", got, want)
 	}

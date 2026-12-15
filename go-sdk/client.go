@@ -7,7 +7,7 @@
 //	}
 //	defer db.Close()
 //
-//	err = db.Set(ctx, "user:1", User{Name: "Asha"}, ssdiskdb.TTL(time.Minute))
+//	_, err = db.Set(ctx, "user:1", User{Name: "Asha"}, ssdiskdb.TTL(time.Minute))
 //	user, err := ssdiskdb.GetAs[User](ctx, db, "user:1")
 //	if errors.Is(err, ssdiskdb.ErrNotFound) {
 //		// no such key
