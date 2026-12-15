@@ -1,5 +1,33 @@
 # Benchmark Report
 
+## 0.5 results (2026-12-14)
+
+Fresh A/B run of `node sdk/benchmark/phase1.cjs` against 0.4.1 (built from the
+previous commit) and 0.5 on the same machine (Windows x64, Node.js 20.20.2,
+i5-12450H, NVMe), embedded API, sequential, `durability: "async"`, two runs each.
+
+| Operation | 0.4.1 | 0.5 |
+|---|---:|---:|
+| set (object) | 22,700–23,700 ops/s | 21,000–22,300 ops/s |
+| get (uncached) | 32,800–34,200 ops/s | 31,400–34,800 ops/s |
+| hmget 10 fields, p50 | 0.147 ms | 0.085 ms |
+| zrange top 10 of 20,000, p50 | 65.5 ms | 0.79 ms |
+| zrank in 20,000, p50 | 68.7 ms | 15.8 ms |
+| zcard of 20,000, p50 | 56.7 ms | 76.4 ms |
+| get (cache hit), p50 | 2.8 µs | 4.4–5.2 µs (benchmark); 2.7 µs vs 2.2 µs unwrapped in a 100k-call steady-state loop |
+| atomic (1 check, 3 writes) | — | 6,770 ops/s |
+| cas | — | 18,400 ops/s |
+| backup gzip + AES-GCM | — | ~32,500 records/s |
+| restore | — | ~23,000 records/s |
+
+Observations: sorted-set range queries no longer load the set; `zcard` is
+unchanged in complexity (it counts index rows) and within run-to-run noise.
+Per-operation instrumentation costs about 0.5 µs per call. An earlier draft
+used AsyncLocalStorage for it and cost ~15–30% on set/get on Node 20 (promise
+hooks); it was replaced before release.
+
+## Historical record
+
 ## Scope
 
 This report summarizes the historical measurements recorded in

@@ -1,6 +1,6 @@
 ---
-title: "How Does SSDiskDB Store Data?"
-description: "SSDiskDB writes encoded key-value records to a local LevelDB directory, with optional TTL indexes, caching, and single-process ownership."
+title: "How Does SSDiskDB Store Data on Disk?"
+description: "SSDiskDB stores each key as a LevelDB record with an expiry header, hashes and sorted sets as one record per field, and accounts in a small SQLite file."
 keywords: ["how SSDiskDB stores data","SSDiskDB LevelDB storage","Node.js persistent key-value records","embedded database file format","where SSDiskDB data is stored","does SSDiskDB store data in SQLite"]
 slug: /questions/how-does-ssdiskdb-store-data/
 sidebar_position: 5
@@ -14,7 +14,7 @@ The client encodes records and storage-family keys. TTL records include expirati
 
 ## Limitations and trade-offs {#limitations}
 
-The repository does not include a built-in backup/restore workflow or distributed replication. Do not let separate processes concurrently open the same write directory, and do not assume Redis persistence files can be opened as SSDiskDB data.
+There is no distributed replication; consistent [backups](/features/backup-restore/) are built in. Do not let separate processes concurrently open the same write directory, and do not assume Redis persistence files can be opened as SSDiskDB data.
 
 ## Frequently asked questions {#faq}
 

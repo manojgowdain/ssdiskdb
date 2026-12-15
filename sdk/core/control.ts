@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import http from "node:http";
 import type { ConfigStore, ControlEndpoint } from "./config-store.ts";
-import { callOperation, statusForError, transportTarget } from "./service.ts";
+import { callAdminOperation, callOperation, statusForError, transportTarget } from "./service.ts";
 import { fromWire, toWire } from "./wire-json.ts";
 
 /**
@@ -52,10 +52,18 @@ export async function startControlServer(database: any, config: ConfigStore): Pr
       if (res.headersSent) return;
       try {
         const payload = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-        const result = await callOperation(transportTarget(database), payload.method, fromWire(payload.args), {
-          requireConfirmation: true,
-          confirmed: payload.confirmed === true
-        });
+        // `ssdiskdb service stop` where the OS has no graceful signal (Windows): run the CLI's own SIGTERM handler.
+        if (payload.admin === true && payload.method === "shutdown") {
+          if (process.listenerCount("SIGTERM") === 0) return send(res, 400, { error: "This process does not accept a shutdown request" });
+          res.once("finish", () => setImmediate(() => process.emit("SIGTERM")));
+          return send(res, 200, { result: true });
+        }
+        const result = payload.admin === true
+          ? await callAdminOperation(database, payload.method, fromWire(payload.args), payload.confirmed === true)
+          : await callOperation(transportTarget(database), payload.method, fromWire(payload.args), {
+            requireConfirmation: true,
+            confirmed: payload.confirmed === true
+          });
         send(res, 200, { result: toWire(result) });
       } catch (error: any) {
         send(res, statusForError(error), { error: error?.message ?? String(error) });
@@ -90,11 +98,11 @@ export function isProcessAlive(pid: number): boolean {
 }
 
 /** Runs one data operation through a running server's control channel. */
-export async function callControl(endpoint: ControlEndpoint, method: string, args: unknown[], confirmed = false): Promise<unknown> {
+export async function callControl(endpoint: ControlEndpoint, method: string, args: unknown[], confirmed = false, admin = false): Promise<unknown> {
   const response = await fetch(`http://${endpoint.host}:${endpoint.port}/call`, {
     method: "POST",
     headers: { "Content-Type": "application/json", [TOKEN_HEADER]: endpoint.token },
-    body: JSON.stringify({ method, args: toWire(args), confirmed })
+    body: JSON.stringify({ method, args: toWire(args), confirmed, admin })
   });
   const body: any = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body.error || `Control call failed with HTTP ${response.status}`);

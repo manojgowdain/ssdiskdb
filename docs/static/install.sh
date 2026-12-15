@@ -1,107 +1,150 @@
-#!/bin/bash
-# SSDiskDB Installer
-# Official endpoint: https://ssdiskdb.js.org/install.sh
+#!/usr/bin/env bash
+# SSDiskDB installer for Linux, macOS and Git Bash on Windows
 #
-# Installs Node.js (if missing) and installs SSDiskDB globally so the CLI and
-# the embedded server/dashboard are available. Safe to run more than once:
-# it never deletes an existing database directory.
+#   curl -fsSL https://ssdiskdb.js.org/install.sh | bash
+#
+# Installs Node.js if there is none, installs the ssdiskdb command, and runs
+# the server in the background (systemd, launchd or a Windows sign-in entry).
+# Running it again upgrades SSDiskDB and keeps your data and settings.
+#
+# Settings, as environment variables of bash:
+#   SSDISKDB_NO_SERVICE=1     only install the command, run nothing
+#   SSDISKDB_VERSION=0.5.0    install this version instead of the latest
+#   SSDISKDB_SERVICE_ARGS=""  options for 'ssdiskdb service install', such as "--port 9000"
+#
+# In PowerShell use: irm https://ssdiskdb.js.org/install.ps1 | iex
 
 set -euo pipefail
 
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-CYAN='\033[0;36m'
-NC='\033[0m'
+NODE_MAJOR=24          # What gets installed when Node.js is missing.
+MIN_NODE="20.19.0"
+PACKAGE="${SSDISKDB_PACKAGE:-@manojgowdain/ssdiskdb@${SSDISKDB_VERSION:-latest}}"
 
-echo -e "${BLUE}====================================================${NC}"
-echo -e "${CYAN}             SSDiskDB Global Installer              ${NC}"
-echo -e "${BLUE}====================================================${NC}"
+if [ -t 1 ]; then BOLD=$'\033[1m'; GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RED=$'\033[31m'; OFF=$'\033[0m'
+else BOLD=""; GREEN=""; YELLOW=""; RED=""; OFF=""; fi
 
-OS="$(uname -s)"
-if [ "$OS" != "Linux" ] && [ "$OS" != "Darwin" ]; then
-    echo -e "${RED}Error: This script is only compatible with Linux or macOS.${NC}"
-    exit 1
-fi
+step() { printf '\n%s%s%s\n' "$BOLD" "$1" "$OFF"; }
+ok() { printf '%s✓%s %s\n' "$GREEN" "$OFF" "$1"; }
+warn() { printf '%s!%s %s\n' "$YELLOW" "$OFF" "$1"; }
+die() { printf '%s✗%s %s\n' "$RED" "$OFF" "$1" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
 
-command_exists() {
-    command -v "$1" >/dev/null 2>&1
+# Runs a command as root: directly when already root, else through sudo.
+as_root() {
+  if [ "$(id -u)" = 0 ]; then "$@"
+  elif have sudo; then sudo "$@"
+  else die "This needs administrator rights and there is no sudo. Run the installer as root."; fi
 }
 
-# --- Node.js -------------------------------------------------------------
-if ! command_exists node; then
-    echo -e "${YELLOW}Node.js was not found. Attempting to install it...${NC}"
-    if command_exists apt-get; then
-        echo -e "${BLUE}Detected Debian/Ubuntu. Installing Node.js v20 via nodesource...${NC}"
-        sudo apt-get update -y
-        sudo apt-get install -y curl ca-certificates gnupg
-        sudo mkdir -p /etc/apt/keyrings
-        curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | sudo gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg
-        echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_20.x nodistro main" | sudo tee /etc/apt/sources.list.d/nodesource.list
-        sudo apt-get update -y
-        sudo apt-get install nodejs -y
-    elif command_exists dnf; then
-        echo -e "${BLUE}Detected RedHat/CentOS/Fedora. Installing Node.js via dnf...${NC}"
-        sudo dnf module enable nodejs:20 -y
-        sudo dnf install nodejs -y
-    elif command_exists yum; then
-        echo -e "${BLUE}Detected RedHat/CentOS. Installing Node.js via yum...${NC}"
-        curl -sL https://rpm.nodesource.com/setup_20.x | sudo bash -
-        sudo yum install nodejs -y
-    elif command_exists brew; then
-        echo -e "${BLUE}Detected macOS. Installing Node.js via Homebrew...${NC}"
-        brew install node
-    else
-        echo -e "${RED}Could not locate a supported package manager (apt-get, dnf, yum, or brew).${NC}"
-        echo -e "Please install Node.js manually: https://nodejs.org/"
-        exit 1
-    fi
-fi
+detect_system() {
+  case "$(uname -s)" in
+    Linux) SYSTEM=linux; NAME="Linux" ;;
+    Darwin) SYSTEM=macos; NAME="macOS" ;;
+    MINGW*|MSYS*|CYGWIN*) SYSTEM=windows; NAME="Windows" ;;
+    *) die "SSDiskDB runs on Linux, macOS and Windows; this is $(uname -s)." ;;
+  esac
+  if [ "$SYSTEM" = linux ] && [ -r /etc/os-release ]; then
+    NAME="$(. /etc/os-release && printf '%s' "${PRETTY_NAME:-Linux}")"
+  fi
+  ok "$NAME ($(uname -m))"
+}
 
-if ! command_exists node; then
-    echo -e "${RED}Failed to install Node.js. Install it manually from https://nodejs.org/.${NC}"
-    exit 1
-fi
+# True if the installed Node.js is new enough.
+node_ok() {
+  have node && have npm && node -e '
+    const need = process.argv[1].split(".").map(Number), have = process.versions.node.split(".").map(Number);
+    const i = need.findIndex((part, index) => part !== have[index]);
+    process.exit(i < 0 || have[i] > need[i] ? 0 : 1);' "$MIN_NODE"
+}
 
-NODE_VERSION="$(node -v)"
-echo -e "${GREEN}✓ Node.js is active: ${NODE_VERSION}${NC}"
+install_node() {
+  if have brew; then
+    brew install node
+  elif [ "$SYSTEM" != linux ]; then
+    die "Node.js $MIN_NODE or newer is needed. Install it from https://nodejs.org/ and run this again."
+  elif have apt-get; then
+    as_root apt-get update -y
+    as_root apt-get install -y curl ca-certificates gnupg
+    as_root mkdir -p /etc/apt/keyrings
+    curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key | as_root gpg --dearmor --yes -o /etc/apt/keyrings/nodesource.gpg
+    echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_${NODE_MAJOR}.x nodistro main" | as_root tee /etc/apt/sources.list.d/nodesource.list >/dev/null
+    as_root apt-get update -y
+    as_root apt-get install -y nodejs
+  elif have dnf || have yum; then
+    curl -fsSL "https://rpm.nodesource.com/setup_${NODE_MAJOR}.x" | as_root bash -
+    if have dnf; then as_root dnf install -y nodejs; else as_root yum install -y nodejs; fi
+  elif have apk; then
+    as_root apk add --no-cache nodejs npm
+  elif have pacman; then
+    as_root pacman -Sy --noconfirm nodejs npm
+  else
+    die "No supported package manager was found. Install Node.js $MIN_NODE or newer from https://nodejs.org/ and run this again."
+  fi
+}
 
-if ! command_exists npm; then
-    echo -e "${RED}Error: npm is missing. Install Node.js from https://nodejs.org/.${NC}"
-    exit 1
-fi
-NPM_VERSION="$(npm -v)"
-echo -e "${GREEN}✓ npm is active: ${NPM_VERSION}${NC}"
+ensure_node() {
+  if node_ok; then ok "Node.js $(node -v)"; return; fi
+  if have node; then
+    # Replacing someone's Node.js could break their other programs.
+    die "SSDiskDB needs Node.js $MIN_NODE or newer, and this is $(node -v). Upgrade it (https://nodejs.org/) and run this again."
+  fi
+  step "Installing Node.js $NODE_MAJOR"
+  install_node
+  hash -r
+  node_ok || die "Node.js is still not available or too old. Install it from https://nodejs.org/ and run this again."
+  ok "Node.js $(node -v)"
+}
 
-# --- Install SSDiskDB ----------------------------------------------------
-echo -e "\n${BLUE}Installing SSDiskDB globally via npm...${NC}"
-sudo npm install -g @manojgowdain/ssdiskdb
+has_service_command() { ssdiskdb --help 2>/dev/null | grep -q '^ *service '; }
 
-# Ensure the binary is reachable on PATH.
-if ! command_exists ssdiskdb; then
-    echo -e "${YELLOW}Warning: 'ssdiskdb' is not on your current shell PATH.${NC}"
-    NPM_BIN_PATH="$(npm config get prefix)"
-    if [ -f "${NPM_BIN_PATH}/bin/ssdiskdb" ]; then
-        sudo ln -sf "${NPM_BIN_PATH}/bin/ssdiskdb" /usr/local/bin/ssdiskdb
-    fi
-fi
+install_package() {
+  step "Installing SSDiskDB"
+  local prefix target bin
+  prefix="$(npm prefix -g)"
+  if [ "$SYSTEM" = windows ]; then prefix="$(cygpath -u "$prefix")"; target="$prefix"; bin="$prefix"
+  else target="$prefix/lib/node_modules"; bin="$prefix/bin"; fi
+  PATH="$bin:$PATH"
+  # Files of a running server cannot be replaced on Windows, and it should restart on the new version anyway.
+  if have ssdiskdb && has_service_command && ssdiskdb service status >/dev/null 2>&1; then
+    ok "Stopping the running service for the upgrade"
+    ssdiskdb service stop >/dev/null
+  fi
+  while [ ! -e "$target" ]; do target="$(dirname "$target")"; done
+  if [ "$SYSTEM" = windows ] || [ -w "$target" ]; then
+    npm install -g "$PACKAGE" --no-fund --no-audit
+  else
+    as_root npm install -g "$PACKAGE" --no-fund --no-audit
+  fi
+  hash -r
+  have ssdiskdb || die "npm finished, but the ssdiskdb command is missing from $bin."
+  ok "$(ssdiskdb --version)"
+}
 
-# --- Verify --------------------------------------------------------------
-if command_exists ssdiskdb; then
-    echo -e "\n${GREEN}====================================================${NC}"
-    echo -e "${GREEN}🎉 SSDiskDB installed successfully!                  ${NC}"
-    echo -e "${GREEN}====================================================${NC}"
-    echo -e "\nInstalled version:"
-    ssdiskdb --version || true
-    echo -e "\nNext steps:"
-    echo -e "  ${CYAN}ssdiskdb start${NC}             - Start the local cache engine + dashboard"
-    echo -e "  ${CYAN}ssdiskdb credentials --username admin --password <a-long-password>${NC} - Create the admin account (8+ characters)"
-    echo -e "  ${CYAN}open http://localhost:8971${NC} - Open the dashboard"
-    echo -e "\nDocumentation: https://ssdiskdb.js.org/"
-else
-    echo -e "${RED}Installation finished, but 'ssdiskdb' could not be resolved.${NC}"
-    echo -e "Run it with npx instead:"
-    echo -e "  ${YELLOW}npx ssdiskdb start${NC}"
-    exit 1
-fi
+run_service() {
+  if [ "${SSDISKDB_NO_SERVICE:-}" = 1 ]; then
+    printf '\nStart it when you like:\n  ssdiskdb start             in this terminal\n  ssdiskdb service install   in the background, and after every restart\n'
+    return
+  fi
+  if ! has_service_command; then
+    warn "This version cannot run in the background by itself. Start it with: ssdiskdb start"
+    return
+  fi
+  step "Starting SSDiskDB in the background"
+  # Word splitting is wanted: the variable holds several options.
+  # shellcheck disable=SC2086
+  if ! ssdiskdb service install ${SSDISKDB_SERVICE_ARGS:-}; then
+    die "SSDiskDB is installed but did not start. Fix the problem above, then run: ssdiskdb service install"
+  fi
+}
+
+# In a function, so that a download cut short runs nothing.
+main() {
+  printf '%sSSDiskDB installer%s\n' "$BOLD" "$OFF"
+  detect_system
+  ensure_node
+  install_package
+  run_service
+  printf '\nGuide: https://ssdiskdb.js.org/guides/how-to-install-ssdiskdb/\n'
+}
+
+main "$@"

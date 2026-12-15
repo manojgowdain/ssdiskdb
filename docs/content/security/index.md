@@ -1,6 +1,6 @@
 ---
-title: "SSDiskDB Security"
-description: "Review SSDiskDB's API-key identity checks, dashboard roles, TLS options, first-run account setup, and known security limitations before deployment."
+title: "SSDiskDB Security: Access Control and TLS"
+description: "SSDiskDB security overview: accounts and roles, API keys and namespaces, TLS for every transport, metrics protection, secure defaults and known security gaps."
 keywords: ["SSDiskDB security","database API authentication","LevelDB TLS configuration","SSDiskDB access control","secure an SSDiskDB server","SSDiskDB authentication and TLS options"]
 slug: /security/
 ---
@@ -9,8 +9,8 @@ SSDiskDB has separate security surfaces for dashboard accounts and sessions, rem
 
 ## Browse security pages {#browse}
 
-- [SSDiskDB TLS and HTTPS Configuration](/security/tls/): Configure TLS for SSDiskDB dashboard HTTPS, gRPC, or RESP listeners, including certificate inputs, optional mTLS, and transport-specific caveats.
-- [SSDiskDB Authentication and Access Control](/security/authentication/): Understand SSDiskDB dashboard roles and remote API-key/server-ID checks, how namespaces are selected, and which access-control features are absent.
+- [SSDiskDB TLS Configuration for Every Port](/security/tls/): Configure TLS certificates for the SSDiskDB dashboard, HTTP API, gRPC and Redis protocol, including mutual TLS and the client options that verify the server.
+- [SSDiskDB Authentication, Roles and API Keys](/security/authentication/): How SSDiskDB authenticates: no default credentials, scrypt-hashed dashboard accounts with roles, sign-in throttling, per-application API keys and namespaces.
 
 ## How it works {#how-it-works}
 

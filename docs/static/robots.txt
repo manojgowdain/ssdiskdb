@@ -1,4 +1,45 @@
+# robots.txt for https://ssdiskdb.js.org
+#
+# Everything on this site is public documentation. The only path not meant for
+# crawling is /search/ (internal search results, which change with every query).
+# robots.txt is guidance for well-behaved crawlers; it does not control access
+# and does not guarantee indexing or citation.
+
+# Search engines
+User-agent: Googlebot
+User-agent: Bingbot
+User-agent: Applebot
+User-agent: DuckDuckBot
+Allow: /
+Disallow: /search/
+
+# AI search and answer engines (fetch pages to answer users' questions and cite them)
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+Allow: /
+Disallow: /search/
+
+# AI model training and general web corpora. Allowed: the documentation is
+# open-source project material. Change this group to "Disallow: /" to opt out
+# of training use without affecting search.
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Amazonbot
+User-agent: Bytespider
+User-agent: CCBot
+User-agent: meta-externalagent
+Allow: /
+Disallow: /search/
+
+# Everyone else
 User-agent: *
 Allow: /
+Disallow: /search/
 
 Sitemap: https://ssdiskdb.js.org/sitemap.xml

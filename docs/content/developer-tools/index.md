@@ -1,6 +1,6 @@
 ---
-title: "SSDiskDB Developer Tools"
-description: "Use SSDiskDB's command-line interface, authenticated dashboard, and Node.js client tools for local development and controlled operations."
+title: "SSDiskDB Developer Tools: CLI, Dashboard, SDK"
+description: "The tools that come with SSDiskDB: the ssdiskdb command-line interface, the web dashboard and the TypeScript package for Node.js, and when to use each one."
 keywords: ["SSDiskDB developer tools","SSDiskDB CLI reference","SSDiskDB dashboard","Node.js database tooling","manage SSDiskDB from the CLI","inspect SSDiskDB data in a web dashboard"]
 slug: /developer-tools/
 ---

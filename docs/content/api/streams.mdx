@@ -1,0 +1,359 @@
+---
+title: "Stream API: xadd, xrange and xread calls"
+description: "Append events to SSDiskDB streams and read them back by ID. Real requests and responses for xadd, xrange and xread over HTTP, gRPC, Redis and the SDKs."
+keywords: ["SSDiskDB xadd","SSDiskDB xrange","SSDiskDB xread","Streams API","streams over HTTP"]
+slug: /api/streams/
+sidebar_label: "Streams"
+sidebar_position: 11
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+A stream is a log that you append to. Each entry has an ID that grows with time, so a reader can continue where it stopped. For when and why to use them, read the [guide](/features/streams/).
+
+Every answer on this page came from a running server. How to connect and sign in is on the [API overview](/api/).
+
+## xadd {#xadd}
+
+`xadd(key, fields, id?)`
+
+Appends an entry to a stream. Without an ID, or with \*, the time is used.
+
+**Answers:** The entry's ID.
+
+Leave the ID out, or pass `*`, to let the server make one from the time.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/xadd -d '["events",{"type":"login","user":"asha"},"1700000000000-0"]'
+```
+
+```json title="Answer"
+{"result":"1700000000000-0"}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.xadd("events", { type: "login", user: "asha" }, "1700000000000-0");
+```
+
+```js title="Answer"
+'1700000000000-0'
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.xadd("events", {"type": "login", "user": "asha"}, id="1700000000000-0")
+```
+
+```python title="Answer"
+'1700000000000-0'
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+id, err := db.XAdd(ctx, "events", "1700000000000-0", map[string]any{"type": "login", "user": "asha"})
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+XADD events 1700000000000-0 type login user asha
+```
+
+```text title="Answer"
+"1700000000000-0"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"xadd","args_json":"[\"events\",{\"type\":\"login\",\"user\":\"asha\"},\"1700000000000-0\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+"1700000000000-0"
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"xadd","args":["events",{"type":"login","user":"asha"},"1700000000000-0"]}'
+```
+
+```json title="Answer"
+{"result":"1700000000000-0"}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call xadd '["events",{"type":"login","user":"asha"},"1700000000000-0"]'
+```
+
+```text title="Answer"
+"1700000000000-0"
+```
+
+</TabItem>
+</Tabs>
+
+## xrange {#xrange}
+
+`xrange(key, start?, end?, count?)`
+
+Reads entries between two IDs; - and + are the first and last.
+
+**Answers:** An array of \{ id, fields \}.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/xrange -d '["events","-","+",10]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" 'http://localhost:8971/v1/xrange/events/-/%2B/10'
+```
+
+```json title="Answer"
+{"result":[{"id":"1-0","fields":{"type":"login"}},{"id":"2-0","fields":{"type":"order"}}]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.xrange("events", "-", "+", 10);
+```
+
+```js title="Answer"
+[ { id: '1-0', fields: { type: 'login' } }, { id: '2-0', fields: { type: 'order' } } ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.xrange("events", "-", "+", count=10)
+```
+
+```python title="Answer"
+[StreamEntry(id='1-0', fields={'type': 'login'}), StreamEntry(id='2-0', fields={'type': 'order'})]
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+entries, err := db.XRange(ctx, "events", "-", "+", 10)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+XRANGE events - + COUNT 10
+```
+
+```text title="Answer"
+1) 1) "1-0"
+   2) 1) "type"
+      2) "login"
+2) 1) "2-0"
+   2) 1) "type"
+      2) "order"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"xrange","args_json":"[\"events\",\"-\",\"+\",10]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+[{"id":"1-0","fields":{"type":"login"}},{"id":"2-0","fields":{"type":"order"}}]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"xrange","args":["events","-","+",10]}'
+```
+
+```json title="Answer"
+{"result":[{"id":"1-0","fields":{"type":"login"}},{"id":"2-0","fields":{"type":"order"}}]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call xrange '["events","-","+",10]'
+```
+
+```text title="Answer"
+[
+  {
+    "id": "1-0",
+    "fields": {
+      "type": "login"
+    }
+  },
+  {
+    "id": "2-0",
+    "fields": {
+      "type": "order"
+    }
+  }
+]
+```
+
+</TabItem>
+</Tabs>
+
+## xread {#xread}
+
+`xread(streams, count?)`
+
+Reads entries after an ID from one or more streams, as \{ stream: id \}.
+
+**Answers:** An array of \{ key, entries \}.
+
+To wait for new entries, use `XREAD BLOCK` over the Redis protocol.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/xread -d '[{"events":"1-0"},10]'
+```
+
+```json title="Answer"
+{"result":[{"key":"events","entries":[{"id":"2-0","fields":{"type":"order"}}]}]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.xread({ events: "1-0" }, 10);
+```
+
+```js title="Answer"
+[
+  { key: 'events', entries: [ { id: '2-0', fields: { type: 'order' } } ] }
+]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.xread({"events": "1-0"}, count=10)
+```
+
+```python title="Answer"
+{'events': [StreamEntry(id='2-0', fields={'type': 'order'})]}
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+streams, err := db.XRead(ctx, map[string]string{"events": "1-0"}, 10)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+XREAD COUNT 10 STREAMS events 1-0
+```
+
+```text title="Answer"
+1) 1) "events"
+   2) 1) 1) "2-0"
+         2) 1) "type"
+            2) "order"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"xread","args_json":"[{\"events\":\"1-0\"},10]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+[{"key":"events","entries":[{"id":"2-0","fields":{"type":"order"}}]}]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"xread","args":[{"events":"1-0"},10]}'
+```
+
+```json title="Answer"
+{"result":[{"key":"events","entries":[{"id":"2-0","fields":{"type":"order"}}]}]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call xread '[{"events":"1-0"},10]'
+```
+
+```text title="Answer"
+[
+  {
+    "key": "events",
+    "entries": [
+      {
+        "id": "2-0",
+        "fields": {
+          "type": "order"
+        }
+      }
+    ]
+  }
+]
+```
+
+</TabItem>
+</Tabs>

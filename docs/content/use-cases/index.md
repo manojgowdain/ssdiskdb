@@ -1,6 +1,6 @@
 ---
-title: "SSDiskDB Use Cases"
-description: "Evaluate SSDiskDB for embedded Node.js persistence, modest local caching, and application key-value needs while reviewing unsupported distributed use cases."
+title: "SSDiskDB Use Cases: Caching, Storage, Redis"
+description: "Where SSDiskDB fits: persistent caching for Node.js, durable key-value storage, low-memory servers, and moving Redis workloads with an existing Redis client."
 keywords: ["SSDiskDB use cases","embedded database use cases","persistent Node.js cache","local key-value storage","when to use SSDiskDB","use LevelDB as embedded Node.js storage"]
 slug: /use-cases/
 ---
@@ -9,8 +9,8 @@ SSDiskDB fits applications that want embedded persistent key-value storage in a 
 
 ## Browse use cases pages {#browse}
 
-- [SSDiskDB as a Redis Alternative](/use-cases/redis-alternative/): Compare SSDiskDB with Redis as a local persistent Node.js store, and review why its RESP2 subset and Redis-like APIs are not full compatibility.
-- [Caching with SSDiskDB](/use-cases/caching/): Build a modest persistent application cache with SSDiskDB values and TTL, optionally use its bounded process cache, and understand invalidation trade-offs.
+- [Moving a Redis Workload to SSDiskDB](/use-cases/redis-alternative/): When a Redis workload fits SSDiskDB, how existing Redis clients connect to it, how to migrate data with TTLs, and why new code should use the native API.
+- [Using SSDiskDB as a Persistent Cache Layer](/use-cases/caching/): Use SSDiskDB as a persistent cache in front of your primary database: cache-aside, TTLs, warm restarts, sizing the in-memory layer and invalidation patterns.
 
 ## How it works {#how-it-works}
 
@@ -18,13 +18,13 @@ A service opens one LevelDB directory and uses the local SDK. For controlled rem
 
 ## Limitations and trade-offs {#limitations}
 
-Do not use the project as a drop-in Redis replacement, distributed cache, multi-node database, durable queue, analytics engine, or managed backup service. Replication, clustering, sharding, high availability, and backup/restore management are not implemented.
+It is not a distributed cache, multi-node database, durable message queue or analytics engine: replication, clustering, sharding and high availability are not implemented. Redis applications can switch only when they use [supported commands](/resp/).
 
 ## Frequently asked questions {#faq}
 
 ### Is SSDiskDB a good fit for every Redis use case? {#faq-1}
 
-No. It may suit embedded persistence needs, but Redis compatibility, clustering, and distributed cache behavior are not provided.
+No. It suits workloads that use the supported commands on one node; clustering, Lua, WATCH and distributed caching are not provided. `ssdiskdb migrate commands` checks your application.
 
 ### Can I use it as an embedded store in a Node.js app? {#faq-2}
 

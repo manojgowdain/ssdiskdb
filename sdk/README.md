@@ -9,12 +9,24 @@
 [Blog](https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching) ·
 [Manoj Gowda](https://manojgowda.in/)
 
-SSDiskDB is a disk-backed key-value database for Node.js. A local SSDiskDB
-process owns a LevelDB database. Applications can use it in-process or connect
-to a server over gRPC and HTTP/2 with Protocol Buffers. The library includes
-string values, field-based Hash and Sorted Set APIs, persistent TTL, bulk
-operations, prefix scans, optional bounded caching, a browser dashboard,
-authentication, namespaces, and a CLI.
+**Persistent Storage. Intelligent Caching.**
+
+SSDiskDB is a disk-first key-value database built on LevelDB, offering
+persistent storage, intelligent caching, multiple data structures and
+Redis-compatible connectivity. Use it in-process with the native API
+(recommended), connect to a server over HTTP, HTTPS or gRPC, or point an
+existing Redis library at it: the server speaks the Redis protocol. Python and
+Go have clients of their own, and every other language can use the HTTP API. It includes TTLs on every type, atomic
+batches and compare-and-set, an LRU/LFU cache, consistent encrypted backups,
+health and integrity checks, Prometheus metrics, a dashboard and a CLI.
+
+```js
+import SSDiskDB from "@manojgowdain/ssdiskdb";
+
+const db = new SSDiskDB("./data");
+await db.set("user:1", "Manoj");
+console.log(await db.get("user:1")); // "Manoj"
+```
 
 **Documentation: <https://ssdiskdb.js.org>.** Using an AI coding agent? Ask it
 to "read <https://ssdiskdb.js.org/ai/> and integrate SSDiskDB".
@@ -27,10 +39,10 @@ gets expensive as the cached data grows. SSDiskDB keeps reusable data on the
 server's SSD or NVMe instead:
 
 ```text
-Application → SSDiskDB → optional LRU cache (RAM) → LevelDB → SSD / NVMe
+Application → SSDiskDB → optional cache (RAM) → LevelDB → SSD / NVMe
 ```
 
-- **RAM** for hot data, through an optional bounded LRU cache.
+- **RAM** for hot data, through an optional cache (LRU or LFU, bounded by entries and bytes).
 - **SSD** for the larger body of reusable data. It survives restarts and
   doesn't have to fit in memory.
 - **Your primary database** stays the source of truth.
@@ -42,14 +54,16 @@ API request → SSDiskDB: cache hit? → yes → return the data
                                            → return the data
 ```
 
-SSDiskDB isn't meant to replace Redis or your primary database. It's another
-option when you want persistent, disk-backed caching and storage without
-fitting the whole data set in RAM. See
+Use SSDiskDB as persistent storage, as a cache in front of your primary
+database, or as the home of data that has outgrown RAM. Coming from Redis?
+Keep your Redis client and see [Redis compatibility and migration](#redis-compatibility-and-migration). See
 [Caching with SSDiskDB](https://ssdiskdb.js.org/use-cases/caching/), and the blog post
 [SSDiskDB: Disk-Backed Caching for Node.js with SSD/NVMe](https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching) for the idea behind it.
 
-This guide documents the `@manojgowdain/ssdiskdb@0.4.1` API. Upgrading from
-0.3? Read [Upgrading to 0.4](#upgrading-to-04) first: 0.4 rewrites some keys
+This guide documents the `@manojgowdain/ssdiskdb` API, including the 0.5
+additions summarized in [What's new in 0.5](#whats-new-in-05). Upgrading from
+0.4? Read [Upgrade to 0.5](https://ssdiskdb.js.org/guides/upgrade-to-0-5/).
+Upgrading from 0.3? Read [Upgrading to 0.4](#upgrading-to-04) first: 0.4 rewrites some keys
 once when it opens an existing database folder, and a few calls behave
 differently. Known gaps are listed in
 [IMPLEMENTATION_STATUS.md](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/IMPLEMENTATION_STATUS.md).
@@ -57,6 +71,48 @@ differently. Known gaps are listed in
 GitHub shows this repository version of the guide. npm and JSR display the
 README included in their published package version; their pages will show this
 expanded guide after a new package release.
+
+## What's new in 0.5
+
+| Area | Added | Docs |
+| --- | --- | --- |
+| Native API | `new SSDiskDB(path?, options?)` default export (opens lazily); `connect()` unchanged | [Node.js API](https://ssdiskdb.js.org/sdks/nodejs/) |
+| Sorted sets | Score index; `zrevrange`, `zrangebyscore`, `zrevrangebyscore`, `zrevrank`, `zcount`, `zincrby`, `zremrangebyscore`, `withScores` | [Sorted sets](https://ssdiskdb.js.org/features/sorted-sets/) |
+| Transactions | `atomic({ checks, operations })` all-or-nothing batches, `cas()` | [Transactions](https://ssdiskdb.js.org/features/transactions/) |
+| Hashes | Atomic `hmset`, single-read `hmget` | [Hashes](https://ssdiskdb.js.org/features/hashes/) |
+| Cache | LFU, byte bound, negative caching, second-hit admission, `cacheWarm`, `cacheInvalidate`, `cacheStats` | [Cache](https://ssdiskdb.js.org/features/in-memory-cache/) |
+| Backups | `backup`, `restore`, `exportData`, `importData`, scheduled backups with retention, gzip + AES-256-GCM | [Backup and restore](https://ssdiskdb.js.org/features/backup-restore/) |
+| Storage | `storage.durability` (`sync`), read-only mode, `health`, `info`, `checkIntegrity`, `compact`, LevelDB tuning | [Storage and durability](https://ssdiskdb.js.org/architecture/storage-durability/) |
+| Monitoring | Per-operation p50/p95/p99, errors, `metricsText()`, `GET /metrics` | [Monitoring](https://ssdiskdb.js.org/monitoring/) |
+| Keys | `scanKeys({ cursor, match, count, type })` | |
+| Redis | RESP2 and RESP3, `WATCH`/`MULTI`/`EXEC`, pub/sub, blocking commands, sign-in per server ID, binary-safe values, `ssdiskdb migrate` | [Redis compatibility](https://ssdiskdb.js.org/resp/), [Migrate from Redis](https://ssdiskdb.js.org/guides/migrate-from-redis/) |
+| CLI | `info`, `health`, `check`, `compact`, `readonly`, `repair`, `backup`, `verify`, `restore`, `export`, `import`, `scan`, `migrate` | [CLI](https://ssdiskdb.js.org/cli/) |
+
+## Redis compatibility and migration
+
+Existing Redis applications can connect with their Redis client:
+
+```bash
+npx ssdiskdb start --resp-port 6379    # 'ssdiskdb service install' opens it for you
+```
+
+```js
+import { createClient } from "redis";
+// Sign in as a server ID to share its keys with the other clients.
+const client = createClient({ url: "redis://my-app:<api-key>@localhost:6379" });
+await client.connect();
+```
+
+SSDiskDB implements most Redis commands, but not Lua scripts (see the
+[command list](https://ssdiskdb.js.org/resp/)). Find out what your application
+needs and move its data:
+
+```bash
+npx ssdiskdb migrate commands --source redis://localhost:6379
+npx ssdiskdb migrate redis --source redis://localhost:6379 --target redis://localhost:6380 --verify --report migration.json
+```
+
+New code should use the native API, which has every feature.
 
 ## Contents
 
@@ -206,7 +262,7 @@ first argument is an object, pass the settings there.
 | `startGrpcServer`  | `boolean`           | `false`; start a gRPC listener when opening a local DB.                                         |
 | `grpc`             | `GrpcServerOptions` | Server bind/TLS/message/batch configuration.                                                    |
 | `dashboardTls`     | `{ key, cert }`     | No TLS; serve the dashboard over HTTPS with this PEM key and certificate.                      |
-| `startRespServer`  | `boolean`           | `false`; start the RESP2 listener configured by `resp` (see [RESP](#resp-subset-and-pubsub)).   |
+| `startRespServer`  | `boolean`           | `false`; start the Redis protocol listener configured by `resp` (see [Redis protocol](#redis-protocol-and-pubsub)). |
 | `limits`           | `DatabaseLimits`    | `{ maxBitOffset: 2 ** 26 }`; bit offsets at or above `maxBitOffset` are refused.             |
 
 The TypeScript declarations also include `username` and `password` in
@@ -267,7 +323,7 @@ before using these methods in a Redis migration.
 | Hashes | `hgetall`, `hmget`, `hmset`, `hexists`, `hlen`, `hkeys`, `hvals`, `hincrby` |
 | Lists | `lpush`, `rpush`, `lpop`, `rpop`, `lrange`, `llen`, `lindex` |
 | Sets | `sadd`, `srem`, `smembers`, `sismember`, `scard` |
-| Sorted sets | `zrem`, `zrange`, `zrank`, `zscore`, `zcard` |
+| Sorted sets | `zrem`, `zrange`, `zrevrange`, `zrangebyscore`, `zrevrangebyscore`, `zrank`, `zrevrank`, `zscore`, `zcard`, `zcount`, `zincrby`, `zremrangebyscore` |
 
 These are API-level conveniences backed by SSDiskDB's existing storage layout,
 not a promise of Redis command conformance.
@@ -305,10 +361,9 @@ The client also provides experimental, partial implementations of:
   `$.items.0`). `__proto__`, `constructor` and `prototype` segments are a
   `TypeError`. Deleting an array element removes it, so the array gets shorter.
 
-### RESP subset and Pub/Sub
+### Redis protocol and Pub/Sub
 
-Start the limited RESP2 command listener alongside local storage. It is not
-compatible with the full Redis command set or RESP3. The listener binds to
+Start the Redis protocol listener (RESP2 and RESP3) alongside local storage. The listener binds to
 loopback by default. Non-loopback binds require both a password and TLS key
 and certificate:
 
@@ -323,31 +378,36 @@ const db = await connect({
 The CLI accepts `--resp-port`, `--resp-host`, `--resp-password`, `--resp-key`,
 `--resp-cert` and `--resp-ca` (or the corresponding `SSDISKDB_RESP_*`
 environment variables). RESP is disabled in Docker Compose by default. The TCP
-server is single-process and does not implement Redis ACLs, database selection
-beyond database 0, client tracking, or the complete command semantics.
+server is single-process and does not implement Lua, Redis ACLs, database
+selection beyond database 0 or client tracking. A client that signs in with
+`redis://<server-id>:<api-key>@host` works inside that server ID's namespace.
 
-Commands include `SET key value [NX|XX] [GET] [EX seconds|PX milliseconds|KEEPTTL]`
-(nil when `NX`/`XX` skip the write), `GET`, `MSET`, `MGET`, `DEL`, `UNLINK`,
-`EXISTS`, `TTL` (seconds), `PTTL`, `EXPIRE`, `PEXPIRE`, `PERSIST`, `TYPE`,
-`INCR`, `DECR`, `INCRBY`, `DECRBY`, `APPEND`, `STRLEN`, `HSET`, `HGET`,
-`HGETALL`, `HDEL`, list and set commands, `ZADD key score member [score member ...]`
-(the number of new members), `ZREM`, `ZRANGE`, `ZSCORE`, `ZRANK` (nil for a
-missing member), `ZCARD`, `PUBLISH`, `KEYS`, `DBSIZE`, `FLUSHDB`, `PING`,
-`ECHO`, `SELECT 0`, `AUTH` and `QUIT`. Inline commands, such as `PING` typed
+The full command list and the differences from Redis are on
+<https://ssdiskdb.js.org/resp/>; `COMMAND LIST` returns it from a running
+server. It covers the connection handshake (`HELLO 2` and `HELLO 3`,
+`CLIENT`, `INFO`), strings, keys and expiry, `SCAN`, hashes, lists, sets,
+sorted sets, streams, geospatial commands, JSON, `WATCH`/`MULTI`/`EXEC`,
+publish and subscribe, and blocking commands such as `BLPOP` and
+`XREAD BLOCK`. Unsupported commands answer
+`ERR unknown command` and are counted in `stats().unsupportedCommands`.
+Values that are not valid UTF-8 are stored as raw bytes. Inline commands, such as `PING` typed
 into `nc`, work too. A connection that sends an HTTP request line or `Host:`
 header is closed before anything else it sent runs, so a web page cannot use
-the listener. `SUBSCRIBE`, `PSUBSCRIBE` and their unsubscribe commands
-answer `ERR SUBSCRIBE is not supported; use the Node API`.
+the listener.
 
 In-process Pub/Sub is available locally through `publish`, `subscribe`,
 `unsubscribe`, `psubscribe`, `punsubscribe`, `pubsubChannels`, and
-`pubsubNumsub`. It does not work across remote HTTP or gRPC clients.
+`pubsubNumsub`. It reaches Redis clients subscribed over the Redis protocol,
+but not HTTP or gRPC clients.
 `subscribe()` resolves to a handle whose `unsubscribe()` removes only that
 listener; `unsubscribe(channel)` removes every listener this client added to
 the channel and resolves to how many it removed.
 
-`MULTI`/`EXEC`/`WATCH` are experimental and do not provide full Redis
-transaction guarantees. Between `multi()` and `exec()`, every write method on
+For writes that must be all-or-nothing, use `atomic({ checks, operations })`
+or `cas(key, expected, value)`: they commit one LevelDB batch with every
+involved key locked ([Transactions](https://ssdiskdb.js.org/features/transactions/)).
+
+`MULTI`/`EXEC`/`WATCH` do not provide atomic transaction guarantees. Between `multi()` and `exec()`, every write method on
 that client resolves to `"QUEUED"` and runs at `exec()`, in order; reads run at
 once and do not see the queued writes. `discard()` drops the queue. Calls from
 other clients and transports are never queued. Do not use transactions for
@@ -943,20 +1003,21 @@ this configuration. Back up the whole folder to keep both.
 
 ### Cache
 
-Caching is disabled by default. Enable a bounded LRU cache explicitly:
+Caching is disabled by default. Enable it explicitly (policy `lru` or `lfu`, bounded by entries and optionally bytes; see [the cache docs](https://ssdiskdb.js.org/features/in-memory-cache/) for `maxBytes`, `negativeTtl`, `admission`, warm-up and statistics):
 
 ```ts
 const db = await connect({
   cache: {
     enabled: true,
     maxEntries: 10_000,
+    policy: "lru",
     ttl: 30_000, // optional maximum cache residence in ms; 0 means no extra cache TTL
   },
 });
 ```
 
 `maxEntries` defaults to 10,000 when enabled and is clamped to at least one. The
-cache stores decoded-record payload bytes, refreshes LRU recency on hits,
+cache stores decoded-record payload bytes, refreshes recency or frequency on hits,
 respects record expiration, and is invalidated by writes, deletes, TTL changes,
 flushes, and namespace flushes. It is a performance aid only; it is bounded and
 correctness does not depend on it. Measure the workload before enabling it.

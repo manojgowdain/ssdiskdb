@@ -1,6 +1,6 @@
 ---
-title: "Local Pub/Sub Messaging in SSDiskDB"
-description: "Publish messages to local SSDiskDB subscribers with the in-process broker, learn the API lifecycle, and understand why it is not a message queue."
+title: "In-Process Publish/Subscribe in SSDiskDB"
+description: "SSDiskDB Pub/Sub: subscribe to channels and glob patterns and publish messages within one Node.js process, with delivery semantics and remote limitations."
 keywords: ["SSDiskDB Pub/Sub","in-process Node.js publish subscribe","local event messaging","JavaScript Pub/Sub API","publish and subscribe to SSDiskDB messages","local Node.js Pub/Sub example"]
 slug: /features/publish-subscribe/
 sidebar_position: 15

@@ -1,28 +1,46 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { api, type KeyEntry, type KeyQuery, type NewKey } from "../api";
-import { ConfirmDialog, Modal } from "../components/Modal";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { api, type KeyEntry, type KeyQuery } from "../api";
+import { CopyButton, EmptyState, Skeleton } from "../components/Feedback";
+import { Icon } from "../components/Icon";
 import { Notice } from "../components/Notice";
+import { Pager } from "../components/Pager";
+import { KEY_TYPES, logicalName, plural, runBulk, typeLabel, type BulkResult } from "../keys";
+import { usePreferences } from "../preferences";
 import { canWrite, errorText, useLoader, useSession } from "../session";
+import { countdown, dateTime, MINUTE, useNow } from "../time";
 import { formatValue } from "../wire";
+import { AddKey } from "./keys/AddKey";
+import { BulkDelete, BulkExpiry, DeleteKey, FlushDialog } from "./keys/Dialogs";
+import { TtlDialog, ttlOutcome } from "./keys/TtlDialog";
+import { ViewKey } from "./keys/ViewKey";
 
-export const KEY_TYPES = ["string", "hash", "zset", "list", "set", "exact-set", "geospatial", "stream", "json"] as const;
 function preview(value: unknown): string {
   const text = formatValue(value).replace(/\s+/g, " ");
   return text.length > 80 ? `${text.slice(0, 80)}…` : text;
 }
 
+/** Other pages link here with a filter, as in #/keys?search=user. */
+function queryFromHash(): KeyQuery {
+  const params = new URLSearchParams(window.location.hash.split("?")[1] ?? "");
+  return { search: params.get("search") ?? undefined, type: params.get("type") ?? undefined, namespace: params.get("namespace") ?? undefined };
+}
+
+type Dialog =
+  | { kind: "view" | "delete" | "ttl"; entry: KeyEntry }
+  | { kind: "add" | "flush" | "bulk-delete" | "bulk-ttl" };
+
 export function Keys() {
   const { session } = useSession();
+  const { preferences } = usePreferences();
   const writable = canWrite(session.role);
-  const [query, setQuery] = useState<KeyQuery>({});
-  const [draft, setDraft] = useState<KeyQuery>({});
+  const [query, setQuery] = useState<KeyQuery>(queryFromHash);
+  const [draft, setDraft] = useState<KeyQuery>(query);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(50);
-  const [viewing, setViewing] = useState<KeyEntry | null>(null);
-  const [deleting, setDeleting] = useState<KeyEntry | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [flushing, setFlushing] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const [pageSize, setPageSize] = useState(preferences.pageSize);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [message, setMessage] = useState<ReactNode>(null);
+  const [failure, setFailure] = useState<ReactNode>(null);
 
   const { data, error, loading, reload } = useLoader(
     () => api.keys({ ...query, page, limit: pageSize }),
@@ -33,57 +51,129 @@ export function Keys() {
   useEffect(() => {
     if (data && data.entries.length === 0 && page > 1) setPage(Math.max(1, Math.ceil((data.total ?? 0) / pageSize)));
   }, [data, page, pageSize]);
+  // Only rows on screen can be selected, so nobody changes keys they can't see.
+  useEffect(() => setSelected(new Set()), [query, page, pageSize]);
+
+  const rows = data?.entries ?? [];
+  const chosen = rows.filter((entry) => selected.has(entry.rawKey));
+  const filtered = Boolean(query.search || query.type || query.namespace);
+  // A remote connection may leave expiry times out; "never" would then be a guess.
+  const known = !session.remote || rows.some((entry) => entry.expiresAt);
 
   const search = (event: FormEvent) => {
     event.preventDefault();
     setQuery({ ...draft });
     setPage(1);
   };
+  const clear = () => { setDraft({}); setQuery({}); setPage(1); };
+  const close = () => setDialog(null);
+  const succeeded = (text: ReactNode) => { setMessage(text); setFailure(null); reload(); };
+  const toggle = (rawKey: string) => setSelected((current) => {
+    const next = new Set(current);
+    if (!next.delete(rawKey)) next.add(rawKey);
+    return next;
+  });
 
-  const rows = data?.entries ?? [];
+  /** Says what worked and what didn't, and leaves only the failures selected for another try. */
+  const report = (done: string, result: BulkResult<KeyEntry>, failedRows: KeyEntry[], verb: string) => {
+    setMessage(result.done.length > 0 ? done : null);
+    setSelected(new Set(failedRows.map((entry) => entry.rawKey)));
+    setFailure(result.failed.length === 0 ? null : <BulkFailure result={result} verb={verb} />);
+    reload();
+  };
+
+  const deleteChosen = async () => {
+    const result = await runBulk(chosen, (entry) => api.deleteKey(entry.rawKey));
+    report(`Deleted ${result.done.length} of ${plural(chosen.length, "row")}.`, result, result.failed.map(({ item }) => item), "deleted");
+  };
+
+  // An expiry covers the whole key, so several fields of one hash need one request.
+  const wholeKeys = [...new Map(chosen.map((entry) => [logicalName(entry.rawKey), entry])).values()];
+  const expireChosen = async (ttl: number | null) => {
+    const result = await runBulk(wholeKeys, (entry) => api.setTtl(entry.rawKey, ttl));
+    const failedNames = new Set(result.failed.map(({ item }) => logicalName(item.rawKey)));
+    report(
+      `Changed ${result.done.length} of ${plural(wholeKeys.length, "key")}. Each one now ${ttlOutcome(ttl)}.`,
+      result,
+      chosen.filter((entry) => failedNames.has(logicalName(entry.rawKey))),
+      "changed"
+    );
+  };
+
   return (
     <section className="stack">
       <form className="toolbar" onSubmit={search} role="search">
-        <input aria-label="Search keys" placeholder="Search keys" value={draft.search ?? ""} onChange={(event) => setDraft({ ...draft, search: event.target.value })} />
+        <input type="search" aria-label="Search keys" placeholder="Search keys" value={draft.search ?? ""} onChange={(event) => setDraft({ ...draft, search: event.target.value })} />
         <select aria-label="Type" value={draft.type ?? ""} onChange={(event) => setDraft({ ...draft, type: event.target.value || undefined })}>
           <option value="">All types</option>
-          {KEY_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
+          {KEY_TYPES.map((type) => <option key={type} value={type}>{typeLabel(type)}</option>)}
         </select>
         {!session.remote && (
           <input aria-label="Namespace" placeholder="Namespace (server ID)" value={draft.namespace ?? ""} onChange={(event) => setDraft({ ...draft, namespace: event.target.value || undefined })} />
         )}
         <button type="submit">Search</button>
-        <button type="button" className="ghost" onClick={reload} disabled={loading} title="Load this page again">
-          <span aria-hidden="true">↻ </span>Reload
-        </button>
+        {filtered && <button type="button" className="ghost" onClick={clear}>Clear filters</button>}
+        <button type="button" className="ghost" onClick={reload} disabled={loading} title="Load this page again"><Icon name="reload" size={15} />Reload</button>
         <span className="spacer" />
-        {writable && <button type="button" onClick={() => setAdding(true)}>Add key</button>}
-        {session.role === "admin" && <button type="button" className="danger ghost" onClick={() => setFlushing(true)}>Flush…</button>}
+        {writable && <button type="button" onClick={() => setDialog({ kind: "add" })}>Add key</button>}
+        {session.role === "admin" && <button type="button" className="danger ghost" onClick={() => setDialog({ kind: "flush" })}>Flush…</button>}
       </form>
       <Notice kind="success">{message}</Notice>
+      <Notice kind="error">{failure}</Notice>
       <Notice kind="error">{error}</Notice>
-      <div className="table-wrap">
-        <table>
-          <thead><tr><th>Type</th><th>Namespace</th><th>Key</th><th>Value</th><th aria-label="Actions" /></tr></thead>
-          <tbody>
-            {rows.map((entry) => (
-              <tr key={entry.rawKey}>
-                <td><span className={`badge type-${entry.type}`}>{entry.type}</span></td>
-                <td>{entry.server}</td>
-                <td className="mono">{entry.name ? <><span className="muted">{entry.name} › </span>{entry.key}</> : entry.key}</td>
-                <td className="mono muted">{preview(entry.value)}</td>
-                <td className="actions">
-                  <button type="button" className="ghost" onClick={() => setViewing(entry)}>View</button>
-                  {writable && (
-                    <button type="button" className="ghost danger" onClick={() => setDeleting(entry)} aria-label={`Delete ${entry.fullName}`}>Delete</button>
-                  )}
-                </td>
+
+      {chosen.length > 0 && (
+        <div className="selection" role="group" aria-label="Selected keys">
+          <strong>{chosen.length} selected</strong>
+          <button type="button" className="ghost" onClick={() => setDialog({ kind: "bulk-ttl" })}>Set expiry</button>
+          <button type="button" className="ghost danger" onClick={() => setDialog({ kind: "bulk-delete" })}>Delete selected</button>
+          <button type="button" className="ghost" onClick={() => setSelected(new Set())}>Clear selection</button>
+        </div>
+      )}
+
+      {!data && loading && <div className="panel"><Skeleton lines={8} label="Loading keys…" /></div>}
+      {data && rows.length === 0 && !loading && (
+        <div className="panel">
+          {filtered
+            ? <EmptyState icon="keys" title="No keys match">Try a shorter search, or <button type="button" className="link" onClick={clear}>clear the filters</button>.</EmptyState>
+            : <EmptyState icon="keys" title="No keys yet">{writable ? <>Use “Add key” above to store one, or <a href="#/connect">connect an app</a>.</> : "Keys show up here as soon as an application stores some."}</EmptyState>}
+        </div>
+      )}
+      {rows.length > 0 && (
+        <div className="table-wrap" aria-busy={loading}>
+          <table className="keys-table" aria-label="Keys">
+            <thead>
+              <tr>
+                {writable && (
+                  <th className="check">
+                    <input type="checkbox" aria-label="Select every key on this page" checked={chosen.length === rows.length}
+                      ref={(box) => { if (box) box.indeterminate = chosen.length > 0 && chosen.length < rows.length; }}
+                      onChange={() => setSelected(chosen.length === rows.length ? new Set() : new Set(rows.map((entry) => entry.rawKey)))} />
+                  </th>
+                )}
+                <th>Type</th><th className="wide-only">Namespace</th><th>Key</th><th className="wide-only">Value</th><th>Expires</th><th aria-label="Actions" />
               </tr>
-            ))}
-            {!loading && rows.length === 0 && <tr><td colSpan={5} className="muted">No keys match.</td></tr>}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {rows.map((entry) => (
+                <tr key={entry.rawKey} className={selected.has(entry.rawKey) ? "selected" : undefined}>
+                  {writable && <td className="check"><input type="checkbox" aria-label={`Select ${entry.fullName}`} checked={selected.has(entry.rawKey)} onChange={() => toggle(entry.rawKey)} /></td>}
+                  <td><span className="badge">{typeLabel(entry.type)}</span></td>
+                  <td className="wide-only">{entry.server}</td>
+                  <td className="mono wrap">{entry.name ? <><span className="muted">{entry.name} › </span>{entry.key}</> : entry.key}</td>
+                  <td className="mono muted wide-only preview">{preview(entry.value)}</td>
+                  <td className="nowrap"><Expires entry={entry} known={known} onChange={writable ? () => setDialog({ kind: "ttl", entry }) : undefined} /></td>
+                  <td className="actions">
+                    <button type="button" className="ghost small-button" aria-label={`View ${entry.fullName}`} onClick={() => setDialog({ kind: "view", entry })}>View</button>
+                    <CopyButton text={logicalName(entry.rawKey)} label="Copy key" name={`Copy key ${entry.fullName}`} compact />
+                    {writable && <button type="button" className="ghost danger small-button" onClick={() => setDialog({ kind: "delete", entry })} aria-label={`Delete ${entry.fullName}`}>Delete</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {data && rows.length > 0 && (
         <Pager
           page={page}
@@ -96,161 +186,39 @@ export function Keys() {
         />
       )}
 
-      {viewing && (
-        <Modal title={viewing.fullName} onClose={() => setViewing(null)}>
-          <p className="muted small">Type <strong>{viewing.type}</strong> · namespace <strong>{viewing.server}</strong> · stored as <code>{viewing.rawKey}</code></p>
-          <pre className="value">{formatValue(viewing.value)}</pre>
-        </Modal>
+      {dialog?.kind === "view" && (
+        <ViewKey entry={dialog.entry} writable={writable} known={known} onSaved={succeeded} onClose={close} onChangeExpiry={() => setDialog({ kind: "ttl", entry: dialog.entry })} />
       )}
-      {deleting && (
-        <ConfirmDialog
-          title="Delete key"
-          message={deleting.name
-            ? <p>Delete {deleting.type === "zset" ? "member" : "field"} <code>{deleting.key}</code> of {deleting.type} <code>{deleting.name}</code>? The rest of it is kept. This cannot be undone.</p>
-            : <p>Delete the {deleting.type} <code>{deleting.fullName}</code>? This cannot be undone.</p>}
-          confirmLabel="Delete"
-          danger
-          onClose={() => setDeleting(null)}
-          onConfirm={async () => {
-            await api.deleteKey(deleting.rawKey);
-            setMessage(`Deleted ${deleting.fullName}.`);
-            reload();
-          }}
-        />
-      )}
-      {flushing && (
-        <ConfirmDialog
-          title="Flush database"
-          message={<p>Delete <strong>every key</strong> in {session.remote ? "this namespace" : "this database"}. Accounts and allowed servers are kept. This cannot be undone.</p>}
-          confirmLabel="Flush"
-          danger
-          typeToConfirm="flush"
-          onClose={() => setFlushing(false)}
-          onConfirm={async () => {
-            await api.flush();
-            setMessage("Database flushed.");
-            reload();
-          }}
-        />
-      )}
-      {adding && <AddKey onClose={() => setAdding(false)} onSaved={(label) => { setMessage(`Saved ${label}.`); reload(); }} />}
+      {dialog?.kind === "ttl" && <TtlDialog entry={dialog.entry} known={known} onSaved={succeeded} onClose={close} />}
+      {dialog?.kind === "delete" && <DeleteKey entry={dialog.entry} onDeleted={succeeded} onClose={close} />}
+      {dialog?.kind === "add" && <AddKey onSaved={succeeded} onClose={close} />}
+      {dialog?.kind === "flush" && <FlushDialog remote={Boolean(session.remote)} onFlushed={succeeded} onClose={close} />}
+      {dialog?.kind === "bulk-ttl" && <BulkExpiry entries={chosen} keyCount={wholeKeys.length} onSave={expireChosen} onClose={close} />}
+      {dialog?.kind === "bulk-delete" && <BulkDelete entries={chosen} onConfirm={deleteChosen} onClose={close} />}
     </section>
   );
 }
 
-/**
- * The page numbers to show around `current`: always the first and the last
- * known page and the current page's neighbours, with "…" for each gap. When
- * the total is a lower bound (`exact` false) a trailing "…" says there is more.
- */
-export function pageNumbers(current: number, last: number, exact: boolean): Array<number | "…"> {
-  const wanted = new Set([1, last, current - 1, current, current + 1].filter((n) => n >= 1 && n <= last));
-  const sorted = [...wanted].sort((a, b) => a - b);
-  const items: Array<number | "…"> = [];
-  sorted.forEach((n, index) => {
-    if (index > 0 && n - sorted[index - 1] > 1) items.push("…");
-    items.push(n);
-  });
-  if (!exact) items.push("…");
-  return items;
-}
-
-const PAGE_SIZES = [25, 50, 100, 200];
-
-function Pager({ page, pageSize, shown, total, exact, onPage, onPageSize }: {
-  page: number;
-  pageSize: number;
-  shown: number;
-  total: number;
-  exact: boolean;
-  onPage: (page: number) => void;
-  onPageSize: (size: number) => void;
-}) {
-  const last = Math.max(page, Math.ceil(total / pageSize));
-  const from = (page - 1) * pageSize + 1;
-  const hasNext = exact ? page < last : true;
+function BulkFailure({ result, verb }: { result: BulkResult<KeyEntry>; verb: string }) {
+  const { failed } = result;
   return (
-    <div className="pager">
-      <span className="muted small">Showing {from}–{from + shown - 1} of {total.toLocaleString("en-US")}{exact ? "" : "+"} keys</span>
-      <nav aria-label="Pages" className="pager-pages">
-        <button type="button" className="ghost" aria-label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)}>‹</button>
-        {pageNumbers(page, last, exact).map((item, index) => item === "…"
-          ? <span key={`gap-${index}`} className="muted" aria-hidden="true">…</span>
-          : (
-            <button
-              key={item}
-              type="button"
-              className={item === page ? "page current" : "page ghost"}
-              aria-label={`Page ${item}`}
-              aria-current={item === page ? "page" : undefined}
-              onClick={() => onPage(item)}
-            >{item}</button>
-          ))}
-        <button type="button" className="ghost" aria-label="Next page" disabled={!hasNext} onClick={() => onPage(page + 1)}>›</button>
-      </nav>
-      <label className="muted small pager-size">Rows per page
-        <select value={pageSize} onChange={(event) => onPageSize(Number(event.target.value))}>
-          {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
-        </select>
-      </label>
-    </div>
+    <>
+      {failed.length} could not be {verb}. {failed.length === 1 ? "It is" : "They are"} still selected, so you can try again.
+      {failed.slice(0, 5).map(({ item, error }) => <span className="failure-row" key={item.rawKey}><code>{item.fullName}</code>: {errorText(error)}</span>)}
+      {failed.length > 5 && <span className="failure-row">and {failed.length - 5} more</span>}
+    </>
   );
 }
 
-/** Values are stored as JSON when they parse as JSON, otherwise as text. */
-export function parseValue(text: string): unknown {
-  try { return JSON.parse(text); } catch { return text; }
-}
-
-function AddKey({ onClose, onSaved }: { onClose: () => void; onSaved: (label: string) => void }) {
-  const [type, setType] = useState<NewKey["type"]>("string");
-  const [name, setName] = useState("");
-  const [key, setKey] = useState("");
-  const [value, setValue] = useState("");
-  const [error, setError] = useState<string | null>(null);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    let entry: NewKey;
-    if (type === "string") entry = { type, key, value: parseValue(value) };
-    else if (type === "hash") entry = { type, name, key, value: parseValue(value) };
-    else {
-      const score = Number(value);
-      if (value.trim() === "" || !Number.isFinite(score)) return setError("The score must be a number.");
-      entry = { type, name, key, score };
-    }
-    try {
-      await api.saveKey(entry);
-      onSaved(type === "string" ? key : `${name} › ${key}`);
-      onClose();
-    } catch (failure) {
-      setError(errorText(failure));
-    }
-  };
-
+/** The time left, counting down. For accounts that can write it opens the expiry dialog. */
+function Expires({ entry, known, onChange }: { entry: KeyEntry; known: boolean; onChange?: () => void }) {
+  const now = useNow();
+  const { expiresAt } = entry;
+  const text = expiresAt ? countdown(expiresAt, now) : known ? "never" : "unknown";
+  const title = expiresAt ? dateTime(expiresAt) : known ? "This key has no expiry" : "This connection doesn't report when keys expire";
+  const className = !expiresAt ? "expires muted" : expiresAt - now < MINUTE ? "expires soon" : "expires";
+  if (!onChange) return <span className={className} title={title}>{text}</span>;
   return (
-    <Modal title="Add key" onClose={onClose}>
-      <form className="stack" onSubmit={submit}>
-        <label>Type
-          <select value={type} onChange={(event) => setType(event.target.value as NewKey["type"])}>
-            <option value="string">string</option>
-            <option value="hash">hash field</option>
-            <option value="zset">sorted-set member</option>
-          </select>
-        </label>
-        {type !== "string" && <label>{type === "hash" ? "Hash name" : "Sorted set name"}<input value={name} onChange={(event) => setName(event.target.value)} required /></label>}
-        <label>{type === "string" ? "Key" : type === "hash" ? "Field" : "Member"}<input value={key} onChange={(event) => setKey(event.target.value)} required /></label>
-        <label>{type === "zset" ? "Score" : "Value (JSON or text)"}
-          {type === "zset"
-            ? <input value={value} onChange={(event) => setValue(event.target.value)} inputMode="decimal" required />
-            : <textarea value={value} onChange={(event) => setValue(event.target.value)} rows={5} />}
-        </label>
-        <Notice kind="error">{error}</Notice>
-        <div className="modal-footer">
-          <button type="button" className="ghost" onClick={onClose}>Cancel</button>
-          <button type="submit">Save</button>
-        </div>
-      </form>
-    </Modal>
+    <button type="button" className={`${className} link`} title={`${title}. Click to change it.`} aria-label={`Expires ${text}. Change the expiry of ${entry.fullName}`} onClick={onChange}>{text}</button>
   );
 }

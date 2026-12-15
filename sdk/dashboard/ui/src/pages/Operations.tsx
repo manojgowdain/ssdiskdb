@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { api, type Operation } from "../api";
+import { EmptyState } from "../components/Feedback";
 import { ConfirmDialog } from "../components/Modal";
 import { Notice } from "../components/Notice";
 import { errorText, useLoader, useSession } from "../session";
@@ -82,7 +83,7 @@ export function Operations() {
         ))}
       </aside>
       <div className="stack">
-        {!selected && <p className="muted">Choose an operation to run it against {session.remote ? "this namespace" : "the database"}.</p>}
+        {!selected && <div className="panel"><EmptyState icon="operations" title="Choose an operation">Pick one from the list to run it against {session.remote ? "this namespace" : "the database"}. A dot marks the ones that change data.</EmptyState></div>}
         {selected && (
           <>
             <h2 className="mono">{selected.name}</h2>

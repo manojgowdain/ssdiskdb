@@ -1,6 +1,6 @@
 ---
-title: "SSDiskDB TLS and HTTPS Configuration"
-description: "Configure TLS for SSDiskDB dashboard HTTPS, gRPC, or RESP listeners, including certificate inputs, optional mTLS, and transport-specific caveats."
+title: "SSDiskDB TLS Configuration for Every Port"
+description: "Configure TLS certificates for the SSDiskDB dashboard, HTTP API, gRPC and Redis protocol, including mutual TLS and the client options that verify the server."
 keywords: ["SSDiskDB TLS","HTTPS for SSDiskDB dashboard","gRPC TLS database","RESP TLS certificate","enable HTTPS in SSDiskDB","configure mutual TLS for SSDiskDB gRPC"]
 slug: /security/tls/
 sidebar_position: 1
@@ -40,5 +40,5 @@ No. Configure server and client TLS explicitly.
 
 - [How to Enable TLS for SSDiskDB](/guides/how-to-enable-tls/)
 - [SSDiskDB gRPC API](/grpc/)
-- [SSDiskDB RESP2 Listener](/resp/)
+- [Redis compatibility](/resp/)
 - [SSDiskDB Security](/security/)

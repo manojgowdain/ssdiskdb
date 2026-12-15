@@ -28,6 +28,7 @@ export const DATA_OPERATIONS: readonly DataOperation[] = [
   { name: "rename", category: "Strings and keys", readOnly: false, requiresConfirmation: true, exampleArgs: ["old-key", "new-key"] },
   { name: "renamenx", category: "Strings and keys", readOnly: false, exampleArgs: ["old-key", "new-key"] },
   { name: "keys", category: "Strings and keys", readOnly: true, exampleArgs: ["user:*"] },
+  { name: "scanKeys", category: "Strings and keys", readOnly: true, exampleArgs: [{ match: "user:*", count: 100 }] },
   { name: "randomkey", category: "Strings and keys", readOnly: true, exampleArgs: [] },
   { name: "dbsize", category: "Strings and keys", readOnly: true, exampleArgs: [] },
   { name: "mget", category: "Strings and keys", readOnly: true, exampleArgs: [["key-a", "key-b"]] },
@@ -62,6 +63,15 @@ export const DATA_OPERATIONS: readonly DataOperation[] = [
   { name: "zrank", category: "Sorted sets", readOnly: true, exampleArgs: ["scores", "alice"] },
   { name: "zscore", category: "Sorted sets", readOnly: true, exampleArgs: ["scores", "alice"] },
   { name: "zcard", category: "Sorted sets", readOnly: true, exampleArgs: ["scores"] },
+  { name: "zrevrange", category: "Sorted sets", readOnly: true, exampleArgs: ["scores", 0, 9, { withScores: true }] },
+  { name: "zrangebyscore", category: "Sorted sets", readOnly: true, exampleArgs: ["scores", 10, "+inf", { offset: 0, count: 50 }] },
+  { name: "zrevrangebyscore", category: "Sorted sets", readOnly: true, exampleArgs: ["scores", "+inf", 10] },
+  { name: "zrevrank", category: "Sorted sets", readOnly: true, exampleArgs: ["scores", "alice"] },
+  { name: "zcount", category: "Sorted sets", readOnly: true, exampleArgs: ["scores", "(10", "+inf"] },
+  { name: "zincrby", category: "Sorted sets", readOnly: false, exampleArgs: ["scores", "alice", 5] },
+  { name: "zremrangebyscore", category: "Sorted sets", readOnly: false, requiresConfirmation: true, exampleArgs: ["scores", "-inf", 0] },
+  { name: "atomic", category: "Transactions", readOnly: false, exampleArgs: [{ checks: [{ key: "stock", equals: 5 }], operations: [{ type: "incr", key: "stock", by: -1 }, { type: "set", key: "order:1", value: "reserved" }] }] },
+  { name: "cas", category: "Transactions", readOnly: false, exampleArgs: ["config:version", 1, 2] },
   { name: "lpush", category: "Lists", readOnly: false, exampleArgs: ["events", ["created"]] },
   { name: "rpush", category: "Lists", readOnly: false, exampleArgs: ["events", ["created"]] },
   { name: "lpop", category: "Lists", readOnly: false, requiresConfirmation: true, exampleArgs: ["events"] },
@@ -101,4 +111,42 @@ const operationsByName = new Map<string, DataOperation>(
 
 export function getDataOperation(name: string): DataOperation | undefined {
   return operationsByName.get(name);
+}
+
+/**
+ * Maintenance operations of a local database. They read or write files on
+ * the database host, so they are NOT data operations: HTTP RPC, gRPC and
+ * RESP never route them. The embedded API and the loopback CLI control channel
+ * (which needs the token from the database's own configuration file) can call
+ * all of them. The dashboard offers its admin account the few that take no
+ * file path: usage, compact, checkIntegrity, setReadOnly and cacheInvalidate.
+ */
+export interface AdminOperation {
+  name: string;
+  /** Changes or replaces data: the CLI asks for --yes. */
+  requiresConfirmation?: boolean;
+}
+
+export const ADMIN_OPERATIONS: readonly AdminOperation[] = [
+  { name: "info" },
+  { name: "health" },
+  { name: "usage" },
+  { name: "metricsText" },
+  { name: "checkIntegrity" },
+  { name: "compact" },
+  { name: "setReadOnly" },
+  { name: "cacheStats" },
+  { name: "cacheInvalidate" },
+  { name: "cacheWarm" },
+  { name: "backup" },
+  { name: "backupNow" },
+  { name: "backupStatus" },
+  { name: "manageBackups" },
+  { name: "restore", requiresConfirmation: true },
+  { name: "exportData" },
+  { name: "importData", requiresConfirmation: true }
+] as const;
+
+export function getAdminOperation(name: string): AdminOperation | undefined {
+  return ADMIN_OPERATIONS.find((operation) => operation.name === name);
 }

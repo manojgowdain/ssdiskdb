@@ -24,7 +24,10 @@ It does not imply Redis semantic compatibility.
 | RESP server startup | `start --resp-*` | Not managed | RESP listener is optional, RESP2-only, and closed by default. |
 | Transactions and Pub/Sub | Not exposed by `db call` | Not exposed by Data Operations | Local transaction behavior is experimental; Pub/Sub is in-process only. |
 | Health / readiness | No CLI command | No health dashboard panel | Use `GET /health`; it is a liveness response, not readiness or dependency monitoring. |
-| Backup, restore, clustering, replication | Unsupported | Unsupported | No controls or commands are provided. |
+| Backup, restore, export, import | `backup`, `verify`, `restore`, `export`, `import` | Not in the UI | Run from the CLI or the native API. |
+| Health, integrity, compaction, read-only | `health`, `check`, `compact`, `readonly`, `repair` | Overview counters only; `/health`, `/metrics` endpoints | |
+| Redis migration | `migrate commands\|redis\|verify` | Not in the UI | |
+| Clustering, replication | Unsupported | Unsupported | Design only. |
 
 The CLI's `db methods` catalog covers local API methods. Over gRPC and HTTP RPC
 every catalog method is available except transactions and Pub/Sub, which return

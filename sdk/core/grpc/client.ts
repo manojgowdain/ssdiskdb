@@ -228,6 +228,7 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   async rename(...args: any[]): Promise<void> { return this.invoke("rename", args); }
   async renamenx(...args: any[]): Promise<boolean> { return this.invoke("renamenx", args); }
   async keys(...args: any[]): Promise<string[]> { return this.invoke("keys", args); }
+  async scanKeys(...args: any[]): Promise<any> { return this.invoke("scanKeys", args); }
   async randomkey(...args: any[]): Promise<string | undefined> { return this.invoke("randomkey", args); }
   async dbsize(...args: any[]): Promise<number> { return this.invoke("dbsize", args); }
   async flushall(...args: any[]): Promise<void> { return this.invoke("flushall", args); }
@@ -244,7 +245,16 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   async hvals(...args: any[]): Promise<any[]> { return this.invoke("hvals", args); }
   async hincrby(...args: any[]): Promise<number> { return this.invoke("hincrby", args); }
   async zrem(...args: any[]): Promise<number> { return this.invoke("zrem", args); }
-  async zrange(...args: any[]): Promise<string[]> { return this.invoke("zrange", args); }
+  async zrange(...args: any[]): Promise<any> { return this.invoke("zrange", args); }
+  async zrevrange(...args: any[]): Promise<any> { return this.invoke("zrevrange", args); }
+  async zrangebyscore(...args: any[]): Promise<any> { return this.invoke("zrangebyscore", args); }
+  async zrevrangebyscore(...args: any[]): Promise<any> { return this.invoke("zrevrangebyscore", args); }
+  async zrevrank(...args: any[]): Promise<number | undefined> { return this.invoke("zrevrank", args); }
+  async zcount(...args: any[]): Promise<number> { return this.invoke("zcount", args); }
+  async zincrby(...args: any[]): Promise<number> { return this.invoke("zincrby", args); }
+  async zremrangebyscore(...args: any[]): Promise<number> { return this.invoke("zremrangebyscore", args); }
+  async atomic(...args: any[]): Promise<any> { return this.invoke("atomic", args); }
+  async cas(...args: any[]): Promise<boolean> { return this.invoke("cas", args); }
   async zrank(...args: any[]): Promise<number | undefined> { return this.invoke("zrank", args); }
   async zscore(...args: any[]): Promise<number | undefined> { return this.invoke("zscore", args); }
   async zcard(...args: any[]): Promise<number> { return this.invoke("zcard", args); }

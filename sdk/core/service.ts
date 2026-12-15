@@ -4,7 +4,7 @@
  * argument list into a database call. The operation catalog decides which
  * methods exist, which only read, and which need confirmation.
  */
-import { getDataOperation } from "./operation-catalog.ts";
+import { getAdminOperation, getDataOperation } from "./operation-catalog.ts";
 import type { SSDiskDBClient } from "./index.ts";
 
 /** A request the service refuses; `status` is the HTTP status it maps to. */
@@ -59,4 +59,15 @@ export function statusForError(error: unknown): number {
 export function transportTarget(client: SSDiskDBClient): SSDiskDBClient {
   const direct = (client as any)?.direct;
   return typeof direct === "function" ? direct.call(client) : client;
+}
+
+/** Runs one maintenance operation on a local database (control channel and CLI only). */
+export async function callAdminOperation(target: unknown, method: unknown, args: unknown, confirmed = false): Promise<unknown> {
+  const operation = typeof method === "string" ? getAdminOperation(method) : undefined;
+  if (!operation) throw new OperationError(`Unknown maintenance operation: ${String(method)}`, 400);
+  if (!Array.isArray(args)) throw new OperationError("Arguments must be a JSON array", 400);
+  if (operation.requiresConfirmation && !confirmed) throw new OperationError(`${operation.name} requires confirmation`, 400);
+  const fn = (target as any)?.[operation.name];
+  if (typeof fn !== "function") throw new OperationError(`${operation.name} is only available on a local database`, 400);
+  return fn.apply(target, args);
 }

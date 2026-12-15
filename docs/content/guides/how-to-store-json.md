@@ -1,6 +1,6 @@
 ---
-title: "How to Store JSON in SSDiskDB"
-description: "Write and read JSON-compatible values in SSDiskDB, use simple document paths with JSON methods, and avoid assuming RedisJSON compatibility."
+title: "How to Store JSON Objects in SSDiskDB"
+description: "Store JavaScript objects in SSDiskDB as JSON values or documents, update nested fields with dotted paths, and pick between JSON values, hashes and documents."
 keywords: ["store JSON in SSDiskDB","SSDiskDB JSON document example","Node.js persistent JSON storage","jsonset jsonget","how to store a JSON document in LevelDB","read a nested JSON path in SSDiskDB"]
 slug: /guides/how-to-store-json/
 sidebar_position: 8
@@ -20,6 +20,16 @@ await db.jsonset("user:42", {
 });
 const active = await db.jsonget("user:42", "$.profile.active");
 ```
+
+## Update nested fields {#paths}
+
+```js
+await db.jsonset("user:42", false, "$.profile.active");    // dotted path
+await db.jsonset("order:7", { items: [{ sku: "A1", qty: 1 }] });
+await db.jsonset("order:7", 2, "$.items.0.qty");            // array index as a segment
+```
+
+Bracket syntax (`$.items[0]`) is not supported. For records with independently updated fields, a [hash](/features/hashes/) may fit better; see [JSON values, hashes or documents](/blog/json-documents-vs-hashes/).
 
 ## Limitations and trade-offs {#limitations}
 

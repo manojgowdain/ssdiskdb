@@ -1,5 +1,7 @@
 # SSDiskDB Documentation Audit
 
+> **Historical record (pre-0.5).** Several gaps listed here were closed in 0.5 (backups, atomic transactions, sorted-set index, cache policies, monitoring, Redis client support and migration). Current status: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md); plan: [PRODUCTION_ROADMAP.md](PRODUCTION_ROADMAP.md).
+
 ## Scope
 
 This audit records the implementation-backed claims on the single-file

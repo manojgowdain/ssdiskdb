@@ -1,0 +1,523 @@
+---
+title: "Bit API: setbit, getbit, bitcount and bitop"
+description: "Work with single bits of a string in SSDiskDB: set, read, count and combine them. Real requests and responses over HTTP, gRPC, Redis clients and the SDKs."
+keywords: ["SSDiskDB setbit","SSDiskDB getbit","SSDiskDB bitcount","SSDiskDB bitop","Bits API","bits over HTTP"]
+slug: /api/bits/
+sidebar_label: "Bits"
+sidebar_position: 13
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+These operations treat a string value as a row of bits, counted from 0. For when and why to use them, read the [guide](/features/bit-operations/).
+
+Every answer on this page came from a running server. How to connect and sign in is on the [API overview](/api/).
+
+## setbit {#setbit}
+
+`setbit(key, offset, bit)`
+
+Writes one bit of a string value.
+
+**Answers:** The bit that was there.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/setbit -d '["flags",7,1]'
+```
+
+```json title="Answer"
+{"result":0}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.setbit("flags", 7, 1);
+```
+
+```js title="Answer"
+0
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.setbit("flags", 7, 1)
+```
+
+```python title="Answer"
+0
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+previous, err := db.SetBit(ctx, "flags", 7, 1)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+SETBIT flags 7 1
+```
+
+```text title="Answer"
+(integer) 0
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"setbit","args_json":"[\"flags\",7,1]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+0
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"setbit","args":["flags",7,1]}'
+```
+
+```json title="Answer"
+{"result":0}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call setbit '["flags",7,1]'
+```
+
+```text title="Answer"
+0
+```
+
+</TabItem>
+</Tabs>
+
+## getbit {#getbit}
+
+`getbit(key, offset)`
+
+Reads one bit of a string value.
+
+**Answers:** 0 or 1.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/getbit -d '["flags",7]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/getbit/flags/7
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.getbit("flags", 7);
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.getbit("flags", 7)
+```
+
+```python title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+bit, err := db.GetBit(ctx, "flags", 7)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+GETBIT flags 7
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"getbit","args_json":"[\"flags\",7]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"getbit","args":["flags",7]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call getbit '["flags",7]'
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## bitcount {#bitcount}
+
+`bitcount(key)`
+
+Counts the bits that are 1.
+
+**Answers:** The count.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/bitcount -d '["flags"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/bitcount/flags
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.bitcount("flags");
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.bitcount("flags")
+```
+
+```python title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+count, err := db.BitCount(ctx, "flags")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+BITCOUNT flags
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"bitcount","args_json":"[\"flags\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"bitcount","args":["flags"]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call bitcount '["flags"]'
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## bitop {#bitop}
+
+`bitop(operation, destination, keys)`
+
+Combines keys bit by bit with AND, OR or XOR and stores the result.
+
+**Answers:** The size of the result in bytes.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/bitop -d '["OR","both",["monday","tuesday"]]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.bitop("OR", "both", ["monday", "tuesday"]);
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.bitop("OR", "both", "monday", "tuesday")
+```
+
+```python title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+size, err := db.BitOp(ctx, "OR", "both", "monday", "tuesday")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+BITOP OR both monday tuesday
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"bitop","args_json":"[\"OR\",\"both\",[\"monday\",\"tuesday\"]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"bitop","args":["OR","both",["monday","tuesday"]]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call bitop '["OR","both",["monday","tuesday"]]'
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## bitfield {#bitfield}
+
+`bitfield(key, operations)`
+
+Reads (GET), writes (SET) or adds to (INCRBY) single bits at given offsets. This is not Redis's typed BITFIELD.
+
+**Answers:** One result per operation.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/bitfield -d '["flags",[{"operation":"GET","offset":7},{"operation":"SET","offset":8,"value":1}]]'
+```
+
+```json title="Answer"
+{"result":[1,0]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.bitfield("flags", [{ operation: "GET", offset: 7 }, { operation: "SET", offset: 8, value: 1 }]);
+```
+
+```js title="Answer"
+[ 1, 0 ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.bitfield("flags", [("GET", 7), ("SET", 8, 1)])
+```
+
+```python title="Answer"
+[1, 0]
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+results, err := db.BitField(ctx, "flags",
+	ssdiskdb.BitOperation{Operation: "GET", Offset: 7},
+	ssdiskdb.BitOperation{Operation: "SET", Offset: 8, Value: 1},
+)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+`BITFIELD` is not offered to Redis clients, because this operation works on single bits.
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"bitfield","args_json":"[\"flags\",[{\"operation\":\"GET\",\"offset\":7},{\"operation\":\"SET\",\"offset\":8,\"value\":1}]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+[1,0]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"bitfield","args":["flags",[{"operation":"GET","offset":7},{"operation":"SET","offset":8,"value":1}]]}'
+```
+
+```json title="Answer"
+{"result":[1,0]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call bitfield '["flags",[{"operation":"GET","offset":7},{"operation":"SET","offset":8,"value":1}]]'
+```
+
+```text title="Answer"
+[
+  1,
+  0
+]
+```
+
+</TabItem>
+</Tabs>

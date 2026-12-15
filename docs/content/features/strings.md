@@ -1,6 +1,6 @@
 ---
-title: "String Key-Value API in SSDiskDB"
-description: "Store and retrieve JSON-compatible or binary values with SSDiskDB's String API, including updates, existence checks, TTL, scans, and batching."
+title: "Strings and Keys in SSDiskDB: Set, Get, Incr"
+description: "The SSDiskDB string API: set with NX, XX and TTL options, get, append, counters, renames, key types and expiry commands that work across every data type."
 keywords: ["SSDiskDB string API","Node.js key-value database","JavaScript persistent key value","LevelDB string records","store JSON value in SSDiskDB","set and get a persistent Node.js key"]
 slug: /features/strings/
 sidebar_position: 6

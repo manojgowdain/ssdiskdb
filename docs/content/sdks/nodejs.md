@@ -1,48 +1,69 @@
 ---
-title: "SSDiskDB Node.js SDK"
-description: "Install the SSDiskDB Node.js package, open a LevelDB-backed local client, use its typed API, and learn the differences among remote transports."
-keywords: ["SSDiskDB Node.js SDK","JavaScript key-value database package","TypeScript LevelDB client","Node.js persistent storage","connect SSDiskDB from Node.js","install the SSDiskDB TypeScript client"]
+title: "SSDiskDB Node.js and TypeScript Native API"
+description: "The native SSDiskDB API for Node.js and TypeScript, the recommended way to use SSDiskDB: install, open with new SSDiskDB() or connect(), and use every feature."
+keywords: ["SSDiskDB Node.js SDK","SSDiskDB native API","TypeScript LevelDB client","Node.js persistent storage","new SSDiskDB","install the SSDiskDB TypeScript client"]
 slug: /sdks/nodejs/
 sidebar_position: 1
 ---
 
-The SSDiskDB Node.js package is the primary language SDK in this repository. It includes TypeScript declarations and a promise-based client for LevelDB-backed local storage plus selected remote transports.
+The native API is the recommended way to use SSDiskDB. It exposes every feature, has TypeScript declarations, and, embedded, needs no network hop.
 
-## How it works {#how-it-works}
-
-Install from npm, import `connect`, open a stable directory, and wrap client use in `try/finally` so the database closes cleanly. The JSR module is another package entry point; verify platform support for its native LevelDB dependency.
-
-## Example {#example}
+## Install and open {#install}
 
 ```bash
 npm install @manojgowdain/ssdiskdb
-
-import { connect } from "@manojgowdain/ssdiskdb";
-const db = await connect({ storagePath: "./data/app" });
-try {
-  await db.set("user:42", { active: true });
-} finally {
-  await db.close();
-}
 ```
 
-## Limitations and trade-offs {#limitations}
+```js
+import SSDiskDB from "@manojgowdain/ssdiskdb";
 
-A local client owns the LevelDB directory; do not open the same write path from independent processes. Remote HTTP and gRPC clients cover every data method; transactions and Pub/Sub are local-only.
+const db = new SSDiskDB("./data/app", { cache: { enabled: true } });
+await db.set("user:1", "Manoj");
+console.log(await db.get("user:1"));
+await db.close();
+```
 
-## Frequently asked questions {#faq}
+`new SSDiskDB(path?, options?)` opens the database in the background and every method waits for it; `await db.open()` surfaces open errors (such as a folder already locked by another process) early. `connect(path?, options?)` from earlier versions is equivalent and still supported:
 
-### Does the package include TypeScript types? {#faq-1}
+```js
+import { connect } from "@manojgowdain/ssdiskdb";
+const db = await connect({ storagePath: "./data/app" });
+```
 
-Yes, the npm package declares TypeScript declaration entry points.
+Both accept the same options: `cache`, `ttl`, `storage` (durability, read-only, LevelDB tuning), `backup` (scheduled backups), `startDashboard`, `startGrpcServer`, `startRespServer`, and connection URIs for remote servers (`ssdiskdb+grpc://<key>@host:8972/<server-id>`).
 
-### Can I use the same local LevelDB path from multiple app workers? {#faq-2}
+## What you get {#features}
 
-No. Use one process as owner and call it through an appropriate network transport.
+- Data structures: [strings](/features/strings/), [hashes](/features/hashes/), [lists](/features/lists/), [sets](/features/sets/), [sorted sets](/features/sorted-sets/), [JSON](/features/json/), [streams](/features/streams/), geo, bitmaps.
+- [TTL](/features/ttl-expiration/) on any type; [transactions](/features/transactions/) (`atomic`, `cas`).
+- [Cache control](/features/in-memory-cache/), [backups](/features/backup-restore/), [health, integrity and durability](/architecture/storage-durability/), [metrics](/monitoring/).
+
+Maintenance methods (`backup`, `restore`, `health`, `info`, `checkIntegrity`, `setReadOnly`, …) exist only for local databases; on a remote connection they reject with a `TypeError`.
+
+## One owner per folder {#owner}
+
+A local database folder is locked by the process that opens it. Other processes use that process's gRPC/HTTP server, its RESP listener, or the CLI (which forwards to it).
+
+## Connect to a server {#remote}
+
+The same client connects to a running server: the dashboard's port over HTTP or HTTPS, or gRPC. Every method works the same way.
+
+```js
+import { connect } from "@manojgowdain/ssdiskdb";
+
+const db = await connect(`ssdiskdb://${process.env.API_KEY}@db.internal:8971/my-app`);       // HTTP
+// ssdiskdb+https://<api-key>@db.example.com:8971/my-app                                  // HTTPS
+// ssdiskdb+grpc://<api-key>@db.internal:8972/my-app                                      // gRPC
+```
+
+`my-app` is a server ID and the key is its API key: create both with `ssdiskdb server add my-app` on the database server. The client then works inside that server ID's namespace.
+
+## Other languages {#languages}
+
+There are official clients for [Python](/sdks/python/) and [Go](/sdks/go/). Any other language can use the [HTTP API](/rest-api/), [gRPC](/grpc/) or its usual Redis library over the [Redis protocol](/resp/). The [API reference](/api/) shows every operation in each of them.
 
 ## Related documentation {#related}
 
-- [SSDiskDB SDKs](/sdks/)
-- [SSDiskDB API Reference](/api/)
-- [SSDiskDB Architecture](/architecture/)
+- [API reference](/api/)
+- [Migrate from Redis](/guides/migrate-from-redis/)
 - [How to Install SSDiskDB for Node.js](/guides/how-to-install-ssdiskdb/)

@@ -1,6 +1,6 @@
 ---
-title: "How to Enable TLS for SSDiskDB"
-description: "Enable HTTPS for the dashboard or TLS for gRPC and RESP with protected certificate files, and understand listener-specific configuration and mTLS."
+title: "How to Enable TLS and HTTPS for SSDiskDB"
+description: "Serve the SSDiskDB dashboard over HTTPS and gRPC over TLS, secure the Redis-protocol listener, use mutual TLS, and configure clients to verify certificates."
 keywords: ["enable TLS in SSDiskDB","SSDiskDB HTTPS setup","database TLS certificate configuration","gRPC mutual TLS","how to enable HTTPS in SSDiskDB","configure SSL certificates for SSDiskDB"]
 slug: /guides/how-to-enable-tls/
 sidebar_position: 6
@@ -44,4 +44,4 @@ No. Client-side value encryption was removed. TLS protects transport; use disk o
 - [SSDiskDB TLS and HTTPS Configuration](/security/tls/)
 - [SSDiskDB Authentication and Access Control](/security/authentication/)
 - [SSDiskDB gRPC API](/grpc/)
-- [SSDiskDB RESP2 Listener](/resp/)
+- [Redis compatibility](/resp/)

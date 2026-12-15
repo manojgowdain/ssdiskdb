@@ -1,10 +1,12 @@
 import type {
+  AtomicRequest,
   BatchOperation,
   MSetEntry,
   KeyPageOptions,
   ScanOptions,
   SSDiskDBClient
 } from "./index.ts";
+import { getDataOperation } from "./operation-catalog.ts";
 import { DATA_PREFIXES, parseStorageKey, serverNamespacePrefix, storageKey, storagePrefix } from "./keys.ts";
 
 export { serverNamespacePrefix };
@@ -85,6 +87,11 @@ export function scopedClient(client: SSDiskDBClient, serverId: string): SSDiskDB
       }
     },
     keys: namespaceKeys,
+    scanKeys: async (options = {}) => {
+      const core = client as any;
+      if (typeof core.scanKeysUnder !== "function") throw new Error("scanKeys is unavailable for this namespace");
+      return core.scanKeysUnder(prefix, options);
+    },
     randomkey: async () => {
       const keys = await scoped.keys?.();
       return keys?.length ? keys[Math.floor(Math.random() * keys.length)] : undefined;
@@ -106,7 +113,16 @@ export function scopedClient(client: SSDiskDBClient, serverId: string): SSDiskDB
     hvals: (name) => client.hvals(scopeKey(name)),
     hincrby: (name, key, amount) => client.hincrby(scopeKey(name), key, amount),
     zrem: (name, key) => client.zrem(scopeKey(name), key),
-    zrange: (name, start, stop) => client.zrange(scopeKey(name), start, stop),
+    zrange: ((name: string, start: number, stop: number, options?: any) => client.zrange(scopeKey(name), start, stop, options)) as any,
+    zrevrange: ((name: string, start: number, stop: number, options?: any) => client.zrevrange(scopeKey(name), start, stop, options)) as any,
+    zrangebyscore: ((name: string, min: any, max: any, options?: any) => client.zrangebyscore(scopeKey(name), min, max, options)) as any,
+    zrevrangebyscore: ((name: string, max: any, min: any, options?: any) => client.zrevrangebyscore(scopeKey(name), max, min, options)) as any,
+    zrevrank: (name, key) => client.zrevrank(scopeKey(name), key),
+    zcount: (name, min, max) => client.zcount(scopeKey(name), min, max),
+    zincrby: (name, key, increment) => client.zincrby(scopeKey(name), key, increment),
+    zremrangebyscore: (name, min, max) => client.zremrangebyscore(scopeKey(name), min, max),
+    atomic: (request: AtomicRequest) => client.atomic(scopeAtomic(request, scopeKey)),
+    cas: (key, expected, value, options) => client.cas(scopeKey(key), expected, value, options),
     zrank: (name, key) => client.zrank(scopeKey(name), key),
     zscore: (name, key) => client.zscore(scopeKey(name), key),
     zcard: (name) => client.zcard(scopeKey(name)),
@@ -173,10 +189,26 @@ export function scopedClient(client: SSDiskDBClient, serverId: string): SSDiskDB
   return new Proxy(client, {
     get(target, property) {
       if (typeof property === "string" && property in scoped) return (scoped as any)[property];
+      // Fail closed: a data operation without a namespace mapping above would
+      // run against the whole keyspace, so it is refused instead.
+      if (typeof property === "string" && getDataOperation(property)) {
+        return async () => { throw new Error(`${property} is not available to namespaced clients`); };
+      }
       const value = (target as any)[property];
       return typeof value === "function" ? value.bind(target) : value;
     }
   });
+}
+
+/** The request with every key moved into the namespace; anything malformed is left for atomic() to reject. */
+function scopeAtomic(request: AtomicRequest, scopeKey: (key: string) => string): AtomicRequest {
+  if (!request || typeof request !== "object") return request;
+  const scope = (entry: any) => entry && typeof entry === "object" && typeof entry.key === "string" ? { ...entry, key: scopeKey(entry.key) } : entry;
+  return {
+    ...request,
+    checks: Array.isArray(request.checks) ? request.checks.map(scope) : request.checks,
+    operations: Array.isArray(request.operations) ? request.operations.map(scope) : request.operations
+  };
 }
 
 async function flushNamespace(client: SSDiskDBClient, serverId: string): Promise<void> {

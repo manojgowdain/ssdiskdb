@@ -1,0 +1,409 @@
+---
+title: "API Reference: HTTP, gRPC, Redis and the SDKs"
+description: "All 94 SSDiskDB operations with real requests and answers: HTTP and HTTPS, gRPC, HTTP RPC, Redis clients, the CLI and the Node.js, Python and Go clients."
+keywords: ["SSDiskDB API reference","SSDiskDB REST API","SSDiskDB HTTP API","SSDiskDB gRPC API","Redis compatible API","SSDiskDB Python client","SSDiskDB Go client","fetch data from SSDiskDB over HTTP"]
+slug: /api/
+sidebar_label: "Overview"
+sidebar_position: 1
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+SSDiskDB has 94 data operations, from `get` and `set` to sorted sets, streams, JSON documents and places on a map. Each one works the same way from every client: over plain HTTP, HTTPS, gRPC, the Redis protocol, the command line, and the Node.js, Python and Go clients. They all reach the same storage engine, so a key written over one is read over any other.
+
+This page explains what is common to all of them: where to connect, how to sign in, how values travel and what errors look like. The pages for each type list every operation, each with an example for every client and the answer a real server gave.
+
+## Ways to connect {#transports}
+
+| Client | Address | Use it for |
+| --- | --- | --- |
+| [HTTP API](/rest-api/) | `http://host:8971/v1/<operation>` | Any language or tool that can send HTTP, such as curl, a serverless function or a webhook. Described in [OpenAPI](#openapi). |
+| [Redis protocol](/resp/) | `redis://<server-id>:<api-key>@host:6379` | The Redis library you already use: node-redis, ioredis, redis-py, go-redis, Jedis, StackExchange.Redis and others. |
+| [gRPC](/grpc/) | `host:8972` | Services with a gRPC stack, in any of its languages. Typed calls for the common operations, and `Call` for all of them. |
+| [Node.js](/sdks/nodejs/) | `ssdiskdb://<api-key>@host:8971/<server-id>` | Node.js, Deno and Bun. It can also run the database inside your process, with no server at all. |
+| [Python](/sdks/python/) | the same `ssdiskdb://` address | Python 3.9 and newer, with a thread-safe client and one for asyncio. |
+| [Go](/sdks/go/) | the same `ssdiskdb://` address | Go 1.21 and newer, standard library only. |
+| [HTTP RPC](/guides/how-to-use-http-api/) | `POST http://host:8971/api/rpc` | What the native clients use underneath. The HTTP API is easier to call by hand. |
+| [Command line](/cli/) | `ssdiskdb db call <operation>` | Scripts, cron jobs and quick checks. |
+
+8971, 8972 and 6379 are the default ports of the dashboard (which also serves HTTP), gRPC and the Redis protocol. With [TLS](/security/tls/) turned on, HTTP becomes HTTPS on the same port, and the `ssdiskdb+https://` address and `rediss://` take the place of `ssdiskdb://` and `redis://`.
+
+## Sign in {#authentication}
+
+Every client signs in with a **server ID** and an **API key**. A server ID names one application. Its keys live in a namespace of their own, so two applications can both use `user:1` without seeing each other's data. Create one on the database server:
+
+```bash
+ssdiskdb server add my-app
+```
+
+The command prints the API key. You can also create server IDs in the dashboard, under **Allowed servers**. Then send both with each request:
+
+| Client | How |
+| --- | --- |
+| HTTP API | `curl -u my-app:<api-key>` (Basic authentication), or `Authorization: Bearer <api-key>` with `X-Server-Id: my-app` |
+| HTTP RPC | `X-API-Key: <api-key>` and `X-Server-Id: my-app` |
+| gRPC | metadata `authorization: Bearer <api-key>` and `x-ssdiskdb-server-id: my-app` |
+| Redis protocol | user name `my-app` and password `<api-key>`: `redis://my-app:<api-key>@host:6379` |
+| Node.js, Python, Go | the address `ssdiskdb://<api-key>@host:8971/my-app` |
+
+A blocked server ID, a wrong key or an IP address outside the server's allow list gets `403 Forbidden` (gRPC: `PERMISSION_DENIED`; Redis: `WRONGPASS`). The examples in this reference use the shell variables `$SERVER_ID` and `$API_KEY`:
+
+```bash
+export SERVER_ID=my-app
+export API_KEY=<the key that 'ssdiskdb server add' printed>
+```
+
+Keep API keys on servers. A key in a web page or a mobile app is a key anyone can copy, and it can read and change everything in its namespace.
+
+## First request {#first-request}
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/set -d '["user:1", {"name": "Asha"}]'
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/get/user:1
+```
+
+```json title="Answer"
+{"result":{"name":"Asha"}}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+import { connect } from "@manojgowdain/ssdiskdb";
+
+const db = await connect(`ssdiskdb://${process.env.API_KEY}@localhost:8971/my-app`);
+await db.set("user:1", { name: "Asha" });
+console.log(await db.get("user:1")); // { name: 'Asha' }
+await db.close();
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+import os
+import ssdiskdb
+
+with ssdiskdb.connect(f"ssdiskdb://{os.environ['API_KEY']}@localhost:8971/my-app") as db:
+    db.set("user:1", {"name": "Asha"})
+    print(db.get("user:1"))  # {'name': 'Asha'}
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+db, err := ssdiskdb.Connect(ctx, "ssdiskdb://"+os.Getenv("API_KEY")+"@localhost:8971/my-app")
+if err != nil {
+	log.Fatal(err)
+}
+defer db.Close()
+
+if _, err := db.Set(ctx, "user:1", map[string]any{"name": "Asha"}); err != nil {
+	log.Fatal(err)
+}
+user, err := db.Get(ctx, "user:1") // map[name:Asha]
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```python
+import os
+import redis
+
+r = redis.Redis.from_url(f"redis://my-app:{os.environ['API_KEY']}@localhost:6379", decode_responses=True)
+r.set("user:1", '{"name":"Asha"}')
+print(r.get("user:1"))  # {"name":"Asha"}
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method": "get", "args_json": "[\"user:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+The service definition is [`proto/ssdiskdb.proto`](https://github.com/manojgowdain/ssdiskdb/blob/main/sdk/proto/ssdiskdb.proto) in the npm package and the repository.
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action": "get", "args": ["user:1"]}'
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call get '["user:1"]' --remote http://localhost:8971 --apiKey "$API_KEY" --serverId "$SERVER_ID"
+```
+
+On the database server itself, `ssdiskdb db call get '["user:1"]'` works without signing in, on the main keyspace.
+
+</TabItem>
+</Tabs>
+
+## How arguments map {#arguments}
+
+Each operation takes its arguments in a fixed order, the order of its Node.js method. The reference shows it as a signature: `set(key, value, options?)`. A `?` marks an argument you can leave out.
+
+- **HTTP and HTTP RPC** take the arguments as a JSON array: `["user:1", {"name": "Asha"}, {"ttl": 60000}]`.
+- **gRPC's `Call`** takes the same array as a string, in `args_json`.
+- **The command line** takes it as its last argument: `ssdiskdb db call set '["user:1", "Asha"]'`.
+- **Python** uses the same order, with options as keyword arguments in snake case: `db.set("user:1", "Asha", ttl_ms=60_000)`.
+- **Go** uses the same order with Go types and option functions: `db.Set(ctx, "user:1", "Asha", ssdiskdb.TTL(time.Minute))`.
+- **Redis clients** send Redis commands. Each operation's examples show the command that does the same.
+
+Durations are **milliseconds** everywhere except in Redis commands, which keep their Redis units: `EXPIRE` and `TTL` count seconds, `PEXPIRE` and `PTTL` milliseconds.
+
+## Values {#values}
+
+A value can be text, a number, `true` or `false`, `null`, an array, an object, or bytes. It comes back as the same type: store `{"name": "Asha"}` and you read an object, not text.
+
+JSON has no type for bytes, so over HTTP, HTTP RPC and gRPC they travel as a tagged object with base64 content:
+
+```json
+{"$ssdb": "buffer", "base64": "AP8="}
+```
+
+The Node.js, Python and Go clients turn these into a `Buffer`, `bytes` or `[]byte` and back. A Redis client always works with strings, and its bytes go through unchanged. When a Redis client reads a value written as an object or a number, it gets the JSON text, such as `{"name":"Asha"}` or `10`.
+
+A missing value is `null` in JSON, `undefined` in Node.js, `None` in Python and `ErrNotFound` in Go.
+
+## The HTTP API {#http}
+
+| Request | What it does |
+| --- | --- |
+| `POST /v1/<operation>` | Runs any operation. The body is the JSON array of its arguments; leave it empty for none. |
+| `GET /v1/<operation>/<argument>/...` | Runs an operation that only reads, with each argument as one path segment. Segments become numbers where the operation expects one, and query parameters become its options: `/v1/zrevrange/scores/0/9?withScores=true`. |
+| `GET /v1/<operation>?args=<JSON array>` | The same, for arguments that do not fit in a path, such as the list of keys of `mget`. |
+| `GET /v1/kv/<key>` | Reads a key of any type: `{"key", "type", "ttl", "value"}`. Bytes come back as they are, with `Content-Type: application/octet-stream`. |
+| `PUT /v1/kv/<key>?ttl=<ms>` | Writes a string key. A JSON body is stored as JSON, text as text, anything else as bytes. `ttl` is optional. |
+| `DELETE /v1/kv/<key>` | Deletes a key of any type: `{"deleted": true}`. |
+| `GET /v1` | Lists every operation, with its arguments, what it does and what it answers. No sign-in needed. |
+| `GET /v1/openapi.json` | The same as an [OpenAPI 3.1](#openapi) description. No sign-in needed. |
+
+A `GET` never changes data: asking for an operation that writes answers `405`. Requests can be up to 16 MiB.
+
+### OpenAPI {#openapi}
+
+`GET /v1/openapi.json` describes the HTTP API for code generators, Postman, Insomnia, Swagger UI and API gateways:
+
+```bash
+curl -s http://localhost:8971/v1/openapi.json -o ssdiskdb-openapi.json
+npx @openapitools/openapi-generator-cli generate -i ssdiskdb-openapi.json -g python -o ./ssdiskdb-http-client
+```
+
+## Errors {#errors}
+
+| HTTP status | gRPC status | Meaning |
+| --- | --- | --- |
+| 200 | `OK` | Done. The answer is in `result` (gRPC: `result_json`). |
+| 400 | `INVALID_ARGUMENT` | The arguments are wrong: the message says which. Also a key of the wrong type, such as `incr` on a hash. |
+| 401 | `UNAUTHENTICATED` | No API key was sent. |
+| 403 | `PERMISSION_DENIED` | The server ID or API key is wrong, or the server ID is blocked. |
+| 404 | `NOT_FOUND` | There is no such operation, or no such key for `/v1/kv/<key>`. |
+| 405 | | `GET` for an operation that changes data. |
+| 413 | `RESOURCE_EXHAUSTED` | The request is larger than 16 MiB. |
+| 503 | `UNAVAILABLE` | The database is in read-only mode and refused a write. |
+
+Errors over HTTP are JSON: `{"error": "There is no operation called gett. GET /v1 lists them."}`. Redis clients get a Redis error reply, such as `ERR value is not an integer or out of range`.
+
+A missing key is not an error: `get` answers `null`.
+
+## Limits {#limits}
+
+- Remote clients get the data operations. Backups, restores, compaction and other maintenance stay on the database server: use the [dashboard](/dashboard/) or the [command line](/cli/) there.
+- Publish and subscribe works over the [Redis protocol](/resp/) and in the Node.js client running the database itself, not over HTTP or gRPC.
+- Redis clients have commands the other clients do not, such as `BLPOP`, `XREAD BLOCK`, `WATCH` and set algebra. They have no Lua scripts and no consumer groups: see [Redis compatibility](/resp/).
+- One process owns a database folder. Run one server and connect every application to it.
+
+## All operations {#operations}
+
+{/* operations:start */}
+
+### [Strings](/api/strings/) {#strings}
+
+| Operation | What it does |
+| --- | --- |
+| [`get`](/api/strings/#get) | Reads a string key. |
+| [`set`](/api/strings/#set) | Writes a string key. |
+| [`setnx`](/api/strings/#setnx) | Writes a string key only if it does not exist. |
+| [`getset`](/api/strings/#getset) | Writes a string key and answers what it held before. |
+| [`append`](/api/strings/#append) | Adds text to the end of a string, creating it if needed. |
+| [`strlen`](/api/strings/#strlen) | Measures a string value. |
+| [`mget`](/api/strings/#mget) | Reads several string keys at once. |
+| [`mset`](/api/strings/#mset) | Writes several string keys in one atomic batch. |
+| [`msetnx`](/api/strings/#msetnx) | Writes several string keys only if none of them exists. |
+| [`mdelete`](/api/strings/#mdelete) | Deletes several string keys in one atomic batch. |
+| [`batch`](/api/strings/#batch) | Applies \{ type: "set", key, value, ttl \} and \{ type: "delete", key \} operations on string keys in one atomic batch. |
+| [`scan`](/api/strings/#scan) | Walks through string keys with their values, a page at a time. |
+
+### [Counters](/api/counters/) {#counters}
+
+| Operation | What it does |
+| --- | --- |
+| [`incr`](/api/counters/#incr) | Adds to a whole number, starting from 0. |
+| [`decr`](/api/counters/#decr) | Subtracts from a whole number, starting from 0. |
+| [`incrby`](/api/counters/#incrby) | Adds an amount to a whole number. |
+| [`decrby`](/api/counters/#decrby) | Subtracts an amount from a whole number. |
+
+### [Keys and expiry](/api/keys/) {#keys}
+
+| Operation | What it does |
+| --- | --- |
+| [`del`](/api/keys/#del) | Deletes a key of any type, with all its fields or items. |
+| [`unlink`](/api/keys/#unlink) | The same as del. |
+| [`exists`](/api/keys/#exists) | Checks whether a key of any type exists. |
+| [`type`](/api/keys/#type) | Names the type of a key. |
+| [`expire`](/api/keys/#expire) | Makes a key, of any type, expire after this many milliseconds. |
+| [`pexpire`](/api/keys/#pexpire) | The same as expire. |
+| [`expireat`](/api/keys/#expireat) | Makes a key expire at a moment, in milliseconds since 1970. |
+| [`ttl`](/api/keys/#ttl) | Reads how long a key has left. |
+| [`pttl`](/api/keys/#pttl) | The same as ttl. |
+| [`persist`](/api/keys/#persist) | Removes a key's expiry. |
+| [`rename`](/api/keys/#rename) | Renames a key, replacing whatever newKey held. |
+| [`renamenx`](/api/keys/#renamenx) | Renames a key only if newKey does not exist. |
+| [`keys`](/api/keys/#keys) | Lists every key matching a pattern (\* and ?). |
+| [`scanKeys`](/api/keys/#scanKeys) | Walks through key names a page at a time. |
+| [`randomkey`](/api/keys/#randomkey) | Picks a key at random. |
+| [`dbsize`](/api/keys/#dbsize) | Counts keys. |
+| [`getAllKeys`](/api/keys/#getAllKeys) | Reads every record of every type. |
+| [`getAllKeysPage`](/api/keys/#getAllKeysPage) | Walks through the records of every type, a page at a time. |
+
+### [Hashes](/api/hashes/) {#hashes}
+
+| Operation | What it does |
+| --- | --- |
+| [`hset`](/api/hashes/#hset) | Writes one field of a hash. |
+| [`hmset`](/api/hashes/#hmset) | Writes several fields of a hash in one atomic batch. |
+| [`hget`](/api/hashes/#hget) | Reads one field of a hash. |
+| [`hmget`](/api/hashes/#hmget) | Reads several fields of a hash. |
+| [`hgetall`](/api/hashes/#hgetall) | Reads a whole hash. |
+| [`hdel`](/api/hashes/#hdel) | Deletes one field of a hash. |
+| [`hexists`](/api/hashes/#hexists) | Checks whether a hash has a field. |
+| [`hlen`](/api/hashes/#hlen) | Counts the fields of a hash. |
+| [`hkeys`](/api/hashes/#hkeys) | Lists the field names of a hash. |
+| [`hvals`](/api/hashes/#hvals) | Lists the values of a hash. |
+| [`hincrby`](/api/hashes/#hincrby) | Adds to a whole number in a hash field, starting from 0. |
+
+### [Lists](/api/lists/) {#lists}
+
+| Operation | What it does |
+| --- | --- |
+| [`lpush`](/api/lists/#lpush) | Adds items to the front of a list. |
+| [`rpush`](/api/lists/#rpush) | Adds items to the end of a list. |
+| [`lpop`](/api/lists/#lpop) | Takes the first item off a list. |
+| [`rpop`](/api/lists/#rpop) | Takes the last item off a list. |
+| [`lrange`](/api/lists/#lrange) | Reads items by position; 0 to -1 is the whole list. |
+| [`llen`](/api/lists/#llen) | Counts the items of a list. |
+| [`lindex`](/api/lists/#lindex) | Reads one item by position. |
+
+### [Sets](/api/sets/) {#sets}
+
+| Operation | What it does |
+| --- | --- |
+| [`sadd`](/api/sets/#sadd) | Adds members to a set. |
+| [`srem`](/api/sets/#srem) | Removes members from a set. |
+| [`smembers`](/api/sets/#smembers) | Reads a whole set. |
+| [`sismember`](/api/sets/#sismember) | Checks whether a set has a member. |
+| [`scard`](/api/sets/#scard) | Counts the members of a set. |
+
+### [Sorted sets](/api/sorted-sets/) {#sorted-sets}
+
+| Operation | What it does |
+| --- | --- |
+| [`zset`](/api/sorted-sets/#zset) | Writes a sorted-set member with its score. |
+| [`zget`](/api/sorted-sets/#zget) | Reads a member's score. |
+| [`zscore`](/api/sorted-sets/#zscore) | Reads a member's score. |
+| [`zincrby`](/api/sorted-sets/#zincrby) | Adds to a member's score, starting from 0. |
+| [`zrange`](/api/sorted-sets/#zrange) | Reads members by position, lowest score first. |
+| [`zrevrange`](/api/sorted-sets/#zrevrange) | Reads members by position, highest score first. |
+| [`zrangebyscore`](/api/sorted-sets/#zrangebyscore) | Reads members whose score is between min and max, lowest first. |
+| [`zrevrangebyscore`](/api/sorted-sets/#zrevrangebyscore) | Reads members whose score is between max and min, highest first. |
+| [`zrank`](/api/sorted-sets/#zrank) | Finds a member's position, counting from 0 at the lowest score. |
+| [`zrevrank`](/api/sorted-sets/#zrevrank) | Finds a member's position, counting from 0 at the highest score. |
+| [`zcard`](/api/sorted-sets/#zcard) | Counts the members of a sorted set. |
+| [`zcount`](/api/sorted-sets/#zcount) | Counts members whose score is between min and max. |
+| [`zrem`](/api/sorted-sets/#zrem) | The same as zdel. |
+| [`zdel`](/api/sorted-sets/#zdel) | Removes a member from a sorted set. |
+| [`zremrangebyscore`](/api/sorted-sets/#zremrangebyscore) | Removes members whose score is between min and max. |
+
+### [Transactions](/api/transactions/) {#transactions}
+
+| Operation | What it does |
+| --- | --- |
+| [`atomic`](/api/transactions/#atomic) | Applies several writes as one, only if every check holds. |
+| [`cas`](/api/transactions/#cas) | Writes a string key only if it still holds the expected value. |
+
+### [JSON documents](/api/json/) {#json}
+
+| Operation | What it does |
+| --- | --- |
+| [`jsonset`](/api/json/#jsonset) | Writes a JSON document, or the part of it at a path such as $.address.city. |
+| [`jsonget`](/api/json/#jsonget) | Reads a JSON document, or the part of it at a path. |
+| [`jsondel`](/api/json/#jsondel) | Deletes a JSON document, or the part of it at a path. |
+
+### [Streams](/api/streams/) {#streams}
+
+| Operation | What it does |
+| --- | --- |
+| [`xadd`](/api/streams/#xadd) | Appends an entry to a stream. |
+| [`xrange`](/api/streams/#xrange) | Reads entries between two IDs; - and + are the first and last. |
+| [`xread`](/api/streams/#xread) | Reads entries after an ID from one or more streams, as \{ stream: id \}. |
+
+### [Geospatial](/api/geospatial/) {#geospatial}
+
+| Operation | What it does |
+| --- | --- |
+| [`geoadd`](/api/geospatial/#geoadd) | Stores places as \{ longitude, latitude, member \}. |
+| [`geodist`](/api/geospatial/#geodist) | Measures the distance between two places in m, km or mi. |
+| [`geosearch`](/api/geospatial/#geosearch) | Finds places within a radius of a point. |
+
+### [Bits](/api/bits/) {#bits}
+
+| Operation | What it does |
+| --- | --- |
+| [`setbit`](/api/bits/#setbit) | Writes one bit of a string value. |
+| [`getbit`](/api/bits/#getbit) | Reads one bit of a string value. |
+| [`bitcount`](/api/bits/#bitcount) | Counts the bits that are 1. |
+| [`bitop`](/api/bits/#bitop) | Combines keys bit by bit with AND, OR or XOR and stores the result. |
+| [`bitfield`](/api/bits/#bitfield) | Reads (GET), writes (SET) or adds to (INCRBY) single bits at given offsets. |
+
+### [Distinct counters](/api/distinct-counters/) {#distinct-counters}
+
+| Operation | What it does |
+| --- | --- |
+| [`pfadd`](/api/distinct-counters/#pfadd) | Adds values to a distinct-value counter. |
+| [`pfcount`](/api/distinct-counters/#pfcount) | Counts distinct values across one or more counters. |
+| [`pfmerge`](/api/distinct-counters/#pfmerge) | Merges counters into destination. |
+
+### [Server](/api/server/) {#server}
+
+| Operation | What it does |
+| --- | --- |
+| [`stats`](/api/server/#stats) | Reads the server's counters since it started. |
+| [`flush`](/api/server/#flush) | Deletes every key the caller can see: for a remote caller, its own namespace. |
+| [`flushall`](/api/server/#flushall) | The same as flush. |
+
+{/* operations:end */}
+
+## Related documentation {#related}
+
+- [HTTP API guide](/rest-api/)
+- [Redis compatibility](/resp/)
+- [gRPC](/grpc/)
+- [Authentication and API keys](/security/authentication/)
+- [Node.js SDK](/sdks/nodejs/), [Python SDK](/sdks/python/), [Go SDK](/sdks/go/)

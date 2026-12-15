@@ -2,29 +2,9 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
-import type { Operation, Session } from "./api";
+import type { Operation } from "./api";
+import { admin, junior, server } from "./test/server";
 
-type Handler = (body: any, init: RequestInit, url: URL) => unknown | Response;
-interface Call { method: string; path: string; body: any; query: URLSearchParams }
-
-/** A fake dashboard server: routes are "METHOD /path" (query ignored). */
-function server(routes: Record<string, Handler>) {
-  const calls: Call[] = [];
-  vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init: RequestInit = {}) => {
-    const url = new URL(String(input), "http://dashboard.test");
-    const method = init.method ?? "GET";
-    const body = typeof init.body === "string" ? JSON.parse(init.body) : undefined;
-    calls.push({ method, path: url.pathname, body, query: url.searchParams });
-    const handler = routes[`${method} ${url.pathname}`];
-    if (!handler) return new Response(JSON.stringify({ error: `no route ${method} ${url.pathname}` }), { status: 404 });
-    const result = handler(body, init, url);
-    return result instanceof Response ? result : new Response(JSON.stringify(result ?? "OK"), { status: 200 });
-  }));
-  return calls;
-}
-
-const admin: Session = { setupRequired: false, authenticated: true, username: "owner", role: "admin" };
-const junior: Session = { setupRequired: false, authenticated: true, username: "intern", role: "junior" };
 const operations: Operation[] = [
   { name: "get", category: "Strings and keys", readOnly: true, exampleArgs: ["user:1"] },
   { name: "set", category: "Strings and keys", readOnly: false, exampleArgs: ["user:1", { name: "Ada" }] },
@@ -38,6 +18,7 @@ const keyPage = {
 
 beforeEach(() => {
   window.history.replaceState(null, "", "/");
+  window.localStorage.clear();
 });
 
 describe("first run", () => {
@@ -52,7 +33,7 @@ describe("first run", () => {
     render(<App />);
     const user = userEvent.setup();
     expect(await screen.findByLabelText("Setup token")).toHaveValue("one-time-token");
-    expect(window.location.search).toBe("");
+    await waitFor(() => expect(window.location.search).toBe(""));
     await user.type(screen.getByLabelText("Username"), "owner");
     await user.type(screen.getByLabelText("Password"), "correct-horse");
     await user.type(screen.getByLabelText("Confirm password"), "correct-horse");
@@ -223,7 +204,7 @@ describe("overview", () => {
     server({ "GET /api/session": () => admin, "GET /api/stats": () => stats, "GET /api/overview": () => counts });
     render(<App />);
     expect(await screen.findByRole("list", { name: "Keys by type" })).toBeInTheDocument();
-    expect(rows("Keys by type")).toEqual(["string40", "hash20", "zset11"]);
+    expect(rows("Keys by type")).toEqual(["string40", "hash20", "sorted set11"]);
     expect(rows("Keys by namespace")).toEqual(["manoj70", "Local1"]);
     expect(within(screen.getByRole("group", { name: "Keys" })).getByText("71")).toBeInTheDocument();
   });

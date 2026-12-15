@@ -1,22 +1,22 @@
 ---
-title: "Caching with SSDiskDB"
-description: "Build a modest persistent application cache with SSDiskDB values and TTL, optionally use its bounded process cache, and understand invalidation trade-offs."
+title: "Using SSDiskDB as a Persistent Cache Layer"
+description: "Use SSDiskDB as a persistent cache in front of your primary database: cache-aside, TTLs, warm restarts, sizing the in-memory layer and invalidation patterns."
 keywords: ["SSDiskDB caching","persistent Node.js cache","LevelDB API response cache","cache values with TTL","cache API responses with SSDiskDB","use LevelDB as a Node.js cache"]
 slug: /use-cases/caching/
 sidebar_position: 2
 ---
 
-SSDiskDB can store application cache entries persistently and expire them with TTL. Its optional LRU cache is a separate process-local optimization in front of LevelDB; neither feature provides distributed cache coordination.
+SSDiskDB can store application cache entries persistently and expire them with TTL. Its optional in-memory cache (LRU or LFU) is a separate process-local optimization in front of LevelDB; neither feature provides distributed cache coordination.
 
 ## Why cache on the SSD {#why}
 
 The usual cache lives in RAM (`Application → Redis / RAM → Database`). RAM is very fast, but it gets expensive as the cached data grows. SSDiskDB stores cache entries on the server's SSD or NVMe instead, so the cache can be larger than memory and is still there after a restart:
 
 ```text
-Application → SSDiskDB → optional LRU cache (RAM) → LevelDB → SSD / NVMe
+Application → SSDiskDB → optional cache (RAM) → LevelDB → SSD / NVMe
 ```
 
-Use RAM, through the optional LRU cache, for the hottest keys. Use the SSD for the larger body of reusable data. Your primary database stays the source of truth. A request then flows like this:
+Use RAM, through the optional in-memory cache, for the hottest keys. Use the SSD for the larger body of reusable data. Your primary database stays the source of truth. A request then flows like this:
 
 ```text
 API request → SSDiskDB: cache hit? → yes → return the data
@@ -52,7 +52,7 @@ This example is application-level caching, not middleware or an HTTP response-ca
 
 Yes, an application can store response values under keys and set TTL; the project does not ship a dedicated HTTP caching middleware.
 
-### Is the LRU cache a shared cache? {#faq-2}
+### Is the in-memory cache a shared cache? {#faq-2}
 
 No. It is bounded and local to the process.
 

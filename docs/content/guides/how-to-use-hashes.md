@@ -1,6 +1,6 @@
 ---
-title: "How to Use Hashes in SSDiskDB"
-description: "Create field-oriented records with SSDiskDB hashes, set and retrieve individual fields, read a collection, and review supported transports and limits."
+title: "How to Use Hashes in SSDiskDB (Examples)"
+description: "Step-by-step SSDiskDB hash examples: create a hash, read and update fields, count and increment, give fields their own TTL and delete a whole hash safely."
 keywords: ["how to use hashes in SSDiskDB","SSDiskDB hset hget example","Node.js hash field API","persistent hash records","store fields with hset in SSDiskDB","read hash values with hgetall"]
 slug: /guides/how-to-use-hashes/
 sidebar_position: 10
@@ -21,6 +21,15 @@ await db.hmset("profile:42", {
 });
 const role = await db.hget("profile:42", "role");
 const profile = await db.hgetall("profile:42");
+```
+
+## Counters, per-field TTL and deleting a hash {#more}
+
+```js
+await db.hincrby("profile:42", "logins", 1);                 // atomic field counter
+await db.hset("profile:42", "otp", "123456", { ttl: 60_000 }); // only this field expires
+await db.hlen("profile:42");                                  // number of live fields
+await db.del("profile:42", { type: "hash" });                  // delete every field
 ```
 
 ## Limitations and trade-offs {#limitations}

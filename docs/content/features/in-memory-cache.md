@@ -1,53 +1,65 @@
 ---
-title: "SSDiskDB In-Memory Cache"
-description: "Understand SSDiskDB's optional bounded process-local LRU cache, its invalidation and TTL behavior, configuration, and how it relates to LevelDB."
-keywords: ["SSDiskDB in-memory cache","bounded LRU cache for LevelDB","Node.js database cache","persistent cache","enable SSDiskDB cache","cache LevelDB records in process memory"]
+title: "In-Memory Cache: LRU, LFU and Byte Limits"
+description: "Configure SSDiskDB's in-memory cache: LRU or LFU eviction, entry and byte limits, negative caching, second-hit admission, warm-up and stampede protection."
+keywords: ["SSDiskDB in-memory cache","LFU LRU cache LevelDB","Node.js database cache","cache stampede protection","enable SSDiskDB cache","cache hit ratio"]
 slug: /features/in-memory-cache/
 sidebar_position: 3
 ---
 
-SSDiskDB can keep a bounded LRU cache of decoded-record payloads in the current process. The cache is an optimization in front of LevelDB; it is not the source of truth and does not replace persistent storage.
+SSDiskDB can keep the hottest string values in process memory. LevelDB stays the source of truth: every write invalidates the key it touched while it holds the key's lock, and correctness never depends on the cache.
 
-## How it works {#how-it-works}
-
-Cache capacity is configured when opening the local database. Hits refresh recency; writes, deletes, expiration changes, flushes, and namespace flushes invalidate affected entries. Expired records are not meant to be served as live values.
-
-## Example {#example}
+## Configure {#configure}
 
 ```js
 const db = await connect({
   storagePath: "./data/app-db",
-  cache: { enabled: true, maxEntries: 10_000 },
+  cache: {
+    enabled: true,
+    maxEntries: 100_000,        // entry bound (default 10 000)
+    maxBytes: 256 * 1024 ** 2,  // optional byte bound (approximate)
+    policy: "lfu",              // "lru" (default) or "lfu"
+    negativeTtl: 5_000,         // remember misses for 5 s (default off)
+    admission: "second-hit",    // cache a key on its second miss (default "always")
+    ttl: 60_000                 // optional cap on how long an entry stays cached
+  }
 });
 ```
 
-The cache is off unless `enabled` is `true`; `maxEntries` alone does not turn it on.
-
-A server started with the CLI enables it with `--cache` (or the `SSDISKDB_CACHE_ENTRIES` environment variable, for Docker):
-
 ```bash
-ssdiskdb start --path ./data --cache 10000
+ssdiskdb start --cache 100000 --cache-policy lfu --cache-max-bytes 268435456
 ```
 
-The dashboard's Overview shows the hit rate.
+The cache is off unless `enabled` is `true`.
 
-## Limitations and trade-offs {#limitations}
+| Option | Effect |
+| --- | --- |
+| `policy: "lru"` | Evicts the least recently used entry. |
+| `policy: "lfu"` | Evicts the least frequently used entry (oldest first among equals): good when a stable hot set must survive scans. |
+| `maxBytes` | Evicts until the estimated size (payload + key + overhead) fits. |
+| `negativeTtl` | Answers repeated lookups of missing keys from memory. Writes invalidate the negative entry at once. |
+| `admission: "second-hit"` | One-off reads do not evict hot entries. |
 
-The cache is process-local and bounded by entry count, not a shared distributed cache. It does not expose a Redis protocol cache or guarantee lower latency for every workload. Measure hit rate and memory use with representative traffic before enabling it.
+## Stampede protection {#stampede}
 
-## Frequently asked questions {#faq}
+Concurrent reads of the same missing key are serialized by the key lock: the first reads LevelDB and fills the cache, the others are answered from it. 100 concurrent `get`s of a cold key cause one storage read.
 
-### Is the cache required for correctness? {#faq-1}
+## Warm-up, invalidation and statistics {#control}
 
-No. SSDiskDB correctness does not depend on the optional cache.
+```js
+await db.cacheWarm("product:");          // preload string keys with this prefix
+await db.cacheInvalidate("product:");    // drop them (no argument: everything)
+await db.cacheStats();                   // { entries, bytes, evictions, policy, … }
+(await db.stats()).cacheHits;            // hit/miss counters
+```
 
-### Is the cache shared between processes? {#faq-2}
+`ssdiskdb info` and `/metrics` include hit ratio, entries, bytes and evictions.
 
-No. Each process has its own in-memory cache, and the same LevelDB directory should not be opened by independent writers.
+## Limitations {#limitations}
+
+The cache holds string values read with `get`; collections are read from LevelDB. It is per process, not shared. Per-namespace limits are not available yet.
 
 ## Related documentation {#related}
 
 - [Caching with SSDiskDB](/use-cases/caching/)
-- [TTL and Key Expiration in SSDiskDB](/features/ttl-expiration/)
-- [SSDiskDB Performance](/performance/)
-- [SSDiskDB Architecture](/architecture/)
+- [Monitoring](/monitoring/)
+- [Performance](/performance/)

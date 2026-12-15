@@ -1,12 +1,36 @@
 import type { Config } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
 import { themes as prismThemes } from "prism-react-renderer";
+import structuredData from "./plugins/structured-data.mjs";
 
 const repository = "https://github.com/manojgowdain/ssdiskdb";
+const origin = "https://ssdiskdb.js.org";
+
+// Site-wide schema.org data: who publishes the site, and the site itself.
+const organization = {
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": `${origin}/#organization`,
+  name: "SSDiskDB",
+  url: `${origin}/`,
+  logo: `${origin}/images/android-chrome-512x512.png`,
+  sameAs: [repository, "https://www.npmjs.com/package/@manojgowdain/ssdiskdb", "https://jsr.io/@manojgowdain/ssdiskdb"],
+};
+const website = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "@id": `${origin}/#website`,
+  name: "SSDiskDB",
+  alternateName: "SSDiskDB documentation",
+  url: `${origin}/`,
+  description: "Documentation and articles for SSDiskDB, a disk-first key-value database built on LevelDB with intelligent caching and Redis-compatible connectivity.",
+  publisher: { "@id": `${origin}/#organization` },
+  inLanguage: "en",
+};
 
 const config: Config = {
   title: "SSDiskDB",
-  tagline: "A disk-first key-value database for Node.js, built on LevelDB",
+  tagline: "Persistent Storage. Intelligent Caching.",
   favicon: "images/favicon.ico",
   url: "https://ssdiskdb.js.org",
   baseUrl: "/",
@@ -36,10 +60,42 @@ const config: Config = {
           sidebarPath: "./sidebars.ts",
           editUrl: `${repository}/edit/main/docs/`,
           breadcrumbs: true,
+          // Git-based "Last updated" dates: shown on pages, used for sitemap
+          // lastmod and TechArticle dateModified.
+          showLastUpdateTime: true,
         },
-        blog: false,
+        blog: {
+          path: "blog",
+          routeBasePath: "blog",
+          blogTitle: "SSDiskDB Blog: Disk Caching and Node.js Storage",
+          blogDescription: "Technical articles about SSDiskDB: persistent disk-based caching for Node.js, TTLs, sorted sets, backups, transactions and moving from Redis, with tested code.",
+          blogSidebarTitle: "All articles",
+          blogSidebarCount: "ALL",
+          postsPerPage: "ALL",
+          archiveBasePath: null,
+          showReadingTime: true,
+          authorsMapPath: "authors.yml",
+          tags: "tags.yml",
+          onInlineTags: "throw",
+          onInlineAuthors: "throw",
+          onUntruncatedBlogPosts: "throw",
+          editUrl: `${repository}/edit/main/docs/`,
+          feedOptions: {
+            type: ["rss", "atom"],
+            title: "SSDiskDB Blog",
+            description: "Technical articles about SSDiskDB, disk-based caching and Node.js storage.",
+            copyright: "SSDiskDB contributors, Apache-2.0",
+          },
+        },
         theme: { customCss: "./src/css/custom.css" },
-        sitemap: { changefreq: "weekly", priority: 0.5, filename: "sitemap.xml" },
+        sitemap: {
+          filename: "sitemap.xml",
+          lastmod: "date",
+          changefreq: null,
+          priority: null,
+          // Internal search results and thin listing pages are not landing pages.
+          ignorePatterns: ["/search/**", "/blog/tags/**", "/blog/page/**", "/blog/archive/**", "/blog/authors/**"],
+        },
       } satisfies Preset.Options,
     ],
   ],
@@ -49,7 +105,9 @@ const config: Config = {
       "@easyops-cn/docusaurus-search-local",
       {
         hashed: true,
-        indexBlog: false,
+        indexBlog: true,
+        blogRouteBasePath: "/blog",
+        blogDir: "blog",
         docsRouteBasePath: "/",
         docsDir: "content",
         indexPages: true,
@@ -59,7 +117,12 @@ const config: Config = {
     ],
   ],
 
+  plugins: [structuredData],
+
   headTags: [
+    { tagName: "script", attributes: { type: "application/ld+json" }, innerHTML: JSON.stringify(organization) },
+    { tagName: "script", attributes: { type: "application/ld+json" }, innerHTML: JSON.stringify(website) },
+    { tagName: "link", attributes: { rel: "alternate", type: "text/plain", href: "/llms.txt", title: "SSDiskDB summary for language models" } },
     { tagName: "link", attributes: { rel: "apple-touch-icon", sizes: "180x180", href: "/images/apple-touch-icon.png" } },
     { tagName: "link", attributes: { rel: "manifest", href: "/images/site.webmanifest" } },
   ],
@@ -73,14 +136,16 @@ const config: Config = {
     colorMode: { respectPrefersColorScheme: true },
     navbar: {
       title: "SSDiskDB",
-      logo: { alt: "SSDiskDB logo", src: "images/logowithoutbg.png" },
+      logo: { alt: "SSDiskDB logo", src: "images/logo-64.png", width: 32, height: 32 },
       items: [
         { to: "/guides/how-to-install-ssdiskdb/", label: "Get started", position: "left" },
         { to: "/guides/", label: "Guides", position: "left", activeBaseRegex: "^/guides/" },
         { to: "/features/", label: "Features", position: "left", activeBaseRegex: "^/features/" },
-        { to: "/protocols/", label: "API", position: "left" },
+        { to: "/api/", label: "API", position: "left" },
         { to: "/security/", label: "Security", position: "left", activeBaseRegex: "^/security/" },
         { to: "/reference/", label: "Reference", position: "left" },
+        { to: "/blog/", label: "Blog", position: "left" },
+        { to: "/redis-alternative/", label: "Redis alternative", position: "left" },
         { to: "/ai/", label: "For AI agents", position: "right" },
         { href: "https://www.npmjs.com/package/@manojgowdain/ssdiskdb", label: "npm", position: "right" },
         { href: repository, label: "GitHub", position: "right" },
@@ -97,15 +162,19 @@ const config: Config = {
             { label: "Reference", to: "/reference/" },
             { label: "For AI agents", to: "/ai/" },
             { label: "Questions", to: "/questions/" },
+            { label: "Blog", to: "/blog/" },
+            { label: "Redis alternative", to: "/redis-alternative/" },
+            { label: "Migrate from Redis", to: "/guides/migrate-from-redis/" },
           ],
         },
         {
           title: "Interfaces",
           items: [
-            { label: "Node.js API", to: "/api/" },
-            { label: "HTTP RPC", to: "/rest-api/" },
+            { label: "API reference", to: "/api/" },
+            { label: "HTTP API", to: "/rest-api/" },
             { label: "gRPC", to: "/grpc/" },
-            { label: "RESP2", to: "/resp/" },
+            { label: "Redis protocol", to: "/resp/" },
+            { label: "Python and Go", to: "/sdks/" },
             { label: "CLI", to: "/cli/" },
             { label: "Dashboard", to: "/dashboard/" },
           ],

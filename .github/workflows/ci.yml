@@ -109,8 +109,13 @@ jobs:
           cache-dependency-path: docs/package-lock.json
       - run: npm ci
       - run: npm run typecheck
-      # Builds the site, then checks every legacy URL, canonical link and the sitemap.
+      # Builds the site, then checks every legacy URL, canonical link, the sitemap and SEO metadata.
       - run: npm run build
+      # Runs the blog examples against the SDK built from this commit.
+      - name: Build the SDK for the article examples
+        working-directory: sdk
+        run: npm ci && npm run build
+      - run: npm run check:examples
 
   docker:
     name: Docker image and Compose persistence
@@ -167,3 +172,40 @@ jobs:
           docker compose down && docker compose up -d && wait_healthy && check
       - if: always()
         run: docker compose down -v
+
+  client-sdks:
+    name: Python and Go clients
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SSDISKDB_CLI: ${{ github.workspace }}/sdk/dist/cjs/cli/index.js
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: sdk/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: sdk
+      # 3.9 is the oldest supported Python.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.9"
+      - name: Python client
+        working-directory: python-sdk
+        run: |
+          pip install -e ".[dev]"
+          mypy
+          pytest
+          python -m build
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - name: Go client
+        working-directory: go-sdk
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+          go vet ./...
+          go test -race ./...

@@ -3,12 +3,17 @@ import https from "node:https";
 import crypto from "node:crypto";
 import zlib from "node:zlib";
 import { SSDiskDBClient, connect } from "../core/index.ts";
+import type { KeyPageResult, UsageReport } from "../core/index.ts";
 import { scopedClient } from "../core/namespace.ts";
 import { KIND_TYPE_NAMES, parseStorageKey, splitNamespace } from "../core/keys.ts";
 import { DATA_OPERATIONS, getDataOperation } from "../core/operation-catalog.ts";
 import { authenticateRemote, validateApiKey, configOf, LoginThrottle } from "../core/auth.ts";
-import { callOperation, statusForError, transportTarget } from "../core/service.ts";
+import { callAdminOperation, callOperation, statusForError, transportTarget } from "../core/service.ts";
 import { fromWire, toWire } from "../core/wire-json.ts";
+import { BackupBusyError } from "../core/backup-manager.ts";
+import type { BackupManager } from "../core/backup-manager.ts";
+import { handleHttpApi } from "./http-api.ts";
+import { pipeline } from "node:stream/promises";
 import { DASHBOARD_UI_ASSETS } from "./ui-assets.generated.ts";
 import {
   ConfigStore,
@@ -150,10 +155,10 @@ async function numberedKeyPage(
   filters: { search?: string; type?: string; namespace?: string },
   page: number,
   pageSize: number
-): Promise<{ entries: Array<{ key: string; value: any }>; total: number; exact: boolean }> {
+): Promise<{ entries: KeyPageResult["entries"]; total: number; exact: boolean }> {
   const skip = (page - 1) * pageSize;
   const countUpTo = Math.max(KEY_COUNT_LIMIT, skip + pageSize);
-  const entries: Array<{ key: string; value: any }> = [];
+  const entries: KeyPageResult["entries"] = [];
   let total = 0;
   let cursor: string | undefined;
   do {
@@ -294,7 +299,8 @@ export function startDashboardServer(
   client: SSDiskDBClient,
   port: number,
   getCredentials: () => Promise<{ username: string; passwordHash: string }>,
-  tls?: DashboardTlsOptions
+  tls?: DashboardTlsOptions,
+  host?: string
 ): Promise<DashboardServer> {
   const config = configOf(client);
   const sessions = new SessionStore(config);
@@ -323,6 +329,16 @@ export function startDashboardServer(
     return crypto.timingSafeEqual(expected, actual);
   };
   const loginThrottle = new LoginThrottle();
+  // A usage report reads the whole keyspace: share one between viewers for a few seconds.
+  let usageReport: { at: number; report: Promise<UsageReport> } | undefined;
+  const currentUsage = (fresh: boolean): Promise<UsageReport> => {
+    if (!usageReport || Date.now() - usageReport.at > (fresh ? 2_000 : 30_000)) {
+      const report = (client as any).usage() as Promise<UsageReport>;
+      usageReport = { at: Date.now(), report };
+      report.catch(() => { usageReport = undefined; });
+    }
+    return usageReport.report;
+  };
   /**
    * Checks a local username and password. Returns the account role, or
    * undefined. A hash stored by an older version is replaced on success.
@@ -472,6 +488,52 @@ export function startDashboardServer(
 
       // 1. Check if it's a remote client API request or a public health check
       const isClientApi = ["/api/handshake", "/api/heartbeat", "/api/rpc", "/health"].includes(url);
+
+      // Prometheus scrape endpoint. Needs either the bearer token in
+      // SSDISKDB_METRICS_TOKEN or a signed-in local admin session.
+      if (url === "/metrics" && method === "GET") {
+        const token = process.env.SSDISKDB_METRICS_TOKEN;
+        const header = req.headers.authorization;
+        const digest = (value: string) => crypto.createHash("sha256").update(value).digest();
+        const bearerOk = Boolean(token) && typeof header === "string" && header.startsWith("Bearer ") &&
+          crypto.timingSafeEqual(digest(header.slice(7)), digest(token!));
+        const session = sessions.get(parseCookies(req.headers.cookie).session);
+        const sessionOk = session?.userRole === "admin" && !session.connectionUri;
+        if (!bearerOk && !sessionOk) {
+          res.writeHead(401, { "Content-Type": "application/json", "WWW-Authenticate": "Bearer" });
+          res.end(JSON.stringify({ error: "Metrics need Authorization: Bearer <SSDISKDB_METRICS_TOKEN> or an admin session" }));
+          return;
+        }
+        const metricsText = (client as any).metricsText;
+        if (typeof metricsText !== "function") {
+          res.writeHead(404, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Metrics are only available for a local database" }));
+          return;
+        }
+        try {
+          const body = await metricsText.call(client);
+          res.writeHead(200, { "Content-Type": "text/plain; version=0.0.4; charset=utf-8" });
+          res.end(body);
+        } catch (error: any) {
+          res.writeHead(500, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: error?.message ?? "metrics failed" }));
+        }
+        return;
+      }
+
+      // The /v1 data API has its own sign-in (a server ID and API key), never the dashboard session.
+      if (url === "/v1" || url.startsWith("/v1/")) {
+        if (method !== "GET" && method !== "HEAD" && !isTrustedBrowserRequest(req)) {
+          res.writeHead(403, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Cross-site request refused" }));
+          return;
+        }
+        await handleHttpApi(client, req, res, requestUrl);
+        return;
+      }
+
+      // Decode as a stream: a character split between two chunks must not break. Backup files stay bytes.
+      if (url !== "/api/backups/file") req.setEncoding("utf8");
 
       if ((method === "GET" || method === "HEAD") && !url.startsWith("/api/") && url !== "/health") {
         serveUi(url, res, method === "HEAD");
@@ -645,9 +707,9 @@ export function startDashboardServer(
               }
               // Only remote connection URIs are accepted. A plain string would
               // otherwise be opened as a local LevelDB folder on this server.
-              if (typeof connectionUri !== "string" || !/^ssdiskdb(\+grpc)?:\/\//.test(connectionUri)) {
+              if (typeof connectionUri !== "string" || !/^ssdiskdb(\+grpc|\+https)?:\/\//.test(connectionUri)) {
                 res.writeHead(400, { "Content-Type": "application/json" });
-                res.end(JSON.stringify({ error: "Connection URI must start with ssdiskdb:// or ssdiskdb+grpc://" }));
+                res.end(JSON.stringify({ error: "Connection URI must start with ssdiskdb://, ssdiskdb+https:// or ssdiskdb+grpc://" }));
                 return;
               }
               // Verify connection
@@ -722,9 +784,20 @@ export function startDashboardServer(
 
       // Health check endpoint (used by Docker HEALTHCHECK and load balancers).
       // Bypasses authentication: it only reports whether the server is alive.
+      // 503 only when storage itself fails; "degraded" (low disk) still answers 200.
+      // No details are exposed here: use 'ssdiskdb health' for the full report.
       if (url === "/health" && method === "GET") {
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ status: "ok", service: "ssdiskdb" }));
+        let status = "ok";
+        const health = (client as any).health;
+        if (typeof health === "function") {
+          try {
+            status = (await health.call(client)).status;
+          } catch {
+            status = "error";
+          }
+        }
+        res.writeHead(status === "error" ? 503 : 200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ status, service: "ssdiskdb" }));
         return;
       }
 
@@ -769,7 +842,7 @@ export function startDashboardServer(
             currentClient = await getClientForSession(sessionData, client);
           }
 
-          const toRow = (item: { key: string; value: any }) => {
+          const toRow = (item: { key: string; value: any; expiresAt?: number }) => {
             const parsed = parseKey(item.key);
             const displayServer = (currentClient as any).serverId && (currentClient as any).serverId !== "Local"
               ? (currentClient as any).serverId
@@ -781,7 +854,8 @@ export function startDashboardServer(
               name: parsed.name || "",
               fullName: parsed.name ? `${parsed.name}:${parsed.key}` : parsed.key,
               rawKey: item.key,
-              value: item.value
+              value: item.value,
+              expiresAt: item.expiresAt ?? null
             };
           };
           const filters = {
@@ -1318,12 +1392,25 @@ export function startDashboardServer(
             }
 
             const payload = JSON.parse(body);
+            if (payload.ttl !== undefined && (!Number.isSafeInteger(payload.ttl) || payload.ttl < 1)) {
+              throw new RangeError("ttl must be a whole number of milliseconds, 1 or more");
+            }
+            const options = payload.ttl === undefined ? undefined : { ttl: payload.ttl };
+            // Lists, sets and JSON documents have no write-with-TTL call: set the expiry of the whole key afterwards.
+            const expireKey = async () => { if (options) await currentClient.expire(payload.key, options.ttl); };
             if (payload.type === "string") {
-              await currentClient.set(payload.key, payload.value);
+              await currentClient.set(payload.key, payload.value, options);
             } else if (payload.type === "hash") {
-              await currentClient.hset(payload.name, payload.key, payload.value);
+              await currentClient.hset(payload.name, payload.key, payload.value, options);
             } else if (payload.type === "zset") {
-              await currentClient.zset(payload.name, payload.key, payload.score);
+              await currentClient.zset(payload.name, payload.key, payload.score, options);
+            } else if (payload.type === "list" || payload.type === "set") {
+              if (!Array.isArray(payload.value) || payload.value.length === 0) throw new TypeError(`A ${payload.type} needs at least one item`);
+              await currentClient[payload.type === "list" ? "rpush" : "sadd"](payload.key, payload.value);
+              await expireKey();
+            } else if (payload.type === "json") {
+              await currentClient.jsonset(payload.key, payload.value);
+              await expireKey();
             } else {
               res.writeHead(400, { "Content-Type": "text/plain" });
               res.end("Invalid type");
@@ -1336,6 +1423,125 @@ export function startDashboardServer(
             res.end("Error saving key: " + e.message);
           }
         });
+        return;
+      }
+
+      // API: Set or remove a key's expiry. `key` is a storage key from GET /api/keys; `ttl` is milliseconds, or null for none.
+      if (url === "/api/keys/ttl" && method === "POST") {
+        if (role === "junior") return sendJson(403, { error: "Read-only accounts cannot change a TTL" });
+        try {
+          const { key, ttl } = await readJsonBody();
+          const parsed = typeof key === "string" ? parseStorageKey(key) : undefined;
+          if (!parsed) return sendJson(400, { error: "Invalid key" });
+          if (ttl !== null && (!Number.isSafeInteger(ttl) || ttl < 1)) {
+            return sendJson(400, { error: "ttl must be a whole number of milliseconds, 1 or more, or null to keep the key forever" });
+          }
+          const sessionData = sessions.get(parseCookies(req.headers.cookie).session);
+          const target = sessionData?.connectionUri ? await getClientForSession(sessionData, client) : client;
+          if (ttl === null) await target.persist(parsed.name);
+          else if (!(await target.expire(parsed.name, ttl))) return sendJson(404, { error: "That key no longer exists" });
+          sendJson(200, { ttl: await target.ttl(parsed.name) });
+        } catch (error: any) {
+          sendJson(statusForError(error), { error: error.message });
+        }
+        return;
+      }
+
+      // API: Storage usage, health and engine details of the local database.
+      if (url === "/api/storage" && method === "GET") {
+        if (dedicatedRemote || sessions.get(parseCookies(req.headers.cookie).session)?.connectionUri) {
+          return sendJson(501, { error: "Storage details are only available on the server that owns the database" });
+        }
+        try {
+          const [usage, info, health] = await Promise.all([
+            currentUsage(requestUrl.searchParams.get("fresh") === "1"),
+            (client as any).info(),
+            (client as any).health()
+          ]);
+          sendJson(200, {
+            usage,
+            health,
+            // Paths on the host are only for the administrator.
+            storagePath: role === "admin" ? info.storagePath : undefined,
+            disk: info.disk,
+            durability: info.durability,
+            readOnly: info.readOnly,
+            uptimeMs: info.uptimeMs,
+            cache: info.cache,
+            leveldb: { approximateMemoryUsage: info.leveldb.approximateMemoryUsage, filesPerLevel: info.leveldb.filesPerLevel },
+            backups: role === "admin" ? info.backups : undefined
+          });
+        } catch (error: any) {
+          sendJson(500, { error: error.message });
+        }
+        return;
+      }
+
+      // API: The maintenance operations that take no file path, for the admin account.
+      if (url === "/api/maintenance" && method === "POST") {
+        if (role !== "admin") return sendJson(403, { error: "Administrator role required" });
+        if (dedicatedRemote || sessions.get(parseCookies(req.headers.cookie).session)?.connectionUri) {
+          return sendJson(501, { error: "Maintenance runs on the server that owns the database" });
+        }
+        try {
+          const { action, repair, readOnly } = await readJsonBody();
+          const actions: Record<string, [string, unknown[]]> = {
+            compact: ["compact", []],
+            check: ["checkIntegrity", [{ repair: repair === true }]],
+            readonly: ["setReadOnly", [readOnly]],
+            "clear-cache": ["cacheInvalidate", []]
+          };
+          const chosen = typeof action === "string" && Object.prototype.hasOwnProperty.call(actions, action) ? actions[action] : undefined;
+          if (!chosen) return sendJson(400, { error: "action must be compact, check, readonly or clear-cache" });
+          const result = await callAdminOperation(client, chosen[0], chosen[1]);
+          usageReport = undefined;
+          sendJson(200, { result: result ?? null });
+        } catch (error: any) {
+          sendJson(statusForError(error), { error: error.message });
+        }
+        return;
+      }
+
+      // API: Backups on this server and in the connected object storage, for the admin account.
+      if (url === "/api/backups" || url === "/api/backups/file") {
+        if (role !== "admin") return sendJson(403, { error: "Administrator role required" });
+        if (dedicatedRemote || sessions.get(parseCookies(req.headers.cookie).session)?.connectionUri) {
+          return sendJson(501, { error: "Backups are managed on the server that owns the database" });
+        }
+        const name = requestUrl.searchParams.get("name") ?? "";
+        try {
+          const backups: BackupManager = (client as any).backups();
+          if (url === "/api/backups" && method === "GET") {
+            sendJson(200, await backups.overview());
+          } else if (url === "/api/backups" && method === "POST") {
+            const { action, ...input } = await readJsonBody();
+            const result = await backups.run(action, input);
+            if (action === "restore") usageReport = undefined;
+            sendJson(200, { result: result ?? null });
+          } else if (url === "/api/backups/file" && method === "GET") {
+            const { stream, bytes } = await backups.open(name, requestUrl.searchParams.get("place") === "remote" ? "remote" : "local");
+            // open() accepted the name, so it is plain letters, digits, dots and dashes.
+            // Streamed as it is, past the compression above.
+            res.writeHead = originalWriteHead;
+            res.end = originalEnd;
+            res.writeHead(200, {
+              "Content-Type": "application/octet-stream",
+              "Content-Disposition": `attachment; filename="${name}"`,
+              "Cache-Control": "no-store",
+              "X-Content-Type-Options": "nosniff",
+              ...(bytes === undefined ? {} : { "Content-Length": bytes })
+            });
+            await pipeline(stream, res).catch(() => res.destroy());
+          } else if (url === "/api/backups/file" && method === "POST") {
+            await backups.receive(name, req);
+            sendJson(200, { result: null });
+          } else {
+            sendJson(405, { error: "Method not allowed" });
+          }
+        } catch (error: any) {
+          // Storage services explain their own refusals; those messages are for the admin to act on.
+          sendJson(error instanceof BackupBusyError ? 409 : statusForError(error), { error: error?.message ?? "The backup task failed" });
+        }
         return;
       }
 
@@ -1424,7 +1630,7 @@ export function startDashboardServer(
         }, handler)
       : http.createServer(handler);
 
-    server.listen(port, () => {
+    server.listen({ port, ...(host ? { host } : {}) }, () => {
       resolve({
         getSetupToken: () => (setupRequired() ? ensureSetupToken() : undefined),
         close: () => {

@@ -1,6 +1,6 @@
 ---
-title: "SSDiskDB Architecture"
-description: "Understand SSDiskDB's LevelDB core, record encoding, TTL index, optional cache, local broker, and single-process ownership model."
+title: "SSDiskDB Architecture: LevelDB, Cache and APIs"
+description: "How SSDiskDB is built: LevelDB storage, record layout, sorted-set and TTL indexes, per-key locks, the in-memory cache and the gRPC, HTTP and Redis protocol transports."
 keywords: ["SSDiskDB architecture","LevelDB embedded database architecture","Node.js storage engine design","SSDiskDB record encoding","how SSDiskDB is architected","single-process LevelDB ownership in Node.js"]
 slug: /architecture/
 ---
@@ -9,14 +9,14 @@ SSDiskDB embeds LevelDB inside a Node.js process. A local client performs reads 
 
 ## How it works {#how-it-works}
 
-Core modules provide storage-key encodings, record serialization, a SQLite configuration store for accounts and allowed servers, per-key in-process locks, TTL index cleanup, optional bounded cache, and metrics. The Pub/Sub broker is also process-local. Transport implementations expose separate API subsets.
+Core modules provide storage-key encodings, record serialization, a SQLite configuration store for accounts and allowed servers, per-key in-process locks, TTL index cleanup, an optional in-memory cache, latency metrics, backups and integrity checks. The Pub/Sub broker is also process-local. Transport implementations expose separate API subsets.
 
 ## Example {#example}
 
 ```text
 Application -> SSDiskDB client -> DatabaseCore -> LevelDB
                          |-> TTL index and cleanup worker
-                         |-> optional bounded LRU cache
+                         |-> optional in-memory cache (LRU or LFU)
                          |-> HTTP RPC / gRPC / RESP adapters
 ```
 

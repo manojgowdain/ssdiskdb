@@ -4,7 +4,7 @@
   "bin": {
     "ssdiskdb": "dist/cjs/cli/index.js"
   },
-  "description": "Disk-backed key-value database and cache for Node.js, built on LevelDB: keep your cache on SSD/NVMe instead of RAM, with TTL, hashes, sorted sets, gRPC and a dashboard",
+  "description": "Persistent Storage. Intelligent Caching. A disk-first key-value database built on LevelDB with persistent storage, intelligent caching, multiple data structures and Redis-compatible connectivity",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/manojgowdain/ssdiskdb.git"
@@ -57,6 +57,9 @@
     "storage",
     "nosql",
     "redis-alternative",
+    "redis-compatible",
+    "disk-first",
+    "backup",
     "promise-based",
     "typescript",
     "json-serialization"
@@ -71,6 +74,7 @@
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^24.0.0",
+    "redis": "^6.4.0",
     "typescript": "^5.9.0"
   },
   "directories": {

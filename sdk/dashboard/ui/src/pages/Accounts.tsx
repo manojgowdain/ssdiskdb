@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { api, type Subaccount } from "../api";
+import { EmptyState } from "../components/Feedback";
 import { ConfirmDialog } from "../components/Modal";
 import { Notice } from "../components/Notice";
 import { errorText, useLoader } from "../session";
@@ -56,7 +57,7 @@ export function Accounts() {
                 <td className="actions"><button type="button" className="ghost danger" onClick={() => setRemoving(account)}>Remove</button></td>
               </tr>
             ))}
-            {accounts && accounts.length === 0 && <tr><td colSpan={4} className="muted">No sub-accounts yet.</td></tr>}
+            {accounts && accounts.length === 0 && <tr><td colSpan={4}><EmptyState icon="accounts" title="Only you can sign in">Create an account above for each person on your team.</EmptyState></td></tr>}
           </tbody>
         </table>
       </div>

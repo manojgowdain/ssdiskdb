@@ -1,42 +1,54 @@
 ---
-title: "SSDiskDB Performance"
-description: "Evaluate SSDiskDB with workload-specific benchmarks and understand cache, serialization, LevelDB, transport, and write-amplification trade-offs."
-keywords: ["SSDiskDB performance","LevelDB Node.js benchmark","persistent database latency","SSDiskDB performance testing","benchmark SSDiskDB for my workload","measure LevelDB cache hit rate and latency"]
+title: "SSDiskDB Performance and Benchmark Results"
+description: "Measured SSDiskDB performance on NVMe: embedded reads and writes, cache hits, sorted-set ranges, atomic batches and backup throughput, and how to benchmark."
+keywords: ["SSDiskDB performance","LevelDB Node.js benchmark","sorted set range query latency","persistent database latency","benchmark SSDiskDB for my workload","measure LevelDB cache hit rate and latency"]
 slug: /performance/
 sidebar_position: 1
 ---
 
-SSDiskDB performance depends on the LevelDB workload, filesystem, value sizes, serialization, cache hit rate, transport, and collection update patterns. A benchmark from another machine is not a guarantee for your deployment.
+Results depend on the disk, value sizes, cache hit rate, transport and access pattern; measure your own workload. The numbers below are single sequential runs on one machine (Windows x64, Node.js 20, i5-12450H, NVMe), embedded API, `durability: "async"`.
 
-## How it works {#how-it-works}
+## 0.5 benchmark {#results}
 
-Benchmark representative key sizes and read/write mixes on the target filesystem. Compare local API with each intended transport, include cold and warm cache runs, and test collection growth because several advanced structures are rewritten as whole values.
+`node benchmark/phase1.cjs` (each row compares 0.4.1 with 0.5 where the operation existed):
 
-## Example {#example}
+| Operation | 0.4.1 | 0.5 |
+| --- | ---: | ---: |
+| `set` (object) | 22,700–23,700 ops/s | 21,000–22,300 ops/s |
+| `get` (uncached) | 32,800–34,200 ops/s | 31,400–34,800 ops/s |
+| `get` (cache hit) | p50 2.8 µs | p50 4.4–5.2 µs in the benchmark; 2.7 µs steady state |
+| `hmget` 10 fields | p50 0.147 ms | p50 0.085 ms |
+| `zrange` top 10, 20,000 members | p50 65.5 ms | p50 0.79 ms |
+| `zrank`, 20,000 members | p50 68.7 ms | p50 15.8 ms |
+| `zrevrange` top 10 | — | p50 1.37 ms |
+| `zrangebyscore` 100 members | — | p50 1.10 ms |
+| `zincrby` | — | 6,960 ops/s |
+| `atomic` (1 check + 3 writes) | — | 6,770 ops/s |
+| `cas` | — | 18,400 ops/s |
+| Backup, gzip + AES-256-GCM | — | ~32,500 records/s |
+| Restore (replace) | — | ~23,000 records/s |
+
+The small `set` difference is per-operation instrumentation (latency histograms, about 0.5 µs per call) and the sorted-set index bookkeeping; `zcard` remains O(n).
+
+## Measuring your workload {#measure}
 
 ```bash
-npm run benchmark
-
-# Review the benchmark setup and captured environment before comparing results.
+cd sdk && npm run build
+node benchmark/local.cjs 4000      # core operations
+node benchmark/phase1.cjs          # 0.5 features
+node benchmark/grpc.cjs            # over gRPC
 ```
 
-## Limitations and trade-offs {#limitations}
+Watch `stats().operations` and `/metrics` (p50/p95/p99 per operation) in production rather than relying on synthetic numbers.
 
-The repository's historical benchmark report is descriptive, not a service-level objective or universal comparison. SSDiskDB is not an in-memory Redis replacement; do not infer superiority without measuring equivalent durability and workload semantics.
+## Trade-offs {#trade-offs}
 
-## Frequently asked questions {#faq}
-
-### Will enabling the cache always improve performance? {#faq-1}
-
-No. Measure cache hit rate, memory use, and the actual workload before enabling it.
-
-### Does SSDiskDB provide a production monitoring exporter? {#faq-2}
-
-No. It exposes basic process-wide counters, not a full metrics-export or tracing system.
+- Lists, sets, streams and JSON documents are rewritten as one record per change; keep them small.
+- `durability: "sync"` adds an fsync to every write.
+- Network transports add a round trip per call; embedding avoids it.
 
 ## Related documentation {#related}
 
-- [SSDiskDB In-Memory Cache](/features/in-memory-cache/)
-- [SSDiskDB Architecture](/architecture/)
-- [SSDiskDB Monitoring](/monitoring/)
-- [Caching with SSDiskDB](/use-cases/caching/)
+- [In-memory cache](/features/in-memory-cache/)
+- [Monitoring](/monitoring/)
+- [Limitations](/architecture/limitations/)

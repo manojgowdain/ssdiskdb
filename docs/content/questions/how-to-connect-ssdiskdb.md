@@ -1,6 +1,6 @@
 ---
-title: "How Do I Connect to SSDiskDB?"
-description: "Connect locally with the Node.js SDK or remotely through configured HTTP RPC or gRPC credentials; choose the right setup for your application."
+title: "How Do I Connect to SSDiskDB from My App?"
+description: "Connect to SSDiskDB embedded with new SSDiskDB(), to a server over HTTP or gRPC with an API key, from Python or Go, or with any Redis client."
 keywords: ["how to connect to SSDiskDB","SSDiskDB Node.js connection","connect to LevelDB database","remote SSDiskDB client","connect SSDiskDB from TypeScript","connect to SSDiskDB gRPC server"]
 slug: /questions/how-to-connect-ssdiskdb/
 sidebar_position: 6

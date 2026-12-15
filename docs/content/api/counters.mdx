@@ -1,0 +1,417 @@
+---
+title: "Counter API: incr, decr, incrby and decrby"
+description: "Count atomically with the SSDiskDB counter operations. Real requests and responses for incr, decr, incrby and decrby over HTTP, gRPC, Redis and each SDK."
+keywords: ["SSDiskDB incr","SSDiskDB decr","SSDiskDB incrby","SSDiskDB decrby","Counters API","counters over HTTP"]
+slug: /api/counters/
+sidebar_label: "Counters"
+sidebar_position: 3
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+Counters are string keys that hold a whole number. Each change is one atomic step, so no count is lost when many clients write at once. For when and why to use them, read the [guide](/features/strings/).
+
+Every answer on this page came from a running server. How to connect and sign in is on the [API overview](/api/).
+
+## incr {#incr}
+
+`incr(key, amount?)`
+
+Adds to a whole number, starting from 0. The amount is 1 unless given.
+
+**Answers:** The new number.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/incr -d '["views"]'
+```
+
+```json title="Answer"
+{"result":11}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.incr("views");
+```
+
+```js title="Answer"
+11
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.incr("views")
+```
+
+```python title="Answer"
+11
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+views, err := db.Incr(ctx, "views")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+INCR views
+```
+
+```text title="Answer"
+(integer) 11
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"incr","args_json":"[\"views\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+11
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"incr","args":["views"]}'
+```
+
+```json title="Answer"
+{"result":11}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call incr '["views"]'
+```
+
+```text title="Answer"
+11
+```
+
+</TabItem>
+</Tabs>
+
+## decr {#decr}
+
+`decr(key, amount?)`
+
+Subtracts from a whole number, starting from 0.
+
+**Answers:** The new number.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/decr -d '["views"]'
+```
+
+```json title="Answer"
+{"result":9}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.decr("views");
+```
+
+```js title="Answer"
+9
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.decr("views")
+```
+
+```python title="Answer"
+9
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+views, err := db.Decr(ctx, "views")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+DECR views
+```
+
+```text title="Answer"
+(integer) 9
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"decr","args_json":"[\"views\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+9
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"decr","args":["views"]}'
+```
+
+```json title="Answer"
+{"result":9}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call decr '["views"]'
+```
+
+```text title="Answer"
+9
+```
+
+</TabItem>
+</Tabs>
+
+## incrby {#incrby}
+
+`incrby(key, amount)`
+
+Adds an amount to a whole number.
+
+**Answers:** The new number.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/incrby -d '["views",5]'
+```
+
+```json title="Answer"
+{"result":15}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.incrby("views", 5);
+```
+
+```js title="Answer"
+15
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.incrby("views", 5)
+```
+
+```python title="Answer"
+15
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+views, err := db.IncrBy(ctx, "views", 5)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+INCRBY views 5
+```
+
+```text title="Answer"
+(integer) 15
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"incrby","args_json":"[\"views\",5]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+15
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"incrby","args":["views",5]}'
+```
+
+```json title="Answer"
+{"result":15}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call incrby '["views",5]'
+```
+
+```text title="Answer"
+15
+```
+
+</TabItem>
+</Tabs>
+
+## decrby {#decrby}
+
+`decrby(key, amount)`
+
+Subtracts an amount from a whole number.
+
+**Answers:** The new number.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/decrby -d '["views",5]'
+```
+
+```json title="Answer"
+{"result":5}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.decrby("views", 5);
+```
+
+```js title="Answer"
+5
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.decrby("views", 5)
+```
+
+```python title="Answer"
+5
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+views, err := db.DecrBy(ctx, "views", 5)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+DECRBY views 5
+```
+
+```text title="Answer"
+(integer) 5
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"decrby","args_json":"[\"views\",5]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+5
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"decrby","args":["views",5]}'
+```
+
+```json title="Answer"
+{"result":5}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call decrby '["views",5]'
+```
+
+```text title="Answer"
+5
+```
+
+</TabItem>
+</Tabs>

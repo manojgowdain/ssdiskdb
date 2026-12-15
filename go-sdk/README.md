@@ -1,0 +1,160 @@
+# SSDiskDB client for Go
+
+A small client for [SSDiskDB](https://github.com/manojgowdain/ssdiskdb), a disk-based key-value database with Redis-like data types.
+
+- Go 1.21 or newer, standard library only.
+- A `context.Context` on every call, and errors that work with `errors.Is` and `errors.As`.
+
+It talks to the server's HTTP port (8971 by default). The embedded mode of the Node.js package, where the database runs inside your process, does not exist here: you need a running server.
+
+## Install
+
+```bash
+go get github.com/manojgowdain/ssdiskdb/go-sdk
+```
+
+## Connect
+
+Register your application on the server machine. `my-app` is the server ID, which names your namespace; the command prints the API key.
+
+```bash
+ssdiskdb server add my-app
+ssdiskdb start
+```
+
+```go
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"time"
+
+	ssdiskdb "github.com/manojgowdain/ssdiskdb/go-sdk"
+)
+
+type User struct {
+	Name string `json:"name"`
+}
+
+func main() {
+	ctx := context.Background()
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer db.Close()
+
+	if _, err := db.Set(ctx, "user:1", User{Name: "Asha"}, ssdiskdb.TTL(time.Minute)); err != nil {
+		log.Fatal(err)
+	}
+	user, err := ssdiskdb.GetAs[User](ctx, db, "user:1")
+	switch {
+	case errors.Is(err, ssdiskdb.ErrNotFound):
+		fmt.Println("no such user")
+	case err != nil:
+		log.Fatal(err)
+	default:
+		fmt.Println(user.Name)
+	}
+}
+```
+
+`Connect` checks the server and the API key at once; `New` takes the same arguments and only connects on the first call. A `Client` is safe for concurrent use: create one and share it.
+
+| URL | Meaning |
+| --- | --- |
+| `ssdiskdb://<api-key>@<host>:<port>/<server-id>` | HTTP. The API key and the data are not encrypted: use it on a trusted network only. |
+| `ssdiskdb+https://<api-key>@<host>:<port>/<server-id>` | HTTPS, for a server started with `--tls-cert` and `--tls-key`. |
+| `https://<host>:<port>` with `WithAPIKey` and `WithServerID` | The same, also for a path behind a proxy. |
+
+The port of the two `ssdiskdb` forms is 8971 if you leave it out. `ssdiskdb+grpc://` URLs are refused: this client does not speak gRPC.
+
+Options: `WithTimeout` (per call, 30 seconds by default, in addition to the context), `WithTLSConfig`, `WithHTTPClient`, `WithAPIKey`, `WithServerID`.
+
+## Operations
+
+Methods are named after the server's operations: `HSet`, `ZRange`, `LPush`, `SAdd`, `XAdd`, `JSONSet` and so on.
+
+```go
+n, err := db.Incr(ctx, "views")
+
+err = db.HSet(ctx, "profile", "role", "admin")
+profile, err := db.HGetAll(ctx, "profile") // map[string]any
+
+err = db.ZSet(ctx, "scores", "asha", 10)
+top, err := db.ZRevRangeWithScores(ctx, "scores", 0, 9)
+
+it := db.ScanIter(ssdiskdb.ScanKeysOptions{Match: "user:*"})
+for it.Next(ctx) {
+	fmt.Println(it.Key())
+}
+err = it.Err()
+
+// All or nothing, and only if the check holds:
+result, err := db.Atomic(ctx,
+	[]ssdiskdb.Check{ssdiskdb.CheckEquals("stock", 5)},
+	ssdiskdb.IncrOp("stock", -1),
+	ssdiskdb.SetOp("order:1", "reserved"),
+)
+
+swapped, err := db.Cas(ctx, "version", 1, 2)                // compare and set
+created, err := db.Cas(ctx, "version", ssdiskdb.Missing, 1) // only if it does not exist
+```
+
+Things to know:
+
+- Store anything `encoding/json` can marshal. Values come back as `nil`, `bool`, `float64`, `string`, `[]byte`, `[]any` or `map[string]any`; `Decode[T]` and `GetAs[T]` convert them to your types.
+- `[]byte` comes back unchanged as the whole value of a string key, hash field or JSON document. The server does not keep bytes **inside** lists, sets, stream fields or objects. Encode them yourself there, for example with base64.
+- The server's numbers are `float64`. An integer that would be rounded is an error; store it as a string.
+- Methods that return one value return `ErrNotFound` when it is missing. `MGet` and `HMGet` return `nil` in its place.
+- `MSet`, `MGet`, `MDelete`, `Batch`, `Cas` and the keys of `Atomic` work on string keys (and hash fields in `Atomic`), not on lists, sets and so on.
+- Publish/subscribe and `MULTI`/`EXEC` are not available to remote clients. Use `Atomic`.
+- `Flush` and `FlushAll` delete your namespace only.
+
+## Errors
+
+| Error | Meaning |
+| --- | --- |
+| `ErrNotFound` | The key, field, member or path does not exist. |
+| `ErrAuthentication` | The server refused the API key or server ID. |
+| `ErrInvalidConfig` | The URL or an option is wrong. |
+| `*OperationError` | The server refused or failed the operation; `Status` is 400 for a mistake in the request, otherwise 500. |
+| `*ConnectionError` | The server is unreachable, or the connection failed, timed out or was cancelled. It wraps the cause. |
+
+If the connection fails after a write was sent, nobody can tell whether the server applied it. The client does not repeat it: it returns a `*ConnectionError` with `OutcomeUnknown` set, and you decide. A read that fails on a reused connection is repeated once.
+
+## Or use an existing Redis library
+
+The server can also speak the Redis protocol, so you may not need this package. The background service (`ssdiskdb service install`) opens a port for Redis clients, 6379 by default; otherwise start the server with one:
+
+```bash
+ssdiskdb start --resp-port 6379
+```
+
+```go
+options, err := redis.ParseURL("redis://<server-id>:<api-key>@localhost:6379") // github.com/redis/go-redis/v9
+client := redis.NewClient(options)
+```
+
+Which keys you see depends on how you sign in:
+
+- `redis://<server-id>:<api-key>@localhost:6379` opens the namespace of that server ID: the **same keys** as this package with the same server ID. This needs SSDiskDB 0.5 or newer.
+- `redis://localhost:6379`, or the listener's own password, opens the server's main keyspace. This package always works inside its server ID's namespace, so the two **do not see each other's keys**.
+
+The server supports a subset of the Redis commands. Lua scripts (`EVAL`) are not supported, nor is anything built on them.
+
+## Tests
+
+```bash
+go test ./...
+SSDISKDB_TEST_URL="ssdiskdb://<api-key>@localhost:8971/sdk-test" go test ./...
+```
+
+The second form also runs the integration tests. They **delete everything in that URL's namespace**.
+
+## License
+
+Apache-2.0

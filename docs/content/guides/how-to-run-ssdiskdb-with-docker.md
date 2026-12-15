@@ -1,6 +1,6 @@
 ---
-title: "Run SSDiskDB with Docker Compose"
-description: "Build SSDiskDB from its repository with Docker Compose, preserve its LevelDB data in a mounted volume, and check the dashboard endpoint."
+title: "How to Run SSDiskDB with Docker Compose"
+description: "Run SSDiskDB with Docker Compose: build the image locally, keep data on a bind mount, set the admin account and cache with environment variables, and upgrade."
 keywords: ["run SSDiskDB with Docker","SSDiskDB Docker Compose","persistent LevelDB Docker volume","self-hosted Node.js database","how to run SSDiskDB in Docker","keep SSDiskDB data across container restarts"]
 slug: /guides/how-to-run-ssdiskdb-with-docker/
 sidebar_position: 7
@@ -20,6 +20,34 @@ cd ssdiskdb
 docker compose up -d --build
 curl -fsS http://127.0.0.1:8971/health
 ```
+
+## Configure with environment variables {#environment}
+
+Set these under `environment:` in `docker-compose.yml`:
+
+| Variable | Effect |
+| --- | --- |
+| `SSDISKDB_USERNAME`, `SSDISKDB_PASSWORD` | Create the admin account on first start (never overwrites an existing one) |
+| `SSDISKDB_CACHE_ENTRIES` | Enable the in-memory cache with this many entries |
+| `SSDISKDB_PORT`, `SSDISKDB_DATA_DIR` | Dashboard port and data folder inside the container |
+| `SSDISKDB_DURABILITY` | `sync` to fsync every write |
+| `SSDISKDB_BACKUP_DIR`, `SSDISKDB_BACKUP_INTERVAL_MINUTES`, `SSDISKDB_BACKUP_KEEP` | Scheduled backups (mount the backup folder too) |
+| `SSDISKDB_METRICS_TOKEN` | Bearer token for `/metrics` |
+
+## Upgrade {#upgrade}
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+The data folder is a bind mount, so it survives the rebuild. Take a backup first; written inside the mounted folder, it lands on the host as `./ssdb-local-db/pre-upgrade.ssdbak` (move it somewhere safe):
+
+```bash
+docker compose exec ssdiskdb node dist/cjs/cli/index.js backup /data/ssdb-local-db/pre-upgrade.ssdbak --path /data/ssdb-local-db
+```
+
+The image runs the CLI as `node dist/cjs/cli/index.js`; there is no `ssdiskdb` command on its PATH.
 
 ## Limitations and trade-offs {#limitations}
 

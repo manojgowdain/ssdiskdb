@@ -1,29 +1,50 @@
 # SSDiskDB
 
-> SSDiskDB is a disk-backed key-value database and cache for Node.js, built on LevelDB. It keeps data on the server's SSD/NVMe instead of in RAM, with TTL in milliseconds, hashes, lists, sets, sorted sets, JSON, streams, an optional in-memory LRU cache, remote access over gRPC, a CLI and a dashboard. npm and JSR package: @manojgowdain/ssdiskdb.
+> SSDiskDB is a disk-first key-value database built on LevelDB ("Persistent Storage. Intelligent Caching."). It keeps data on SSD/NVMe, caches hot keys in RAM (LRU or LFU), and offers TTLs in milliseconds on every type, strings, hashes, lists, sets, sorted sets, streams, JSON, geospatial sets and bitmaps, atomic conditional batches, encrypted verified backups, Prometheus metrics, a CLI and a dashboard. Use it embedded in Node.js (recommended), or as a server reached from any language: an HTTP API with OpenAPI (/v1), gRPC, the Redis protocol (RESP2 and RESP3, so Redis libraries connect unchanged with redis://<server-id>:<api-key>@host:6379), and native Python and Go clients. One command installs it as a background service on Linux, macOS or Windows. Backups can be managed from the dashboard and copied to S3, R2 or any S3-compatible storage. Single node; no replication. Apache-2.0. npm and JSR package: @manojgowdain/ssdiskdb.
 
 To integrate SSDiskDB into a project, read the agent guide first: https://ssdiskdb.js.org/ai/
 
 ## Start here
 
 - [Integration guide for AI agents](https://ssdiskdb.js.org/ai/): modes, install, setup code, cache-aside, API cheat sheet, rules
+- [What is SSDiskDB?](https://ssdiskdb.js.org/questions/what-is-ssdiskdb/): product overview, who it is for, how it differs from Redis
 - [Reference](https://ssdiskdb.js.org/reference/): every option, method, CLI command and limit
-- [Install](https://ssdiskdb.js.org/guides/how-to-install-ssdiskdb/): npm, Deno/JSR, install script, Docker
+- [API reference](https://ssdiskdb.js.org/api/): all 94 operations over HTTP, gRPC, Redis, the CLI and in Node.js, Python and Go
+- [Install](https://ssdiskdb.js.org/guides/how-to-install-ssdiskdb/): npm, Deno/JSR, install scripts with a background service, Docker
 
 ## Docs
 
+- [Node.js native API](https://ssdiskdb.js.org/sdks/nodejs/)
+- [Python client](https://ssdiskdb.js.org/sdks/python/)
+- [Go client](https://ssdiskdb.js.org/sdks/go/)
+- [HTTP API (/v1, OpenAPI)](https://ssdiskdb.js.org/rest-api/)
+- [Run in the background](https://ssdiskdb.js.org/guides/run-in-background/)
+- [Back up to S3, R2 or MinIO](https://ssdiskdb.js.org/guides/backup-to-s3/)
+- [Dashboard](https://ssdiskdb.js.org/dashboard/)
 - [Caching with SSDiskDB](https://ssdiskdb.js.org/use-cases/caching/)
-- [How to set TTL](https://ssdiskdb.js.org/guides/how-to-set-ttl-in-ssdiskdb/)
-- [Node.js API](https://ssdiskdb.js.org/api/)
+- [In-memory cache (LRU/LFU)](https://ssdiskdb.js.org/features/in-memory-cache/)
+- [TTL and expiration](https://ssdiskdb.js.org/features/ttl-expiration/)
+- [Sorted sets](https://ssdiskdb.js.org/features/sorted-sets/)
+- [Transactions: atomic() and cas()](https://ssdiskdb.js.org/features/transactions/)
+- [Backup and restore](https://ssdiskdb.js.org/features/backup-restore/)
+- [Storage, durability and integrity](https://ssdiskdb.js.org/architecture/storage-durability/)
+- [Monitoring and Prometheus](https://ssdiskdb.js.org/monitoring/)
+- [Redis compatibility](https://ssdiskdb.js.org/resp/)
+- [Migrate from Redis](https://ssdiskdb.js.org/guides/migrate-from-redis/)
 - [gRPC](https://ssdiskdb.js.org/grpc/)
 - [Security](https://ssdiskdb.js.org/security/)
 - [CLI](https://ssdiskdb.js.org/cli/)
-- [Dashboard](https://ssdiskdb.js.org/dashboard/)
+- [Limitations](https://ssdiskdb.js.org/architecture/limitations/)
 
-## Optional
+## Articles
 
-- [Blog post: SSDiskDB: Disk-Backed Caching for Node.js with SSD/NVMe](https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching): the idea behind the project
-- [Manoj Gowda, developer profile](https://manojgowda.in/): the author
-- [Source code and issues](https://github.com/manojgowdain/ssdiskdb)
+- [Redis alternative overview](https://ssdiskdb.js.org/redis-alternative/)
+- [SSDiskDB vs Redis](https://ssdiskdb.js.org/blog/ssdiskdb-vs-redis/)
+- [Getting started](https://ssdiskdb.js.org/blog/getting-started-with-ssdiskdb/)
+- [All articles](https://ssdiskdb.js.org/blog/)
+
+## Project
+
+- [Source and issues](https://github.com/manojgowdain/ssdiskdb)
 - [npm package](https://www.npmjs.com/package/@manojgowdain/ssdiskdb)
 - [JSR package](https://jsr.io/@manojgowdain/ssdiskdb)

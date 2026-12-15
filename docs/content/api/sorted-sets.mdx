@@ -1,0 +1,1571 @@
+---
+title: "Sorted Set API: zset, zrange and zrank calls"
+description: "Build leaderboards and time indexes with SSDiskDB sorted sets. Every operation, with real requests and responses over HTTP, gRPC, Redis and the native SDKs."
+keywords: ["SSDiskDB zset","SSDiskDB zget","SSDiskDB zscore","SSDiskDB zincrby","Sorted sets API","sorted sets over HTTP"]
+slug: /api/sorted-sets/
+sidebar_label: "Sorted sets"
+sidebar_position: 8
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+A sorted set keeps members ordered by a number, their score. Use it for leaderboards, priorities and anything you look up by time. For when and why to use them, read the [guide](/features/sorted-sets/).
+
+Every answer on this page came from a running server. How to connect and sign in is on the [API overview](/api/).
+
+## zset {#zset}
+
+`zset(name, member, score, options?)`
+
+Writes a sorted-set member with its score. Option ttl makes only this member expire.
+
+**Answers:** 1.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zset -d '["scores","asha",10]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zset("scores", "asha", 10);
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zset("scores", "asha", 10)
+```
+
+```python title="Answer"
+None
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+err := db.ZSet(ctx, "scores", "asha", 10)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZADD scores 10 asha
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zset","args_json":"[\"scores\",\"asha\",10]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zset","args":["scores","asha",10]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zset '["scores","asha",10]'
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## zget {#zget}
+
+`zget(name, member)`
+
+Reads a member's score.
+
+**Answers:** The score, or null if there is none.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zget -d '["scores","asha"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zget/scores/asha
+```
+
+```json title="Answer"
+{"result":10}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zget("scores", "asha");
+```
+
+```js title="Answer"
+10
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zget("scores", "asha")
+```
+
+```python title="Answer"
+10.0
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+score, err := db.ZGet(ctx, "scores", "asha")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZSCORE scores asha
+```
+
+```text title="Answer"
+"10"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zget","args_json":"[\"scores\",\"asha\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+10
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zget","args":["scores","asha"]}'
+```
+
+```json title="Answer"
+{"result":10}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zget '["scores","asha"]'
+```
+
+```text title="Answer"
+10
+```
+
+</TabItem>
+</Tabs>
+
+## zscore {#zscore}
+
+`zscore(name, member)`
+
+Reads a member's score.
+
+**Answers:** The score, or null if there is none.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zscore -d '["scores","asha"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zscore/scores/asha
+```
+
+```json title="Answer"
+{"result":10}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zscore("scores", "asha");
+```
+
+```js title="Answer"
+10
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zscore("scores", "asha")
+```
+
+```python title="Answer"
+10.0
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+score, err := db.ZScore(ctx, "scores", "asha")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZSCORE scores asha
+```
+
+```text title="Answer"
+"10"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zscore","args_json":"[\"scores\",\"asha\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+10
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zscore","args":["scores","asha"]}'
+```
+
+```json title="Answer"
+{"result":10}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zscore '["scores","asha"]'
+```
+
+```text title="Answer"
+10
+```
+
+</TabItem>
+</Tabs>
+
+## zincrby {#zincrby}
+
+`zincrby(name, member, amount)`
+
+Adds to a member's score, starting from 0.
+
+**Answers:** The new score.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zincrby -d '["scores","asha",5]'
+```
+
+```json title="Answer"
+{"result":15}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zincrby("scores", "asha", 5);
+```
+
+```js title="Answer"
+15
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zincrby("scores", "asha", 5)
+```
+
+```python title="Answer"
+15.0
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+score, err := db.ZIncrBy(ctx, "scores", "asha", 5)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZINCRBY scores 5 asha
+```
+
+```text title="Answer"
+"15"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zincrby","args_json":"[\"scores\",\"asha\",5]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+15
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zincrby","args":["scores","asha",5]}'
+```
+
+```json title="Answer"
+{"result":15}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zincrby '["scores","asha",5]'
+```
+
+```text title="Answer"
+15
+```
+
+</TabItem>
+</Tabs>
+
+## zrange {#zrange}
+
+`zrange(name, start, stop, options?)`
+
+Reads members by position, lowest score first. Negative positions count from the end. Option withScores adds scores.
+
+**Answers:** An array of members, or of \{ member, score \}.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zrange -d '["scores",0,1]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zrange/scores/0/1
+```
+
+```json title="Answer"
+{"result":["asha","ravi"]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zrange("scores", 0, 1);
+```
+
+```js title="Answer"
+[ 'asha', 'ravi' ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zrange("scores", 0, 1)
+```
+
+```python title="Answer"
+['asha', 'ravi']
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+members, err := db.ZRange(ctx, "scores", 0, 1)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZRANGE scores 0 1
+```
+
+```text title="Answer"
+1) "asha"
+2) "ravi"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zrange","args_json":"[\"scores\",0,1]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+["asha","ravi"]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zrange","args":["scores",0,1]}'
+```
+
+```json title="Answer"
+{"result":["asha","ravi"]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zrange '["scores",0,1]'
+```
+
+```text title="Answer"
+[
+  "asha",
+  "ravi"
+]
+```
+
+</TabItem>
+</Tabs>
+
+## zrevrange {#zrevrange}
+
+`zrevrange(name, start, stop, options?)`
+
+Reads members by position, highest score first.
+
+**Answers:** An array of members, or of \{ member, score \}.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zrevrange -d '["scores",0,1,{"withScores":true}]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" 'http://localhost:8971/v1/zrevrange/scores/0/1?withScores=true'
+```
+
+```json title="Answer"
+{"result":[{"member":"mei","score":40},{"member":"ravi","score":25}]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zrevrange("scores", 0, 1, { withScores: true });
+```
+
+```js title="Answer"
+[ { member: 'mei', score: 40 }, { member: 'ravi', score: 25 } ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zrevrange("scores", 0, 1, with_scores=True)
+```
+
+```python title="Answer"
+[('mei', 40.0), ('ravi', 25.0)]
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+top, err := db.ZRevRangeWithScores(ctx, "scores", 0, 1)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZRANGE scores 0 1 REV WITHSCORES
+```
+
+```text title="Answer"
+1) "mei"
+2) "40"
+3) "ravi"
+4) "25"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zrevrange","args_json":"[\"scores\",0,1,{\"withScores\":true}]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+[{"member":"mei","score":40},{"member":"ravi","score":25}]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zrevrange","args":["scores",0,1,{"withScores":true}]}'
+```
+
+```json title="Answer"
+{"result":[{"member":"mei","score":40},{"member":"ravi","score":25}]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zrevrange '["scores",0,1,{"withScores":true}]'
+```
+
+```text title="Answer"
+[
+  {
+    "member": "mei",
+    "score": 40
+  },
+  {
+    "member": "ravi",
+    "score": 25
+  }
+]
+```
+
+</TabItem>
+</Tabs>
+
+## zrangebyscore {#zrangebyscore}
+
+`zrangebyscore(name, min, max, options?)`
+
+Reads members whose score is between min and max, lowest first. "(10" leaves 10 out; "-inf" and "+inf" are open ends. Options: withScores, offset, count.
+
+**Answers:** An array of members, or of \{ member, score \}.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zrangebyscore -d '["scores","(10","+inf",{"count":10}]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" 'http://localhost:8971/v1/zrangebyscore/scores/(10/%2Binf?count=10'
+```
+
+```json title="Answer"
+{"result":["ravi","mei"]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zrangebyscore("scores", "(10", "+inf", { count: 10 });
+```
+
+```js title="Answer"
+[ 'ravi', 'mei' ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zrangebyscore("scores", "(10", "+inf", count=10)
+```
+
+```python title="Answer"
+['ravi', 'mei']
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+members, err := db.ZRangeByScore(ctx, "scores", ssdiskdb.ScoreRange{Min: "(10", Count: 10})
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZRANGEBYSCORE scores (10 +inf LIMIT 0 10
+```
+
+```text title="Answer"
+1) "ravi"
+2) "mei"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zrangebyscore","args_json":"[\"scores\",\"(10\",\"+inf\",{\"count\":10}]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+["ravi","mei"]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zrangebyscore","args":["scores","(10","+inf",{"count":10}]}'
+```
+
+```json title="Answer"
+{"result":["ravi","mei"]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zrangebyscore '["scores","(10","+inf",{"count":10}]'
+```
+
+```text title="Answer"
+[
+  "ravi",
+  "mei"
+]
+```
+
+</TabItem>
+</Tabs>
+
+## zrevrangebyscore {#zrevrangebyscore}
+
+`zrevrangebyscore(name, max, min, options?)`
+
+Reads members whose score is between max and min, highest first.
+
+**Answers:** An array of members, or of \{ member, score \}.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zrevrangebyscore -d '["scores","+inf",20]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" 'http://localhost:8971/v1/zrevrangebyscore/scores/%2Binf/20'
+```
+
+```json title="Answer"
+{"result":["mei","ravi"]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zrevrangebyscore("scores", "+inf", 20);
+```
+
+```js title="Answer"
+[ 'mei', 'ravi' ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zrevrangebyscore("scores", "+inf", 20)
+```
+
+```python title="Answer"
+['mei', 'ravi']
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+members, err := db.ZRevRangeByScore(ctx, "scores", ssdiskdb.ScoreRange{Min: "20"})
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZREVRANGEBYSCORE scores +inf 20
+```
+
+```text title="Answer"
+1) "mei"
+2) "ravi"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zrevrangebyscore","args_json":"[\"scores\",\"+inf\",20]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+["mei","ravi"]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zrevrangebyscore","args":["scores","+inf",20]}'
+```
+
+```json title="Answer"
+{"result":["mei","ravi"]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zrevrangebyscore '["scores","+inf",20]'
+```
+
+```text title="Answer"
+[
+  "mei",
+  "ravi"
+]
+```
+
+</TabItem>
+</Tabs>
+
+## zrank {#zrank}
+
+`zrank(name, member)`
+
+Finds a member's position, counting from 0 at the lowest score.
+
+**Answers:** The position, or null if there is none.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zrank -d '["scores","asha"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zrank/scores/asha
+```
+
+```json title="Answer"
+{"result":0}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zrank("scores", "asha");
+```
+
+```js title="Answer"
+0
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zrank("scores", "asha")
+```
+
+```python title="Answer"
+0
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+rank, err := db.ZRank(ctx, "scores", "asha")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZRANK scores asha
+```
+
+```text title="Answer"
+(integer) 0
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zrank","args_json":"[\"scores\",\"asha\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+0
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zrank","args":["scores","asha"]}'
+```
+
+```json title="Answer"
+{"result":0}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zrank '["scores","asha"]'
+```
+
+```text title="Answer"
+0
+```
+
+</TabItem>
+</Tabs>
+
+## zrevrank {#zrevrank}
+
+`zrevrank(name, member)`
+
+Finds a member's position, counting from 0 at the highest score.
+
+**Answers:** The position, or null if there is none.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zrevrank -d '["scores","asha"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zrevrank/scores/asha
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zrevrank("scores", "asha");
+```
+
+```js title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zrevrank("scores", "asha")
+```
+
+```python title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+rank, err := db.ZRevRank(ctx, "scores", "asha")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZREVRANK scores asha
+```
+
+```text title="Answer"
+(integer) 2
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zrevrank","args_json":"[\"scores\",\"asha\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+2
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zrevrank","args":["scores","asha"]}'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zrevrank '["scores","asha"]'
+```
+
+```text title="Answer"
+2
+```
+
+</TabItem>
+</Tabs>
+
+## zcard {#zcard}
+
+`zcard(name)`
+
+Counts the members of a sorted set.
+
+**Answers:** The number of members.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zcard -d '["scores"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zcard/scores
+```
+
+```json title="Answer"
+{"result":3}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zcard("scores");
+```
+
+```js title="Answer"
+3
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zcard("scores")
+```
+
+```python title="Answer"
+3
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+count, err := db.ZCard(ctx, "scores")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZCARD scores
+```
+
+```text title="Answer"
+(integer) 3
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zcard","args_json":"[\"scores\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+3
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zcard","args":["scores"]}'
+```
+
+```json title="Answer"
+{"result":3}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zcard '["scores"]'
+```
+
+```text title="Answer"
+3
+```
+
+</TabItem>
+</Tabs>
+
+## zcount {#zcount}
+
+`zcount(name, min, max)`
+
+Counts members whose score is between min and max.
+
+**Answers:** The number of members.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zcount -d '["scores","(10","+inf"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" 'http://localhost:8971/v1/zcount/scores/(10/%2Binf'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zcount("scores", "(10", "+inf");
+```
+
+```js title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zcount("scores", "(10", "+inf")
+```
+
+```python title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+count, err := db.ZCount(ctx, "scores", "(10", "+inf")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZCOUNT scores (10 +inf
+```
+
+```text title="Answer"
+(integer) 2
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zcount","args_json":"[\"scores\",\"(10\",\"+inf\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+2
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zcount","args":["scores","(10","+inf"]}'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zcount '["scores","(10","+inf"]'
+```
+
+```text title="Answer"
+2
+```
+
+</TabItem>
+</Tabs>
+
+## zrem {#zrem}
+
+`zrem(name, member)`
+
+The same as zdel.
+
+**Answers:** 1 if it existed, otherwise 0.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zrem -d '["scores","asha"]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zrem("scores", "asha");
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zrem("scores", "asha")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+removed, err := db.ZRem(ctx, "scores", "asha")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZREM scores asha
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zrem","args_json":"[\"scores\",\"asha\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zrem","args":["scores","asha"]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zrem '["scores","asha"]' --yes
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## zdel {#zdel}
+
+`zdel(name, member)`
+
+Removes a member from a sorted set.
+
+**Answers:** 1 if it existed, otherwise 0.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zdel -d '["scores","asha"]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zdel("scores", "asha");
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zdel("scores", "asha")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+removed, err := db.ZDel(ctx, "scores", "asha")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZREM scores asha
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zdel","args_json":"[\"scores\",\"asha\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zdel","args":["scores","asha"]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zdel '["scores","asha"]' --yes
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## zremrangebyscore {#zremrangebyscore}
+
+`zremrangebyscore(name, min, max)`
+
+Removes members whose score is between min and max.
+
+**Answers:** The number removed.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/zremrangebyscore -d '["scores","-inf",25]'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.zremrangebyscore("scores", "-inf", 25);
+```
+
+```js title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.zremrangebyscore("scores", "-inf", 25)
+```
+
+```python title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+removed, err := db.ZRemRangeByScore(ctx, "scores", "-inf", "25")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+ZREMRANGEBYSCORE scores -inf 25
+```
+
+```text title="Answer"
+(integer) 2
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"zremrangebyscore","args_json":"[\"scores\",\"-inf\",25]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+2
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"zremrangebyscore","args":["scores","-inf",25]}'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call zremrangebyscore '["scores","-inf",25]' --yes
+```
+
+```text title="Answer"
+2
+```
+
+</TabItem>
+</Tabs>

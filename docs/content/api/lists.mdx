@@ -1,0 +1,734 @@
+---
+title: "List API: lpush, rpush, lpop and lrange"
+description: "Build queues and recent-item lists with SSDiskDB list operations. Real requests and responses for push, pop and range over HTTP, gRPC, Redis and the SDKs."
+keywords: ["SSDiskDB lpush","SSDiskDB rpush","SSDiskDB lpop","SSDiskDB rpop","Lists API","lists over HTTP"]
+slug: /api/lists/
+sidebar_label: "Lists"
+sidebar_position: 6
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+A list keeps items in order. Push at one end and pop at the other, and it is a queue. For when and why to use them, read the [guide](/features/lists/).
+
+Every answer on this page came from a running server. How to connect and sign in is on the [API overview](/api/).
+
+## lpush {#lpush}
+
+`lpush(name, values)`
+
+Adds items to the front of a list.
+
+**Answers:** The new length.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/lpush -d '["jobs",["urgent"]]'
+```
+
+```json title="Answer"
+{"result":4}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.lpush("jobs", ["urgent"]);
+```
+
+```js title="Answer"
+4
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.lpush("jobs", "urgent")
+```
+
+```python title="Answer"
+4
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+length, err := db.LPush(ctx, "jobs", "urgent")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+LPUSH jobs urgent
+```
+
+```text title="Answer"
+(integer) 4
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"lpush","args_json":"[\"jobs\",[\"urgent\"]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+4
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"lpush","args":["jobs",["urgent"]]}'
+```
+
+```json title="Answer"
+{"result":4}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call lpush '["jobs",["urgent"]]'
+```
+
+```text title="Answer"
+4
+```
+
+</TabItem>
+</Tabs>
+
+## rpush {#rpush}
+
+`rpush(name, values)`
+
+Adds items to the end of a list.
+
+**Answers:** The new length.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/rpush -d '["jobs",["resize","email"]]'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.rpush("jobs", ["resize", "email"]);
+```
+
+```js title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.rpush("jobs", "resize", "email")
+```
+
+```python title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+length, err := db.RPush(ctx, "jobs", "resize", "email")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+RPUSH jobs resize email
+```
+
+```text title="Answer"
+(integer) 2
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"rpush","args_json":"[\"jobs\",[\"resize\",\"email\"]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+2
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"rpush","args":["jobs",["resize","email"]]}'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call rpush '["jobs",["resize","email"]]'
+```
+
+```text title="Answer"
+2
+```
+
+</TabItem>
+</Tabs>
+
+## lpop {#lpop}
+
+`lpop(name)`
+
+Takes the first item off a list.
+
+**Answers:** The item, or null if there is none.
+
+To wait for an item instead of asking again and again, use `BLPOP` over the Redis protocol.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/lpop -d '["jobs"]'
+```
+
+```json title="Answer"
+{"result":"resize"}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.lpop("jobs");
+```
+
+```js title="Answer"
+'resize'
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.lpop("jobs")
+```
+
+```python title="Answer"
+'resize'
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+job, err := db.LPop(ctx, "jobs")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+LPOP jobs
+```
+
+```text title="Answer"
+"resize"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"lpop","args_json":"[\"jobs\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+"resize"
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"lpop","args":["jobs"]}'
+```
+
+```json title="Answer"
+{"result":"resize"}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call lpop '["jobs"]' --yes
+```
+
+```text title="Answer"
+"resize"
+```
+
+</TabItem>
+</Tabs>
+
+## rpop {#rpop}
+
+`rpop(name)`
+
+Takes the last item off a list.
+
+**Answers:** The item, or null if there is none.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/rpop -d '["jobs"]'
+```
+
+```json title="Answer"
+{"result":"report"}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.rpop("jobs");
+```
+
+```js title="Answer"
+'report'
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.rpop("jobs")
+```
+
+```python title="Answer"
+'report'
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+job, err := db.RPop(ctx, "jobs")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+RPOP jobs
+```
+
+```text title="Answer"
+"report"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"rpop","args_json":"[\"jobs\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+"report"
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"rpop","args":["jobs"]}'
+```
+
+```json title="Answer"
+{"result":"report"}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call rpop '["jobs"]' --yes
+```
+
+```text title="Answer"
+"report"
+```
+
+</TabItem>
+</Tabs>
+
+## lrange {#lrange}
+
+`lrange(name, start, stop)`
+
+Reads items by position; 0 to -1 is the whole list.
+
+**Answers:** An array of items.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/lrange -d '["jobs",0,-1]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/lrange/jobs/0/-1
+```
+
+```json title="Answer"
+{"result":["resize","email","report"]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.lrange("jobs", 0, -1);
+```
+
+```js title="Answer"
+[ 'resize', 'email', 'report' ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.lrange("jobs", 0, -1)
+```
+
+```python title="Answer"
+['resize', 'email', 'report']
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+jobs, err := db.LRange(ctx, "jobs", 0, -1)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+LRANGE jobs 0 -1
+```
+
+```text title="Answer"
+1) "resize"
+2) "email"
+3) "report"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"lrange","args_json":"[\"jobs\",0,-1]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+["resize","email","report"]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"lrange","args":["jobs",0,-1]}'
+```
+
+```json title="Answer"
+{"result":["resize","email","report"]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call lrange '["jobs",0,-1]'
+```
+
+```text title="Answer"
+[
+  "resize",
+  "email",
+  "report"
+]
+```
+
+</TabItem>
+</Tabs>
+
+## llen {#llen}
+
+`llen(name)`
+
+Counts the items of a list.
+
+**Answers:** The length.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/llen -d '["jobs"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/llen/jobs
+```
+
+```json title="Answer"
+{"result":3}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.llen("jobs");
+```
+
+```js title="Answer"
+3
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.llen("jobs")
+```
+
+```python title="Answer"
+3
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+length, err := db.LLen(ctx, "jobs")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+LLEN jobs
+```
+
+```text title="Answer"
+(integer) 3
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"llen","args_json":"[\"jobs\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+3
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"llen","args":["jobs"]}'
+```
+
+```json title="Answer"
+{"result":3}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call llen '["jobs"]'
+```
+
+```text title="Answer"
+3
+```
+
+</TabItem>
+</Tabs>
+
+## lindex {#lindex}
+
+`lindex(name, index)`
+
+Reads one item by position.
+
+**Answers:** The item, or null if there is none.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/lindex -d '["jobs",1]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/lindex/jobs/1
+```
+
+```json title="Answer"
+{"result":"email"}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.lindex("jobs", 1);
+```
+
+```js title="Answer"
+'email'
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.lindex("jobs", 1)
+```
+
+```python title="Answer"
+'email'
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+job, err := db.LIndex(ctx, "jobs", 1)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+LINDEX jobs 1
+```
+
+```text title="Answer"
+"email"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"lindex","args_json":"[\"jobs\",1]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+"email"
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"lindex","args":["jobs",1]}'
+```
+
+```json title="Answer"
+{"result":"email"}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call lindex '["jobs",1]'
+```
+
+```text title="Answer"
+"email"
+```
+
+</TabItem>
+</Tabs>
