@@ -1,65 +1,67 @@
 # Redis Compatibility Matrix
 
-## Scope and status labels
+Compares SSDiskDB 0.5's Redis listener with Redis OSS 7.x. Status comes from the
+code (`sdk/core/resp/commands.ts` and `sdk/core/resp/collections.ts`; the
+exported `SUPPORTED_COMMANDS`, 170 commands, is the source of truth), the tests
+(`sdk/tests/redis-compat.test.js`, `sdk/tests/resp.test.js`,
+`sdk/tests/redis-client.test.js`) and manual runs against a running server with
+real client libraries (December 2026). It is not a differential test against a
+Redis server. The published reference is <https://ssdiskdb.js.org/resp/>.
 
-This matrix compares the current SSDiskDB implementation with Redis OSS 7.x
-command and protocol behavior. It does not claim Redis Stack, modules, ACL, or
-enterprise features. Status is based on the code and tests in this repository,
-not inferred from API names.
+- **Supported**: implemented with Redis reply shapes for the listed options.
+- **Partial**: implemented with named differences.
+- **Unsupported**: answers `ERR unknown command` and is counted in
+  `stats().unsupportedCommands` and `ssdiskdb_resp_unsupported_commands_total`.
 
-- **Partial**: some operations exist, with important command or semantic gaps.
-- **Experimental**: implemented for limited local use; not safe to treat as Redis.
-- **Unsupported**: no compatible implementation.
-- **Transport gap**: local methods exist but this transport cannot provide them.
+## Protocol and connection
 
-## Protocol and clients
-
-| Area | Status | Current behavior and gap |
+| Area | Status | Notes |
 |---|---|---|
-| RESP2 | Partial | `src/resp/server.ts` parses arrays of bulk strings and implements a small command subset; it does not implement the complete RESP2 grammar or command surface. |
-| RESP3 | Unsupported | No RESP3 negotiation or RESP3 data types. |
-| Redis clients / `redis-cli` | Partial | Basic commands may work; clients relying on handshake, INFO, command metadata, full error codes, or unsupported commands will not. |
-| Database selection | Partial | Only `SELECT 0` is accepted; no isolated Redis logical databases. |
-| HTTP RPC | Partial | SSDiskDB-specific API, not RESP or Redis command semantics. |
-| gRPC | Transport gap | The protobuf contract lacks most APIs added to the local client. |
-| TLS/auth on RESP | Partial | Non-loopback listeners require password and TLS certificate/key; there is no Redis ACL or username policy. |
+| RESP2 | Supported | Arrays of bulk strings, inline commands, binary-safe values. |
+| RESP3 | Supported | `HELLO 3`: maps, sets, doubles, nulls, push messages. |
+| Handshake | Supported | `HELLO [2\|3] [AUTH u p] [SETNAME n]` (reports `ssdiskdb`, version 7.0.0), `CLIENT SETINFO/SETNAME/GETNAME/ID/INFO/LIST/NO-EVICT/NO-TOUCH`, `INFO`, `COMMAND COUNT/LIST` (`INFO` nil, `DOCS` empty), `CONFIG GET` (databases, maxmemory, maxmemory-policy only). |
+| Sign-in | Supported | Server ID + API key -> that server ID's namespace (same keys as HTTP/gRPC/native clients). `default` + listener password, or no password on loopback -> main keyspace. Wrong key -> `WRONGPASS`. Blocked/removed server IDs are re-checked once a second -> `NOAUTH`. No ACL users. |
+| TLS | Supported | `--resp-key/--resp-cert`, mutual TLS with `--resp-ca`, TLS 1.2+. Non-loopback bind requires password and TLS. |
+| Databases | Partial | `SELECT 0` only. |
+| Background service | Supported | `ssdiskdb service install` opens 6379 (6380 if taken) with a generated password; `ssdiskdb service url`; `--no-redis`. |
+| Limits | Partial | Max 1,048,576 arguments per command, 16 MiB per argument/request, 64 KiB inline, pipelines throttled (not refused) above 1,024 queued, subscribers >32 MiB behind disconnected. |
+
+## Clients (manually tested against a running server)
+
+| Client | Status | Notes |
+|---|---|---|
+| node-redis 6.4.0 (RESP3), 5.12.5 (RESP2) | Works | All data types, TTL, scanIterator, MULTI/WATCH, Pub/Sub, blocking pops, streams, server-ID sign-in, TLS. |
+| ioredis 6.2.0 | Works | Pipelines, MULTI/WATCH, scanStream, getBuffer, Pub/Sub, streams, blocking pops. |
+| redis-py 8.2.1 (protocol 2 and 3, sync and asyncio) | Works | WATCH pipelines, transaction(), scan_iter/hscan_iter, blpop, xread block, json().set/get, Pub/Sub, geo, HLL. `Lock` fails (EVALSHA); `json().numincrby` fails. |
+| connect-redis 9 + express-session | Works | set/get/touch/length/all/destroy. |
+| BullMQ 6.7.14 | Does not work | Needs EVAL. |
+| go-redis, Jedis, Lettuce, StackExchange.Redis, redis-cli | Untested | |
 
 ## Command families
 
-| Redis family | Status | Coverage / known gaps |
+| Family | Status | Commands and notes |
 |---|---|---|
-| Strings | Partial | Basic set/get, numeric, append, and length methods exist; Redis options such as NX/XX/GET/KEEPTTL and exact error/return semantics are incomplete. |
-| Key commands | Partial | Key enumeration, type checks, rename, delete and expiration cover every data type. Unlike Redis, one name may hold several types at once, and command options are limited. |
-| Hashes | Partial | Field methods exist and key-level expiry applies to every field; full command options and optimized hash scans are absent. |
-| Lists | Partial | Basic push/pop/range/index methods exist; blocking operations, inserts, trims, and full edge semantics are absent. Values are stored as a whole collection. |
-| Sets | Partial | Basic add/remove/member/cardinality methods exist; set algebra, scans, and full key typing are absent. Values are stored as a whole collection. |
-| Sorted sets | Partial | Basic score/range/rank/cardinality methods exist; score bounds, lex ranges, weighted operations, and efficient ordered indexes are absent. |
-| Transactions / WATCH | Experimental | Current queue is local to a database instance, covers only selected write calls, and does not guarantee Redis atomicity or per-client isolation. |
-| Pub/Sub | Experimental | In-process only. No remote subscription transport, persistence, or cross-process delivery. |
-| Bitmaps | Partial | BIT operations are limited; BITFIELD is not Redis's width/signedness/overflow/offset model. |
-| HyperLogLog | Experimental | `pf*` methods keep exact serialized members, not a bounded probabilistic Redis HyperLogLog representation. |
-| Geospatial | Partial | Basic coordinate/distance/search helpers; no full Redis GEO command family or indexing guarantees. |
-| Streams | Partial | Basic append/range/read only; no consumer groups, ACK, blocking reads, trimming, or complete ID validation. |
-| JSON | Partial | Basic document and simple path operations; not RedisJSON path syntax, multi-match behavior, or module compatibility. |
-| Scripting / functions | Unsupported | No Lua EVAL, Redis Functions, or script cache. |
-| Pub/Sub sharding / cluster | Unsupported | No cluster routing or sharded Pub/Sub. |
-| Modules / Redis Stack | Unsupported | No modules, Search, TimeSeries, Bloom, or Redis Stack compatibility. |
+| Connection/server | Supported | `PING ECHO AUTH HELLO CLIENT SELECT INFO COMMAND CONFIG TIME DBSIZE FLUSHDB FLUSHALL QUIT RESET`. FLUSHALL with the listener password erases every namespace. |
+| Keys | Partial | `DEL UNLINK EXISTS TOUCH TYPE RENAME RENAMENX COPY KEYS SCAN RANDOMKEY EXPIRE PEXPIRE EXPIREAT PEXPIREAT (NX XX GT LT) TTL PTTL EXPIRETIME PEXPIRETIME PERSIST`. Globs: `*` and `?` only. A name can hold several types; DEL/RENAME/EXPIRE act on all; SCAN returns the name once per type; TYPE names `geo`, `pf`, `json` differ from Redis. No `OBJECT DUMP RESTORE SORT MOVE SWAPDB`. |
+| Strings | Supported | `GET SET(NX XX GET EX PX EXAT PXAT KEEPTTL) SETNX SETEX PSETEX GETSET GETDEL GETEX MGET MSET MSETNX APPEND STRLEN GETRANGE SETRANGE INCR DECR INCRBY DECRBY INCRBYFLOAT`. Integers limited to ±(2^53-1). |
+| Bitmaps | Partial | `SETBIT GETBIT BITCOUNT(BYTE BIT) BITOP`. No `BITPOS BITFIELD`. |
+| Hashes | Supported | `HSET HMSET HSETNX HGET HMGET HGETALL HKEYS HVALS HLEN HEXISTS HSTRLEN HDEL HINCRBY HINCRBYFLOAT HRANDFIELD HSCAN`. HSCAN returns everything in one reply. No field-TTL commands. |
+| Lists | Supported | `LPUSH RPUSH LPUSHX RPUSHX LPOP RPOP(count) LRANGE LINDEX LLEN LSET LTRIM LREM LINSERT LPOS LMOVE RPOPLPUSH BLPOP BRPOP BLMOVE BRPOPLPUSH`. No `LMPOP BLMPOP`. |
+| Sets | Supported | `SADD SREM SMEMBERS SISMEMBER SMISMEMBER SCARD SPOP SRANDMEMBER SMOVE SINTER SUNION SDIFF *STORE SINTERCARD SSCAN`. SSCAN returns everything in one reply. |
+| Sorted sets | Partial | `ZADD(NX XX GT LT CH INCR) ZINCRBY ZSCORE ZMSCORE ZRANK ZREVRANK ZCARD ZCOUNT ZLEXCOUNT ZRANGE(BYSCORE REV LIMIT WITHSCORES) ZREVRANGE ZRANGEBYSCORE ZREVRANGEBYSCORE ZRANGEBYLEX ZREM ZREMRANGEBYRANK ZREMRANGEBYSCORE ZREMRANGEBYLEX ZPOPMIN ZPOPMAX BZPOPMIN BZPOPMAX ZRANDMEMBER ZUNION ZINTER ZDIFF *STORE ZSCAN`. No `ZRANGE BYLEX`, `ZREVRANGEBYLEX ZRANGESTORE ZINTERCARD ZMPOP`; scores must be finite. |
+| Streams | Partial | `XADD(NOMKSTREAM MAXLEN MINID) XLEN XRANGE XREVRANGE XDEL XTRIM XREAD(COUNT BLOCK, $)`. No consumer groups, `XINFO`, `XSETID`. |
+| HyperLogLog | Partial | `PFADD PFCOUNT PFMERGE`; counts are exact and storage grows with distinct elements. |
+| Geo | Partial | `GEOADD GEOPOS GEODIST GEOSEARCH(FROMMEMBER FROMLONLAT BYRADIUS BYBOX ASC DESC COUNT WITHCOORD WITHDIST)`. Exact distance formula (differs from Redis in the 4th decimal in km). No `GEORADIUS* GEOHASH GEOSEARCHSTORE`. |
+| JSON | Partial | `JSON.SET(NX XX) JSON.GET JSON.DEL`. No other RedisJSON commands. |
+| Transactions | Supported (with differences) | `MULTI EXEC DISCARD WATCH UNWATCH`. EXEC runs with no other Redis connection's commands in between; HTTP/gRPC/native writes can interleave. WATCH compares a content+expiry fingerprint (same-value rewrites and ABA changes do not abort). |
+| Pub/Sub | Supported | `PUBLISH SUBSCRIBE PSUBSCRIBE UNSUBSCRIBE PUNSUBSCRIBE PUBSUB CHANNELS/NUMSUB`. Channels are per namespace; UTF-8 only. No `PUBSUB NUMPAT`, sharded Pub/Sub. |
+| Scripting, modules, cluster, replication, ACL | Unsupported | |
 
 ## Storage and operations
 
-| Capability | Status | Current behavior and gap |
-|---|---|---|
-| Persistence | Partial | LevelDB persistence; not Redis RDB/AOF and not compatible with Redis data files. |
-| Atomic batches | Partial | Some SSDiskDB string batch operations use a LevelDB batch; this is not a general Redis transaction implementation. |
-| Expiration | Partial | SSDiskDB millisecond TTL metadata; semantics are not uniform across collection APIs. |
-| Replication / HA | Unsupported | No replica protocol, failover, Sentinel, or quorum. |
-| Cluster / sharding | Unsupported | Embedded single-store architecture; no distributed key routing. |
-| Backup / restore | Unsupported | No supported online Redis-style snapshot, export/import, or restore workflow. |
-
-## Readiness criteria for stronger claims
-
-Before calling a subsystem Redis-compatible, add command-level tests against a
-Redis 7.x reference server covering normal behavior, errors, option parsing,
-missing/wrong-type keys, TTL, and concurrent access. Add client-library
-integration tests for each advertised client and transport. Keep differences
-and unsupported commands explicit in release documentation.
+| Capability | Status |
+|---|---|
+| Persistence | LevelDB; durability configurable (`async` / `sync`). Not RDB/AOF. |
+| Backups | Native snapshot backups, encryption, verification, scheduled retention. |
+| Data import from Redis | `ssdiskdb migrate redis` (+ `verify`, `commands`); strings, hashes, lists, sets, sorted sets. Target may be `redis://<server-id>:<api-key>@…`. |
+| Replication / HA / cluster | Unsupported (design: DISTRIBUTED_ARCHITECTURE.md). |

@@ -1,6 +1,6 @@
 ---
-title: "Lists in SSDiskDB"
-description: "Use SSDiskDB list operations for local queue-like collections, including left and right pushes, pops, range reads, indexing, and important limits."
+title: "Lists in SSDiskDB: Push, Pop and Ranges"
+description: "Use SSDiskDB lists for small queues and ordered collections: lpush, rpush, lpop, rpop, lrange, llen and lindex, and why lists should stay small in size."
 keywords: ["SSDiskDB lists","Node.js list data structure","persistent list storage","LevelDB list operations","use lpush and rpush with SSDiskDB","read list values with lrange"]
 slug: /features/lists/
 sidebar_position: 8

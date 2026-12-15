@@ -1,5 +1,7 @@
 # Dashboard Feature Audit
 
+> **Historical record (pre-0.5).** Several gaps listed here were closed in 0.5 (backups, atomic transactions, sorted-set index, cache policies, monitoring, Redis client support and migration). Current status: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md); plan: [PRODUCTION_ROADMAP.md](PRODUCTION_ROADMAP.md).
+
 This inventory is based on `src/dashboard.ts`, the public client interface in
 `src/index.ts`, `src/core/namespace.ts`, and the focused tests listed below. It
 describes the repository implementation, not a promise of Redis compatibility.

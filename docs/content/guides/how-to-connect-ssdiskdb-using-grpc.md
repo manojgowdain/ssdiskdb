@@ -1,6 +1,6 @@
 ---
-title: "Connect to SSDiskDB Using gRPC"
-description: "Start the SSDiskDB gRPC listener, register a server identity, connect from Node.js with an API key, and add TLS before network exposure."
+title: "How to Connect to SSDiskDB over gRPC"
+description: "Connect a Node.js application to an SSDiskDB server over gRPC: register the app, use an ssdiskdb+grpc URI with its API key, enable TLS and handle namespaces."
 keywords: ["connect to SSDiskDB using gRPC","SSDiskDB gRPC connection guide","Node.js gRPC database client","gRPC API key authentication","configure SSDiskDB gRPC client","connect to a registered SSDiskDB gRPC server"]
 slug: /guides/how-to-connect-ssdiskdb-using-grpc/
 sidebar_position: 4
@@ -29,7 +29,7 @@ const db = await connect({
 
 ## Limitations and trade-offs {#limitations}
 
-This example omits TLS for brevity; do not expose plaintext gRPC publicly. Every catalog method works over gRPC, through typed RPCs or the generic `Call` RPC. Transactions (MULTI/EXEC/WATCH) and Pub/Sub are local-only.
+This example omits TLS for brevity; do not expose plaintext gRPC publicly. Every catalog method works over gRPC, through typed RPCs or the generic `Call` RPC. That includes `atomic()` and `cas()` for all-or-nothing writes. Publish and subscribe is not available over gRPC; use the [Redis protocol](/resp/) for it. The [gRPC reference](/grpc/) lists every RPC.
 
 ## Frequently asked questions {#faq}
 
@@ -39,7 +39,7 @@ Check that the server ID and API key match a registration on the database-owning
 
 ### Can all Node.js client methods be called over gRPC? {#faq-2}
 
-All data methods can. Transactions and Pub/Sub are local-only.
+All data methods can, including `atomic()` and `cas()`. Publish and subscribe cannot; Redis clients can.
 
 ## Related documentation {#related}
 

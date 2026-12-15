@@ -106,15 +106,17 @@ test("RESP MSET, multi-pair ZADD and nil ZRANK", async (t) => {
   assert.ok((await send("ZADD", "z", "1")) instanceof Error);
 });
 
-test("RESP accepts inline commands and refuses SUBSCRIBE clearly", async (t) => {
+test("RESP accepts inline commands and allows only Pub/Sub commands while subscribed", async (t) => {
   const { db } = await openDb(t);
   const { raw, send } = await session(t, db);
   assert.equal(await raw("PING\r\n"), "PONG");
   assert.equal(await raw("SET inline  value\r\n"), "OK");
   assert.equal(await send("GET", "inline"), "value");
-  const reply = await send("SUBSCRIBE", "news");
-  assert.ok(reply instanceof Error);
-  assert.equal(reply.message, "ERR SUBSCRIBE is not supported; use the Node API");
+  assert.deepEqual(await send("SUBSCRIBE", "news"), ["subscribe", "news", 1]);
+  assert.match((await send("GET", "inline")).message, /Can't execute 'get'/);
+  assert.deepEqual(await send("PING"), ["pong", ""]);
+  assert.deepEqual(await send("UNSUBSCRIBE"), ["unsubscribe", "news", 0]);
+  assert.equal(await send("GET", "inline"), "value");
 });
 
 test("an HTTP request to the RESP port closes the connection before its body runs", async (t) => {
@@ -161,4 +163,43 @@ test("the Node API set() takes the same nx/xx/keepTtl/get options", async (t) =>
   assert.equal(await db.set("none", "x", { xx: true }), 0);
   await assert.rejects(db.set("k", "v", { nx: true, xx: true }), /syntax error/);
   await assert.rejects(db.set("k", "v", { keepTtl: true, ttl: 5 }), /syntax error/);
+});
+
+test("RESP sorted-set range commands, hash commands and connection count", async (t) => {
+  const { db } = await openDb(t);
+  const { send } = await session(t, db);
+  assert.equal(await send("PING"), "PONG"); // the server has accepted the connection
+  assert.equal((await db.stats()).activeConnections, 1);
+  assert.equal(await send("ZADD", "z", "1", "a", "2", "b", "3", "c"), 3);
+  assert.deepEqual(await send("ZREVRANGE", "z", "0", "1"), ["c", "b"]);
+  assert.deepEqual(await send("ZRANGE", "z", "0", "0", "WITHSCORES"), ["a", "1"]);
+  assert.deepEqual(await send("ZRANGEBYSCORE", "z", "(1", "+inf", "LIMIT", "0", "1"), ["b"]);
+  assert.deepEqual(await send("ZREVRANGEBYSCORE", "z", "3", "2", "WITHSCORES"), ["c", "3", "b", "2"]);
+  assert.equal(await send("ZREVRANK", "z", "a"), 2);
+  assert.equal(await send("ZCOUNT", "z", "-inf", "2"), 2);
+  assert.equal(await send("ZINCRBY", "z", "10", "a"), "11");
+  assert.equal(await send("ZREMRANGEBYSCORE", "z", "2", "3"), 2);
+  assert.deepEqual(await send("ZRANGE", "z", "0", "-1"), ["a"]);
+  assert.equal(await send("HMSET", "h", "f1", "v1", "f2", "v2"), "OK");
+  assert.deepEqual(await send("HMGET", "h", "f1", "nope", "f2"), ["v1", null, "v2"]);
+  assert.equal(await send("HLEN", "h"), 2);
+  assert.equal(await send("HEXISTS", "h", "f1"), 1);
+  assert.deepEqual((await send("HKEYS", "h")).sort(), ["f1", "f2"]);
+  assert.equal(await send("HINCRBY", "h", "n", "5"), 5);
+  assert.match(String(await send("ZRANGEBYSCORE", "z", "0", "1", "BOGUS")), /syntax error/);
+});
+
+test("a client that resets its connection does not crash the server", async (t) => {
+  const { db } = await openDb(t);
+  const address = await db.startRespServer({ host: "127.0.0.1", port: 0 });
+  const port = Number(address.slice(address.lastIndexOf(":") + 1));
+  for (let i = 0; i < 3; i++) {
+    const socket = net.connect(port, "127.0.0.1");
+    await new Promise((resolve) => socket.once("connect", resolve));
+    socket.write("*1\r\n$4\r\nPI");
+    socket.resetAndDestroy();
+    await new Promise((resolve) => socket.once("close", resolve));
+  }
+  const { send } = await session(t, db);
+  assert.equal(await send("PING"), "PONG");
 });

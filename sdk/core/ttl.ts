@@ -47,8 +47,15 @@ export class TTLEngine {
     private db: Level<any, any>,
     private metrics: Metrics,
     private options: TTLOptions = {},
-    private runExclusive?: <T>(key: string, operation: () => Promise<T>) => Promise<T>
+    private runExclusive?: <T>(key: string, operation: () => Promise<T>) => Promise<T>,
+    /** Derived rows (such as a sorted-set index row) to delete together with an expired record. */
+    private companions: (fullKey: string, payload: Buffer) => string[] = () => []
   ) {}
+
+  /** True while the background worker is scheduled. */
+  get isRunning(): boolean {
+    return this.running && !this.closed;
+  }
 
   start(): void {
     if (this.timer || this.closed) return;
@@ -108,6 +115,8 @@ export class TTLEngine {
     const batch = this.db.batch();
     batch.del(fullKey);
     batch.del(ttlIndexKey(expiresAt, fullKey));
+    const raw = await getRaw(this.db, fullKey).catch(() => undefined);
+    if (raw) for (const key of this.companions(fullKey, decodeRecord(raw).payload)) batch.del(key);
     try {
       await batch.write();
       this.metrics.recordExpired();
@@ -160,9 +169,13 @@ export class TTLEngine {
         try {
           const cleanup = async () => {
             const raw = await getRaw(this.db, fullKey);
-            const currentExpiration = raw ? decodeRecord(raw).expiresAt : undefined;
+            const decoded = raw ? decodeRecord(raw) : undefined;
+            const currentExpiration = decoded?.expiresAt;
             const batch = this.db.batch();
-            if (currentExpiration === expiresAt && expiresAt <= Date.now()) batch.del(fullKey);
+            if (currentExpiration === expiresAt && expiresAt <= Date.now()) {
+              batch.del(fullKey);
+              for (const key of this.companions(fullKey, decoded!.payload)) batch.del(key);
+            }
             batch.del(indexKey);
             await batch.write();
             return currentExpiration === expiresAt && expiresAt <= Date.now();

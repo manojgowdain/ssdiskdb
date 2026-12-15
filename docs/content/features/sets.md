@@ -1,6 +1,6 @@
 ---
-title: "Sets in SSDiskDB"
-description: "Store unique serialized members with SSDiskDB Set methods, test membership, enumerate values, and understand collection and transport limitations."
+title: "Sets in SSDiskDB: Unique Members per Key"
+description: "Store unique members with SSDiskDB sets: sadd, srem, smembers, sismember and scard, how members are compared, and size guidance for set-based collections."
 keywords: ["SSDiskDB sets","Node.js set data structure","persistent unique members","LevelDB set API","how to add values with sadd in SSDiskDB","check set membership in Node.js"]
 slug: /features/sets/
 sidebar_position: 9

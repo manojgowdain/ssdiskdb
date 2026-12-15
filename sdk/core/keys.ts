@@ -173,3 +173,83 @@ export function parseKind(rawKey: string): Kind | "client" | "config" | "unknown
   if (rawKey.startsWith("config:")) return "config";
   return "unknown";
 }
+/**
+ * Sorted-set score index
+ *
+ *   zs:<escaped name>:<16 hex digits of the score>:<member>
+ *
+ * The score digits are the IEEE-754 double with its sign bit flipped (for
+ * positive numbers) or all bits inverted (for negative ones), so the bytes
+ * sort exactly like the numbers. LevelDB then keeps every set ordered by
+ * score and, for equal scores, by member bytes (Redis order), and range
+ * queries walk only the part of the set they return.
+ *
+ * Index rows are derived data: they are written in the same batch as the
+ * member record (`z:<name>:<member>`), never backed up, and rebuilt on
+ * restore or by checkIntegrity({ repair: true }).
+ */
+export const PREFIX_ZSET_INDEX = "zs";
+
+/** Derived key families: never listed as data, never backed up. */
+export const DERIVED_PREFIXES: readonly string[] = [`${PREFIX_ZSET_INDEX}:`, `${PREFIX_TTL_INDEX}/`];
+
+export function encodeScore(score: number): string {
+  const bytes = Buffer.alloc(8);
+  bytes.writeDoubleBE(score === 0 ? 0 : score); // -0 sorts as 0
+  if (bytes[0] & 0x80) {
+    for (let i = 0; i < 8; i++) bytes[i] = ~bytes[i] & 0xff;
+  } else {
+    bytes[0] |= 0x80;
+  }
+  return bytes.toString("hex");
+}
+
+export function decodeScore(hex: string): number {
+  const bytes = Buffer.from(hex, "hex");
+  if (bytes[0] & 0x80) {
+    bytes[0] &= 0x7f;
+  } else {
+    for (let i = 0; i < 8; i++) bytes[i] = ~bytes[i] & 0xff;
+  }
+  return bytes.readDoubleBE(0);
+}
+
+/** Every index row of the sorted set `name` starts with this. */
+export function zsetIndexPrefix(name: string): string {
+  return `${PREFIX_ZSET_INDEX}:${escapeKeyName(name)}:`;
+}
+
+/** Exclusive upper bound of every index row of `name` (':' + 1 is ';'). */
+export function zsetIndexEnd(name: string): string {
+  return `${PREFIX_ZSET_INDEX}:${escapeKeyName(name)};`;
+}
+
+export function zsetIndexKey(name: string, score: number, member: string): string {
+  return `${zsetIndexPrefix(name)}${encodeScore(score)}:${member}`;
+}
+
+/** Parses an index row; `prefix` is zsetIndexPrefix(name). */
+export function parseZsetIndexKey(rawKey: string, prefix: string): { score: number; member: string } | undefined {
+  if (!rawKey.startsWith(prefix) || rawKey.length < prefix.length + 17 || rawKey[prefix.length + 16] !== ":") return undefined;
+  return { member: rawKey.slice(prefix.length + 17), score: decodeScore(rawKey.slice(prefix.length, prefix.length + 16)) };
+}
+
+/** Parses any index row into its set name, score and member. */
+export function parseAnyZsetIndexKey(rawKey: string): { name: string; score: number; member: string } | undefined {
+  if (!rawKey.startsWith(`${PREFIX_ZSET_INDEX}:`)) return undefined;
+  const end = rawKey.indexOf(":", PREFIX_ZSET_INDEX.length + 1);
+  if (end < 0) return undefined;
+  const name = unescapeKeyName(rawKey.slice(PREFIX_ZSET_INDEX.length + 1, end));
+  const parsed = parseZsetIndexKey(rawKey, zsetIndexPrefix(name));
+  return parsed && { name, ...parsed };
+}
+
+/** The storage prefix of every derived index row belonging to names starting with `namePrefix`. */
+export function zsetIndexNamePrefix(namePrefix: string): string {
+  return `${PREFIX_ZSET_INDEX}:${escapeKeyName(namePrefix)}`;
+}
+
+/** True for TTL index and sorted-set index rows. */
+export function isDerivedKey(rawKey: string): boolean {
+  return rawKey.startsWith("ttl/") || rawKey.startsWith(`${PREFIX_ZSET_INDEX}:`);
+}

@@ -1,41 +1,55 @@
 ---
-title: "Sorted Sets in SSDiskDB"
-description: "Use SSDiskDB sorted-set methods to associate members with numeric scores, inspect order and rank, and understand storage and transport constraints."
-keywords: ["SSDiskDB sorted sets","Node.js score-ranked collection","LevelDB sorted-set API","persistent member scores","add a score with zset in SSDiskDB","get sorted-set rank in Node.js"]
+title: "Sorted Sets and Score Ranges in SSDiskDB"
+description: "SSDiskDB sorted sets keep members ordered by a LevelDB score index: top-N, rank and score-range queries, reverse ranges, increments and range removal."
+keywords: ["SSDiskDB sorted sets","Node.js leaderboard database","LevelDB sorted-set index","zrangebyscore Node.js","persistent member scores","get sorted-set rank in Node.js"]
 slug: /features/sorted-sets/
 sidebar_position: 10
 ---
 
-The SSDiskDB sorted-set API associates members with numeric scores. Local methods include `zset`, `zget`, `zrange`, `zrank`, `zscore`, `zcard`, and delete operations.
+A sorted set maps members to numeric scores and keeps them ordered by score. Since 0.5 every set has a **score index** in LevelDB, so range queries read only the part of the set they return.
 
-## How it works {#how-it-works}
+## Methods {#methods}
 
-Write a member's score with `zset`; call `zrange` to read members in score order or `zscore` to retrieve one score. The current implementation iterates and sorts matching records for range-style methods.
+| Method | Result |
+| --- | --- |
+| `zset(name, member, score, { ttl? })` | add or update (Redis `ZADD`) |
+| `zscore(name, member)` / `zget` | score or `undefined` |
+| `zincrby(name, member, increment)` | new score (atomic; a missing member starts at 0) |
+| `zrange(name, start, stop, { withScores? })` | members by rank, lowest first; negative indexes count from the end |
+| `zrevrange(name, start, stop, { withScores? })` | highest first |
+| `zrangebyscore(name, min, max, { withScores?, offset?, count? })` | members with min ≤ score ≤ max |
+| `zrevrangebyscore(name, max, min, options)` | the same, highest first |
+| `zcount(name, min, max)` | members in the score range |
+| `zrank(name, member)` / `zrevrank` | 0-based rank, or `undefined` |
+| `zcard(name)` | number of members |
+| `zrem(name, member)` / `zdel` | 1 if removed |
+| `zremrangebyscore(name, min, max)` | members removed (one batch) |
+
+Score bounds are numbers or strings: `"-inf"`, `"+inf"`, and `"(5"` for an exclusive bound.
 
 ## Example {#example}
 
 ```js
-await db.zset("leaderboard", "team-a", 120);
-await db.zset("leaderboard", "team-b", 95);
-const top = await db.zrange("leaderboard", 0, 1);
+await db.zset("leaderboard", "ada", 120);
+await db.zset("leaderboard", "grace", 95);
+await db.zincrby("leaderboard", "grace", 40);
+await db.zrevrange("leaderboard", 0, 9, { withScores: true });
+// [{ member: "grace", score: 135 }, { member: "ada", score: 120 }]
+await db.zrangebyscore("leaderboard", "(100", "+inf");    // ["ada", "grace"]
+await db.zrevrank("leaderboard", "ada");                  // 1
 ```
 
-## Limitations and trade-offs {#limitations}
+## How it works {#how-it-works}
 
-Score-bound and lexicographic command families are not implemented. Scores must be finite numbers. Every method is available locally, over HTTP RPC and over gRPC. Large range operations scan and sort members rather than using a dedicated score index.
+Each member is a record `z:<name>:<member>` holding its score, plus an index row `zs:<name>:<score>:<member>` whose score is encoded so that LevelDB's byte order equals numeric order. Both are written in one batch. Range queries walk the index forwards or backwards and stop at the bound; equal scores are ordered by member bytes, as in Redis. Expired members are skipped at once and their index rows are removed by TTL cleanup.
 
-## Frequently asked questions {#faq}
+On 20,000 members a top-10 range takes about 0.8 ms (65 ms in 0.4, which loaded and sorted the whole set). `zcard`, `zrank` and `zrevrank` still count index rows, so they are O(n).
 
-### Does `zrange` return members sorted by score? {#faq-1}
+## Limitations {#limitations}
 
-Yes, the current implementation orders entries by score and then member name.
-
-### Does SSDiskDB match Redis ZSET behavior? {#faq-2}
-
-No. The API is Redis-inspired but has a smaller method set and different semantics.
+Scores must be finite numbers. Lexicographic ranges (`ZRANGEBYLEX`) and set operations (`ZUNIONSTORE`, `ZINTERSTORE`) are not implemented. A database opened by 0.4 after 0.5 needs `ssdiskdb check --repair` before range queries are trusted again ([upgrade guide](/guides/upgrade-to-0-5/)).
 
 ## Related documentation {#related}
 
-- [Sets in SSDiskDB](/features/sets/)
-- [Batch Operations in SSDiskDB](/features/batch-operations/)
-- [SSDiskDB gRPC API](/grpc/)
+- [Transactions](/features/transactions/)
+- [Redis compatibility](/resp/)

@@ -1,0 +1,314 @@
+---
+title: "Server API: stats, flush, health and metrics"
+description: "Read SSDiskDB server counters, check health, scrape Prometheus metrics and empty a namespace over HTTP, gRPC, Redis clients and each of the native SDKs."
+keywords: ["SSDiskDB stats","SSDiskDB flush","SSDiskDB flushall","Server API","server over HTTP"]
+slug: /api/server/
+sidebar_label: "Server"
+sidebar_position: 15
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+Operations about the server as a whole. The two that delete everything ask for confirmation on the command line and in the dashboard, but not in an API call. For when and why to use them, read the [guide](/monitoring/).
+
+Every answer on this page came from a running server. How to connect and sign in is on the [API overview](/api/).
+
+## stats {#stats}
+
+`stats()`
+
+Reads the server's counters since it started.
+
+**Answers:** An object of counters.
+
+The counters cover the work of the whole server, not only yours.
+
+The answer is an object with these counters: `reads`, `writes`, `deletes`, `expiredKeys`, `cacheHits`, `cacheMisses`, `operationsPerSecond`, `activeConnections`, `bytesRead`, `bytesWritten`, `ttlCleanupRuns`, `ttlCleanupKeysDeleted`, `errors`, `readLatency`, `writeLatency`, `operations`, `uptimeMs`, `unsupportedCommands`.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/stats -d '[]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/stats
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.stats();
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.stats()
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+stats, err := db.Stats(ctx)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+Redis clients use `INFO`.
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"stats","args_json":"[]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"stats","args":[]}'
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call stats
+```
+
+</TabItem>
+</Tabs>
+
+## flush {#flush}
+
+`flush()`
+
+Deletes every key the caller can see: for a remote caller, its own namespace.
+
+**Answers:** null.
+
+With a server ID this deletes that server ID's namespace and nothing else.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/flush -d '[]'
+```
+
+```json title="Answer"
+{"result":null}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.flush();
+```
+
+```js title="Answer"
+undefined
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.flush()
+```
+
+```python title="Answer"
+None
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+err := db.Flush(ctx)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+FLUSHDB
+```
+
+```text title="Answer"
+OK
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"flush","args_json":"[]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+{"$ssdb":"undefined"}
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"flush","args":[]}'
+```
+
+```json title="Answer"
+{"result":null}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call flush --yes
+```
+
+```text title="Answer"
+undefined
+```
+
+</TabItem>
+</Tabs>
+
+## flushall {#flushall}
+
+`flushall()`
+
+The same as flush.
+
+**Answers:** null.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/flushall -d '[]'
+```
+
+```json title="Answer"
+{"result":null}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.flushall();
+```
+
+```js title="Answer"
+undefined
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.flushall()
+```
+
+```python title="Answer"
+None
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+err := db.FlushAll(ctx)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+FLUSHALL
+```
+
+```text title="Answer"
+OK
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"flushall","args_json":"[]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+{"$ssdb":"undefined"}
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"flushall","args":[]}'
+```
+
+```json title="Answer"
+{"result":null}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call flushall --yes
+```
+
+```text title="Answer"
+undefined
+```
+
+</TabItem>
+</Tabs>
+
+## Health and metrics {#health}
+
+Two plain HTTP routes serve monitoring tools.
+
+```bash
+curl http://localhost:8971/health
+```
+
+```json title="Answer"
+{"status":"ok","service":"ssdiskdb"}
+```
+
+`GET /health` needs no sign-in and says whether the server is up. `GET /metrics` answers in the Prometheus text format; see [Monitoring](/monitoring/) for the metrics and who may read them.
+
+## Maintenance {#maintenance}
+
+Backups, compaction, integrity checks and restores are not data operations, so a server ID cannot call them. Use the [dashboard](/dashboard/), the [command line](/cli/) or the [Node.js API](/sdks/nodejs/) on the machine that has the data.

@@ -1,6 +1,6 @@
 ---
-title: "Geospatial Methods in SSDiskDB"
-description: "Store longitude and latitude members and calculate distances or radius matches with SSDiskDB's geospatial methods and documented limits."
+title: "Geospatial Distance and Radius Search"
+description: "Store longitude and latitude in SSDiskDB geo sets, compute haversine distances in meters, kilometers or miles, and find members within a radius in Node.js."
 keywords: ["SSDiskDB geospatial API","Node.js geospatial key-value storage","geoadd geodist geosearch","Haversine distance","calculate member distance with SSDiskDB","search coordinates by radius in Node.js"]
 slug: /features/geospatial/
 sidebar_position: 12

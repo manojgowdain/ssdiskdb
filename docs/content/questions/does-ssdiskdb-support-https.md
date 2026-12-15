@@ -1,6 +1,6 @@
 ---
 title: "Does SSDiskDB Support HTTPS and TLS?"
-description: "Yes. The dashboard can serve HTTPS and gRPC or RESP can use TLS, but each listener needs separate certificate configuration and protection."
+description: "Yes: SSDiskDB serves its dashboard and HTTP API over HTTPS and gRPC over TLS when given a key and certificate; the Redis protocol supports TLS and mutual TLS."
 keywords: ["does SSDiskDB support HTTPS","SSDiskDB TLS support","HTTPS database dashboard","gRPC TLS configuration","enable HTTPS for SSDiskDB dashboard","does SSDiskDB support mutual TLS"]
 slug: /questions/does-ssdiskdb-support-https/
 sidebar_position: 4

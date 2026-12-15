@@ -1,6 +1,6 @@
 ---
 title: "How to Cache API Responses with SSDiskDB"
-description: "Build a small persistent application cache with SSDiskDB, set expiration on entries, handle cache misses, and review invalidation limits."
+description: "Use SSDiskDB as a persistent cache for API responses: the cache-aside pattern, cache keys, TTLs, invalidation on writes and enabling the in-memory hot layer."
 keywords: ["cache API responses with SSDiskDB","Node.js persistent cache example","cache API responses with TTL","LevelDB cache","cache API response in SSDiskDB","implement a TTL cache in Node.js"]
 slug: /guides/how-to-use-ssdiskdb-as-cache/
 sidebar_position: 9

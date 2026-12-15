@@ -1,6 +1,6 @@
 ---
-title: "Persistent Storage for Node.js with SSDiskDB"
-description: "Keep JavaScript key-value records on disk across orderly restarts with SSDiskDB and LevelDB; learn setup, lifecycle, durability scope, and limits."
+title: "Persistent Key-Value Storage for Node.js"
+description: "SSDiskDB keeps every key on disk so data survives restarts and crashes: what persistence means, durability options, and how it differs from an in-memory store."
 keywords: ["persistent Node.js key-value storage","disk-backed JavaScript database","embedded database persistence","LevelDB persistence","persist Node.js data across restarts","local persistent key-value database"]
 slug: /features/persistent-storage/
 sidebar_position: 2
@@ -25,7 +25,7 @@ try {
 
 ## Limitations and trade-offs {#limitations}
 
-Persistence does not provide replication, automatic backups, or high availability. Do not have independent processes write to the same LevelDB directory. Validate recovery and backup procedures for the deployment rather than treating process restart as a backup strategy.
+Persistence alone does not provide replication or high availability; schedule [backups](/features/backup-restore/) and copy them off the host. Do not have independent processes write to the same LevelDB directory. Validate recovery and backup procedures for the deployment rather than treating process restart as a backup strategy.
 
 ## Frequently asked questions {#faq}
 

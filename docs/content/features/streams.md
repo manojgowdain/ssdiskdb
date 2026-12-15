@@ -1,6 +1,6 @@
 ---
-title: "Streams in SSDiskDB"
-description: "Append records and read ranges with SSDiskDB stream methods, with Node.js examples and clear limits around consumer groups and persistence costs."
+title: "Streams in SSDiskDB: Append-Only Event Logs"
+description: "Append events to SSDiskDB streams with xadd, read ID ranges with xrange and resume after a position with xread, with ID rules and size limits explained."
 keywords: ["SSDiskDB streams","Node.js append-only event records","xadd xrange xread","persistent stream API","append an event with xadd in SSDiskDB","read stream entries with xrange"]
 slug: /features/streams/
 sidebar_position: 14

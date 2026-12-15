@@ -1,5 +1,92 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+Persistent Storage. Intelligent Caching.
+
+### Added
+
+- Native API class: `new SSDiskDB(path?, options?)` is the default export and
+  opens the database lazily; `SSDiskDB.connect` is `connect`.
+- Sorted-set score index (`zs:` rows) and `zrevrange`, `zrangebyscore`,
+  `zrevrangebyscore`, `zrevrank`, `zcount`, `zincrby`, `zremrangebyscore`,
+  `{ withScores }`. Existing databases are indexed once on open.
+- `atomic({ checks, operations })` and `cas()`: all-or-nothing conditional
+  writes to string keys and hash fields in one LevelDB batch.
+- `scanKeys({ cursor, match, count, type })`.
+- Cache: `policy: "lfu"`, `maxBytes`, `negativeTtl`, `admission: "second-hit"`,
+  `cacheWarm`, `cacheInvalidate`, `cacheStats`.
+- Backups: `backup`, `restore` (verified first; replace or merge),
+  `exportData`/`importData` (JSON Lines), scheduled backups with retention,
+  gzip and AES-256-GCM; `verifyBackup`.
+- Storage: `storage.durability: "sync"`, read-only mode (`storage.readOnly`,
+  `setReadOnly`), `health`, `info`, `checkIntegrity({ repair })`, `compact`,
+  LevelDB tuning options.
+- Monitoring: per-operation p50/p95/p99 latency and errors in `stats()`,
+  `metricsText()` and `GET /metrics` (Prometheus; admin session or
+  `SSDISKDB_METRICS_TOKEN`).
+- Redis protocol: RESP2 and RESP3 (`HELLO 3`); sign-in as a server ID with
+  `redis://<server-id>:<api-key>@host`, which opens that server ID's namespace
+  (a wrong key answers `WRONGPASS`); `WATCH`/`UNWATCH` with `MULTI`/`EXEC`
+  isolated from other connections; `SUBSCRIBE`, `PSUBSCRIBE` and `PUBSUB`;
+  blocking `BLPOP`, `BRPOP`, `BLMOVE`, `BZPOPMIN`, `BZPOPMAX` and `XREAD BLOCK`;
+  streams (`XADD`, `XRANGE`, `XREVRANGE`, `XLEN`, `XDEL`, `XTRIM`, `XREAD`),
+  geospatial and `PF*` commands, `JSON.SET`/`GET`/`DEL`; string, hash, list,
+  set and sorted-set commands with Redis's options (`EXPIRE NX/XX/GT/LT`,
+  `ZADD` flags, set algebra, `LMOVE`, `LPOS`, `GETEX`, `COPY` and more);
+  integer `SCAN` cursors; `CONFIG GET`, `RESET`; back-pressure for long
+  pipelines. node-redis 6, ioredis, connect-redis and redis-py work with their
+  default settings. Unsupported commands are counted in
+  `stats().unsupportedCommands`.
+- HTTP API under `/v1`: `POST /v1/<operation>` for every operation, `GET` for
+  those that only read, `GET`/`PUT`/`DELETE /v1/kv/<key>`, `GET /v1` and an
+  OpenAPI 3.1 description at `/v1/openapi.json`. Sign in with Basic
+  authentication (`curl -u <server-id>:<api-key>`), a Bearer token or
+  `X-API-Key`.
+- Python client (`python-sdk/`) and Go client (`go-sdk/`).
+- `ssdiskdb+https://` connection addresses.
+- Background service: `ssdiskdb service install|status|start|stop|restart|logs|url|uninstall`
+  with systemd (Linux), launchd (macOS) or a hidden sign-in entry with a
+  supervisor (Windows). It opens a Redis port with a generated password unless
+  `--no-redis`. The installers `install.sh` and the new `install.ps1` set it up.
+- Backup management: `ssdiskdb backups` and the dashboard's Backups page:
+  create (optionally encrypted), download, upload, restore (with an automatic
+  `before-restore-*` safety copy, encrypted like the backup), delete, a
+  schedule that keeps the newest N, and copies in AWS S3, Cloudflare R2 or any
+  S3-compatible storage (Signature Version 4, no SDK dependency).
+- `ssdiskdb usage` and the dashboard's Storage page: size by type, namespace
+  and key, files on disk, free space and expiry.
+- Dashboard redesign: light and dark themes, accent colours and density;
+  Overview widgets that can be moved, resized and hidden; expiry shown and set
+  for every key, in bulk too; Storage, Backups and Connect pages; maintenance
+  (compact, check, read-only, clear cache) for the admin.
+- CLI: `info`, `health`, `check`, `compact`, `readonly`, `repair`, `backup`,
+  `verify`, `restore`, `export`, `import`, `scan`, `migrate commands|redis|verify`;
+  `start` flags `--durability`, `--read-only`, `--cache-policy`,
+  `--cache-max-bytes`, `--backup-dir`, `--backup-interval`, `--backup-keep`.
+
+### Changed
+
+- Equal sorted-set scores order by member bytes (Redis order) instead of
+  `localeCompare`.
+- `hmset` writes all fields in one batch; `hmget` reads them in one call.
+- RESP `HSET` returns the number of new fields; RESP arguments that are not
+  valid UTF-8 are stored as raw bytes.
+- `/health` checks storage and returns 503 when it fails.
+- `flush()` deletes in bounded batches.
+
+### Fixed
+
+- HTTP request bodies were decoded chunk by chunk, so a large body could
+  damage a multi-byte character split between two chunks.
+- A hash field named `__proto__` was missing from `hgetall`.
+- Remote `getAllKeysPage` dropped `expiresAt`.
+- A Redis client that reset its connection crashed the server process
+  (unhandled `ECONNRESET` on RESP sockets).
+- `zrem` left the member's TTL index row behind.
+- Namespaced (remote) clients now refuse any catalog operation that lacks a
+  namespace mapping instead of reaching the whole keyspace.
+
 ## 0.4.1
 
 ### Added

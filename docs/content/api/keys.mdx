@@ -1,0 +1,1881 @@
+---
+title: "Keys and TTL API: del, expire, ttl, scanKeys"
+description: "Delete, rename, list and expire keys of any type with SSDiskDB. Real requests and responses over HTTP, gRPC, the Redis protocol, Node.js, Python and Go."
+keywords: ["SSDiskDB del","SSDiskDB unlink","SSDiskDB exists","SSDiskDB type","Keys and expiry API","keys and expiry over HTTP"]
+slug: /api/keys/
+sidebar_label: "Keys and expiry"
+sidebar_position: 4
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+These operations work on keys of every type. Names are the ones your application uses, without any prefix. For when and why to use them, read the [guide](/features/ttl-expiration/).
+
+Every answer on this page came from a running server. How to connect and sign in is on the [API overview](/api/).
+
+## del {#del}
+
+`del(key, options?)`
+
+Deletes a key of any type, with all its fields or items. Option type limits it to one type.
+
+**Answers:** 1 if something was deleted, otherwise 0.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/del -d '["user:1"]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.del("user:1");
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.delete("user:1")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+deleted, err := db.Del(ctx, "user:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+DEL user:1
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"del","args_json":"[\"user:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"del","args":["user:1"]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call del '["user:1"]' --yes
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## unlink {#unlink}
+
+`unlink(key, options?)`
+
+The same as del.
+
+**Answers:** 1 if something was deleted, otherwise 0.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/unlink -d '["user:1"]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.unlink("user:1");
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.unlink("user:1")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+deleted, err := db.Unlink(ctx, "user:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+UNLINK user:1
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"unlink","args_json":"[\"user:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"unlink","args":["user:1"]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call unlink '["user:1"]' --yes
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## exists {#exists}
+
+`exists(key)`
+
+Checks whether a key of any type exists.
+
+**Answers:** true or false.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/exists -d '["user:1"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/exists/user:1
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.exists("user:1");
+```
+
+```js title="Answer"
+true
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.exists("user:1")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+exists, err := db.Exists(ctx, "user:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+EXISTS user:1
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"exists","args_json":"[\"user:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+true
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"exists","args":["user:1"]}'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call exists '["user:1"]'
+```
+
+```text title="Answer"
+true
+```
+
+</TabItem>
+</Tabs>
+
+## type {#type}
+
+`type(key)`
+
+Names the type of a key.
+
+**Answers:** string, hash, zset, list, set, stream, json, pf, geo or none.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/type -d '["profile:1"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/type/profile:1
+```
+
+```json title="Answer"
+{"result":"hash"}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.type("profile:1");
+```
+
+```js title="Answer"
+'hash'
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.type("profile:1")
+```
+
+```python title="Answer"
+'hash'
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+kind, err := db.Type(ctx, "profile:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+TYPE profile:1
+```
+
+```text title="Answer"
+"hash"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"type","args_json":"[\"profile:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+"hash"
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"type","args":["profile:1"]}'
+```
+
+```json title="Answer"
+{"result":"hash"}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call type '["profile:1"]'
+```
+
+```text title="Answer"
+"hash"
+```
+
+</TabItem>
+</Tabs>
+
+## expire {#expire}
+
+`expire(key, milliseconds)`
+
+Makes a key, of any type, expire after this many milliseconds.
+
+**Answers:** true, or false if the key does not exist.
+
+Durations are milliseconds here. Redis's `EXPIRE` takes seconds, and over the Redis protocol SSDiskDB does too.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/expire -d '["user:1",60000]'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.expire("user:1", 60000);
+```
+
+```js title="Answer"
+true
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.expire("user:1", 60_000)
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+ok, err := db.Expire(ctx, "user:1", time.Minute)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+PEXPIRE user:1 60000
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"expire","args_json":"[\"user:1\",60000]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+true
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"expire","args":["user:1",60000]}'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call expire '["user:1",60000]'
+```
+
+```text title="Answer"
+true
+```
+
+</TabItem>
+</Tabs>
+
+## pexpire {#pexpire}
+
+`pexpire(key, milliseconds)`
+
+The same as expire.
+
+**Answers:** true, or false if the key does not exist.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/pexpire -d '["user:1",60000]'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.pexpire("user:1", 60000);
+```
+
+```js title="Answer"
+true
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.pexpire("user:1", 60_000)
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+ok, err := db.PExpire(ctx, "user:1", time.Minute)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+PEXPIRE user:1 60000
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"pexpire","args_json":"[\"user:1\",60000]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+true
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"pexpire","args":["user:1",60000]}'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call pexpire '["user:1",60000]'
+```
+
+```text title="Answer"
+true
+```
+
+</TabItem>
+</Tabs>
+
+## expireat {#expireat}
+
+`expireat(key, timestamp)`
+
+Makes a key expire at a moment, in milliseconds since 1970.
+
+**Answers:** true, or false if the key does not exist.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/expireat -d '["user:1",4102444800000]'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.expireat("user:1", 4102444800000);
+```
+
+```js title="Answer"
+true
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.expireat("user:1", 4_102_444_800_000)
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+ok, err := db.ExpireAt(ctx, "user:1", time.UnixMilli(4102444800000))
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+PEXPIREAT user:1 4102444800000
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"expireat","args_json":"[\"user:1\",4102444800000]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+true
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"expireat","args":["user:1",4102444800000]}'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call expireat '["user:1",4102444800000]'
+```
+
+```text title="Answer"
+true
+```
+
+</TabItem>
+</Tabs>
+
+## ttl {#ttl}
+
+`ttl(key)`
+
+Reads how long a key has left.
+
+**Answers:** Milliseconds; -1 if it never expires, -2 if it does not exist.
+
+Redis's `TTL` answers in seconds; `PTTL` is the one in milliseconds.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/ttl -d '["session:1"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/ttl/session:1
+```
+
+```json title="Answer"
+{"result":59998}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.ttl("session:1");
+```
+
+```js title="Answer"
+59998
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.ttl("session:1")
+```
+
+```python title="Answer"
+59998
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+left, err := db.TTL(ctx, "session:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+PTTL session:1
+```
+
+```text title="Answer"
+(integer) 59998
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"ttl","args_json":"[\"session:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+59998
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"ttl","args":["session:1"]}'
+```
+
+```json title="Answer"
+{"result":59998}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call ttl '["session:1"]'
+```
+
+```text title="Answer"
+59998
+```
+
+</TabItem>
+</Tabs>
+
+## pttl {#pttl}
+
+`pttl(key)`
+
+The same as ttl.
+
+**Answers:** Milliseconds; -1 if it never expires, -2 if it does not exist.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/pttl -d '["session:1"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/pttl/session:1
+```
+
+```json title="Answer"
+{"result":59998}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.pttl("session:1");
+```
+
+```js title="Answer"
+59998
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.pttl("session:1")
+```
+
+```python title="Answer"
+59998
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+left, err := db.PTTL(ctx, "session:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+PTTL session:1
+```
+
+```text title="Answer"
+(integer) 59998
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"pttl","args_json":"[\"session:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+59998
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"pttl","args":["session:1"]}'
+```
+
+```json title="Answer"
+{"result":59998}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call pttl '["session:1"]'
+```
+
+```text title="Answer"
+59998
+```
+
+</TabItem>
+</Tabs>
+
+## persist {#persist}
+
+`persist(key)`
+
+Removes a key's expiry.
+
+**Answers:** true if it had one, otherwise false.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/persist -d '["session:1"]'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.persist("session:1");
+```
+
+```js title="Answer"
+true
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.persist("session:1")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+removed, err := db.Persist(ctx, "session:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+PERSIST session:1
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"persist","args_json":"[\"session:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+true
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"persist","args":["session:1"]}'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call persist '["session:1"]'
+```
+
+```text title="Answer"
+true
+```
+
+</TabItem>
+</Tabs>
+
+## rename {#rename}
+
+`rename(key, newKey)`
+
+Renames a key, replacing whatever newKey held. Keeps the expiry.
+
+**Answers:** null. A missing key is an error.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/rename -d '["user:1","user:2"]'
+```
+
+```json title="Answer"
+{"result":null}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.rename("user:1", "user:2");
+```
+
+```js title="Answer"
+undefined
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.rename("user:1", "user:2")
+```
+
+```python title="Answer"
+None
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+err := db.Rename(ctx, "user:1", "user:2")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+RENAME user:1 user:2
+```
+
+```text title="Answer"
+OK
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"rename","args_json":"[\"user:1\",\"user:2\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+{"$ssdb":"undefined"}
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"rename","args":["user:1","user:2"]}'
+```
+
+```json title="Answer"
+{"result":null}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call rename '["user:1","user:2"]' --yes
+```
+
+```text title="Answer"
+undefined
+```
+
+</TabItem>
+</Tabs>
+
+## renamenx {#renamenx}
+
+`renamenx(key, newKey)`
+
+Renames a key only if newKey does not exist.
+
+**Answers:** true if renamed, otherwise false.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/renamenx -d '["user:1","user:2"]'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.renamenx("user:1", "user:2");
+```
+
+```js title="Answer"
+true
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.renamenx("user:1", "user:2")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+renamed, err := db.RenameNX(ctx, "user:1", "user:2")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+RENAMENX user:1 user:2
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"renamenx","args_json":"[\"user:1\",\"user:2\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+true
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"renamenx","args":["user:1","user:2"]}'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call renamenx '["user:1","user:2"]'
+```
+
+```text title="Answer"
+true
+```
+
+</TabItem>
+</Tabs>
+
+## keys {#keys}
+
+`keys(pattern?)`
+
+Lists every key matching a pattern (\* and ?). Reads the whole keyspace: use scanKeys on a large one.
+
+**Answers:** An array of key names.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/keys -d '["user:*"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/keys/user:*
+```
+
+```json title="Answer"
+{"result":["user:1"]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.keys("user:*");
+```
+
+```js title="Answer"
+[ 'user:1' ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.keys("user:*")
+```
+
+```python title="Answer"
+['user:1']
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+names, err := db.Keys(ctx, "user:*")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+KEYS user:*
+```
+
+```text title="Answer"
+1) "user:1"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"keys","args_json":"[\"user:*\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+["user:1"]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"keys","args":["user:*"]}'
+```
+
+```json title="Answer"
+{"result":["user:1"]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call keys '["user:*"]'
+```
+
+```text title="Answer"
+[
+  "user:1"
+]
+```
+
+</TabItem>
+</Tabs>
+
+## scanKeys {#scanKeys}
+
+`scanKeys(options?)`
+
+Walks through key names a page at a time. Options: cursor, match, count, type.
+
+**Answers:** \{ cursor, keys \}. Pass cursor back until it is "0".
+
+Python's `scan_iter` and Go's `ScanIter` follow the cursor for you.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/scanKeys -d '[{"match":"user:*","count":100}]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" 'http://localhost:8971/v1/scanKeys?match=user:*&count=100'
+```
+
+```json title="Answer"
+{"result":{"cursor":"0","keys":["user:1"]}}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.scanKeys({ match: "user:*", count: 100 });
+```
+
+```js title="Answer"
+{ cursor: '0', keys: [ 'user:1' ] }
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.scan_keys(match="user:*", count=100)
+```
+
+```python title="Answer"
+ScanKeysResult(cursor='0', keys=['user:1'])
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+page, err := db.ScanKeys(ctx, ssdiskdb.ScanKeysOptions{Match: "user:*", Count: 100})
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+SCAN 0 MATCH user:* COUNT 100
+```
+
+```text title="Answer"
+1) "0"
+2) 1) "user:1"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"scanKeys","args_json":"[{\"match\":\"user:*\",\"count\":100}]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+{"cursor":"0","keys":["user:1"]}
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"scanKeys","args":[{"match":"user:*","count":100}]}'
+```
+
+```json title="Answer"
+{"result":{"cursor":"0","keys":["user:1"]}}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call scanKeys '[{"match":"user:*","count":100}]'
+```
+
+```text title="Answer"
+{
+  "cursor": "0",
+  "keys": [
+    "user:1"
+  ]
+}
+```
+
+</TabItem>
+</Tabs>
+
+## randomkey {#randomkey}
+
+`randomkey()`
+
+Picks a key at random.
+
+**Answers:** A key name, or null if there is none.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/randomkey -d '[]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/randomkey
+```
+
+```json title="Answer"
+{"result":"user:1"}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.randomkey();
+```
+
+```js title="Answer"
+'user:1'
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.randomkey()
+```
+
+```python title="Answer"
+'user:1'
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+name, err := db.RandomKey(ctx)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+RANDOMKEY
+```
+
+```text title="Answer"
+"user:1"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"randomkey","args_json":"[]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+"user:1"
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"randomkey","args":[]}'
+```
+
+```json title="Answer"
+{"result":"user:1"}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call randomkey
+```
+
+```text title="Answer"
+"user:1"
+```
+
+</TabItem>
+</Tabs>
+
+## dbsize {#dbsize}
+
+`dbsize()`
+
+Counts keys. Reads the whole keyspace.
+
+**Answers:** The number of keys.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/dbsize -d '[]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/dbsize
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.dbsize();
+```
+
+```js title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.dbsize()
+```
+
+```python title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+count, err := db.DBSize(ctx)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+DBSIZE
+```
+
+```text title="Answer"
+(integer) 2
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"dbsize","args_json":"[]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+2
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"dbsize","args":[]}'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call dbsize
+```
+
+```text title="Answer"
+2
+```
+
+</TabItem>
+</Tabs>
+
+## getAllKeys {#getAllKeys}
+
+`getAllKeys()`
+
+Reads every record of every type. Only for small databases.
+
+**Answers:** An array of \{ key, value \} with storage keys.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/getAllKeys -d '[]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/getAllKeys
+```
+
+```json title="Answer"
+{"result":[{"key":"h:profile%3A1:city","value":"Mysuru"},{"key":"h:profile%3A1:name","value":"Asha"}]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.getAllKeys();
+```
+
+```js title="Answer"
+[
+  { key: 'h:profile%3A1:city', value: 'Mysuru' },
+  { key: 'h:profile%3A1:name', value: 'Asha' }
+]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.get_all_keys()
+```
+
+```python title="Answer"
+[KeyEntry(key='h:profile%3A1:city', value='Mysuru', expires_at=None), KeyEntry(key='h:profile%3A1:name', value='Asha', expires_at=None)]
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+entries, err := db.GetAllKeys(ctx)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+There is no such command. Use `SCAN`.
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"getAllKeys","args_json":"[]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+[{"key":"h:profile%3A1:city","value":"Mysuru"},{"key":"h:profile%3A1:name","value":"Asha"}]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"getAllKeys","args":[]}'
+```
+
+```json title="Answer"
+{"result":[{"key":"h:profile%3A1:city","value":"Mysuru"},{"key":"h:profile%3A1:name","value":"Asha"}]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call getAllKeys
+```
+
+```text title="Answer"
+[
+  {
+    "key": "h:profile%3A1:city",
+    "value": "Mysuru"
+  },
+  {
+    "key": "h:profile%3A1:name",
+    "value": "Asha"
+  }
+]
+```
+
+</TabItem>
+</Tabs>
+
+## getAllKeysPage {#getAllKeysPage}
+
+`getAllKeysPage(options?)`
+
+Walks through the records of every type, a page at a time. Options: cursor, limit, search, type.
+
+**Answers:** \{ cursor, entries \} with storage keys such as h:profile:role.
+
+Type names in this operation are `exact-set` and `geospatial`, where `type` and `scanKeys` say `pf` and `geo`.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/getAllKeysPage -d '[{"limit":2}]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" 'http://localhost:8971/v1/getAllKeysPage?limit=2'
+```
+
+```json title="Answer"
+{"result":{"cursor":"h:client%3Amy-app%3Aprofile%3A1:name","entries":[{"key":"h:profile%3A1:city","value":"Mysuru"},{"key":"h:profile%3A1:name","value":"Asha"}]}}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.getAllKeysPage({ limit: 2 });
+```
+
+```js title="Answer"
+{
+  cursor: 'h:client%3Amy-app%3Aprofile%3A1:name',
+  entries: [
+    { key: 'h:profile%3A1:city', value: 'Mysuru' },
+    { key: 'h:profile%3A1:name', value: 'Asha' }
+  ]
+}
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.get_all_keys_page(limit=2)
+```
+
+```python title="Answer"
+KeyPage(cursor='h:client%3Amy-app%3Aprofile%3A1:name', entries=[KeyEntry(key='h:profile%3A1:city', value='Mysuru', expires_at=None), KeyEntry(key='h:profile%3A1:name', value='Asha', expires_at=None)])
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+page, err := db.GetAllKeysPage(ctx, ssdiskdb.KeyPageOptions{Limit: 2})
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+There is no such command. Use `SCAN`.
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"getAllKeysPage","args_json":"[{\"limit\":2}]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+{"cursor":"h:client%3Amy-app%3Aprofile%3A1:name","entries":[{"key":"h:profile%3A1:city","value":"Mysuru"},{"key":"h:profile%3A1:name","value":"Asha"}]}
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"getAllKeysPage","args":[{"limit":2}]}'
+```
+
+```json title="Answer"
+{"result":{"cursor":"h:client%3Amy-app%3Aprofile%3A1:name","entries":[{"key":"h:profile%3A1:city","value":"Mysuru"},{"key":"h:profile%3A1:name","value":"Asha"}]}}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call getAllKeysPage '[{"limit":2}]'
+```
+
+```text title="Answer"
+{
+  "cursor": "h:client%3Amy-app%3Aprofile%3A1:name",
+  "entries": [
+    {
+      "key": "h:profile%3A1:city",
+      "value": "Mysuru"
+    },
+    {
+      "key": "h:profile%3A1:name",
+      "value": "Asha"
+    }
+  ]
+}
+```
+
+</TabItem>
+</Tabs>

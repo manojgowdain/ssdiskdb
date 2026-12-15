@@ -107,10 +107,13 @@ metadata are absent. gRPC does not currently implement these methods.
 
 ## Sorted Sets
 
-`zset`, `zget`, `zdel`, `zrem`, `zrange`, `zrank`, `zscore`, and `zcard` are
-available locally and through HTTP RPC. Ordering is limited to the implemented
-score/member behavior; score-bound and lexicographic command families are not
-implemented. gRPC provides only get/set/delete.
+`zset`, `zget`, `zdel`, `zrem`, `zrange`, `zrevrange`, `zrangebyscore`,
+`zrevrangebyscore`, `zcount`, `zrank`, `zrevrank`, `zscore`, `zcard`, `zincrby`
+and `zremrangebyscore` are available locally, over HTTP RPC and gRPC (generic
+`Call`). Range methods take `{ withScores }`; score ranges also `{ offset, count }`
+and bounds such as `"(5"`, `"-inf"`, `"+inf"`. Members are ordered by a score
+index (`zs:` rows); equal scores order by member bytes. Lexicographic ranges
+and set algebra are not implemented; scores must be finite.
 
 ## Bit operations and exact-member sets
 
@@ -136,16 +139,20 @@ These methods are local and HTTP RPC features; gRPC and RESP do not expose them.
 
 ## Transactions and Pub/Sub
 
-- `multi`, `exec`, `discard`, `watch`, and `unwatch` are local-only and
-  experimental. Queuing is instance-scoped and `exec` is not an atomic Redis
-  transaction.
+- `atomic({ checks, operations })` applies writes to string keys and hash fields
+  only if every check (`exists` / `equals`) holds, as one LevelDB batch, with
+  every involved key locked. `cas(key, expected, value, { ttl })` is a
+  compare-and-set on top of it. Both are catalog operations (HTTP RPC, gRPC,
+  `db call`), namespaced for remote callers.
+- `multi`, `exec`, `discard`, `watch`, and `unwatch` are local-only. Queuing is
+  instance-scoped and `exec` is not atomic (no rollback).
 - `publish`, `subscribe`, `unsubscribe`, `psubscribe`, `punsubscribe`,
   `pubsubChannels`, and `pubsubNumsub` use an in-process broker. There is no
   cross-process delivery. Remote HTTP callbacks are explicitly unsupported.
 
-These methods are intentionally omitted from the Data Operations and `db call`
-catalog because transaction state and callback lifecycles do not fit a
-stateless request.
+MULTI/EXEC and Pub/Sub are intentionally omitted from the Data Operations and
+`db call` catalog because transaction state and callback lifecycles do not fit
+a stateless request.
 
 ## Management methods
 
@@ -168,3 +175,23 @@ Credential and lifecycle methods are not exposed through HTTP RPC.
 For the full feature and semantics matrix, see
 [`DOCUMENTATION_FEATURE_MATRIX.md`](DOCUMENTATION_FEATURE_MATRIX.md) and
 [`REDIS_PARITY_MATRIX.md`](REDIS_PARITY_MATRIX.md).
+
+## Added in 0.5
+
+- `new SSDiskDB(path?, options?)` (default export): the native API as a class
+  that opens lazily; `open()`, `close()`, `client()`; `SSDiskDB.connect === connect`.
+- `scanKeys({ cursor, match, count, type })`: cursor-based listing of key names
+  of every type (Redis `SCAN`).
+- Connect options `storage` (`durability`, `readOnly`, `minFreeBytes`, LevelDB
+  tuning) and `backup` (scheduled backups with retention). Cache options
+  `policy`, `maxBytes`, `negativeTtl`, `admission`.
+- Local maintenance methods (not reachable over HTTP RPC, gRPC or RESP):
+  `health`, `info`, `metricsText`, `checkIntegrity`, `compact`,
+  `setReadOnly`, `cacheStats`, `cacheInvalidate`, `cacheWarm`, `backup`,
+  `restore`, `backupNow`, `backupStatus`, `exportData`, `importData`.
+- `stats()` adds `errors`, `readLatency`, `writeLatency`, per-operation
+  `operations`, `uptimeMs` and `unsupportedCommands`.
+- `hmset` is one atomic batch; `hmget` one storage read.
+- Exports from `core/backup.ts` (`verifyBackup`, `listBackups`, `pruneBackups`,
+  `BackupScheduler`) and `core/migrate/redis.ts` (`migrateRedis`,
+  `verifyRedisMigration`, `analyzeRedisCommands`) are used by the CLI.

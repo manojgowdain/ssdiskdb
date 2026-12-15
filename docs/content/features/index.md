@@ -1,29 +1,31 @@
 ---
-title: "SSDiskDB Features"
-description: "Explore SSDiskDB's LevelDB storage, TTL, cache, data structures, transports, and management tools with verified examples and clear implementation limits."
+title: "SSDiskDB Features: Data Types, TTL, Caching"
+description: "Every SSDiskDB feature in one place: data structures, TTL, the in-memory cache, transactions, backups, persistence, Pub/Sub and Redis-compatible access."
 keywords: ["SSDiskDB features","LevelDB database features","persistent Node.js key-value store","SSDiskDB TTL and cache","what features does SSDiskDB support","LevelDB-backed JavaScript database features"]
 slug: /features/
 ---
 
-SSDiskDB is an embedded JavaScript and TypeScript key-value database. This directory covers features verified in the repository, including persistent LevelDB records, TTL, a bounded in-process cache, collection APIs, and selected network transports.
+SSDiskDB is an embedded JavaScript and TypeScript key-value database. This directory covers features verified in the repository, including persistent LevelDB records, TTL, an in-memory cache with LRU or LFU eviction, transactions, backups, collection APIs, and network transports.
 
 ## Browse features pages {#browse}
 
-- [LevelDB Storage in SSDiskDB](/features/leveldb-storage/): Learn how SSDiskDB stores records in LevelDB, owns a local database directory, encodes values, and handles indexes, TTL, persistence, and limits.
-- [Persistent Storage for Node.js with SSDiskDB](/features/persistent-storage/): Keep JavaScript key-value records on disk across orderly restarts with SSDiskDB and LevelDB; learn setup, lifecycle, durability scope, and limits.
-- [SSDiskDB In-Memory Cache](/features/in-memory-cache/): Understand SSDiskDB's optional bounded process-local LRU cache, its invalidation and TTL behavior, configuration, and how it relates to LevelDB.
-- [TTL and Key Expiration in SSDiskDB](/features/ttl-expiration/): Set time-to-live values, inspect remaining lifetime, update or remove expiration, and understand SSDiskDB's lazy reads and bounded cleanup worker.
-- [Batch Operations in SSDiskDB](/features/batch-operations/): Group supported SSDiskDB set and delete operations into a LevelDB batch, reduce request overhead, and understand atomicity and transport limits.
-- [String Key-Value API in SSDiskDB](/features/strings/): Store and retrieve JSON-compatible or binary values with SSDiskDB's String API, including updates, existence checks, TTL, scans, and batching.
-- [Hashes in SSDiskDB](/features/hashes/): Use SSDiskDB hash methods to set, read, list, and delete named fields, with examples and details about HTTP, gRPC, storage, and limits.
-- [Lists in SSDiskDB](/features/lists/): Use SSDiskDB list operations for local queue-like collections, including left and right pushes, pops, range reads, indexing, and important limits.
-- [Sets in SSDiskDB](/features/sets/): Store unique serialized members with SSDiskDB Set methods, test membership, enumerate values, and understand collection and transport limitations.
-- [Sorted Sets in SSDiskDB](/features/sorted-sets/): Use SSDiskDB sorted-set methods to associate members with numeric scores, inspect order and rank, and understand storage and transport constraints.
-- [Bit Operations and Bitfields in SSDiskDB](/features/bit-operations/): Learn which bitmap and bitfield calls SSDiskDB implements, see Node.js examples, and review the differences from Redis bitfield semantics.
-- [Geospatial Methods in SSDiskDB](/features/geospatial/): Store longitude and latitude members and calculate distances or radius matches with SSDiskDB's geospatial methods and documented limits.
-- [JSON Documents in SSDiskDB](/features/json/): Store JSON-compatible documents and read or update simple paths with SSDiskDB's jsonset, jsonget, and jsondel methods, with examples.
-- [Streams in SSDiskDB](/features/streams/): Append records and read ranges with SSDiskDB stream methods, with Node.js examples and clear limits around consumer groups and persistence costs.
-- [Local Pub/Sub Messaging in SSDiskDB](/features/publish-subscribe/): Publish messages to local SSDiskDB subscribers with the in-process broker, learn the API lifecycle, and understand why it is not a message queue.
+- [How SSDiskDB Uses LevelDB for Storage](/features/leveldb-storage/): Why SSDiskDB is built on LevelDB: sorted keys, write-ahead log, LSM-tree compaction on SSD, the key layout it uses and what the folder lock means for you.
+- [Persistent Key-Value Storage for Node.js](/features/persistent-storage/): SSDiskDB keeps every key on disk so data survives restarts and crashes: what persistence means, durability options, and how it differs from an in-memory store.
+- [Backup and Restore for SSDiskDB Databases](/features/backup-restore/): Consistent point-in-time SSDiskDB backups while serving traffic, with gzip and AES-256-GCM, verified restore, scheduled retention and JSON Lines export.
+- [In-Memory Cache: LRU, LFU and Byte Limits](/features/in-memory-cache/): Configure SSDiskDB's in-memory cache: LRU or LFU eviction, entry and byte limits, negative caching, second-hit admission, warm-up and stampede protection.
+- [Atomic Batches and Compare-and-Set in SSDiskDB](/features/transactions/): SSDiskDB transactions: all-or-nothing atomic() batches with conditions, compare-and-set, atomic counters and MULTI/EXEC, with exact guarantees and limits.
+- [TTL and Automatic Key Expiration in SSDiskDB](/features/ttl-expiration/): How SSDiskDB expires keys: millisecond TTLs stored on disk, lazy expiry on read, a bounded background cleanup worker, per-field TTLs and behaviour on restart.
+- [Batch Writes, mget and mset in SSDiskDB](/features/batch-operations/): Read and write many keys at once in SSDiskDB with mget, mset, msetnx, mdelete and batch: one LevelDB batch per call, all or nothing, fewer round trips.
+- [Strings and Keys in SSDiskDB: Set, Get, Incr](/features/strings/): The SSDiskDB string API: set with NX, XX and TTL options, get, append, counters, renames, key types and expiry commands that work across every data type.
+- [Hashes in SSDiskDB: Fields, Counters, TTLs](/features/hashes/): SSDiskDB hashes store one record per field: set and read fields, atomic hmset, single-read hmget, field counters with hincrby, and a separate TTL per field.
+- [Lists in SSDiskDB: Push, Pop and Ranges](/features/lists/): Use SSDiskDB lists for small queues and ordered collections: lpush, rpush, lpop, rpop, lrange, llen and lindex, and why lists should stay small in size.
+- [Sets in SSDiskDB: Unique Members per Key](/features/sets/): Store unique members with SSDiskDB sets: sadd, srem, smembers, sismember and scard, how members are compared, and size guidance for set-based collections.
+- [Sorted Sets and Score Ranges in SSDiskDB](/features/sorted-sets/): SSDiskDB sorted sets keep members ordered by a LevelDB score index: top-N, rank and score-range queries, reverse ranges, increments and range removal.
+- [Bitmaps and Bit Operations in SSDiskDB](/features/bit-operations/): Use SSDiskDB bitmaps with setbit, getbit, bitcount, bitop and bitfield for flags and daily-active-user tracking, with offset limits and Redis differences.
+- [Geospatial Distance and Radius Search](/features/geospatial/): Store longitude and latitude in SSDiskDB geo sets, compute haversine distances in meters, kilometers or miles, and find members within a radius in Node.js.
+- [JSON Documents and Path Updates in SSDiskDB](/features/json/): Store JSON documents in SSDiskDB and read, update or delete nested values with dotted paths such as $.customer.name, with notes on supported path syntax.
+- [Streams in SSDiskDB: Append-Only Event Logs](/features/streams/): Append events to SSDiskDB streams with xadd, read ID ranges with xrange and resume after a position with xread, with ID rules and size limits explained.
+- [In-Process Publish/Subscribe in SSDiskDB](/features/publish-subscribe/): SSDiskDB Pub/Sub: subscribe to channels and glob patterns and publish messages within one Node.js process, with delivery semantics and remote limitations.
 
 ## How it works {#how-it-works}
 
@@ -31,7 +33,7 @@ A Node.js process owns a LevelDB directory. The client exposes promise-based met
 
 ## Limitations and trade-offs {#limitations}
 
-SSDiskDB is not a SQL database or a drop-in Redis replacement. Replication, clustering, sharding, backups, restore workflows, and a production message queue are not implemented. Some advanced structures are serialized whole values and can incur write amplification.
+SSDiskDB is not a SQL database, and its Redis compatibility covers a subset of commands. Replication, clustering, sharding and a production message queue are not implemented. Some advanced structures are serialized whole values and can incur write amplification.
 
 ## Frequently asked questions {#faq}
 
@@ -41,7 +43,7 @@ LevelDB is the persistent storage engine for data. A small SQLite file in the sa
 
 ### Are all features available on every transport? {#faq-2}
 
-Almost. HTTP RPC and gRPC run the whole operation catalog except transactions and Pub/Sub, which are local-only. RESP covers a subset of commands.
+Almost. HTTP RPC and gRPC run the whole data catalog, including `atomic()` and `cas()`; MULTI/EXEC and Pub/Sub subscriptions are local-only. RESP covers a subset of commands.
 
 ## Related documentation {#related}
 

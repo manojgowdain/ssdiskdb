@@ -1,6 +1,6 @@
 ---
-title: "Troubleshoot TTL Not Working in SSDiskDB"
-description: "Check SSDiskDB TTL units, sentinel values, record writes, database paths, and lazy expiration behavior when an expiring key appears persistent."
+title: "Fix TTL Not Working or Expiring Too Fast"
+description: "Why an SSDiskDB key does not expire, or expires too soon: seconds versus milliseconds, set clearing a TTL, keepTtl, per-field expiry and checking with pttl."
 keywords: ["SSDiskDB TTL not working","debug key expiration","TTL milliseconds Node.js","check SSDiskDB ttl result","why did my SSDiskDB key not expire","debug ttl expiration in LevelDB"]
 slug: /troubleshooting/ttl-not-working/
 sidebar_position: 1

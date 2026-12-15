@@ -1,34 +1,63 @@
 ---
-title: "What Is SSDiskDB? A LevelDB Node.js Database"
-description: "SSDiskDB is an embedded LevelDB-backed key-value database for Node.js with TTL and selected network adapters; learn what it is and is not."
-keywords: ["what is SSDiskDB","SSDiskDB database","LevelDB database for Node.js","persistent JavaScript key-value store","is SSDiskDB a database server","what engine does SSDiskDB use"]
+title: "What Is SSDiskDB? Disk-First Key-Value Database"
+description: "SSDiskDB is a disk-first key-value database on LevelDB with persistent storage, intelligent caching, many data structures and Redis-compatible connectivity."
+keywords: ["what is SSDiskDB","SSDiskDB database","disk-first key-value database","LevelDB database for Node.js","persistent storage intelligent caching","what engine does SSDiskDB use"]
 slug: /questions/what-is-ssdiskdb/
 sidebar_position: 1
 ---
 
-SSDiskDB is an embedded, LevelDB-backed key-value database library for Node.js. A local application opens a database directory and uses the JavaScript/TypeScript client; optional network interfaces can be started by the owning process.
+**Persistent Storage. Intelligent Caching.** SSDiskDB is a disk-first key-value database built on LevelDB, offering persistent storage, intelligent caching, multiple data structures and Redis-compatible connectivity.
 
 ## How it works {#how-it-works}
 
-The client stores serialized records in LevelDB and provides String operations, selected collection APIs, TTL, batch and scan helpers, and optional cache. HTTP RPC and gRPC run the same operation catalog; the RESP adapter covers a command subset.
+Data lives in LevelDB on SSD/NVMe and survives restarts; an optional in-memory cache (LRU or LFU, bounded by entries and bytes) serves the hottest keys. You use it:
 
-## Limitations and trade-offs {#limitations}
+- **embedded** in a Node.js process with the native API (`new SSDiskDB("./data")`), the recommended way;
+- **as a server** (`ssdiskdb start`) reached over gRPC or HTTP RPC with per-application API keys, managed from a dashboard and CLI;
+- **through Redis clients**, over the [Redis protocol](/resp/), so existing Redis libraries and applications connect unchanged;
+- **over HTTP and gRPC** from any language, with the [HTTP API](/rest-api/) and [gRPC](/grpc/), and with the [Python](/sdks/python/) and [Go](/sdks/go/) clients.
 
-It is not a SQL database (a small SQLite file holds only accounts and settings), not a managed service, and not a full Redis-compatible server. Replication, clustering, sharding, and built-in backup/restore management are not available.
+It stores strings, hashes, lists, sets, sorted sets, JSON documents, streams, geo sets and bitmaps, with TTLs, atomic batches, backups, health checks and metrics.
 
-## Frequently asked questions {#faq}
+## Who should use it {#who}
 
-### What engine does SSDiskDB use? {#faq-1}
+- Node.js and TypeScript teams that need persistent key-value storage without operating a separate database.
+- Services whose cache or data set is larger than the RAM they want to pay for, especially on VPS and small servers.
+- Teams moving Redis workloads that use common data types and commands and want to keep their Redis client during the move.
 
-LevelDB.
+## Why it exists {#why}
 
-### Is SSDiskDB a Redis replacement? {#faq-2}
+RAM is fast but expensive, and in most caches the majority of keys are rarely read. SSDiskDB keeps every key on SSD/NVMe, where capacity is cheap and data survives restarts, and spends RAM only on the keys that are actually hot.
 
-Not a drop-in replacement. It can be evaluated for selected embedded Node.js use cases, with major compatibility and operational differences.
+## How it differs from Redis {#vs-redis}
+
+Redis is an in-memory data store with optional persistence; SSDiskDB is disk-first with an optional in-memory cache. Redis offers replication, clustering, Lua and the full command set; SSDiskDB is single-node, implements a [subset of Redis commands](/resp/), and adds embedded use in Node.js, conditional atomic batches, verified encrypted backups and per-application namespaces. See [SSDiskDB vs Redis](/blog/ssdiskdb-vs-redis/).
+
+## Install {#install}
+
+```bash
+npm install @manojgowdain/ssdiskdb          # library and CLI
+npx ssdiskdb start                         # server with dashboard on :8971, gRPC on :8972
+```
+
+## Official resources {#resources}
+
+| Resource | Where |
+| --- | --- |
+| Documentation | <https://ssdiskdb.js.org> |
+| Source code and issues | <https://github.com/manojgowdain/ssdiskdb> |
+| npm package | [`@manojgowdain/ssdiskdb`](https://www.npmjs.com/package/@manojgowdain/ssdiskdb) |
+| JSR package | [`@manojgowdain/ssdiskdb`](https://jsr.io/@manojgowdain/ssdiskdb) |
+| Licence | Apache-2.0 |
+| Guide for AI coding agents | [/ai/](/ai/) |
+
+## What it is not {#not}
+
+It is a single-node database: no replication or clustering yet. It is not a drop-in replacement for every Redis application (check yours with `ssdiskdb migrate commands`), and not a SQL database (a small SQLite file holds only accounts and settings).
 
 ## Related documentation {#related}
 
-- [LevelDB Storage in SSDiskDB](/features/leveldb-storage/)
+- [Node.js native API](/sdks/nodejs/)
+- [Redis compatibility](/resp/)
+- [Limitations](/architecture/limitations/)
 - [SSDiskDB Architecture](/architecture/)
-- [SSDiskDB Use Cases](/use-cases/)
-- [How to Install SSDiskDB for Node.js](/guides/how-to-install-ssdiskdb/)

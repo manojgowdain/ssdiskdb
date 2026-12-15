@@ -1,4 +1,8 @@
 import crypto from "node:crypto";
+import path from "node:path";
+import { Buffer } from "node:buffer";
+import { fromWire, toWire } from "./wire-json.ts";
+import { isDeepStrictEqual } from "node:util";
 import type { Level } from "level";
 import { startDashboardServer, DashboardServer, DashboardTlsOptions } from "../dashboard/server.ts";
 import { encodeRecord, decodeRecord } from "./codec.ts";
@@ -8,23 +12,64 @@ import {
   DATA_PREFIXES,
   KIND_TYPE_NAMES,
   escapeKeyName,
+  isDerivedKey,
+  parseAnyZsetIndexKey,
   parseStorageKey,
+  parseZsetIndexKey,
   readableStorageKey,
   serverNamespacePrefix,
   splitNamespace,
   storageKey,
   storagePrefix,
-  ttlIndexKey
+  ttlIndexKey,
+  zsetIndexEnd,
+  zsetIndexKey,
+  zsetIndexNamePrefix,
+  zsetIndexPrefix,
+  encodeScore
 } from "./keys.ts";
-import { Metrics } from "./metrics.ts";
+import { Metrics, renderPrometheus } from "./metrics.ts";
 import { TTLEngine, TTLOptions } from "./ttl.ts";
-import { LRUCache, CacheOptions } from "./cache.ts";
+import { RecordCache, CacheOptions, CacheStats } from "./cache.ts";
 import { StatsSnapshot } from "./metrics.ts";
+import {
+  DEFAULT_MIN_FREE_BYTES,
+  Durability,
+  ReadOnlyError,
+  StorageOptions,
+  directorySize,
+  levelOpenOptions,
+  volumeStats,
+  withDurability
+} from "./storage.ts";
+import {
+  BackupHost,
+  BackupOptions,
+  BackupResult,
+  BackupScheduleOptions,
+  BackupScheduleStatus,
+  BackupScheduler,
+  ExportResult,
+  ImportOptions,
+  ImportResult,
+  RawRecord,
+  RestoreOptions,
+  RestoreResult,
+  BackupFormatError,
+  createBackup,
+  exportData as writeExport,
+  importData as readImport,
+  restoreBackup
+} from "./backup.ts";
 import { ConfigStore } from "./config-store.ts";
 import { startControlServer, ControlServerHandle } from "./control.ts";
+import { analyzeUsage, UsageOptions, UsageReport } from "./usage.ts";
+export type { UsageGroup, UsageKey, UsageOptions, UsageReport, ExpiryBuckets } from "./usage.ts";
+export type { BackupManager, BackupListItem, BackupOverview, BackupSchedule, BackupPlace } from "./backup-manager.ts";
 import { GrpcSSDiskDBClient, GrpcClientOptions, GrpcTlsClientOptions } from "./grpc/client.ts";
 import { startGrpcServer as createGrpcServer, GrpcServerHandle, GrpcServerOptions } from "./grpc/server.ts";
 import { PubSubBroker, PubSubSubscription } from "./pubsub.ts";
+import { BackupManager } from "./backup-manager.ts";
 import { startRespServer as createRespServer, RespServerHandle, RespServerOptions } from "./resp/server.ts";
 
 export interface TransactionResult {
@@ -61,6 +106,21 @@ export interface ScanOptions {
   limit?: number;
   cursor?: string | null;
 }
+export interface ScanKeysOptions {
+  /** Cursor from the previous call; omit or "0" to start. */
+  cursor?: string | null;
+  /** Glob pattern (* and ?) the key must match. */
+  match?: string;
+  /** About how many keys to return per call (default 10). */
+  count?: number;
+  /** Only keys of this type (string, hash, zset, list, set, stream, json, pf, geo). */
+  type?: string;
+}
+export interface ScanKeysResult {
+  /** "0" when the scan is complete. */
+  cursor: string;
+  keys: string[];
+}
 export interface ScanResult {
   cursor: string | null;
   entries: Array<{ key: string; value: any }>;
@@ -74,7 +134,118 @@ export interface KeyPageOptions {
 }
 export interface KeyPageResult {
   cursor: string | null;
-  entries: Array<{ key: string; value: any }>;
+  /** `expiresAt` (milliseconds since the epoch) is present only on records that expire. */
+  entries: Array<{ key: string; value: any; expiresAt?: number }>;
+}
+
+/** A sorted-set member with its score. */
+export interface ScoredMember {
+  member: string;
+  score: number;
+}
+
+/**
+ * A score bound: a number (inclusive), "-inf"/"+inf", or a string such as
+ * "(5" for an exclusive bound, as in Redis ZRANGEBYSCORE.
+ */
+export type ScoreBound = number | string;
+
+export interface ZRangeOptions {
+  /** Return `{ member, score }` objects instead of member names. */
+  withScores?: boolean;
+}
+
+export interface ZRangeByScoreOptions extends ZRangeOptions {
+  /** Skip this many matching members (Redis LIMIT offset). */
+  offset?: number;
+  /** Return at most this many members (Redis LIMIT count). */
+  count?: number;
+}
+
+/**
+ * A condition checked by atomic(). `field` addresses a hash field; without it
+ * `key` is a string key. Exactly one of `exists` and `equals` is given;
+ * `equals` compares the decoded value with deep equality.
+ */
+export type AtomicCheck =
+  | { key: string; field?: string; exists: boolean }
+  | { key: string; field?: string; equals: any };
+
+/** A write applied by atomic(). Operations apply in order and see each other's effects. */
+export type AtomicOperation =
+  | { type: "set"; key: string; value: any; ttl?: number; keepTtl?: boolean }
+  | { type: "delete"; key: string }
+  | { type: "incr"; key: string; by?: number }
+  | { type: "hset"; key: string; field: string; value: any; ttl?: number }
+  | { type: "hdel"; key: string; field: string }
+  | { type: "hincrby"; key: string; field: string; by?: number };
+
+export interface AtomicRequest {
+  checks?: AtomicCheck[];
+  operations: AtomicOperation[];
+}
+
+export interface AtomicResult {
+  /** False when a check failed; nothing was written then. */
+  ok: boolean;
+  /** Index of the first failed check. */
+  failedCheck?: number;
+  /** One result per operation (as the single-key method would return), when ok. */
+  results: any[];
+}
+
+export interface HealthReport {
+  status: "ok" | "degraded" | "error";
+  checks: {
+    storage: { ok: boolean; latencyMs?: number; error?: string };
+    disk: { ok: boolean; freeBytes?: number; totalBytes?: number; minFreeBytes: number };
+    ttl: { ok: boolean };
+    writable: { ok: boolean; reason?: string };
+  };
+}
+
+export interface DatabaseInfo {
+  storagePath?: string;
+  durability: Durability;
+  readOnly: boolean;
+  readOnlyReason?: string;
+  uptimeMs: number;
+  disk: { usageBytes?: number; freeBytes?: number; totalBytes?: number };
+  cache: CacheStats;
+  stats: StatsSnapshot;
+  /** Live logical keys in the local keyspace (only with countKeys). */
+  keys?: number;
+  leveldb: {
+    approximateMemoryUsage?: number;
+    filesPerLevel?: number[];
+    /** LevelDB's own compaction statistics table. */
+    compactionStats?: string;
+  };
+  backups?: BackupScheduleStatus;
+}
+
+export interface IntegrityReport {
+  ok: boolean;
+  scannedKeys: number;
+  records: number;
+  recordsByType: Record<string, number>;
+  /** Records past their expiry that cleanup has not removed yet (not an error). */
+  expiredPending: number;
+  /** Records whose payload cannot be decoded (sample of keys). */
+  corrupt: string[];
+  corruptCount: number;
+  /** TTL index rows that point to a missing or re-timed record (harmless; cleanup removes them). */
+  staleTtlRows: number;
+  /** Records with an expiry but no TTL index row (they expire only when read). */
+  missingTtlRows: number;
+  /** Sorted-set index rows with no matching member. */
+  orphanIndexRows: number;
+  /** Sorted-set members missing their index row. */
+  missingIndexRows: number;
+  unknownKeys: number;
+  repaired: number;
+  /** Error raised by LevelDB itself while reading (for example a corrupt table file). */
+  engineError?: string;
 }
 
 export interface SSDiskDBClient {
@@ -110,6 +281,7 @@ export interface SSDiskDBClient {
   rename(key: string, newKey: string): Promise<void>;
   renamenx(key: string, newKey: string): Promise<boolean>;
   keys(pattern?: string): Promise<string[]>;
+  scanKeys(options?: ScanKeysOptions): Promise<ScanKeysResult>;
   randomkey(): Promise<string | undefined>;
   dbsize(): Promise<number>;
   flushall(): Promise<void>;
@@ -144,9 +316,27 @@ export interface SSDiskDBClient {
   zdel(name: string, key: string): Promise<any>;
   zrem(name: string, key: string): Promise<number>;
   zrange(name: string, start: number, stop: number): Promise<string[]>;
+  zrange(name: string, start: number, stop: number, options: ZRangeOptions & { withScores: true }): Promise<ScoredMember[]>;
+  zrange(name: string, start: number, stop: number, options?: ZRangeOptions): Promise<string[] | ScoredMember[]>;
+  zrevrange(name: string, start: number, stop: number): Promise<string[]>;
+  zrevrange(name: string, start: number, stop: number, options: ZRangeOptions & { withScores: true }): Promise<ScoredMember[]>;
+  zrevrange(name: string, start: number, stop: number, options?: ZRangeOptions): Promise<string[] | ScoredMember[]>;
+  zrangebyscore(name: string, min: ScoreBound, max: ScoreBound): Promise<string[]>;
+  zrangebyscore(name: string, min: ScoreBound, max: ScoreBound, options: ZRangeByScoreOptions & { withScores: true }): Promise<ScoredMember[]>;
+  zrangebyscore(name: string, min: ScoreBound, max: ScoreBound, options?: ZRangeByScoreOptions): Promise<string[] | ScoredMember[]>;
+  zrevrangebyscore(name: string, max: ScoreBound, min: ScoreBound): Promise<string[]>;
+  zrevrangebyscore(name: string, max: ScoreBound, min: ScoreBound, options: ZRangeByScoreOptions & { withScores: true }): Promise<ScoredMember[]>;
+  zrevrangebyscore(name: string, max: ScoreBound, min: ScoreBound, options?: ZRangeByScoreOptions): Promise<string[] | ScoredMember[]>;
   zrank(name: string, key: string): Promise<number | undefined>;
+  zrevrank(name: string, key: string): Promise<number | undefined>;
   zscore(name: string, key: string): Promise<number | undefined>;
   zcard(name: string): Promise<number>;
+  zcount(name: string, min: ScoreBound, max: ScoreBound): Promise<number>;
+  zincrby(name: string, key: string, increment: number): Promise<number>;
+  zremrangebyscore(name: string, min: ScoreBound, max: ScoreBound): Promise<number>;
+
+  atomic(request: AtomicRequest): Promise<AtomicResult>;
+  cas(key: string, expected: any, value: any, options?: { ttl?: number }): Promise<boolean>;
 
   lpush(name: string, values: any[]): Promise<number>;
   rpush(name: string, values: any[]): Promise<number>;
@@ -182,7 +372,8 @@ export interface SSDiskDBClient {
   close(): Promise<void>;
 
   // Dashboard & CLI configurations
-  startDashboard(port?: number, tls?: DashboardTlsOptions): Promise<void>;
+  /** `host` is the address to listen on (default: every interface). */
+  startDashboard(port?: number, tls?: DashboardTlsOptions, host?: string): Promise<void>;
   getAllKeys(): Promise<{ key: string; value: any }[]>;
   getAllKeysPage(options?: KeyPageOptions): Promise<KeyPageResult>;
   flush(): Promise<void>;
@@ -275,6 +466,17 @@ export interface ConnectOptions {
   requestTimeoutMs?: number;
   startRespServer?: boolean;
   resp?: RespServerOptions;
+  /** Storage-engine settings for a local database: durability, read-only mode, LevelDB tuning. */
+  storage?: StorageOptions;
+  /** Scheduled backups for a local database. */
+  backup?: BackupScheduleOptions;
+}
+
+/** Runtime settings of a local database, passed by connect(). */
+export interface DatabaseRuntimeOptions {
+  storagePath?: string;
+  storage?: StorageOptions;
+  backup?: BackupScheduleOptions;
 }
 
 function serialize(value: any): string {
@@ -296,6 +498,97 @@ function deserialize(value: any): any {
   }
 }
 
+/** Decodes a record payload: `0x01`+bytes is a Buffer, `0x00`+JSON (or legacy raw JSON) a value. */
+function decodePayloadValue(payload: Buffer): any {
+  if (payload[0] === 1) return Buffer.from(payload.subarray(1));
+  if (payload[0] === 2) throw new LegacyEncryptedValueError();
+  const data = payload[0] === 0 ? payload.subarray(1) : payload;
+  const raw = data.toString("utf8");
+  if (raw.startsWith("gcm:v1:")) throw new LegacyEncryptedValueError();
+  if (raw.startsWith("ssdiskdb:bytes:")) return Buffer.from(raw.slice("ssdiskdb:bytes:".length), "base64");
+  return deserialize(raw);
+}
+
+function encodePayloadValue(value: any): Buffer {
+  if (Buffer.isBuffer(value)) return Buffer.concat([Buffer.from([1]), value]);
+  return Buffer.concat([Buffer.from([0]), Buffer.from(serialize(value), "utf8")]);
+}
+
+const EMPTY = Buffer.alloc(0);
+
+/** The sorted-set index row a member record implies, if any. */
+function zsetCompanionKeys(fullKey: string, payload: Buffer): string[] {
+  if (!fullKey.startsWith("z:")) return [];
+  const parsed = parseStorageKey(fullKey);
+  if (!parsed || parsed.field === undefined) return [];
+  let score: unknown;
+  try {
+    score = decodePayloadValue(payload);
+  } catch {
+    return [];
+  }
+  return typeof score === "number" && Number.isFinite(score) ? [zsetIndexKey(parsed.name, score, parsed.field)] : [];
+}
+
+/** A parsed score bound. */
+interface ParsedBound {
+  value: number;
+  exclusive: boolean;
+}
+
+function parseScoreBound(bound: ScoreBound, label: string): ParsedBound {
+  if (typeof bound === "number") {
+    if (Number.isNaN(bound)) throw new RangeError(`ERR ${label} is not a float`);
+    return { value: bound, exclusive: false };
+  }
+  if (typeof bound !== "string") throw new TypeError(`ERR ${label} is not a float`);
+  const exclusive = bound.startsWith("(");
+  const text = (exclusive ? bound.slice(1) : bound).trim().toLowerCase();
+  const value = text === "-inf" ? -Infinity : text === "+inf" || text === "inf" ? Infinity : Number(text);
+  if (text === "" || Number.isNaN(value)) throw new RangeError(`ERR ${label} is not a float`);
+  return { value, exclusive };
+}
+
+function aboveMin(score: number, min: ParsedBound): boolean {
+  return min.exclusive ? score > min.value : score >= min.value;
+}
+
+function belowMax(score: number, max: ParsedBound): boolean {
+  return max.exclusive ? score < max.value : score <= max.value;
+}
+
+function nonNegativeInteger(value: unknown, label: string): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 0) throw new RangeError(`${label} must be a non-negative integer`);
+  return value;
+}
+
+const CATALOG_NAMES = new Set(DATA_OPERATIONS.map((operation) => operation.name));
+const innerViews = new WeakMap<object, any>();
+
+/**
+ * The view an operation runs against: an object whose prototype is the
+ * receiver, with the catalog methods replaced by the unwrapped prototype
+ * methods. Nested internal calls (hexists -> hget, cas -> atomic) therefore
+ * skip the instrumentation wrapper and are neither timed nor counted twice.
+ * Every other property resolves through the prototype chain to the receiver.
+ * The view is frozen: an operation that assigned an instance field would
+ * throw here instead of silently shadowing it. (AsyncLocalStorage would also
+ * work, but enables promise hooks process-wide on Node 20 at ~15% cost.)
+ */
+function innerView(receiver: object): any {
+  let view = innerViews.get(receiver);
+  if (!view) {
+    const overrides: PropertyDescriptorMap = {};
+    for (const name of CATALOG_NAMES) {
+      const method = (DatabaseCore.prototype as any)[name];
+      if (typeof method === "function") overrides[name] = { value: method, writable: false, enumerable: false };
+    }
+    view = Object.freeze(Object.create(receiver, overrides));
+    innerViews.set(receiver, view);
+  }
+  return view;
+}
+
 export class DatabaseCore implements SSDiskDBClient {
   private db: Level<string, string>;
   private configStore?: ConfigStore;
@@ -305,7 +598,15 @@ export class DatabaseCore implements SSDiskDBClient {
   private respServer?: RespServerHandle;
   private ttlEngine: TTLEngine;
   private metrics = new Metrics();
-  private cache: LRUCache;
+  private cache: RecordCache;
+  private readonly storagePath?: string;
+  private readonly durability: Durability;
+  private readonly minFreeBytes: number;
+  private readOnlyReason?: string;
+  private maintenanceReason?: string;
+  private backupScheduler?: BackupScheduler;
+  private backupManager?: BackupManager;
+  private closed = false;
   private keyTails = new Map<string, Promise<void>>();
   private pubsub = new PubSubBroker();
   private transactionQueue: Array<() => Promise<any>> = [];
@@ -339,42 +640,84 @@ export class DatabaseCore implements SSDiskDBClient {
     ttlOptions: TTLOptions = {},
     cacheOptions: CacheOptions = {},
     config?: ConfigStore,
-    limits: DatabaseLimits = {}
+    limits: DatabaseLimits = {},
+    runtime: DatabaseRuntimeOptions = {}
   ) {
     const maxBitOffset = limits.maxBitOffset ?? DEFAULT_MAX_BIT_OFFSET;
     if (!Number.isSafeInteger(maxBitOffset) || maxBitOffset < 1 || maxBitOffset > 2 ** 32) {
       throw new RangeError("limits.maxBitOffset must be an integer from 1 to 2^32");
     }
+    levelOpenOptions(runtime.storage);
     this.maxBitOffset = maxBitOffset;
-    this.db = db;
+    this.storagePath = runtime.storagePath;
+    this.durability = runtime.storage?.durability ?? "async";
+    this.minFreeBytes = runtime.storage?.minFreeBytes ?? DEFAULT_MIN_FREE_BYTES;
+    if (runtime.storage?.readOnly) this.readOnlyReason = "the database was opened read-only";
+    this.db = withDurability(db, this.durability);
     this.configStore = config;
-    this.cache = new LRUCache({ enabled: false, ...cacheOptions });
-    this.ttlEngine = new TTLEngine(db, this.metrics, ttlOptions, (key, fn) => this.withKeyLock(key, fn));
+    this.cache = new RecordCache({ enabled: false, ...cacheOptions });
+    if (runtime.backup) this.backupScheduler = new BackupScheduler(this.backupHost(), runtime.backup);
+    this.ttlEngine = new TTLEngine(this.db, this.metrics, ttlOptions, (key, fn) => this.withKeyLock(key, fn), zsetCompanionKeys);
     this.ttlEngine.start();
-    this.queueWritesDuringMulti();
+    this.instrumentOperations();
+    this.backupScheduler?.start();
   }
 
   /**
-   * Between multi() and exec()/discard(), every catalog operation that writes
-   * (readOnly: false) is queued and answers "QUEUED"; reads run at once. One
-   * wrapper per write method, so a new write operation cannot forget to queue.
-   * Calls through direct() see transactionActive as false and run at once.
+   * Wraps every catalog operation once, on the instance:
+   *   - writes are rejected in read-only mode or during maintenance;
+   *   - between multi() and exec()/discard(), writes are queued and answer
+   *     "QUEUED" while reads run at once (calls through direct() see
+   *     transactionActive as false and run at once);
+   *   - the call is timed into the latency histograms and counted as an
+   *     error if it throws. It runs against innerView(this), so nested
+   *     internal calls (hexists -> hget) are not measured again.
    */
-  private queueWritesDuringMulti(): void {
+  private instrumentOperations(): void {
+    const metrics = this.metrics;
     for (const operation of DATA_OPERATIONS) {
-      if (operation.readOnly) continue;
       const method = (DatabaseCore.prototype as any)[operation.name] as ((...args: any[]) => Promise<any>) | undefined;
       if (typeof method !== "function") continue;
-      Object.defineProperty(this, operation.name, {
+      const { name, readOnly } = operation;
+      Object.defineProperty(this, name, {
         configurable: true,
         writable: true,
         value(this: DatabaseCore, ...args: any[]): Promise<any> {
-          if (!this.transactionActive) return method.apply(this, args);
-          this.transactionQueue.push(() => method.apply(this, args));
-          return Promise.resolve("QUEUED");
+          if (!readOnly) {
+            const blocked = this.writeBlockReason();
+            if (blocked) {
+              metrics.recordOperation(name, readOnly, 0, true);
+              return Promise.reject(new ReadOnlyError(blocked));
+            }
+            if (this.transactionActive) {
+              this.transactionQueue.push(() => method.apply(this, args));
+              return Promise.resolve("QUEUED");
+            }
+          }
+          const started = performance.now();
+          return method.apply(innerView(this), args).then(
+            (result: any) => {
+              metrics.recordOperation(name, readOnly, performance.now() - started, false);
+              return result;
+            },
+            (error: any) => {
+              metrics.recordOperation(name, readOnly, performance.now() - started, true);
+              throw error;
+            }
+          );
         }
       });
     }
+  }
+
+  /** Why client writes are rejected right now, or undefined if they are allowed. */
+  private writeBlockReason(): string | undefined {
+    return this.maintenanceReason ?? this.readOnlyReason;
+  }
+
+  private assertWritable(): void {
+    const reason = this.writeBlockReason();
+    if (reason) throw new ReadOnlyError(reason);
   }
 
   private getFullKey(prefix: string, name: string, key?: string): string {
@@ -432,6 +775,7 @@ export class DatabaseCore implements SSDiskDBClient {
       const batch = this.db.batch();
       batch.del(fullKey);
       batch.del(ttlIndexKey(record.expiresAt, fullKey));
+      for (const companion of zsetCompanionKeys(fullKey, record.payload)) batch.del(companion);
       await batch.write();
       this.cache.invalidate(fullKey);
       this.metrics.recordExpired();
@@ -440,28 +784,164 @@ export class DatabaseCore implements SSDiskDBClient {
     return record;
   }
 
+  /**
+   * Writes a record; call inside the key's lock. `previousExpiresAt` lets the
+   * old TTL index row be removed in the same batch. Sorted-set members also
+   * replace their score index row, so this reads the previous record for them.
+   */
   private async writeRecord(fullKey: string, payload: Buffer, expiresAt?: number, previousExpiresAt?: number): Promise<void> {
     const encoded = encodeRecord(payload, expiresAt);
-    if (expiresAt === undefined && previousExpiresAt === undefined) {
+    const indexed = fullKey.startsWith("z:");
+    let previousCompanions: string[] = [];
+    if (indexed) {
+      const previous = await this.readRecord(fullKey);
+      if (previous) {
+        previousCompanions = zsetCompanionKeys(fullKey, previous.payload);
+        previousExpiresAt ??= previous.expiresAt;
+      }
+    }
+    if (!indexed && expiresAt === undefined && previousExpiresAt === undefined) {
       await this.db.put(fullKey, encoded, { valueEncoding: "buffer" } as any);
     } else {
       const batch = this.db.batch();
       if (previousExpiresAt !== undefined) batch.del(ttlIndexKey(previousExpiresAt, fullKey));
+      for (const companion of previousCompanions) batch.del(companion);
       batch.put(fullKey, encoded, { valueEncoding: "buffer" } as any);
       if (expiresAt !== undefined) batch.put(ttlIndexKey(expiresAt, fullKey), "", { valueEncoding: "utf8" } as any);
+      for (const companion of zsetCompanionKeys(fullKey, payload)) {
+        batch.put(companion, encodeRecord(EMPTY, expiresAt), { valueEncoding: "buffer" } as any);
+      }
       await batch.write();
     }
     this.cache.invalidate(fullKey);
     this.metrics.recordWrite(encoded.length);
+    if (this.writeWaiters.size > 0) this.notifyWrite(fullKey);
   }
 
-  /** Deletes a record and its TTL index entry; call inside the key's lock. 1 if a live record was removed. */
+  // --- primitives for the Redis listener (see resp/protocol.ts RespEngine) ---
+
+  private writeWaiters = new Map<string, Set<() => void>>();
+
+  private notifyWrite(fullKey: string): void {
+    const name = fullKey.startsWith("z:") ? `z:${parseStorageKey(fullKey)?.name}` : fullKey;
+    for (const wake of this.writeWaiters.get(name) ?? []) wake();
+  }
+
+  /** Settles at the next write to one of the keys, after `timeoutMs`, or when `signal` aborts. */
+  nextWrite(kind: "l" | "z" | "x", names: string[], timeoutMs: number, signal: AbortSignal): { done: Promise<void>; cancel(): void } {
+    const watched = names.map((name) => `${kind}:${name}`);
+    let cancel!: () => void;
+    const done = new Promise<void>((resolve) => {
+      const timer = setTimeout(() => cancel(), Math.max(0, timeoutMs));
+      cancel = () => {
+        clearTimeout(timer);
+        signal.removeEventListener("abort", cancel);
+        for (const name of watched) {
+          const waiters = this.writeWaiters.get(name);
+          waiters?.delete(cancel);
+          if (waiters?.size === 0) this.writeWaiters.delete(name);
+        }
+        resolve();
+      };
+      for (const name of watched) {
+        const waiters = this.writeWaiters.get(name) ?? new Set();
+        this.writeWaiters.set(name, waiters.add(cancel));
+      }
+      signal.addEventListener("abort", cancel);
+    });
+    return { done, cancel };
+  }
+
+  /**
+   * Reads and replaces a one-record value under its lock, keeping its expiry.
+   * `edit` gets a fresh copy; an empty or undefined new value deletes the key.
+   */
+  async editCollection<T>(kind: "s" | "l" | "st" | "x" | "geo", name: string, edit: (current: any) => { value?: any; keep?: boolean; result: T }): Promise<T> {
+    this.assertWritable();
+    const fullKey = `${kind}:${name}`;
+    return this.withKeyLock(fullKey, async () => {
+      const record = await this.readLiveRecord(fullKey);
+      const current = record ? this.decodePayload(record.payload) : undefined;
+      if (kind !== "s" && current !== undefined && !Array.isArray(current)) throw new TypeError("WRONGTYPE Operation against a key holding the wrong kind of value");
+      const { value, keep, result } = edit(current);
+      if (keep) return result;
+      if (value === undefined || (kind !== "s" && value.length === 0)) {
+        if (record) await this.removeLiveRecord(fullKey);
+      } else {
+        await this.writeRecord(fullKey, this.encodePayload(value), record?.expiresAt, record?.expiresAt);
+      }
+      return result;
+    });
+  }
+
+  async readCollection(kind: "l" | "st" | "x" | "geo", name: string): Promise<any[]> {
+    const record = await this.readLiveRecord(`${kind}:${name}`);
+    const value = record ? this.decodePayload(record.payload) : [];
+    if (!Array.isArray(value)) throw new TypeError("WRONGTYPE Operation against a key holding the wrong kind of value");
+    return value;
+  }
+
+  /**
+   * The expiry every field of a hash or sorted set has in common, which is how
+   * EXPIRE on the whole key looks. Undefined if any field differs. Reads at
+   * most 64 fields.
+   */
+  async sharedExpiry(kind: "h" | "z", name: string): Promise<number | undefined> {
+    const prefix = storageKey(kind, name);
+    const now = Date.now();
+    let shared: number | undefined;
+    for await (const [, raw] of this.db.iterator({ gte: prefix, lte: `${prefix}\uffff`, limit: 64, valueEncoding: "buffer" } as any)) {
+      const { expiresAt } = decodeRecord(Buffer.isBuffer(raw) ? raw : Buffer.from(String(raw)));
+      if (expiresAt !== undefined && expiresAt <= now) continue;
+      if (expiresAt === undefined || (shared !== undefined && shared !== expiresAt)) return undefined;
+      shared = expiresAt;
+    }
+    return shared;
+  }
+
+  /** Changes whenever the key's value or expiry does; what WATCH compares. */
+  async fingerprint(name: string): Promise<string> {
+    const hash = crypto.createHash("sha1");
+    const now = Date.now();
+    const fullKeys = await this.storageKeysOf(name);
+    const records = await this.readRecords(fullKeys);
+    records.forEach((record, index) => {
+      if (!record || (record.expiresAt !== undefined && record.expiresAt <= now)) return;
+      hash.update(`${fullKeys[index].length}:${fullKeys[index]}:${record.expiresAt ?? ""}:${record.payload.length}:`).update(record.payload);
+    });
+    return hash.digest("hex");
+  }
+
+  /** Copies a key, every type of it, with its expiry, replacing `destination`. */
+  async copyKey(source: string, destination: string): Promise<boolean> {
+    this.assertWritable();
+    const sources = await this.storageKeysOf(source);
+    const target = (fullKey: string) => {
+      const parsed = parseStorageKey(fullKey)!;
+      return storageKey(parsed.kind, destination, parsed.field);
+    };
+    const old = await this.storageKeysOf(destination);
+    return this.withKeyLocks([...sources, ...old, ...sources.map(target)], async () => {
+      const live: Array<[string, { payload: Buffer; expiresAt?: number }]> = [];
+      for (const fullKey of sources) {
+        const record = await this.readLiveRecord(fullKey);
+        if (record) live.push([target(fullKey), record]);
+      }
+      if (live.length === 0) return false;
+      for (const fullKey of old) await this.removeLiveRecord(fullKey);
+      for (const [fullKey, record] of live) await this.writeRecord(fullKey, record.payload, record.expiresAt);
+      return true;
+    });
+  }
+
+  /** Deletes a record, its TTL index entry and index rows; call inside the key's lock. 1 if a live record was removed. */
   private async removeLiveRecord(fullKey: string): Promise<number> {
     const record = await this.readLiveRecord(fullKey);
     if (!record) return 0;
     const batch = this.db.batch();
     batch.del(fullKey);
     if (record.expiresAt !== undefined) batch.del(ttlIndexKey(record.expiresAt, fullKey));
+    for (const companion of zsetCompanionKeys(fullKey, record.payload)) batch.del(companion);
     await batch.write();
     this.cache.invalidate(fullKey);
     this.metrics.recordDelete();
@@ -963,6 +1443,13 @@ export class DatabaseCore implements SSDiskDBClient {
 
   async exec(): Promise<any[]> {
     if (!this.transactionActive) throw new Error("EXEC without MULTI");
+    const blocked = this.writeBlockReason();
+    if (blocked && this.transactionQueue.length > 0) {
+      this.transactionActive = false;
+      this.transactionQueue = [];
+      this.transactionWatching.clear();
+      throw new ReadOnlyError(blocked);
+    }
     const queue = this.transactionQueue;
     const keys = [...this.transactionWatching.keys()];
     this.transactionActive = false;
@@ -1068,18 +1555,11 @@ export class DatabaseCore implements SSDiskDBClient {
   }
 
   private decodePayload(payload: Buffer): any {
-    if (payload[0] === 1) return Buffer.from(payload.subarray(1));
-    if (payload[0] === 2) throw new LegacyEncryptedValueError();
-    const data = payload[0] === 0 ? payload.subarray(1) : payload;
-    const raw = data.toString("utf8");
-    if (raw.startsWith("gcm:v1:")) throw new LegacyEncryptedValueError();
-    if (raw.startsWith("ssdiskdb:bytes:")) return Buffer.from(raw.slice("ssdiskdb:bytes:".length), "base64");
-    return deserialize(raw);
+    return decodePayloadValue(payload);
   }
 
   private encodePayload(value: any): Buffer {
-    if (Buffer.isBuffer(value)) return Buffer.concat([Buffer.from([1]), value]);
-    return Buffer.concat([Buffer.from([0]), Buffer.from(serialize(value), "utf8")]);
+    return encodePayloadValue(value);
   }
 
   /**
@@ -1160,15 +1640,20 @@ export class DatabaseCore implements SSDiskDBClient {
       this.metrics.recordRead(record.payload.length);
       return this.decodePayload(record.payload);
     }
+    // The key lock also coalesces concurrent misses (stampede protection):
+    // the first caller loads the record, the others then hit the cache.
     return this.withKeyLock(fullKey, async () => {
       const cached = this.cache.get(fullKey);
       if (cached) {
         this.metrics.recordCacheHit();
-        return this.decodePayload(Buffer.from(cached.value));
+        return cached.negative ? undefined : this.decodePayload(Buffer.from(cached.value));
       }
       this.metrics.recordCacheMiss();
       const record = await this.readLiveRecord(fullKey);
-      if (!record) return undefined;
+      if (!record) {
+        this.cache.setNegative(fullKey);
+        return undefined;
+      }
       this.metrics.recordRead(record.payload.length);
       this.cache.set(fullKey, { value: Buffer.from(record.payload), expiresAt: record.expiresAt });
       return this.decodePayload(record.payload);
@@ -1335,14 +1820,19 @@ export class DatabaseCore implements SSDiskDBClient {
         if (!record) continue;
         batch.del(fullKey);
         if (record.expiresAt !== undefined) batch.del(ttlIndexKey(record.expiresAt, fullKey));
+        for (const companion of zsetCompanionKeys(fullKey, record.payload)) batch.del(companion);
       }
       for (const [fullKey, record] of live) {
         const moved = target(fullKey);
         const encoded = encodeRecord(record.payload, record.expiresAt);
         batch.del(fullKey);
         if (record.expiresAt !== undefined) batch.del(ttlIndexKey(record.expiresAt, fullKey));
+        for (const companion of zsetCompanionKeys(fullKey, record.payload)) batch.del(companion);
         batch.put(moved, encoded as any, { valueEncoding: "buffer" } as any);
         if (record.expiresAt !== undefined) batch.put(ttlIndexKey(record.expiresAt, moved), "", { valueEncoding: "utf8" } as any);
+        for (const companion of zsetCompanionKeys(moved, record.payload)) {
+          batch.put(companion, encodeRecord(EMPTY, record.expiresAt), { valueEncoding: "buffer" } as any);
+        }
         this.metrics.recordWrite(encoded.length);
       }
       await batch.write();
@@ -1386,6 +1876,68 @@ export class DatabaseCore implements SSDiskDBClient {
       }
     }
     return [...names];
+  }
+
+  /**
+   * Cursor-based key listing (like Redis SCAN): about `count` logical keys
+   * per call, in storage order, without loading the keyspace into memory.
+   * Pass the returned cursor back until it is "0". A key that exists as two
+   * types is returned once per type; keys created during a scan may or may
+   * not be returned. Remote namespaces are not listed.
+   */
+  async scanKeys(options: ScanKeysOptions = {}): Promise<ScanKeysResult> {
+    const result = await this.scanKeysUnder("", options);
+    return { cursor: result.cursor, keys: result.keys.filter((key) => splitNamespace(key).server === "Local") };
+  }
+
+  /** scanKeys() over names starting with `namePrefix`, returned without it. */
+  async scanKeysUnder(namePrefix: string, options: ScanKeysOptions = {}): Promise<ScanKeysResult> {
+    const count = options.count === undefined ? 10 : options.count;
+    if (!Number.isSafeInteger(count) || count < 1 || count > 10_000) throw new RangeError("SCAN count must be an integer from 1 to 10000");
+    const kinds = options.type === undefined ? DATA_PREFIXES : this.kindsOfType(options.type);
+    const matcher = options.match === undefined ? undefined : this.globToRegExp(String(options.match));
+    let startKind = 0;
+    let after: string | undefined;
+    if (options.cursor !== undefined && options.cursor !== null && options.cursor !== "0") {
+      const match = /^(\d+):(.*)$/.exec(String(options.cursor));
+      if (!match || Number(match[1]) >= kinds.length) throw new RangeError("ERR invalid cursor");
+      startKind = Number(match[1]);
+      after = Buffer.from(match[2], "base64url").toString("utf8");
+    }
+    const keys: string[] = [];
+    const now = Date.now();
+    let examined = 0;
+    for (let k = startKind; k < kinds.length; k++) {
+      const kind = kinds[k];
+      const fielded = kind === "h" || kind === "z";
+      const base = storagePrefix(kind, namePrefix);
+      const resume = k === startKind && after !== undefined
+        ? { gt: fielded ? `${kind}:${escapeKeyName(namePrefix + after)};` : `${kind}:${namePrefix}${after}` }
+        : { gte: base };
+      const iterator = this.db.iterator({ ...resume, lte: `${base}\uffff`, valueEncoding: "buffer" } as any);
+      try {
+        for (;;) {
+          const entry = await iterator.next();
+          if (entry === undefined) break;
+          const [rawKey, rawValue] = entry as unknown as [string, Buffer];
+          examined++;
+          const parsed = parseStorageKey(String(rawKey));
+          if (!parsed || !parsed.name.startsWith(namePrefix)) continue;
+          const { expiresAt } = decodeRecord(Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue)));
+          if (expiresAt !== undefined && expiresAt <= now) continue;
+          const name = parsed.name.slice(namePrefix.length);
+          // A hash or sorted set is one key: skip its remaining fields.
+          if (fielded) (iterator as any).seek(`${kind}:${escapeKeyName(parsed.name)};`);
+          if (!matcher || matcher.test(name)) keys.push(name);
+          if (keys.length >= count || examined >= count * 100) {
+            return { cursor: `${k}:${Buffer.from(name, "utf8").toString("base64url")}`, keys };
+          }
+        }
+      } finally {
+        await iterator.close();
+      }
+    }
+    return { cursor: "0", keys };
   }
 
   /**
@@ -1462,7 +2014,6 @@ export class DatabaseCore implements SSDiskDBClient {
       const record = await this.readLiveRecord(fullKey);
       if (!record) return undefined;
       this.metrics.recordRead(record.payload.length);
-      this.cache.set(fullKey, { value: Buffer.from(record.payload), expiresAt: record.expiresAt });
       return this.decodePayload(record.payload);
     });
   }
@@ -1480,34 +2031,63 @@ export class DatabaseCore implements SSDiskDBClient {
       const fullKey = String(rawKey);
       const record = decodeRecord(Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue)));
       if (record.expiresAt !== undefined && record.expiresAt <= Date.now()) continue;
-      result[fullKey.substring(prefix.length)] = this.decodePayload(record.payload);
+      const field = fullKey.substring(prefix.length);
+      const value = this.decodePayload(record.payload);
+      // Plain assignment of "__proto__" would set the object's prototype instead of a field.
+      if (field === "__proto__") Object.defineProperty(result, field, { value, enumerable: true, configurable: true, writable: true });
+      else result[field] = value;
     }
     return result;
   }
 
+  /** Values of several fields in one storage read; undefined for missing fields. */
   async hmget(name: string, fields: string[]): Promise<any[]> {
-    return Promise.all(fields.map((field) => this.hget(name, field)));
+    if (!Array.isArray(fields)) throw new TypeError("HMGET fields must be an array");
+    const records = await this.readRecords(fields.map((field) => this.getFullKey("h", name, String(field))));
+    const now = Date.now();
+    return records.map((record) => {
+      if (!record || (record.expiresAt !== undefined && record.expiresAt <= now)) return undefined;
+      this.metrics.recordRead(record.payload.length);
+      return this.decodePayload(record.payload);
+    });
   }
 
+  /** Writes several fields in one atomic batch. `options.ttl` applies to each written field. */
   async hmset(name: string, values: Record<string, any>, options: SetOptions = {}): Promise<number> {
-    let count = 0;
-    for (const [field, value] of Object.entries(values)) {
-      await this.hset(name, field, value, options);
-      count++;
-    }
-    return count;
+    if (!values || typeof values !== "object" || Array.isArray(values)) throw new TypeError("HMSET values must be an object of field: value");
+    const expiresAt = options.ttl === undefined ? undefined : this.validateTtl(options.ttl);
+    const records = Object.entries(values).map(([field, value]) => ({
+      key: this.getFullKey("h", name, field),
+      payload: this.encodePayload(value),
+      expiresAt
+    }));
+    if (records.length === 0) return 0;
+    return this.withKeyLocks(records.map((record) => record.key), () => this.commitRecords(records, []));
   }
 
   async hexists(name: string, key: string): Promise<boolean> {
-    return (await this.hget(name, key)) !== undefined;
+    return this.hasLiveRecord(this.getFullKey("h", name, key));
+  }
+
+  /** Live field names, without decoding values. */
+  private async hashFields(name: string): Promise<string[]> {
+    const prefix = storageKey("h", name);
+    const now = Date.now();
+    const fields: string[] = [];
+    for await (const [rawKey, rawValue] of this.db.iterator({ gte: prefix, lte: `${prefix}￿`, valueEncoding: "buffer" } as any)) {
+      const { expiresAt } = decodeRecord(Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue)));
+      if (expiresAt !== undefined && expiresAt <= now) continue;
+      fields.push(String(rawKey).substring(prefix.length));
+    }
+    return fields;
   }
 
   async hlen(name: string): Promise<number> {
-    return Object.keys(await this.hgetall(name)).length;
+    return (await this.hashFields(name)).length;
   }
 
   async hkeys(name: string): Promise<string[]> {
-    return Object.keys(await this.hgetall(name));
+    return this.hashFields(name);
   }
 
   async hvals(name: string): Promise<any[]> {
@@ -1542,7 +2122,6 @@ export class DatabaseCore implements SSDiskDBClient {
       const record = await this.readLiveRecord(fullKey);
       if (!record) return undefined;
       this.metrics.recordRead(record.payload.length);
-      this.cache.set(fullKey, { value: Buffer.from(record.payload), expiresAt: record.expiresAt });
       return this.decodePayload(record.payload);
     });
   }
@@ -1553,51 +2132,134 @@ export class DatabaseCore implements SSDiskDBClient {
     return this.withKeyLock(fullKey, () => this.removeLiveRecord(fullKey));
   }
 
+  /** Removes one member (and its TTL and index rows): 1 if it existed, otherwise 0. */
   async zrem(name: string, key: string): Promise<number> {
     const fullKey = this.getFullKey("z", name, key);
-    return this.withKeyLock(fullKey, async () => {
-      const record = await this.readLiveRecord(fullKey);
-      if (!record) return 0;
-      await this.db.del(fullKey);
-      this.cache.invalidate(fullKey);
-      this.metrics.recordDelete();
-      return 1;
-    });
+    return this.withKeyLock(fullKey, () => this.removeLiveRecord(fullKey));
   }
 
-  private async zentries(name: string): Promise<Array<{ member: string; score: number }>> {
-    const prefix = storageKey("z", name);
-    const entries: Array<{ member: string; score: number }> = [];
-    for await (const [rawKey, rawValue] of this.db.iterator({ gte: prefix, lte: `${prefix}\uffff`, valueEncoding: "buffer" } as any)) {
-      const record = decodeRecord(Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue)));
-      if (record.expiresAt !== undefined && record.expiresAt <= Date.now()) continue;
-      const score = this.decodePayload(record.payload);
-      if (typeof score === "number" && Number.isFinite(score)) {
-        entries.push({ member: String(rawKey).substring(prefix.length), score });
+  /**
+   * Walks the score index of `name` in score order (reverse: descending),
+   * skipping expired members and stopping at the score bounds. Only the part
+   * of the set inside the bounds is read from LevelDB.
+   */
+  private async *zscan(name: string, options: { reverse?: boolean; min?: ParsedBound; max?: ParsedBound } = {}): AsyncGenerator<ScoredMember> {
+    const prefix = zsetIndexPrefix(name);
+    const range: Record<string, string> = { gte: prefix, lt: zsetIndexEnd(name) };
+    if (options.min && options.min.value !== -Infinity) range.gte = `${prefix}${encodeScore(options.min.value)}`;
+    if (options.max && options.max.value !== Infinity) range.lt = `${prefix}${encodeScore(options.max.value)};`;
+    const now = Date.now();
+    for await (const [rawKey, rawValue] of this.db.iterator({ ...range, reverse: Boolean(options.reverse), valueEncoding: "buffer" } as any)) {
+      const parsed = parseZsetIndexKey(String(rawKey), prefix);
+      if (!parsed) continue;
+      const { expiresAt } = decodeRecord(Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue)));
+      if (expiresAt !== undefined && expiresAt <= now) continue;
+      if (options.min && !aboveMin(parsed.score, options.min)) {
+        if (options.reverse) return;
+        continue;
       }
+      if (options.max && !belowMax(parsed.score, options.max)) {
+        if (!options.reverse) return;
+        continue;
+      }
+      yield parsed;
     }
-    entries.sort((a, b) => a.score - b.score || a.member.localeCompare(b.member));
-    return entries;
   }
 
-  async zrange(name: string, start: number, stop: number): Promise<string[]> {
-    if (!Number.isInteger(start) || !Number.isInteger(stop)) throw new RangeError("ZRANGE offsets must be integers");
-    const entries = await this.zentries(name);
-    const normalize = (offset: number) => offset < 0 ? Math.max(entries.length + offset, 0) : offset;
-    const from = normalize(start);
-    const to = normalize(stop);
-    if (stop < 0) {
-      const end = entries.length + stop;
-      if (end < 0) return [];
-      return entries.slice(from, end + 1).map((entry) => entry.member);
+  /** Live index rows in a raw key range. */
+  private async countIndexRows(range: Record<string, string>): Promise<number> {
+    const now = Date.now();
+    let count = 0;
+    for await (const rawValue of this.db.values({ ...range, valueEncoding: "buffer" } as any)) {
+      const { expiresAt } = decodeRecord(Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue)));
+      if (expiresAt === undefined || expiresAt > now) count++;
     }
-    return entries.slice(from, to + 1).map((entry) => entry.member);
+    return count;
   }
 
+  private async zrangeByRank(name: string, start: number, stop: number, options: ZRangeOptions, reverse: boolean): Promise<any[]> {
+    if (!Number.isInteger(start) || !Number.isInteger(stop)) throw new RangeError(`${reverse ? "ZREVRANGE" : "ZRANGE"} offsets must be integers`);
+    let from = start;
+    let to = stop;
+    if (start < 0 || stop < 0) {
+      const card = await this.zcard(name);
+      from = start < 0 ? Math.max(card + start, 0) : start;
+      to = stop < 0 ? card + stop : stop;
+    }
+    if (to < 0 || to < from) return [];
+    const result: any[] = [];
+    let index = 0;
+    for await (const entry of this.zscan(name, { reverse })) {
+      if (index > to) break;
+      if (index >= from) result.push(options?.withScores ? entry : entry.member);
+      index++;
+    }
+    return result;
+  }
+
+  /** Members by rank, lowest score first (negative indexes count from the end, as in Redis). */
+  async zrange(name: string, start: number, stop: number): Promise<string[]>;
+  async zrange(name: string, start: number, stop: number, options: ZRangeOptions & { withScores: true }): Promise<ScoredMember[]>;
+  async zrange(name: string, start: number, stop: number, options?: ZRangeOptions): Promise<string[] | ScoredMember[]>;
+  async zrange(name: string, start: number, stop: number, options: ZRangeOptions = {}): Promise<any[]> {
+    return this.zrangeByRank(name, start, stop, options, false);
+  }
+
+  /** Members by rank, highest score first. */
+  async zrevrange(name: string, start: number, stop: number): Promise<string[]>;
+  async zrevrange(name: string, start: number, stop: number, options: ZRangeOptions & { withScores: true }): Promise<ScoredMember[]>;
+  async zrevrange(name: string, start: number, stop: number, options?: ZRangeOptions): Promise<string[] | ScoredMember[]>;
+  async zrevrange(name: string, start: number, stop: number, options: ZRangeOptions = {}): Promise<any[]> {
+    return this.zrangeByRank(name, start, stop, options, true);
+  }
+
+  private async zrangeByScoreBounds(name: string, low: ScoreBound, high: ScoreBound, options: ZRangeByScoreOptions, reverse: boolean): Promise<any[]> {
+    const min = parseScoreBound(low, "min");
+    const max = parseScoreBound(high, "max");
+    const offset = options?.offset === undefined ? 0 : nonNegativeInteger(options.offset, "offset");
+    const count = options?.count === undefined || options.count < 0 ? Infinity : nonNegativeInteger(options.count, "count");
+    const result: any[] = [];
+    if (count === 0) return result;
+    let skipped = 0;
+    for await (const entry of this.zscan(name, { reverse, min, max })) {
+      if (skipped < offset) {
+        skipped++;
+        continue;
+      }
+      result.push(options?.withScores ? entry : entry.member);
+      if (result.length >= count) break;
+    }
+    return result;
+  }
+
+  /** Members with min <= score <= max, lowest first. Bounds may be "-inf", "+inf" or "(n" (exclusive). */
+  async zrangebyscore(name: string, min: ScoreBound, max: ScoreBound): Promise<string[]>;
+  async zrangebyscore(name: string, min: ScoreBound, max: ScoreBound, options: ZRangeByScoreOptions & { withScores: true }): Promise<ScoredMember[]>;
+  async zrangebyscore(name: string, min: ScoreBound, max: ScoreBound, options?: ZRangeByScoreOptions): Promise<string[] | ScoredMember[]>;
+  async zrangebyscore(name: string, min: ScoreBound, max: ScoreBound, options: ZRangeByScoreOptions = {}): Promise<any[]> {
+    return this.zrangeByScoreBounds(name, min, max, options, false);
+  }
+
+  /** Members with max >= score >= min, highest first (note the argument order, as in Redis). */
+  async zrevrangebyscore(name: string, max: ScoreBound, min: ScoreBound): Promise<string[]>;
+  async zrevrangebyscore(name: string, max: ScoreBound, min: ScoreBound, options: ZRangeByScoreOptions & { withScores: true }): Promise<ScoredMember[]>;
+  async zrevrangebyscore(name: string, max: ScoreBound, min: ScoreBound, options?: ZRangeByScoreOptions): Promise<string[] | ScoredMember[]>;
+  async zrevrangebyscore(name: string, max: ScoreBound, min: ScoreBound, options: ZRangeByScoreOptions = {}): Promise<any[]> {
+    return this.zrangeByScoreBounds(name, min, max, options, true);
+  }
+
+  /** 0-based rank by ascending score; undefined if the member does not exist. */
   async zrank(name: string, key: string): Promise<number | undefined> {
-    const entries = await this.zentries(name);
-    const index = entries.findIndex((entry) => entry.member === key);
-    return index < 0 ? undefined : index;
+    const score = await this.zscore(name, key);
+    if (score === undefined) return undefined;
+    return this.countIndexRows({ gte: zsetIndexPrefix(name), lt: zsetIndexKey(name, score, key) });
+  }
+
+  /** 0-based rank by descending score; undefined if the member does not exist. */
+  async zrevrank(name: string, key: string): Promise<number | undefined> {
+    const score = await this.zscore(name, key);
+    if (score === undefined) return undefined;
+    return this.countIndexRows({ gt: zsetIndexKey(name, score, key), lt: zsetIndexEnd(name) });
   }
 
   async zscore(name: string, key: string): Promise<number | undefined> {
@@ -1606,7 +2268,60 @@ export class DatabaseCore implements SSDiskDBClient {
   }
 
   async zcard(name: string): Promise<number> {
-    return (await this.zentries(name)).length;
+    return this.countIndexRows({ gte: zsetIndexPrefix(name), lt: zsetIndexEnd(name) });
+  }
+
+  /** Members with a score inside the bounds. */
+  async zcount(name: string, min: ScoreBound, max: ScoreBound): Promise<number> {
+    let count = 0;
+    for await (const _entry of this.zscan(name, { min: parseScoreBound(min, "min"), max: parseScoreBound(max, "max") })) count++;
+    return count;
+  }
+
+  /** Adds `increment` to a member's score (a missing member starts at 0) and returns the new score. */
+  async zincrby(name: string, key: string, increment: number): Promise<number> {
+    if (typeof increment !== "number" || !Number.isFinite(increment)) throw new TypeError("ERR value is not a valid float");
+    const fullKey = this.getFullKey("z", name, key);
+    return this.withKeyLock(fullKey, async () => {
+      const record = await this.readLiveRecord(fullKey);
+      const current = record ? this.decodePayload(record.payload) : 0;
+      if (typeof current !== "number" || !Number.isFinite(current)) throw new TypeError("ERR hash value is not a float");
+      const next = current + increment;
+      if (!Number.isFinite(next)) throw new RangeError("ERR resulting score is not a finite number");
+      await this.writeRecord(fullKey, this.encodePayload(next), record?.expiresAt);
+      return next;
+    });
+  }
+
+  /** Removes every member whose score is inside the bounds, in one batch; returns how many. */
+  async zremrangebyscore(name: string, min: ScoreBound, max: ScoreBound): Promise<number> {
+    const low = parseScoreBound(min, "min");
+    const high = parseScoreBound(max, "max");
+    const members: string[] = [];
+    for await (const entry of this.zscan(name, { min: low, max: high })) members.push(entry.member);
+    if (members.length === 0) return 0;
+    const fullKeys = members.map((member) => this.getFullKey("z", name, member));
+    return this.withKeyLocks(fullKeys, async () => {
+      // Re-check under the locks: a member may have moved since the scan.
+      const records = await this.readRecords(fullKeys);
+      const now = Date.now();
+      const batch = this.db.batch();
+      let removed = 0;
+      records.forEach((record, index) => {
+        if (!record || (record.expiresAt !== undefined && record.expiresAt <= now)) return;
+        const score = this.decodePayload(record.payload);
+        if (typeof score !== "number" || !aboveMin(score, low) || !belowMax(score, high)) return;
+        const fullKey = fullKeys[index];
+        batch.del(fullKey);
+        if (record.expiresAt !== undefined) batch.del(ttlIndexKey(record.expiresAt, fullKey));
+        for (const companion of zsetCompanionKeys(fullKey, record.payload)) batch.del(companion);
+        removed++;
+      });
+      await batch.write();
+      for (const fullKey of fullKeys) this.cache.invalidate(fullKey);
+      this.metrics.deletes += removed;
+      return removed;
+    });
   }
 
   async lpush(name: string, values: any[]): Promise<number> {
@@ -1764,10 +2479,630 @@ export class DatabaseCore implements SSDiskDBClient {
     return (await this.smembers(name)).length;
   }
 
+  /**
+   * Applies `operations` only if every check holds, as ONE LevelDB write
+   * batch: either all of them are stored or none is.
+   *
+   * Guarantees: every involved key (checked or written) is locked for the
+   * whole call, so no other SSDiskDB operation in this process can change
+   * them between the checks and the commit. Operations apply in order to an
+   * in-memory view, so later operations see earlier ones (set then incr).
+   * Any error (a failed check, a non-integer incr, a bad TTL) leaves the
+   * database untouched. Durability follows storage.durability. Reads of keys
+   * that are not part of the request are not isolated.
+   *
+   * Keys are string keys; with `field`, hash fields.
+   */
+  async atomic(request: AtomicRequest): Promise<AtomicResult> {
+    if (!request || typeof request !== "object" || !Array.isArray(request.operations)) {
+      throw new TypeError("atomic() takes { checks?: [...], operations: [...] }");
+    }
+    const checks = request.checks ?? [];
+    if (!Array.isArray(checks)) throw new TypeError("atomic() checks must be an array");
+    if (checks.length + request.operations.length > 10_000) throw new RangeError("atomic() accepts at most 10000 checks and operations together");
+    const address = (key: unknown, field: unknown, label: string): string => {
+      if (typeof key !== "string") throw new TypeError(`${label}: key must be a string`);
+      if (field === undefined) return this.getFullKey("s", key);
+      if (typeof field !== "string") throw new TypeError(`${label}: field must be a string`);
+      return this.getFullKey("h", key, field);
+    };
+    const checkKeys = checks.map((check, index) => {
+      const label = `checks[${index}]`;
+      if (!check || typeof check !== "object") throw new TypeError(`${label} must be an object`);
+      const hasExists = "exists" in check;
+      if (hasExists === ("equals" in check)) throw new TypeError(`${label} needs exactly one of exists or equals`);
+      if (hasExists && typeof (check as any).exists !== "boolean") throw new TypeError(`${label}.exists must be a boolean`);
+      return address(check.key, check.field, label);
+    });
+    const plans = request.operations.map((operation, index) => {
+      const label = `operations[${index}]`;
+      if (!operation || typeof operation !== "object") throw new TypeError(`${label} must be an object`);
+      const ttl = (operation as any).ttl;
+      const expiresAt = ttl === undefined ? undefined : this.validateTtl(ttl);
+      switch (operation.type) {
+        case "set":
+          if (operation.keepTtl && ttl !== undefined) throw new TypeError(`${label}: keepTtl and ttl cannot be combined`);
+          return { operation, fullKey: address(operation.key, undefined, label), expiresAt, by: 0 };
+        case "delete":
+          return { operation, fullKey: address(operation.key, undefined, label), expiresAt, by: 0 };
+        case "incr":
+          return { operation, fullKey: address(operation.key, undefined, label), expiresAt, by: assertSafeInteger(operation.by ?? 1) };
+        case "hset":
+        case "hdel":
+          return { operation, fullKey: address(operation.key, operation.field, label), expiresAt, by: 0 };
+        case "hincrby":
+          return { operation, fullKey: address(operation.key, operation.field, label), expiresAt, by: assertSafeInteger(operation.by ?? 1) };
+        default:
+          throw new TypeError(`${label}: unknown type ${JSON.stringify((operation as any).type)}; expected set, delete, incr, hset, hdel or hincrby`);
+      }
+    });
+    const fullKeys = [...new Set([...checkKeys, ...plans.map((plan) => plan.fullKey)])];
+    return this.withKeyLocks(fullKeys, async () => {
+      const stored = await this.readRecords(fullKeys);
+      const now = Date.now();
+      interface View { payload?: Buffer; expiresAt?: number; original?: { payload: Buffer; expiresAt?: number }; dirty: boolean }
+      const views = new Map<string, View>();
+      fullKeys.forEach((fullKey, index) => {
+        const record = stored[index];
+        const live = record !== undefined && (record.expiresAt === undefined || record.expiresAt > now);
+        views.set(fullKey, { payload: live ? record!.payload : undefined, expiresAt: live ? record!.expiresAt : undefined, original: record, dirty: false });
+      });
+      for (let index = 0; index < checks.length; index++) {
+        const check = checks[index] as any;
+        const view = views.get(checkKeys[index])!;
+        const holds = "exists" in check
+          ? (view.payload !== undefined) === check.exists
+          : view.payload !== undefined && isDeepStrictEqual(this.decodePayload(view.payload), check.equals);
+        if (!holds) return { ok: false, failedCheck: index, results: [] };
+      }
+      const results: any[] = [];
+      for (const plan of plans) {
+        const view = views.get(plan.fullKey)!;
+        const operation = plan.operation;
+        if (operation.type === "set" || operation.type === "hset") {
+          view.expiresAt = operation.type === "set" && operation.keepTtl ? view.expiresAt : plan.expiresAt;
+          view.payload = this.encodePayload(operation.value);
+          results.push(1);
+        } else if (operation.type === "delete" || operation.type === "hdel") {
+          results.push(view.payload === undefined ? 0 : 1);
+          view.payload = undefined;
+          view.expiresAt = undefined;
+        } else {
+          const current = view.payload === undefined ? 0 : storedInteger(this.decodePayload(view.payload));
+          const next = current + plan.by;
+          if (!Number.isSafeInteger(next)) throw new RangeError("ERR increment or decrement would overflow");
+          view.payload = this.encodePayload(next);
+          results.push(next);
+        }
+        view.dirty = true;
+      }
+      const batch = this.db.batch();
+      let bytes = 0;
+      let writes = 0;
+      let deletes = 0;
+      for (const [fullKey, view] of views) {
+        if (!view.dirty) continue;
+        const previousExpiry = view.original?.expiresAt;
+        if (previousExpiry !== undefined && (view.payload === undefined || previousExpiry !== view.expiresAt)) {
+          batch.del(ttlIndexKey(previousExpiry, fullKey));
+        }
+        if (view.payload === undefined) {
+          if (view.original) {
+            batch.del(fullKey);
+            deletes++;
+          }
+          continue;
+        }
+        const encoded = encodeRecord(view.payload, view.expiresAt);
+        batch.put(fullKey, encoded, { valueEncoding: "buffer" } as any);
+        if (view.expiresAt !== undefined) batch.put(ttlIndexKey(view.expiresAt, fullKey), "", { valueEncoding: "utf8" } as any);
+        bytes += encoded.length;
+        writes++;
+      }
+      await batch.write();
+      for (const [fullKey, view] of views) if (view.dirty) this.cache.invalidate(fullKey);
+      this.metrics.writes += writes;
+      this.metrics.deletes += deletes;
+      this.metrics.bytesWritten += bytes;
+      return { ok: true, results };
+    });
+  }
+
+  /**
+   * Compare-and-set: stores `value` only if the key's current value deeply
+   * equals `expected` (`expected` undefined: only if the key does not exist).
+   * True when the value was written.
+   */
+  async cas(key: string, expected: any, value: any, options: { ttl?: number } = {}): Promise<boolean> {
+    const check: AtomicCheck = expected === undefined ? { key, exists: false } : { key, equals: expected };
+    const result = await this.atomic({ checks: [check], operations: [{ type: "set", key, value, ttl: options?.ttl }] });
+    return result.ok;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Storage management, monitoring and maintenance (local databases only).
+  // These are not data-catalog operations: remote API-key callers cannot reach
+  // them; the CLI reaches them through the loopback control channel.
+  // ---------------------------------------------------------------------------
+
+  /** True while client writes are rejected (read-only mode or maintenance). */
+  get readOnly(): boolean {
+    return this.writeBlockReason() !== undefined;
+  }
+
+  /** Turns read-only mode on or off. Background TTL cleanup keeps running either way. */
+  async setReadOnly(readOnly: boolean, reason?: string): Promise<void> {
+    if (typeof readOnly !== "boolean") throw new TypeError("setReadOnly() takes a boolean");
+    this.readOnlyReason = readOnly ? (reason || "the database is in read-only mode") : undefined;
+  }
+
+  /** @internal Counts an open RESP connection; call connectionClosed() when it ends. */
+  connectionOpened(): void { this.metrics.connectionOpened(); }
+  /** @internal */
+  connectionClosed(): void { this.metrics.connectionClosed(); }
+  /** @internal Counts a Redis command a RESP client sent that SSDiskDB does not implement. */
+  recordUnsupportedCommand(name: string): void { this.metrics.recordUnsupportedCommand(name); }
+
+  /** Liveness and readiness: storage reachable, enough disk space, TTL worker running. */
+  async health(): Promise<HealthReport> {
+    const storage: HealthReport["checks"]["storage"] = { ok: false };
+    const started = performance.now();
+    try {
+      const status = (this.db as any).status;
+      if (status !== undefined && status !== "open") throw new Error(`LevelDB is ${status}`);
+      await this.db.get("config:format:health-probe");
+      storage.ok = true;
+      storage.latencyMs = Math.round((performance.now() - started) * 1000) / 1000;
+    } catch (error: any) {
+      storage.error = error?.message ?? String(error);
+    }
+    const volume = this.storagePath ? await volumeStats(this.storagePath) : undefined;
+    const disk = {
+      ok: volume === undefined || volume.freeBytes >= this.minFreeBytes,
+      freeBytes: volume?.freeBytes,
+      totalBytes: volume?.totalBytes,
+      minFreeBytes: this.minFreeBytes
+    };
+    const ttl = { ok: this.ttlEngine.isRunning };
+    const reason = this.writeBlockReason();
+    const writable = reason ? { ok: false, reason } : { ok: true };
+    const status = !storage.ok ? "error" : !disk.ok || !ttl.ok ? "degraded" : "ok";
+    return { status, checks: { storage, disk, ttl, writable } };
+  }
+
+  /** Database information: disk, cache, metrics, LevelDB statistics. `countKeys` scans the keyspace. */
+  async info(options: { countKeys?: boolean } = {}): Promise<DatabaseInfo> {
+    const volume = this.storagePath ? await volumeStats(this.storagePath) : undefined;
+    const property = (name: string): string | undefined => {
+      try {
+        const getProperty = (this.db as any).getProperty;
+        return typeof getProperty === "function" ? String(getProperty.call(this.db, name)) : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    const memory = Number(property("leveldb.approximate-memory-usage"));
+    const filesPerLevel: number[] = [];
+    for (let level = 0; level < 7; level++) {
+      const files = Number(property(`leveldb.num-files-at-level${level}`));
+      if (!Number.isFinite(files)) break;
+      filesPerLevel.push(files);
+    }
+    return {
+      storagePath: this.storagePath,
+      durability: this.durability,
+      readOnly: this.readOnly,
+      readOnlyReason: this.writeBlockReason(),
+      uptimeMs: this.metrics.snapshot().uptimeMs,
+      disk: {
+        usageBytes: this.storagePath ? await directorySize(this.storagePath) : undefined,
+        freeBytes: volume?.freeBytes,
+        totalBytes: volume?.totalBytes
+      },
+      cache: this.cache.stats(),
+      stats: this.metrics.snapshot(),
+      keys: options?.countKeys ? await this.dbsize() : undefined,
+      leveldb: {
+        approximateMemoryUsage: Number.isFinite(memory) ? memory : undefined,
+        filesPerLevel: filesPerLevel.length > 0 ? filesPerLevel : undefined,
+        compactionStats: property("leveldb.stats")
+      },
+      backups: this.backupScheduler?.status()
+    };
+  }
+
+  /** Where the space goes: size by type, namespace and key, time to expiry, and the files on disk. Scans the keyspace. */
+  async usage(options: UsageOptions = {}): Promise<UsageReport> {
+    return analyzeUsage(this.db, this.storagePath, options);
+  }
+
+  /** Metrics in the Prometheus text format. */
+  async metricsText(): Promise<string> {
+    const volume = this.storagePath ? await volumeStats(this.storagePath) : undefined;
+    const cache = this.cache.stats();
+    return renderPrometheus(this.metrics, {
+      diskUsageBytes: this.storagePath ? await directorySize(this.storagePath) : undefined,
+      diskFreeBytes: volume?.freeBytes,
+      cacheEntries: cache.entries,
+      cacheBytes: cache.bytes,
+      cacheEvictions: cache.evictions,
+      readOnly: this.readOnly
+    });
+  }
+
+  /** Compacts the whole key range (reclaims space from deleted and overwritten records). */
+  async compact(): Promise<void> {
+    const compactRange = (this.db as any).compactRange;
+    if (typeof compactRange !== "function") throw new Error("This storage engine does not support compaction");
+    await compactRange.call(this.db, "\u0000", "\u{10ffff}");
+  }
+
+  /** Cache statistics (entries, bytes, evictions, policy). */
+  async cacheStats(): Promise<CacheStats> {
+    return this.cache.stats();
+  }
+
+  /** Drops cached string keys starting with `keyPrefix` (all entries when omitted). */
+  async cacheInvalidate(keyPrefix?: string): Promise<number> {
+    if (keyPrefix === undefined) {
+      const entries = this.cache.size;
+      this.cache.clear();
+      return entries;
+    }
+    if (typeof keyPrefix !== "string") throw new TypeError("cacheInvalidate() prefix must be a string");
+    return this.cache.invalidatePrefix(this.getFullKey("s", keyPrefix));
+  }
+
+  /**
+   * Loads string keys starting with `keyPrefix` into the cache (warm-up /
+   * preloading), up to `limit` keys. Each key is read under its lock, so a
+   * concurrent write can never leave a stale entry. Returns how many were cached.
+   */
+  async cacheWarm(keyPrefix = "", limit?: number): Promise<number> {
+    if (!this.cache.isEnabled) return 0;
+    if (typeof keyPrefix !== "string") throw new TypeError("cacheWarm() prefix must be a string");
+    const max = limit === undefined ? this.cache.stats().maxEntries : nonNegativeInteger(limit, "limit");
+    const prefix = this.getFullKey("s", keyPrefix);
+    let warmed = 0;
+    let chunk: string[] = [];
+    const load = async () => {
+      const keys = chunk;
+      chunk = [];
+      await this.withKeyLocks(keys, async () => {
+        const records = await this.readRecords(keys);
+        const now = Date.now();
+        records.forEach((record, index) => {
+          if (!record || (record.expiresAt !== undefined && record.expiresAt <= now)) return;
+          if (this.cache.set(keys[index], { value: Buffer.from(record.payload), expiresAt: record.expiresAt }, true)) warmed++;
+        });
+      });
+    };
+    for await (const rawKey of this.db.keys({ gte: prefix, lte: `${prefix}\uffff` })) {
+      if (warmed + chunk.length >= max) break;
+      chunk.push(String(rawKey));
+      if (chunk.length >= 256) await load();
+    }
+    if (chunk.length > 0) await load();
+    return warmed;
+  }
+
+  /**
+   * Scans every key and checks that records decode and that the TTL and
+   * sorted-set indexes agree with the records. With `repair`, missing index
+   * rows are written and orphaned ones removed (each fix re-checks the record
+   * under its key lock). LevelDB itself verifies block checksums while reading;
+   * a corrupt table file is reported as engineError (try `ssdiskdb repair`).
+   */
+  async checkIntegrity(options: { repair?: boolean } = {}): Promise<IntegrityReport> {
+    const repair = options?.repair === true;
+    if (repair) this.assertWritable();
+    const report: IntegrityReport = {
+      ok: false, scannedKeys: 0, records: 0, recordsByType: {}, expiredPending: 0, corrupt: [], corruptCount: 0,
+      staleTtlRows: 0, missingTtlRows: 0, orphanIndexRows: 0, missingIndexRows: 0, unknownKeys: 0, repaired: 0
+    };
+    let structuralRepairs = 0;
+    const CHUNK = 500;
+    const ttlRows: Array<{ indexKey: string; fullKey: string; expiresAt: number }> = [];
+    const expiring: Array<{ fullKey: string; expiresAt: number }> = [];
+    const indexRows: Array<{ indexKey: string; fullKey: string; score: number }> = [];
+    const members: Array<{ fullKey: string; indexKey: string }> = [];
+    const rawGet = async (keys: string[]) => (await this.db.getMany(keys, { valueEncoding: "buffer" } as any)) as Array<Buffer | undefined>;
+
+    const verifyTtlRows = async () => {
+      const rows = ttlRows.splice(0);
+      const values = await rawGet(rows.map((row) => row.fullKey));
+      for (let i = 0; i < rows.length; i++) {
+        const value = values[i];
+        if (value !== undefined && decodeRecord(Buffer.from(value)).expiresAt === rows[i].expiresAt) continue;
+        report.staleTtlRows++;
+        if (repair) await this.withKeyLock(rows[i].fullKey, async () => {
+          const current = await this.readRecord(rows[i].fullKey);
+          if (current?.expiresAt === rows[i].expiresAt) return;
+          await this.db.del(rows[i].indexKey);
+          report.repaired++;
+        });
+      }
+    };
+    const verifyExpiring = async () => {
+      const rows = expiring.splice(0);
+      const values = await rawGet(rows.map((row) => ttlIndexKey(row.expiresAt, row.fullKey)));
+      for (let i = 0; i < rows.length; i++) {
+        if (values[i] !== undefined) continue;
+        report.missingTtlRows++;
+        if (repair) await this.withKeyLock(rows[i].fullKey, async () => {
+          const current = await this.readRecord(rows[i].fullKey);
+          if (current?.expiresAt !== rows[i].expiresAt) return;
+          await this.db.put(ttlIndexKey(rows[i].expiresAt, rows[i].fullKey), "", { valueEncoding: "utf8" } as any);
+          report.repaired++;
+          structuralRepairs++;
+        });
+      }
+    };
+    const verifyIndexRows = async () => {
+      const rows = indexRows.splice(0);
+      const values = await rawGet(rows.map((row) => row.fullKey));
+      for (let i = 0; i < rows.length; i++) {
+        const value = values[i];
+        const expected = value === undefined ? [] : zsetCompanionKeys(rows[i].fullKey, decodeRecord(Buffer.from(value)).payload);
+        if (expected.includes(rows[i].indexKey)) continue;
+        report.orphanIndexRows++;
+        if (repair) await this.withKeyLock(rows[i].fullKey, async () => {
+          const current = await this.readRecord(rows[i].fullKey);
+          if (current && zsetCompanionKeys(rows[i].fullKey, current.payload).includes(rows[i].indexKey)) return;
+          await this.db.del(rows[i].indexKey);
+          report.repaired++;
+          structuralRepairs++;
+        });
+      }
+    };
+    const verifyMembers = async () => {
+      const rows = members.splice(0);
+      const values = await rawGet(rows.map((row) => row.indexKey));
+      for (let i = 0; i < rows.length; i++) {
+        if (values[i] !== undefined) continue;
+        report.missingIndexRows++;
+        if (repair) await this.withKeyLock(rows[i].fullKey, async () => {
+          const current = await this.readRecord(rows[i].fullKey);
+          if (!current || !zsetCompanionKeys(rows[i].fullKey, current.payload).includes(rows[i].indexKey)) return;
+          await this.db.put(rows[i].indexKey, encodeRecord(EMPTY, current.expiresAt), { valueEncoding: "buffer" } as any);
+          report.repaired++;
+          structuralRepairs++;
+        });
+      }
+    };
+
+    const now = Date.now();
+    try {
+      for await (const [rawKey, rawValue] of this.db.iterator({ valueEncoding: "buffer" } as any)) {
+        const key = String(rawKey);
+        report.scannedKeys++;
+        if (key.startsWith("config:")) continue;
+        if (key.startsWith("ttl/")) {
+          const firstSlash = 3;
+          const secondSlash = key.indexOf("/", firstSlash + 1);
+          const expiresAt = Number(key.substring(firstSlash + 1, secondSlash));
+          if (secondSlash < 0 || !Number.isSafeInteger(expiresAt)) {
+            report.unknownKeys++;
+            continue;
+          }
+          ttlRows.push({ indexKey: key, fullKey: key.substring(secondSlash + 1), expiresAt });
+          if (ttlRows.length >= CHUNK) await verifyTtlRows();
+          continue;
+        }
+        if (key.startsWith("zs:")) {
+          const parsed = parseAnyZsetIndexKey(key);
+          if (!parsed) {
+            report.unknownKeys++;
+            continue;
+          }
+          indexRows.push({ indexKey: key, fullKey: storageKey("z", parsed.name, parsed.member), score: parsed.score });
+          if (indexRows.length >= CHUNK) await verifyIndexRows();
+          continue;
+        }
+        const parsed = parseStorageKey(key);
+        if (!parsed) {
+          report.unknownKeys++;
+          continue;
+        }
+        const raw = Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue));
+        let record: ReturnType<typeof decodeRecord>;
+        try {
+          if (raw[0] === 1 && raw.length < 9) throw new Error("truncated expiry header");
+          record = decodeRecord(raw);
+          if (record.version === 1 && record.payload.length > 0 && ![0, 1, 2].includes(record.payload[0])) throw new Error("unknown payload tag");
+          decodePayloadValue(record.payload);
+        } catch (error) {
+          if (error instanceof LegacyEncryptedValueError) {
+            record = decodeRecord(raw);
+          } else {
+            report.corruptCount++;
+            if (report.corrupt.length < 20) report.corrupt.push(readableStorageKey(key));
+            continue;
+          }
+        }
+        report.records++;
+        const type = KIND_TYPE_NAMES[parsed.kind];
+        report.recordsByType[type] = (report.recordsByType[type] ?? 0) + 1;
+        if (record.expiresAt !== undefined) {
+          if (record.expiresAt <= now) report.expiredPending++;
+          expiring.push({ fullKey: key, expiresAt: record.expiresAt });
+          if (expiring.length >= CHUNK) await verifyExpiring();
+        }
+        for (const indexKey of zsetCompanionKeys(key, record.payload)) {
+          members.push({ fullKey: key, indexKey });
+          if (members.length >= CHUNK) await verifyMembers();
+        }
+      }
+      await verifyTtlRows();
+      await verifyExpiring();
+      await verifyIndexRows();
+      await verifyMembers();
+    } catch (error: any) {
+      report.engineError = error?.message ?? String(error);
+    }
+    const structural = report.missingTtlRows + report.orphanIndexRows + report.missingIndexRows;
+    report.ok = report.engineError === undefined && report.corruptCount === 0 && structural - structuralRepairs === 0;
+    return report;
+  }
+
+  private backupHost(): BackupHost {
+    return {
+      snapshotRecords: () => this.snapshotRecords(),
+      restoreRecords: (records) => this.restoreRecords(records),
+      clearData: () => this.clearData(),
+      beginMaintenance: (reason) => this.beginMaintenance(reason)
+    };
+  }
+
+  /** Live data records in key order from one LevelDB iterator (one snapshot). */
+  private async *snapshotRecords(): AsyncGenerator<RawRecord> {
+    const now = Date.now();
+    for await (const [rawKey, rawValue] of this.db.iterator({ valueEncoding: "buffer" } as any)) {
+      const key = String(rawKey);
+      if (key.startsWith("config:") || isDerivedKey(key) || !parseStorageKey(key)) continue;
+      const raw = Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue));
+      const { expiresAt } = decodeRecord(raw);
+      if (expiresAt !== undefined && expiresAt <= now) continue;
+      yield { key, raw: Buffer.from(raw) };
+    }
+  }
+
+  /** Writes restored records with their TTL and index rows, replacing current values of those keys. */
+  private async restoreRecords(records: RawRecord[]): Promise<void> {
+    for (const record of records) {
+      if (typeof record.key !== "string" || !parseStorageKey(record.key)) throw new BackupFormatError(`Refusing to restore unknown key ${JSON.stringify(record.key)}`);
+    }
+    const keys = [...new Set(records.map((record) => record.key))];
+    await this.withKeyLocks(keys, async () => {
+      const existing = await this.readRecords(keys);
+      const batch = this.db.batch();
+      keys.forEach((key, index) => {
+        const current = existing[index];
+        if (!current) return;
+        if (current.expiresAt !== undefined) batch.del(ttlIndexKey(current.expiresAt, key));
+        for (const companion of zsetCompanionKeys(key, current.payload)) batch.del(companion);
+      });
+      for (const record of records) {
+        const { payload, expiresAt } = decodeRecord(record.raw);
+        batch.put(record.key, record.raw as any, { valueEncoding: "buffer" } as any);
+        if (expiresAt !== undefined) batch.put(ttlIndexKey(expiresAt, record.key), "", { valueEncoding: "utf8" } as any);
+        for (const companion of zsetCompanionKeys(record.key, payload)) {
+          batch.put(companion, encodeRecord(EMPTY, expiresAt), { valueEncoding: "buffer" } as any);
+        }
+      }
+      await batch.write();
+      for (const key of keys) this.cache.invalidate(key);
+      this.metrics.writes += records.length;
+    });
+  }
+
+  /** Deletes every data and derived row (not `config:`), in bounded batches. */
+  private async clearData(): Promise<void> {
+    let batch = this.db.batch();
+    let pending = 0;
+    for await (const rawKey of this.db.keys()) {
+      const key = String(rawKey);
+      if (key.startsWith("config:")) continue;
+      batch.del(key);
+      if (++pending >= 10_000) {
+        await batch.write();
+        batch = this.db.batch();
+        pending = 0;
+      }
+    }
+    await batch.write();
+    this.cache.clear();
+  }
+
+  /** Rejects client writes, waits for in-flight keyed operations, and returns the function that ends it. */
+  private async beginMaintenance(reason: string): Promise<() => void> {
+    if (this.readOnlyReason) throw new ReadOnlyError(this.readOnlyReason);
+    if (this.maintenanceReason) throw new Error(`Another maintenance task is running (${this.maintenanceReason})`);
+    this.maintenanceReason = reason;
+    await Promise.all([...this.keyTails.values()]);
+    return () => { this.maintenanceReason = undefined; };
+  }
+
+  /** Writes a consistent, point-in-time backup file (gzip by default; AES-256-GCM with a passphrase). */
+  async backup(file: string, options: BackupOptions = {}): Promise<BackupResult> {
+    return createBackup(this.backupHost(), file, options);
+  }
+
+  /** Verifies a backup completely, then restores it ("replace" by default, or "merge"). */
+  async restore(file: string, options: RestoreOptions = {}): Promise<RestoreResult> {
+    return restoreBackup(this.backupHost(), file, options);
+  }
+
+  /** Runs the scheduled backup now (requires the `backup` connect option). */
+  async backupNow(): Promise<BackupResult | undefined> {
+    if (!this.backupScheduler) throw new Error("Scheduled backups are not configured; pass the backup option to connect()");
+    return this.backupScheduler.runNow();
+  }
+
+  /** The managed backup folder: `<database>/backups`, or the scheduled backup directory if there is one. */
+  backups(): BackupManager {
+    if (!this.storagePath || !this.configStore) throw new TypeError("Backups can only be managed on the server that owns the database");
+    return this.backupManager ??= new BackupManager(
+      { backup: (file, options) => this.backup(file, options), restore: (file, options) => this.restore(file, options) },
+      this.configStore,
+      this.backupScheduler?.status().directory ?? path.join(this.storagePath, "backups"),
+      this.backupScheduler !== undefined
+    );
+  }
+
+  /** Runs a BackupManager action by name, for the CLI. */
+  async manageBackups(action: string, input: Record<string, unknown> = {}): Promise<unknown> {
+    return this.backups().run(action, input);
+  }
+
+  /** Status of scheduled backups, if configured. */
+  backupStatus(): BackupScheduleStatus | undefined {
+    return this.backupScheduler?.status();
+  }
+
+  /** Exports every live record as readable JSON Lines: {type, key, field?, value, expiresAt?}. */
+  async exportData(file: string): Promise<ExportResult> {
+    return writeExport(this.backupHost(), file, (record) => {
+      const parsed = parseStorageKey(record.key);
+      if (!parsed) return undefined;
+      const { payload, expiresAt } = decodeRecord(record.raw);
+      const line: Record<string, unknown> = { type: KIND_TYPE_NAMES[parsed.kind], key: parsed.name };
+      if (parsed.field !== undefined) line.field = parsed.field;
+      line.value = toWire(decodePayloadValue(payload));
+      if (expiresAt !== undefined) line.expiresAt = expiresAt;
+      return line;
+    });
+  }
+
+  /** Imports a file written by exportData(). Every line is validated before anything is written. */
+  async importData(file: string, options: ImportOptions = {}): Promise<ImportResult> {
+    return readImport(this.backupHost(), file, (line, lineNumber) => {
+      const where = `Line ${lineNumber}`;
+      const kind = DATA_PREFIXES.find((prefix) => KIND_TYPE_NAMES[prefix] === line.type);
+      if (!kind) throw new BackupFormatError(`${where}: unknown type ${JSON.stringify(line.type)}`);
+      if (typeof line.key !== "string") throw new BackupFormatError(`${where}: key must be a string`);
+      const fielded = kind === "h" || kind === "z";
+      if (fielded !== (typeof line.field === "string")) {
+        throw new BackupFormatError(`${where}: ${fielded ? "hash and zset lines need a string field" : "only hash and zset lines have a field"}`);
+      }
+      if (!("value" in line)) throw new BackupFormatError(`${where}: value is missing`);
+      const value = fromWire(line.value);
+      if (kind === "z" && (typeof value !== "number" || !Number.isFinite(value))) throw new BackupFormatError(`${where}: a zset value must be a finite score`);
+      const expiresAt = line.expiresAt;
+      if (expiresAt !== undefined && (typeof expiresAt !== "number" || !Number.isSafeInteger(expiresAt) || expiresAt < 0)) {
+        throw new BackupFormatError(`${where}: expiresAt must be a millisecond timestamp`);
+      }
+      return {
+        key: storageKey(kind, line.key, fielded ? (line.field as string) : undefined),
+        raw: encodeRecord(encodePayloadValue(value), expiresAt as number | undefined)
+      };
+    }, options);
+  }
+
   async getAllKeys(): Promise<{ key: string; value: any }[]> {
     const list: { key: string; value: any }[] = [];
     for await (const [key, value] of this.db.iterator({ valueEncoding: "buffer" } as any)) {
-      if (!key.startsWith("config:") && !key.startsWith("ttl/")) {
+      if (!key.startsWith("config:") && !isDerivedKey(key)) {
         const record = decodeRecord(Buffer.isBuffer(value) ? value : Buffer.from(String(value)));
         if (record.expiresAt !== undefined && record.expiresAt <= Date.now()) continue;
         list.push({ key, value: this.decodePayload(record.payload) });
@@ -1795,7 +3130,7 @@ export class DatabaseCore implements SSDiskDBClient {
     }
 
     const search = options.search?.toLocaleLowerCase();
-    const entries: Array<{ key: string; value: any }> = [];
+    const entries: KeyPageResult["entries"] = [];
     let lastKey: string | null = null;
     let hasMore = false;
     const now = Date.now();
@@ -1808,7 +3143,7 @@ export class DatabaseCore implements SSDiskDBClient {
 
     for await (const [rawKey, rawValue] of iterator) {
       const key = String(rawKey);
-      if (key.startsWith("config:") || key.startsWith("ttl/")) continue;
+      if (key.startsWith("config:") || isDerivedKey(key)) continue;
       // Match the stored key and its readable form, so "app:" finds the hash "app:user" (stored as h:app%3Auser:...).
       if (search && !key.toLocaleLowerCase().includes(search) && !readableStorageKey(key).toLocaleLowerCase().includes(search)) continue;
 
@@ -1837,22 +3172,20 @@ export class DatabaseCore implements SSDiskDBClient {
         hasMore = true;
         break;
       }
-      entries.push({ key, value: this.decodePayload(record.payload) });
+      entries.push({
+        key,
+        value: this.decodePayload(record.payload),
+        ...(record.expiresAt === undefined ? {} : { expiresAt: record.expiresAt })
+      });
       lastKey = key;
     }
 
     return { cursor: hasMore ? lastKey : null, entries };
   }
 
+  /** Deletes every key (configuration and accounts are kept), in bounded batches. */
   async flush(): Promise<void> {
-    const batch = this.db.batch();
-    for await (const key of this.db.keys()) {
-      if (!key.startsWith("config:")) {
-        batch.del(key);
-      }
-    }
-    await batch.write();
-    this.cache.clear();
+    await this.clearData();
   }
 
   async flushNamespace(serverId: string): Promise<void> {
@@ -1861,6 +3194,8 @@ export class DatabaseCore implements SSDiskDBClient {
     for (const prefix of prefixes) {
       for await (const key of this.db.keys({ gte: prefix, lte: `${prefix}\uffff` })) dataKeys.add(String(key));
     }
+    const indexPrefix = zsetIndexNamePrefix(serverNamespacePrefix(serverId));
+    for await (const key of this.db.keys({ gte: indexPrefix, lte: `${indexPrefix}\uffff` })) dataKeys.add(String(key));
     const batch = this.db.batch();
     for (const key of dataKeys) {
       batch.del(key);
@@ -1897,11 +3232,12 @@ export class DatabaseCore implements SSDiskDBClient {
     return this.config.getAdmin() ?? { username: "", passwordHash: "" };
   }
 
-  async startDashboard(port: number = 8971, tls?: DashboardTlsOptions): Promise<void> {
+  async startDashboard(port: number = 8971, tls?: DashboardTlsOptions, host?: string): Promise<void> {
     if (this.dashboardServer) {
       return;
     }
-    this.dashboardServer = await startDashboardServer(this, port, () => this.getCredentials(), tls);
+    this.dashboardServer = await startDashboardServer(this, port, () => this.getCredentials(), tls, host);
+    if (this.storagePath && this.configStore) this.backups().start();
   }
 
   /**
@@ -1919,6 +3255,10 @@ export class DatabaseCore implements SSDiskDBClient {
   }
 
   async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    if (this.backupScheduler) await this.backupScheduler.stop();
+    if (this.backupManager) await this.backupManager.stop();
     if (this.respServer) {
       await this.respServer.close();
       this.respServer = undefined;
@@ -2119,6 +3459,35 @@ async function migrateFieldKeys(db: Level<string, string>, config: ConfigStore, 
     );
   }
   config.setMeta("field_keys_v2", String(Date.now()));
+}
+
+/**
+ * 0.5 keeps a score index for sorted sets (zs: rows, see keys.ts). Databases
+ * written by earlier versions get it built once, in bounded batches; the
+ * marker is written last, so an interrupted build simply runs again (every
+ * write is an idempotent put).
+ */
+const ZSET_INDEX_MARKER = "config:format:zset_index_v1";
+
+async function buildZsetIndex(db: Level<string, string>): Promise<void> {
+  if ((await db.get(ZSET_INDEX_MARKER, { valueEncoding: "utf8" } as any)) !== undefined) return;
+  let batch = db.batch();
+  let pending = 0;
+  for await (const [rawKey, rawValue] of db.iterator({ gte: "z:", lt: "z;", valueEncoding: "buffer" } as any)) {
+    const key = String(rawKey);
+    const { payload, expiresAt } = decodeRecord(Buffer.isBuffer(rawValue) ? rawValue : Buffer.from(String(rawValue)));
+    for (const companion of zsetCompanionKeys(key, payload)) {
+      batch.put(companion, encodeRecord(EMPTY, expiresAt) as any, { valueEncoding: "buffer" } as any);
+      pending++;
+    }
+    if (pending >= 5000) {
+      await batch.write();
+      batch = db.batch();
+      pending = 0;
+    }
+  }
+  batch.put(ZSET_INDEX_MARKER, String(Date.now()), { valueEncoding: "utf8" } as any);
+  await batch.write();
 }
 
 class RemoteSSDiskDBClient implements SSDiskDBClient {
@@ -2372,6 +3741,10 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
     return this.request("randomkey", []);
   }
 
+  async scanKeys(options: ScanKeysOptions = {}): Promise<ScanKeysResult> {
+    return this.request("scanKeys", [options]);
+  }
+
   async dbsize(): Promise<number> {
     return this.request("dbsize", []);
   }
@@ -2432,8 +3805,44 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
     return this.request("zrem", [name, key]);
   }
 
-  async zrange(name: string, start: number, stop: number): Promise<string[]> {
-    return this.request("zrange", [name, start, stop]);
+  async zrange(name: string, start: number, stop: number, options?: ZRangeOptions): Promise<any> {
+    return this.request("zrange", options === undefined ? [name, start, stop] : [name, start, stop, options]);
+  }
+
+  async zrevrange(name: string, start: number, stop: number, options?: ZRangeOptions): Promise<any> {
+    return this.request("zrevrange", options === undefined ? [name, start, stop] : [name, start, stop, options]);
+  }
+
+  async zrangebyscore(name: string, min: ScoreBound, max: ScoreBound, options?: ZRangeByScoreOptions): Promise<any> {
+    return this.request("zrangebyscore", options === undefined ? [name, min, max] : [name, min, max, options]);
+  }
+
+  async zrevrangebyscore(name: string, max: ScoreBound, min: ScoreBound, options?: ZRangeByScoreOptions): Promise<any> {
+    return this.request("zrevrangebyscore", options === undefined ? [name, max, min] : [name, max, min, options]);
+  }
+
+  async zrevrank(name: string, key: string): Promise<number | undefined> {
+    return this.request("zrevrank", [name, key]);
+  }
+
+  async zcount(name: string, min: ScoreBound, max: ScoreBound): Promise<number> {
+    return this.request("zcount", [name, min, max]);
+  }
+
+  async zincrby(name: string, key: string, increment: number): Promise<number> {
+    return this.request("zincrby", [name, key, increment]);
+  }
+
+  async zremrangebyscore(name: string, min: ScoreBound, max: ScoreBound): Promise<number> {
+    return this.request("zremrangebyscore", [name, min, max]);
+  }
+
+  async atomic(request: AtomicRequest): Promise<AtomicResult> {
+    return this.request("atomic", [request]);
+  }
+
+  async cas(key: string, expected: any, value: any, options?: { ttl?: number }): Promise<boolean> {
+    return this.request("cas", options === undefined ? [key, expected, value] : [key, expected, value, options]);
   }
 
   async zrank(name: string, key: string): Promise<number | undefined> {
@@ -2525,13 +3934,13 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
     }
   }
 
-  async startDashboard(port: number = 8971, tls?: DashboardTlsOptions): Promise<void> {
+  async startDashboard(port: number = 8971, tls?: DashboardTlsOptions, host?: string): Promise<void> {
     if (this.dashboardServer) {
       return;
     }
     this.dashboardServer = await startDashboardServer(this, port, async () => {
       return { username: "admin", passwordHash: "" };
-    }, tls);
+    }, tls, host);
   }
 
   async getAllKeys(): Promise<{ key: string; value: any }[]> {
@@ -2545,7 +3954,8 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
       cursor: result.cursor ?? null,
       entries: result.entries.map((entry: any) => ({
         key: entry.key,
-        value: entry.value
+        value: entry.value,
+        ...(entry.expiresAt === undefined ? {} : { expiresAt: entry.expiresAt })
       }))
     };
   }
@@ -2575,7 +3985,7 @@ const REMOVED_ENCRYPTION_MESSAGE =
   "connection URIs. Protect data in transit with TLS and data at rest with disk or volume encryption.";
 
 function isConnectionUri(value: string): boolean {
-  return /^ssdiskdb(\+grpc)?(\+encry)?:\/\//.test(value);
+  return /^ssdiskdb(\+grpc|\+https)?(\+encry)?:\/\//.test(value);
 }
 
 export function parseConnectionString(uri: string): ConnectOptions {
@@ -2591,12 +4001,12 @@ export function parseConnectionString(uri: string): ConnectOptions {
         serverId: grpcMatch[3]
       };
     }
-    const match = uri.match(/^ssdiskdb:\/\/([^@]+)@([^/]+)\/([^?#]+)$/);
+    const match = uri.match(/^ssdiskdb(?:\+https)?:\/\/([^@]+)@([^/]+)\/([^?#]+)$/);
     if (!match) {
       throw new Error("Invalid connection URI format");
     }
     return {
-      remoteUrl: `http://${match[2]}`,
+      remoteUrl: `${uri.startsWith("ssdiskdb+https:") ? "https" : "http"}://${match[2]}`,
       apiKey: match[1],
       serverId: match[3]
     };
@@ -2627,6 +4037,9 @@ export async function connect(
   let startRespServer = false;
   let respOptions: RespServerOptions | undefined;
   let limits: DatabaseLimits = {};
+  const local = (typeof pathOrOptions === "object" && pathOrOptions) ? pathOrOptions : (options ?? {});
+  const storageOptions: StorageOptions | undefined = local.storage;
+  const backupOptions: BackupScheduleOptions | undefined = local.backup;
 
   if (typeof pathOrOptions === "string") {
     if (isConnectionUri(pathOrOptions)) {
@@ -2707,7 +4120,7 @@ export async function connect(
   }
 
   const { Level: LevelDatabase } = await import("level");
-  const levelDb = new LevelDatabase(storagePath);
+  const levelDb = new LevelDatabase(storagePath, levelOpenOptions(storageOptions) as any);
   await levelDb.open();
   let config: ConfigStore;
   try {
@@ -2715,13 +4128,18 @@ export async function connect(
     await importLegacyLevelConfig(levelDb, config);
     await migrateNamespacePrefixes(levelDb, config);
     await migrateFieldKeys(levelDb, config, storagePath);
+    await buildZsetIndex(levelDb);
   } catch (error) {
     await levelDb.close();
     throw error;
   }
   let client: LocalSSDBClient;
   try {
-    client = new LocalSSDBClient(levelDb, ttlOptions, cacheOptions, config, limits);
+    client = new LocalSSDBClient(levelDb, ttlOptions, cacheOptions, config, limits, {
+      storagePath,
+      storage: storageOptions,
+      backup: backupOptions
+    });
   } catch (error) {
     config.close();
     await levelDb.close();
@@ -2739,8 +4157,112 @@ export async function connect(
   return client;
 }
 
-export default {
-  connect
-};
-import { Buffer } from "node:buffer";
-import { fromWire, toWire } from "./wire-json.ts";
+/** Maintenance methods available on a local database (see DatabaseCore). */
+export interface LocalDatabaseAdmin {
+  /** The backup folder, its schedule and the connected object storage, as the dashboard's Backups page uses them. */
+  backups(): BackupManager;
+  health(): Promise<HealthReport>;
+  info(options?: { countKeys?: boolean }): Promise<DatabaseInfo>;
+  metricsText(): Promise<string>;
+  checkIntegrity(options?: { repair?: boolean }): Promise<IntegrityReport>;
+  usage(options?: UsageOptions): Promise<UsageReport>;
+  compact(): Promise<void>;
+  setReadOnly(readOnly: boolean, reason?: string): Promise<void>;
+  cacheStats(): Promise<CacheStats>;
+  cacheInvalidate(keyPrefix?: string): Promise<number>;
+  cacheWarm(keyPrefix?: string, limit?: number): Promise<number>;
+  backup(file: string, options?: BackupOptions): Promise<BackupResult>;
+  restore(file: string, options?: RestoreOptions): Promise<RestoreResult>;
+  backupNow(): Promise<BackupResult | undefined>;
+  exportData(file: string): Promise<ExportResult>;
+  importData(file: string, options?: ImportOptions): Promise<ImportResult>;
+}
+
+const FORWARDED_METHODS = [
+  ...new Set([
+    ...DATA_OPERATIONS.map((operation) => operation.name),
+    "health", "info", "metricsText", "checkIntegrity", "compact", "setReadOnly", "cacheStats", "cacheInvalidate", "cacheWarm",
+    "backup", "restore", "backupNow", "exportData", "importData",
+    "multi", "exec", "discard", "watch", "unwatch",
+    "publish", "subscribe", "unsubscribe", "psubscribe", "punsubscribe", "pubsubChannels", "pubsubNumsub",
+    "startGrpcServer", "startRespServer", "startDashboard", "setCredentials", "getCredentials"
+  ])
+];
+
+/**
+ * The native SSDiskDB API as a class: `new SSDiskDB(path?, options?)` takes
+ * the same arguments as connect() and opens the database in the background;
+ * every method waits for it. Call `await db.open()` to surface open errors
+ * early (a wrong path, a folder locked by another process), and `await
+ * db.close()` when done.
+ *
+ *   import SSDiskDB from "@manojgowdain/ssdiskdb";
+ *   const db = new SSDiskDB("./data");
+ *   await db.set("user:1", "Manoj");
+ *
+ * Maintenance methods (backup, health, ...) exist only for local databases;
+ * on a remote connection they reject with a TypeError.
+ */
+export class SSDiskDB {
+  /** Same as the module's connect(): resolves once the database is open. */
+  static connect = connect;
+  private readonly opening: Promise<SSDiskDBClient>;
+  private closed = false;
+
+  constructor(pathOrOptions?: string | ConnectOptions, options?: ConnectOptions) {
+    this.opening = connect(pathOrOptions, options);
+    // Reported by open() or the first method call, never as an unhandled rejection.
+    this.opening.catch(() => undefined);
+  }
+
+  /** Waits until the database is open; rejects with the open error, if any. */
+  async open(): Promise<this> {
+    await this.opening;
+    return this;
+  }
+
+  /** The underlying client (local DatabaseCore or a remote client). */
+  async client(): Promise<SSDiskDBClient> {
+    return this.opening;
+  }
+
+  async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    let client: SSDiskDBClient;
+    try {
+      client = await this.opening;
+    } catch {
+      return;
+    }
+    await client.close();
+  }
+
+  async *streamScan(options?: ScanOptions): AsyncIterable<{ key: string; value: any }> {
+    yield* (await this.opening).streamScan(options);
+  }
+
+  async getAllKeys(): Promise<{ key: string; value: any }[]> {
+    return (await this.opening).getAllKeys();
+  }
+}
+
+export interface SSDiskDB extends Omit<SSDiskDBClient, "close" | "streamScan">, LocalDatabaseAdmin {}
+
+for (const name of FORWARDED_METHODS) {
+  if (Object.prototype.hasOwnProperty.call(SSDiskDB.prototype, name)) continue;
+  Object.defineProperty(SSDiskDB.prototype, name, {
+    configurable: true,
+    writable: true,
+    value: async function (this: SSDiskDB, ...args: unknown[]) {
+      if ((this as any).closed) throw new Error("This SSDiskDB instance is closed");
+      const client = await (this as any).opening;
+      const method = client[name];
+      if (typeof method !== "function") throw new TypeError(`${name}() is only available on a local database`);
+      return method.apply(client, args);
+    }
+  });
+}
+
+export default SSDiskDB;
+

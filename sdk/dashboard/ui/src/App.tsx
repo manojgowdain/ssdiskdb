@@ -5,6 +5,7 @@ import { Setup } from "./screens/Setup";
 import { Login } from "./screens/Login";
 import { Shell } from "./screens/Shell";
 import { Brand } from "./components/Brand";
+import { PreferencesProvider } from "./preferences";
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null);
@@ -32,12 +33,15 @@ export function App() {
       </main>
     );
   }
-  if (!session || !context) return <main className="centered" role="status">Loading…</main>;
+  if (!session || !context) return <main className="centered muted"><p role="status">Opening the dashboard…</p></main>;
   if (session.setupRequired) return <Setup onDone={refresh} />;
   if (!session.authenticated) return <Login onDone={refresh} />;
+  const user = [session.username, session.connection].filter(Boolean).join("@");
   return (
     <SessionContext.Provider value={context}>
-      <Shell />
+      <PreferencesProvider key={user} user={user}>
+        <Shell />
+      </PreferencesProvider>
     </SessionContext.Provider>
   );
 }

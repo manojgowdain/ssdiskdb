@@ -1,6 +1,6 @@
 ---
-title: "JSON Documents in SSDiskDB"
-description: "Store JSON-compatible documents and read or update simple paths with SSDiskDB's jsonset, jsonget, and jsondel methods, with examples."
+title: "JSON Documents and Path Updates in SSDiskDB"
+description: "Store JSON documents in SSDiskDB and read, update or delete nested values with dotted paths such as $.customer.name, with notes on supported path syntax."
 keywords: ["SSDiskDB JSON API","Node.js JSON document storage","persistent JSON key-value store","jsonset jsonget","how to store JSON in SSDiskDB","update a JSON path in Node.js database"]
 slug: /features/json/
 sidebar_position: 13
@@ -19,6 +19,8 @@ await db.jsonset("user:42", { account: { status: "active" } });
 const status = await db.jsonget("user:42", "$.account.status");
 await db.jsonset("user:42", "paused", "$.account.status");
 ```
+
+Array elements use the index as a dotted segment: `$.items.0.qty`. Bracket syntax such as `$.items[0]` is not supported and would be read as a key named `items[0]`.
 
 ## Limitations and trade-offs {#limitations}
 

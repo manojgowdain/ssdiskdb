@@ -1,0 +1,1155 @@
+---
+title: "Hash API: hset, hget, hgetall and hincrby"
+description: "Store records as fields with the SSDiskDB hash operations: hset, hget, hmget, hgetall and more, shown over HTTP, gRPC, Redis clients and every native SDK."
+keywords: ["SSDiskDB hset","SSDiskDB hmset","SSDiskDB hget","SSDiskDB hmget","Hashes API","hashes over HTTP"]
+slug: /api/hashes/
+sidebar_label: "Hashes"
+sidebar_position: 5
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+A hash is a set of named fields under one key. Each field is stored on its own, so reading or changing one does not touch the others. For when and why to use them, read the [guide](/features/hashes/).
+
+Every answer on this page came from a running server. How to connect and sign in is on the [API overview](/api/).
+
+## hset {#hset}
+
+`hset(name, field, value, options?)`
+
+Writes one field of a hash. Option ttl makes only this field expire.
+
+**Answers:** 1.
+
+`hset` answers 1 for an existing field too. Over the Redis protocol, `HSET` counts new fields only, as Redis does.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hset -d '["profile:1","name","Asha"]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hset("profile:1", "name", "Asha");
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.hset("profile:1", "name", "Asha")
+```
+
+```python title="Answer"
+None
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+err := db.HSet(ctx, "profile:1", "name", "Asha")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+HSET profile:1 name Asha
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"hset","args_json":"[\"profile:1\",\"name\",\"Asha\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"hset","args":["profile:1","name","Asha"]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call hset '["profile:1","name","Asha"]'
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## hmset {#hmset}
+
+`hmset(name, values, options?)`
+
+Writes several fields of a hash in one atomic batch. Option ttl applies to each of them.
+
+**Answers:** The number of fields written.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hmset -d '["profile:1",{"name":"Asha","city":"Mysuru"}]'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hmset("profile:1", { name: "Asha", city: "Mysuru" });
+```
+
+```js title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.hmset("profile:1", {"name": "Asha", "city": "Mysuru"})
+```
+
+```python title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+written, err := db.HMSet(ctx, "profile:1", map[string]any{"name": "Asha", "city": "Mysuru"})
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+HSET profile:1 name Asha city Mysuru
+```
+
+```text title="Answer"
+(integer) 2
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"hmset","args_json":"[\"profile:1\",{\"name\":\"Asha\",\"city\":\"Mysuru\"}]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+2
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"hmset","args":["profile:1",{"name":"Asha","city":"Mysuru"}]}'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call hmset '["profile:1",{"name":"Asha","city":"Mysuru"}]'
+```
+
+```text title="Answer"
+2
+```
+
+</TabItem>
+</Tabs>
+
+## hget {#hget}
+
+`hget(name, field)`
+
+Reads one field of a hash.
+
+**Answers:** The value, or null if there is none.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hget -d '["profile:1","name"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hget/profile:1/name
+```
+
+```json title="Answer"
+{"result":"Asha"}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hget("profile:1", "name");
+```
+
+```js title="Answer"
+'Asha'
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.hget("profile:1", "name")
+```
+
+```python title="Answer"
+'Asha'
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+name, err := db.HGet(ctx, "profile:1", "name")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+HGET profile:1 name
+```
+
+```text title="Answer"
+"Asha"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"hget","args_json":"[\"profile:1\",\"name\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+"Asha"
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"hget","args":["profile:1","name"]}'
+```
+
+```json title="Answer"
+{"result":"Asha"}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call hget '["profile:1","name"]'
+```
+
+```text title="Answer"
+"Asha"
+```
+
+</TabItem>
+</Tabs>
+
+## hmget {#hmget}
+
+`hmget(name, fields)`
+
+Reads several fields of a hash.
+
+**Answers:** An array in the same order, with null for missing fields.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hmget -d '["profile:1",["name","phone"]]'
+```
+
+```json title="Answer"
+{"result":["Asha",null]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hmget("profile:1", ["name", "phone"]);
+```
+
+```js title="Answer"
+[ 'Asha', undefined ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.hmget("profile:1", ["name", "phone"])
+```
+
+```python title="Answer"
+['Asha', None]
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+values, err := db.HMGet(ctx, "profile:1", "name", "phone")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+HMGET profile:1 name phone
+```
+
+```text title="Answer"
+1) "Asha"
+2) (nil)
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"hmget","args_json":"[\"profile:1\",[\"name\",\"phone\"]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+["Asha",{"$ssdb":"undefined"}]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"hmget","args":["profile:1",["name","phone"]]}'
+```
+
+```json title="Answer"
+{"result":["Asha",null]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call hmget '["profile:1",["name","phone"]]'
+```
+
+```text title="Answer"
+[
+  "Asha",
+  null
+]
+```
+
+</TabItem>
+</Tabs>
+
+## hgetall {#hgetall}
+
+`hgetall(name)`
+
+Reads a whole hash.
+
+**Answers:** An object, empty if the hash does not exist.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hgetall -d '["profile:1"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hgetall/profile:1
+```
+
+```json title="Answer"
+{"result":{"city":"Mysuru","name":"Asha"}}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hgetall("profile:1");
+```
+
+```js title="Answer"
+{ city: 'Mysuru', name: 'Asha' }
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.hgetall("profile:1")
+```
+
+```python title="Answer"
+{'city': 'Mysuru', 'name': 'Asha'}
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+profile, err := db.HGetAll(ctx, "profile:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+HGETALL profile:1
+```
+
+```text title="Answer"
+1) "city"
+2) "Mysuru"
+3) "name"
+4) "Asha"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"hgetall","args_json":"[\"profile:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+{"city":"Mysuru","name":"Asha"}
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"hgetall","args":["profile:1"]}'
+```
+
+```json title="Answer"
+{"result":{"city":"Mysuru","name":"Asha"}}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call hgetall '["profile:1"]'
+```
+
+```text title="Answer"
+{
+  "city": "Mysuru",
+  "name": "Asha"
+}
+```
+
+</TabItem>
+</Tabs>
+
+## hdel {#hdel}
+
+`hdel(name, field)`
+
+Deletes one field of a hash.
+
+**Answers:** 1 if it existed, otherwise 0.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hdel -d '["profile:1","city"]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hdel("profile:1", "city");
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.hdel("profile:1", "city")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+deleted, err := db.HDel(ctx, "profile:1", "city")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+HDEL profile:1 city
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"hdel","args_json":"[\"profile:1\",\"city\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"hdel","args":["profile:1","city"]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call hdel '["profile:1","city"]' --yes
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## hexists {#hexists}
+
+`hexists(name, field)`
+
+Checks whether a hash has a field.
+
+**Answers:** true or false.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hexists -d '["profile:1","city"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hexists/profile:1/city
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hexists("profile:1", "city");
+```
+
+```js title="Answer"
+true
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.hexists("profile:1", "city")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+exists, err := db.HExists(ctx, "profile:1", "city")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+HEXISTS profile:1 city
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"hexists","args_json":"[\"profile:1\",\"city\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+true
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"hexists","args":["profile:1","city"]}'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call hexists '["profile:1","city"]'
+```
+
+```text title="Answer"
+true
+```
+
+</TabItem>
+</Tabs>
+
+## hlen {#hlen}
+
+`hlen(name)`
+
+Counts the fields of a hash.
+
+**Answers:** The number of fields.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hlen -d '["profile:1"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hlen/profile:1
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hlen("profile:1");
+```
+
+```js title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.hlen("profile:1")
+```
+
+```python title="Answer"
+2
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+count, err := db.HLen(ctx, "profile:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+HLEN profile:1
+```
+
+```text title="Answer"
+(integer) 2
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"hlen","args_json":"[\"profile:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+2
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"hlen","args":["profile:1"]}'
+```
+
+```json title="Answer"
+{"result":2}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call hlen '["profile:1"]'
+```
+
+```text title="Answer"
+2
+```
+
+</TabItem>
+</Tabs>
+
+## hkeys {#hkeys}
+
+`hkeys(name)`
+
+Lists the field names of a hash.
+
+**Answers:** An array of names.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hkeys -d '["profile:1"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hkeys/profile:1
+```
+
+```json title="Answer"
+{"result":["city","name"]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hkeys("profile:1");
+```
+
+```js title="Answer"
+[ 'city', 'name' ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.hkeys("profile:1")
+```
+
+```python title="Answer"
+['city', 'name']
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+fields, err := db.HKeys(ctx, "profile:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+HKEYS profile:1
+```
+
+```text title="Answer"
+1) "city"
+2) "name"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"hkeys","args_json":"[\"profile:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+["city","name"]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"hkeys","args":["profile:1"]}'
+```
+
+```json title="Answer"
+{"result":["city","name"]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call hkeys '["profile:1"]'
+```
+
+```text title="Answer"
+[
+  "city",
+  "name"
+]
+```
+
+</TabItem>
+</Tabs>
+
+## hvals {#hvals}
+
+`hvals(name)`
+
+Lists the values of a hash.
+
+**Answers:** An array of values.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hvals -d '["profile:1"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hvals/profile:1
+```
+
+```json title="Answer"
+{"result":["Mysuru","Asha"]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hvals("profile:1");
+```
+
+```js title="Answer"
+[ 'Mysuru', 'Asha' ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.hvals("profile:1")
+```
+
+```python title="Answer"
+['Mysuru', 'Asha']
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+values, err := db.HVals(ctx, "profile:1")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+HVALS profile:1
+```
+
+```text title="Answer"
+1) "Mysuru"
+2) "Asha"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"hvals","args_json":"[\"profile:1\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+["Mysuru","Asha"]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"hvals","args":["profile:1"]}'
+```
+
+```json title="Answer"
+{"result":["Mysuru","Asha"]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call hvals '["profile:1"]'
+```
+
+```text title="Answer"
+[
+  "Mysuru",
+  "Asha"
+]
+```
+
+</TabItem>
+</Tabs>
+
+## hincrby {#hincrby}
+
+`hincrby(name, field, amount)`
+
+Adds to a whole number in a hash field, starting from 0.
+
+**Answers:** The new number.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/hincrby -d '["stats","views",5]'
+```
+
+```json title="Answer"
+{"result":15}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.hincrby("stats", "views", 5);
+```
+
+```js title="Answer"
+15
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.hincrby("stats", "views", 5)
+```
+
+```python title="Answer"
+15
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+views, err := db.HIncrBy(ctx, "stats", "views", 5)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+HINCRBY stats views 5
+```
+
+```text title="Answer"
+(integer) 15
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"hincrby","args_json":"[\"stats\",\"views\",5]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+15
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"hincrby","args":["stats","views",5]}'
+```
+
+```json title="Answer"
+{"result":15}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call hincrby '["stats","views",5]'
+```
+
+```text title="Answer"
+15
+```
+
+</TabItem>
+</Tabs>

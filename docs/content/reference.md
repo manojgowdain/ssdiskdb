@@ -1,6 +1,6 @@
 ---
-title: "SSDiskDB reference"
-description: "The complete SSDiskDB reference: install, connect options, configuration, the client API by data type, TTL, HTTP and gRPC, security, CLI, dashboard and deployment."
+title: "SSDiskDB Reference: Options, Methods and CLI"
+description: "The complete SSDiskDB reference on one page: installation, connect options, configuration, methods by data type, TTL, HTTP and gRPC, security, CLI, deployment."
 keywords: ["SSDiskDB reference","SSDiskDB API","SSDiskDB configuration","SSDiskDB CLI"]
 slug: /reference/
 sidebar_position: 1
@@ -13,7 +13,7 @@ Everything from installation to deployment on one page. Each topic also has its 
 | Method | Command | What you get |
 | --- | --- | --- |
 | npm | `npm install @manojgowdain/ssdiskdb` | The library and the `ssdiskdb` CLI in your project. |
-| Installer script (Linux, macOS) | [`install.sh`, one command](#linux-and-macos) | Node.js if it is missing, and a global `ssdiskdb` command. |
+| Installer scripts (Linux, macOS, Windows) | [`install.sh` or `install.ps1`, one command](#linux-and-macos) | Node.js if it is missing, a global `ssdiskdb` command and a background service. |
 | Docker Compose | [`docker compose up -d --build`](#docker-compose) in a clone | The server and dashboard in a container built from source. |
 | Docker installer script (Linux, macOS) | [`docker-install.sh`, one command](#docker-installer-script) | Docker if it is missing, then the Docker Compose setup. |
 | Deno / JSR | `deno add jsr:@manojgowdain/ssdiskdb@0.4.1` | The library for Deno; see the [runtime notes](#sdk-support). |
@@ -26,22 +26,27 @@ npx ssdiskdb --help
 npx ssdiskdb start --path ./data/ssdiskdb
 ```
 
-This reference covers version `0.4.1`. The package includes ESM/CommonJS entrypoints plus TypeScript declarations. It does not declare an npm `engines` minimum; CI tests Node.js 20.19 and 22, and the Docker image uses Node.js 20. Upgrading from 0.3? Read [Upgrading to 0.4](#upgrading) first.
+This reference covers version `0.5`. The package includes ESM/CommonJS entrypoints plus TypeScript declarations. It does not declare an npm `engines` minimum; CI tests Node.js 20.19 and 22, and the Docker image uses Node.js 20. Upgrading from 0.3? Read [Upgrading to 0.4](#upgrading) first.
 
 ### Linux and macOS
 
 ```bash
 curl -fsSL https://ssdiskdb.js.org/install.sh | bash
-ssdiskdb start
 ```
 
-The [installer script](pathname:///install.sh) installs Node.js 20 if it is missing (with apt-get, dnf, yum or Homebrew), then installs the package globally with `sudo npm install -g @manojgowdain/ssdiskdb`. It never touches an existing database folder, so it is safe to run again to upgrade. It runs `sudo`, so read it before piping it to `bash`. If Node.js is already installed, `npm install -g @manojgowdain/ssdiskdb` does the same.
+The [installer script](pathname:///install.sh) installs Node.js 24 if Node.js 20.19 or newer is missing (with Homebrew, apt-get, dnf, yum, apk or pacman), installs the package globally, then runs `ssdiskdb service install` so the server runs in the background now and after every reboot. It uses `sudo` only when it has to, never touches an existing database, and stops the running service before an upgrade, so it is safe to run again. Set `SSDISKDB_NO_SERVICE=1` to skip the service. Read it before piping it to `bash`; [Install SSDiskDB](/guides/how-to-install-ssdiskdb/) explains each step and [Run in the background](/guides/run-in-background/) the service.
 
-After `ssdiskdb start`, open `http://localhost:8971` and create the admin account with the setup link it prints, or run `ssdiskdb credentials --username <name> --password <password>`.
+After it finishes, open `http://localhost:8971` and create the admin account with the setup link it prints, or run `ssdiskdb credentials --username <name> --password <password>`.
 
 ### Windows
 
-Use a supported Node.js installation and npm, or Docker Desktop with Compose. The shell installer is not for Windows. The local database uses a native LevelDB binding; see [runtime notes](#sdk-support) for Deno limitations.
+In PowerShell:
+
+```powershell
+irm https://ssdiskdb.js.org/install.ps1 | iex
+```
+
+It installs Node.js with winget if needed, then the package and the background service, like `install.sh`. `install.sh` also works in Git Bash. Docker Desktop with Compose works too. The local database uses a native LevelDB binding; see [runtime notes](#sdk-support) for Deno limitations.
 
 ### Docker Compose
 
@@ -77,7 +82,7 @@ The public factory is `connect(pathOrOptions?, options?)`. Common options are:
 | `remoteUrl`, `apiKey`, `serverId` | Connect using the SSDiskDB HTTP RPC | API key and registered server ID required |
 | `grpcTarget`, `grpcTls`, `requestTimeoutMs` | Connect using gRPC | Timeout defaults to 5000 ms; TLS is optional in code |
 | `startGrpcServer`, `grpc` | Start a gRPC listener for a local database | Off unless requested via connect options; CLI \`start\` does start one |
-| `startRespServer`, `resp` | Start the limited RESP2 listener | Off unless requested; default bind is loopback |
+| `startRespServer`, `resp` | Start the Redis protocol listener | Off unless requested; default bind is loopback |
 | `limits` | Request limits | `{ maxBitOffset: 2 ** 26 }`; larger bit offsets are refused |
 
 The accepted connection URI schemes are `ssdiskdb://` and `ssdiskdb+grpc://`; the former `+encry` forms now throw because client-side encryption was removed. They can be passed as the first string or in `storagePath`. The legacy HTTP URI forms build an HTTP URL; use `remoteUrl: "https://..."` when TLS is required. Although `username` and `password` appear in the TypeScript options type, `connect()` does not consume them; use the `ssdiskdb credentials` CLI command to update dashboard credentials.
@@ -137,29 +142,26 @@ The local TypeScript/JavaScript client is the broadest API surface. This list re
 | --- | --- | --- |
 | Strings / keys | `set`, `get`, `setnx`, `getset`, `append`, `strlen`, `del`, `unlink`, `exists`, `type`, `rename`, `renamenx`, `keys`, `randomkey`, `dbsize`, `flushall` | Key commands (`del`, `unlink`, `exists`, `type`, `rename`, `renamenx`, `keys`, `randomkey`, `dbsize`, and the expiry methods) cover every data type. |
 | Numbers | `incr`, `decr`, `incrby`, `decrby` | Integer counters; non-integer values and amounts are refused. |
-| Bulk / scans | `mget`, `mset`, `msetnx`, `mdelete`, `batch`, `scan`, `streamScan`, `getAllKeysPage` | Bulk mutation/batch covers String records. Scan is String-prefix pagination; all-type listing has a separate bounded page API. |
+| Bulk / scans | `mget`, `mset`, `msetnx`, `mdelete`, `batch`, `scan`, `streamScan`, `scanKeys`, `getAllKeysPage` | Bulk mutation/batch covers String records. `scan` is String-prefix pagination; `scanKeys({ cursor, match, count, type })` pages through key names of every type, like Redis `SCAN`. |
+| Transactions | `atomic`, `cas`, `multi`, `exec`, `discard`, `watch`, `unwatch` | `atomic`/`cas` are all-or-nothing single batches with conditions; MULTI/EXEC is not atomic. See [Transactions](/features/transactions/). |
 | Hashes | `hset`, `hget`, `hdel`, `hgetall`, `hmget`, `hmset`, `hexists`, `hlen`, `hkeys`, `hvals`, `hincrby` | Stored as one record per field; names may contain `:`. `expire` applies to every field; `hset`'s `ttl` option to one. |
 | Lists | `lpush`, `rpush`, `lpop`, `rpop`, `lrange`, `llen`, `lindex` | Whole-list serialized value; no blocking commands. |
 | Sets | `sadd`, `srem`, `smembers`, `sismember`, `scard` | Whole-set serialized value; no set algebra or scan. |
-| Sorted sets | `zset`, `zget`, `zdel`, `zrem`, `zrange`, `zrank`, `zscore`, `zcard` | Basic member/score operations; not a complete Redis ZSET command set. |
+| Sorted sets | `zset`, `zget`, `zdel`, `zrem`, `zrange`, `zrevrange`, `zrangebyscore`, `zrevrangebyscore`, `zcount`, `zrank`, `zrevrank`, `zscore`, `zcard`, `zincrby`, `zremrangebyscore` | Ordered by a score index; no lexicographic ranges or set algebra. |
+| Maintenance (local only) | `health`, `info`, `metricsText`, `checkIntegrity`, `compact`, `setReadOnly`, `cacheStats`, `cacheInvalidate`, `cacheWarm`, `backup`, `restore`, `backupNow`, `backupStatus`, `exportData`, `importData` | Not reachable through HTTP RPC, gRPC or RESP; the CLI reaches a running server through its loopback control channel. |
 | Lifecycle / diagnostics | `stats`, `close`, `startDashboard`, `startGrpcServer`, `startRespServer`, `getAllKeys`, `getAllKeysPage`, `flush`, `setCredentials`, `getCredentials` | `getAllKeysPage` is bounded; `getAllKeys` materializes every record. Server startup and credential helpers are local-only. |
 
 ### Methods by transport
 
-“HTTP RPC” below means the authenticated SSDiskDB-specific `/api/rpc` endpoint, not dashboard CRUD or generic REST. Transport names indicate whether a client/server method exists; they do not imply Redis wire semantics or identical namespaces.
+Every data operation in the table above runs over every transport: the embedded client, the [HTTP API](/rest-api/) (`/v1`), HTTP RPC (`/api/rpc`), [gRPC](/grpc/) and the native [Python](/sdks/python/) and [Go](/sdks/go/) clients. Each operation's page in the [API reference](/api/) shows all of them, with real answers. Remote calls work inside the caller's namespace; runtime statistics stay server-wide.
 
-| Method group | Local client | HTTP RPC client | gRPC | RESP2 |
-| --- | --- | --- | --- | --- |
-| String/key basics and expiration | Available | Available | Available | Subset; see command list below |
-| Bulk and scans | mget/mset/msetnx/mdelete/batch/scan/streamScan/getAllKeysPage | Available | Available | MGET and MSET; no SCAN |
-| Hashes and sorted sets | Available | Available | Available | Partial hash and sorted-set commands |
-| Lists and sets | Available | Available | Available | Partial list and set commands |
-| Bitmap, exact-set, geospatial, stream, JSON helpers | Available with limits below | Available | Available | Not implemented |
-| Transactions / WATCH | Limited and non-atomic | Explicitly rejected | Explicitly rejected | Not implemented |
-| Pub/Sub | In-process only | Explicitly rejected | Explicitly rejected | PUBLISH only; SUBSCRIBE answers an error |
-| Stats / flush / key listing | Available | stats, scoped flush, paginated listing | stats, scoped flush, paginated listing | DBSIZE and FLUSHDB/FLUSHALL |
-
-gRPC runs the catalog through typed RPCs plus a generic `Call` RPC; HTTP RPC runs the same catalog. Both scope every call to the caller's namespace. API-key registration is still the authorization boundary, and runtime statistics remain process-wide.
+| Feature | Embedded Node.js | HTTP API, HTTP RPC, gRPC, Python, Go | Redis protocol |
+| --- | --- | --- | --- |
+| The 94 data operations | Yes | Yes | As the matching Redis commands |
+| `atomic()` and `cas()` | Yes | Yes | `WATCH`, `MULTI`, `EXEC` instead |
+| Publish and subscribe | Yes, in the process | No | Yes |
+| Blocking reads (`BLPOP`, `XREAD BLOCK`) | No | No | Yes |
+| Maintenance (backup, restore, compact) | Yes | No | No |
 
 ## Strings and key management {#strings}
 
@@ -245,7 +247,7 @@ const score = await db.zscore("scores", "ada");
 const rank = await db.zrank("scores", "ada");
 ```
 
-Available: `zset`, `zget`, `zdel`, `zrem`, `zrange`, `zrank`, `zscore`, `zcard`. Scores must be finite numbers. Score-bound, lexicographic, weighted, and other Redis sorted-set commands are not provided.
+Available: `zset`, `zget`, `zdel`, `zrem`, `zrange`, `zrevrange`, `zrangebyscore`, `zrevrangebyscore`, `zcount`, `zrank`, `zrevrank`, `zscore`, `zcard`, `zincrby`, `zremrangebyscore`; range methods take `{ withScores }` and score ranges `{ offset, count }`, with bounds such as `"(5"`, `"-inf"`, `"+inf"`. Range queries use a score index ([sorted sets](/features/sorted-sets/)). Scores must be finite numbers. Lexicographic and set-algebra commands are not provided.
 
 ### Return values and missing data
 
@@ -323,13 +325,15 @@ await db.persist("temporary");          // Remove expiration
 
 ## Transactions, atomicity, and Pub/Sub {#transactions}
 
+`atomic({ checks, operations })` applies writes to string keys and hash fields only if every check holds, as one LevelDB batch: all or nothing, with every involved key locked for the call. `cas(key, expected, value)` is a compare-and-set built on it. Counters (`incr`, `hincrby`, `zincrby`) are atomic per key, and `batch()`/`mset()`/`hmset()` are single batches. See [Transactions](/features/transactions/) for the exact guarantees.
+
 :::warning
 
-**Do not use as a Redis transaction guarantee.** Between `multi()` and `exec()`, every write method on the local client resolves to `"QUEUED"`; `exec()` then runs the queue sequentially, not as one atomic LevelDB batch. Reads run at once and do not see queued writes. Its transaction state is shared on the client instance, and calls from transports (dashboard, HTTP RPC, gRPC, RESP) are never queued.
+**MULTI/EXEC is not atomic.** Between `multi()` and `exec()`, every write method on the local client resolves to `"QUEUED"`; `exec()` then runs the queue sequentially, not as one LevelDB batch, and does not roll back. Its transaction state is shared on the client instance, and calls from transports (dashboard, HTTP RPC, gRPC) are never queued. Over RESP, MULTI/EXEC is per connection with the same semantics. Use `atomic()` for new code.
 
 :::
 
-`batch()` does use a LevelDB batch for its supported String set/delete operations. Per-key promise locks are process-local. Neither mechanism provides multi-process transactions, distributed locking, or Redis WATCH conflict semantics.
+Per-key locks are process-local; LevelDB's folder lock keeps other processes out.
 
 Pub/Sub methods (`publish`, `subscribe`, `unsubscribe`, `psubscribe`, `punsubscribe`, `pubsubChannels`, `pubsubNumsub`) use an in-process broker. They do not deliver across processes or remote HTTP/gRPC clients. The remote HTTP client rejects Pub/Sub and transaction methods explicitly.
 
@@ -351,7 +355,8 @@ The dashboard server exposes a custom HTTP API. This is not a full REST resource
 
 | Method and path | Auth | Body / result |
 | --- | --- | --- |
-| `GET /health` | None | `{"status":"ok","service":"ssdiskdb"}`; liveness only. |
+| `GET /health` | None | `{"status":"ok","service":"ssdiskdb"}` (status `ok`, `degraded` or `error`); checks that storage answers. HTTP 503 only for `error`. |
+| `GET /metrics` | Admin session, or `Authorization: Bearer <SSDISKDB_METRICS_TOKEN>` | Prometheus text format. |
 | `POST /api/login` | None | Local: `{"username":"…","password":"…"}`. Remote: `{"type":"remote","connectionUri":"…"}`. Sets a session cookie on success; returns `409` with `setupRequired` until an admin account exists. |
 | `POST /api/setup` | One-time setup token | `{"token":"…","username":"…","password":"…"}`. Creates the first admin account and signs it in; `409` once an account exists. |
 | `GET /api/logout` | Session if present | Clears cookie and redirects to `/`. |
@@ -402,7 +407,7 @@ curl -i -c cookies.txt \
 curl -b cookies.txt http://127.0.0.1:8971/api/keys
 ```
 
-Use HTTPS for non-local access. Endpoint bodies and authorization checks are implementation-specific; there are no backup, restore, monitoring-export, or cluster endpoints.
+Use HTTPS for non-local access. The dashboard's routes are for the dashboard itself and may change; applications should use the [HTTP API](/rest-api/). Backups are under `/api/backups` for the admin account on the server's own machine; see [Backup and restore](/features/backup-restore/).
 
 ## Security, authentication, and TLS {#security}
 
@@ -477,6 +482,10 @@ The package executable is `ssdiskdb`. Alongside server and account management, t
 | `ssdiskdb ttl KEY` | Print remaining TTL in milliseconds. | `--path PATH`, or the same connection options as `db call`. |
 | `ssdiskdb expire KEY MILLISECONDS` | Set relative expiration. | A non-negative whole number; same options as `ttl`. |
 | `ssdiskdb persist KEY` | Remove expiration. | Same options as `ttl`. Flags can come before or after the key. |
+| `ssdiskdb info`, `health`, `check [--repair]`, `compact`, `readonly on\|off`, `repair` | Inspect and maintain the database. | `--path PATH`; forwarded to a running server. See [CLI](/cli/). |
+| `ssdiskdb backup FILE`, `verify FILE`, `restore FILE --yes`, `export FILE`, `import FILE --yes` | Backups and JSON Lines export/import. | Passphrase from `SSDISKDB_BACKUP_PASSPHRASE`. See [Backup and restore](/features/backup-restore/). |
+| `ssdiskdb scan [SUBSTRING]` | Page through keys. | `--type`, `--limit`, `--cursor`. |
+| `ssdiskdb migrate commands\|redis\|verify` | Redis migration. | `--source redis://…`, `--target redis://…` or `--path`. See [Migrate from Redis](/guides/migrate-from-redis/). |
 
 ### Enable RESP from the CLI
 
@@ -486,13 +495,13 @@ ssdiskdb start --path ./data \
   --resp-host 127.0.0.1
 ```
 
-For remote RESP, provide `--resp-host`, `--resp-password`, `--resp-key`, and `--resp-cert`; non-loopback binds fail without password and TLS. Optional `--resp-ca` enables client-certificate requests. Without a password, the listener skips AUTH; with a password, clients must send `AUTH password` before commands. RESP errors do not guarantee Redis error-code parity.
+For remote RESP, provide `--resp-host`, `--resp-password`, `--resp-key`, and `--resp-cert`; non-loopback binds fail without password and TLS. Optional `--resp-ca` enables client-certificate requests. Without a password, the listener skips AUTH; with a password, clients must send `AUTH password` (or `HELLO 2 AUTH default password`) before commands.
 
 ## Dashboard {#dashboard}
 
 The dashboard UI contains a paginated all-type key explorer with search/type/namespace filters, an Add Key form (strings, hash fields, sorted-set members), Delete on every row (a hash or sorted-set row deletes that field or member), a JSON-argument Data Operations panel, process-wide read/write counters, allowed-server and subaccount panels, and embedded documentation. Junior writes and admin-only operations are enforced server-side; destructive operations require confirmation. Remote dashboard sessions proxy through an SSDiskDB client and display only operations supported by the active transport.
 
-It does not currently provide backup/restore, TLS certificate management, cluster administration, queue/stream consumer management, Prometheus charts, or a general Redis command console. Do not describe those as dashboard modules.
+The dashboard UI does not provide backup/restore pages, TLS certificate management, cluster administration, stream consumer management or a Redis command console; backups run from the CLI or API. The dashboard server also serves Prometheus metrics at `/metrics` (admin session or `SSDISKDB_METRICS_TOKEN` bearer token).
 
 Start it with `connect({ startDashboard: true })` or `ssdiskdb start`. The default listener is HTTP; secure deployments pass `--tls-key`/`--tls-cert` (or `dashboardTls` in code) or use a carefully configured reverse proxy. Create the admin account with `ssdiskdb credentials` or the one-time setup link before first use; there is no built-in login.
 
@@ -506,7 +515,7 @@ Client values are serialized/encoded, then written as LevelDB records. Some Stri
 
 ### Read path
 
-Records are decoded and checked for TTL. Optional bounded LRU caching is available; it is disabled by default.
+Records are decoded and checked for TTL. An optional in-memory cache (LRU or LFU, bounded by entries and bytes) is disabled by default; see [In-memory cache](/features/in-memory-cache/).
 
 ### Expiration
 
@@ -516,11 +525,11 @@ Expiration metadata and index rows are persisted. Lazy read checks and a bounded
 
 Locks are in-process. LevelDB's directory lock prevents a second independent process from opening the same store.
 
-There is no exposed compaction-control or disk-management API, online backup/restore workflow, replication log, snapshot export, or multi-node recovery protocol. Use filesystem-level backup only with a documented, consistent procedure and test restoration separately.
+Operations are covered by [Storage, durability and integrity](/architecture/storage-durability/): write durability (`storage.durability: "sync"` fsyncs every write), read-only mode, health and integrity checks, `compact()`, LevelDB `repair`, and LevelDB tuning options. Consistent online backups read one LevelDB snapshot ([Backup and restore](/features/backup-restore/)). There is no replication log or multi-node recovery.
 
 ### Metrics and benchmarks
 
-`stats()` reports in-process counters for reads, writes, deletes, expired keys, cache hits/misses, bytes, TTL cleanup, and a current-second operation counter. There is no Prometheus/OpenMetrics endpoint or durable metrics store. Historical benchmark data is in [benchmark/results.md](https://github.com/manojgowdain/ssdiskdb/blob/main/sdk/benchmark/results.md); it records a core SET/GET throughput regression after storage changes and does not measure newer collections or RESP. Treat it as historical, not a performance promise.
+`stats()` reports counters plus per-operation latency (p50/p95/p99), errors and unsupported RESP commands; `info()` adds disk usage, cache and LevelDB statistics; `/metrics` exports them for Prometheus ([Monitoring](/monitoring/)). Current benchmark numbers are on [Performance](/performance/).
 
 ## Docker and production deployment {#deployment}
 
@@ -554,6 +563,10 @@ No Kubernetes manifests, Helm chart, cluster membership, replication, sharding, 
 
 There is no supported corruption-repair, online restore, or automatic data-import command. Preserve the original data directory and diagnose storage errors before attempting recovery.
 
+## Upgrading to 0.5 {#upgrading-0-5}
+
+Application code needs no changes. On first open, 0.5 builds the sorted-set score index once. Ties between equal sorted-set scores now order by member bytes (Redis order). If a 0.4 process writes sorted sets after that, run `ssdiskdb check --repair` before using 0.5 again. Details: [Upgrade to 0.5](/guides/upgrade-to-0-5/).
+
 ## Upgrading to 0.4 {#upgrading}
 
 Back up the database folder before the first start with 0.4. On first open, 0.4 re-encodes two kinds of 0.3 keys, once:
@@ -577,24 +590,18 @@ The [changelog](https://github.com/manojgowdain/ssdiskdb/blob/main/sdk/CHANGELOG
 
 ## Redis compatibility {#compatibility}
 
-Compatibility target here is descriptive only; no full reference-server differential suite validates the implementation. Redis RDB/AOF files are not LevelDB data and cannot be opened directly.
+SSDiskDB speaks the Redis protocol, RESP2 and RESP3, so Redis libraries connect without changes: `redis://<server-id>:<api-key>@host:6379` opens that server ID's namespace, the same keys the other clients see. node-redis, ioredis, connect-redis and redis-py are tested. Redis RDB/AOF files cannot be opened directly; use `ssdiskdb migrate redis` to copy data from a running Redis.
 
-| Feature | Status | Boundary |
-| --- | --- | --- |
-| Strings and key operations | Partial | Redis-inspired method subset; `SET` options, type-aware `DEL`/`TYPE`/`KEYS`, but no key-wide expiry for collections. |
-| Hashes, lists, sets, sorted sets | Partial | Basic methods only; some collections rewrite whole values. |
-| Transactions / WATCH | Experimental | Not an atomic Redis transaction or connection-scoped context. |
-| Pub/Sub | Experimental | In-process only; RESP SUBSCRIBE answers an error; no remote delivery. |
-| RESP2 | Partial | Limited arrays-of-bulk-strings and common commands; not full protocol or command semantics. |
-| RESP3 | Unsupported | No negotiation or RESP3 types. |
-| Lua, Redis Functions, modules, Redis Stack | Unsupported | No EVAL, ACL parity, Search, TimeSeries, Bloom, or vector modules. |
-| Persistence, replication, cluster, Sentinel | Unsupported | LevelDB only; no Redis files, replication, sharding, or HA. |
+| Feature | Status |
+| --- | --- |
+| Strings, keys, expiry, hashes, lists, sets, sorted sets, streams, geospatial, distinct counts, JSON | Supported, with Redis's options for most commands |
+| `WATCH`, `MULTI`, `EXEC` | Supported |
+| Publish and subscribe, blocking commands | Supported |
+| RESP3 (`HELLO 3`) | Supported |
+| Lua scripts and functions, stream consumer groups | Not supported, so BullMQ and redis-py's `Lock` do not work |
+| Replication, cluster, Sentinel, modules, databases other than 0 | Not supported |
 
-### Limited RESP2 command set
-
-Current dispatcher includes: `AUTH`, `PING`, `ECHO`, `SELECT 0`, `SET key value [NX|XX] [GET] [EX s|PX ms|KEEPTTL]`, `GET`, `MSET`, `MGET`, `DEL`, `UNLINK`, `EXISTS`, `TTL` (seconds), `PTTL`, `EXPIRE`, `PEXPIRE`, `PERSIST`, `TYPE`, `INCR`, `DECR`, `INCRBY`, `DECRBY`, `APPEND`, `STRLEN`, selected Hash/List/Set commands, `ZADD key score member [score member ...]`, `ZREM`, `ZRANGE`, `ZSCORE`, `ZRANK` (nil when missing), `ZCARD`, `PUBLISH`, `KEYS`, `DBSIZE`, `FLUSHDB`, `FLUSHALL`, and `QUIT`. Inline commands (as typed into `nc`) are accepted. A connection that sends an HTTP request line or `Host:` header is closed before anything else it sent runs, so a web page cannot use the listener. `SELECT` only accepts database 0; `SUBSCRIBE` and `PSUBSCRIBE` answer `ERR SUBSCRIBE is not supported; use the Node API`. No promise of compatibility with any particular Redis client library is made.
-
-For migration planning, use the repository's [Redis parity matrix](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/REDIS_PARITY_MATRIX.md) and [migration guide](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/REDIS_MIGRATION.md). Test the exact commands, errors, TTL behavior, and concurrency requirements used by your application.
+The full command list and every difference from Redis are on [Redis compatibility](/resp/). Unsupported commands answer `ERR unknown command` and are counted in `stats().unsupportedCommands`; `ssdiskdb migrate commands` lists the commands your application uses that SSDiskDB lacks. See [Migrate from Redis](/guides/migrate-from-redis/).
 
 ## SDK and language support {#sdk-support}
 
@@ -603,10 +610,12 @@ For migration planning, use the repository's [Redis parity matrix](https://githu
 | Node.js JavaScript | Supported | npm package `@manojgowdain/ssdiskdb`; ESM and CommonJS. |
 | TypeScript | Supported | Declarations included with the Node.js package. |
 | Deno / JSR | Partial | Package/source entrypoints exist; local native LevelDB runtime has platform-specific limitations and is not verified across all environments. |
-| Python, Rust, Go, Java, PHP, .NET | No official SDK | Not provided by this repository. |
-| MCP | Not supported | No MCP server or integration in this repository. |
+| Python | Supported (0.5) | [Python client](/sdks/python/), synchronous and asyncio. |
+| Go | Supported (0.5) | [Go client](/sdks/go/). |
+| Rust, Java, PHP, .NET and others | No official client | Use the [HTTP API](/rest-api/), [gRPC](/grpc/) or the language's Redis library. |
+| MCP, ORM integrations | Not supported | Not planned in the current roadmap. |
 
-gRPC is a transport protocol, not an official SDK for every language. Other languages can call the typed RPCs or the generic `Call` RPC from the checked-in protobuf contract; transactions and Pub/Sub are local-only.
+Other languages can generate gRPC stubs from `proto/ssdiskdb.proto`, or generate an HTTP client from `/v1/openapi.json`.
 
 ## References and project documentation {#references}
 
@@ -620,4 +629,6 @@ gRPC is a transport protocol, not an official SDK for every language. Other lang
 -   [Redis parity matrix](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/REDIS_PARITY_MATRIX.md)
 -   [Security review notes](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/SECURITY_AUDIT.md)
 -   [Historical benchmark results](https://github.com/manojgowdain/ssdiskdb/blob/main/sdk/benchmark/results.md)
+-   [Production roadmap](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/PRODUCTION_ROADMAP.md)
+-   [Distributed architecture proposal](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/DISTRIBUTED_ARCHITECTURE.md)
 -   [Maintainer website](https://manojgowda.in/)

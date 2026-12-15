@@ -68,3 +68,20 @@ from the served HTML, and its endpoints are exercised over HTTP, but no
 automated browser renders or interacts with the UI. RESP tests verify protocol
 behavior separately; a live Redis-client compatibility matrix is not run by
 this guide.
+
+## Tests added in 0.5
+
+| File | Covers |
+| --- | --- |
+| `tests/sorted-set-index.test.js` | Score index ordering, bounds, ranks, TTL cleanup, rename, migration of a pre-index database |
+| `tests/atomic.test.js` | `atomic`/`cas` all-or-nothing, rollback on error, concurrency, namespace isolation over HTTP |
+| `tests/backup.test.js` | Backup/restore round trip, encryption, tamper and truncation detection, snapshot consistency under writes, write blocking during restore, export/import, scheduler and retention |
+| `tests/storage-management.test.js` | Read-only mode, health/info, integrity check and repair, sync durability, latency stats and Prometheus format, cache policies, stampede protection, crash (SIGKILL) recovery with all-or-nothing batches |
+| `tests/redis-client.test.js` | node-redis 5 against the RESP listener: handshake, data types, SCAN, binary values, MULTI/EXEC, AUTH, unsupported-command reporting |
+| `tests/redis-migration.test.js` | Migration, verification, conflict policies, dry run, RESP target, edge cases via a scripted fake Redis, CLI end to end |
+| `tests/native-class.test.js` | `new SSDiskDB()` lazy open, errors, close, maintenance methods |
+| `tests/cli-maintenance.test.js` | CLI backup/verify/restore/export/import/info/health/check/compact/repair/scan locally and through a running server; `/metrics` auth |
+
+Not covered: a real Redis server as migration source (none was available in
+the test environment), clients other than node-redis, and power-loss testing of
+`durability: "sync"` (needs hardware fault injection).

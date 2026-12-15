@@ -1,5 +1,7 @@
 # Implementation Plan
 
+> **Historical record (pre-0.5).** Several gaps listed here were closed in 0.5 (backups, atomic transactions, sorted-set index, cache policies, monitoring, Redis client support and migration). Current status: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md); plan: [PRODUCTION_ROADMAP.md](PRODUCTION_ROADMAP.md).
+
 This plan is ordered to reduce correctness and security risk before adding more
 commands. A phase is not complete merely because a method with a Redis-like
 name exists; it needs the acceptance checks below.

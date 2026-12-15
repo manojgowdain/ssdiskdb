@@ -1,6 +1,6 @@
 ---
-title: "How to Publish and Subscribe Messages in SSDiskDB"
-description: "Subscribe to a local SSDiskDB channel, publish a message, unsubscribe cleanly, and understand process-local delivery and persistence limits."
+title: "How to Publish and Subscribe in SSDiskDB"
+description: "Publish and subscribe to messages with SSDiskDB in Node.js: channels, glob patterns, unsubscribing, the dashboard Pub/Sub page and in-process delivery limits."
 keywords: ["how to use Pub/Sub in SSDiskDB","publish message with Node.js","subscribe to SSDiskDB messages","local JavaScript messaging","how to publish a message in SSDiskDB","how to subscribe to a Node.js channel"]
 slug: /guides/how-to-use-pubsub/
 sidebar_position: 3

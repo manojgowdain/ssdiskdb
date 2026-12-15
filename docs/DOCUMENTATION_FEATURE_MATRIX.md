@@ -1,5 +1,7 @@
 # SSDiskDB Documentation Feature Matrix
 
+> **Historical record (pre-0.5).** Several gaps listed here were closed in 0.5 (backups, atomic transactions, sorted-set index, cache policies, monitoring, Redis client support and migration). Current status: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md); plan: [PRODUCTION_ROADMAP.md](PRODUCTION_ROADMAP.md).
+
 Status describes the current repository implementation. It is not a promise of
 Redis compatibility or a substitute for testing the workload and transport a
 deployment actually uses.

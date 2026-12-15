@@ -1,6 +1,6 @@
 ---
-title: "SSDiskDB Authentication and Access Control"
-description: "Understand SSDiskDB dashboard roles and remote API-key/server-ID checks, how namespaces are selected, and which access-control features are absent."
+title: "SSDiskDB Authentication, Roles and API Keys"
+description: "How SSDiskDB authenticates: no default credentials, scrypt-hashed dashboard accounts with roles, sign-in throttling, per-application API keys and namespaces."
 keywords: ["SSDiskDB authentication","database API key access control","dashboard role-based access","server identity authorization","configure SSDiskDB API authentication","restrict remote database access by server ID"]
 slug: /security/authentication/
 sidebar_position: 2

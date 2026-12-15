@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ssdiskdb"
+dynamic = ["version"]
+description = "Python client for SSDiskDB, a disk-based key-value database"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "Manoj Gowda" }]
+keywords = ["ssdiskdb", "key-value", "database", "cache", "client"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Framework :: AsyncIO",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Database :: Front-Ends",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "mypy", "build"]
+
+[project.urls]
+Homepage = "https://github.com/manojgowdain/ssdiskdb"
+Source = "https://github.com/manojgowdain/ssdiskdb/tree/main/python-sdk"
+Issues = "https://github.com/manojgowdain/ssdiskdb/issues"
+Changelog = "https://github.com/manojgowdain/ssdiskdb/blob/main/python-sdk/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/ssdiskdb/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ssdiskdb"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/ssdiskdb", "tests", "README.md", "CHANGELOG.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.mypy]
+strict = true
+files = ["src"]

@@ -1,0 +1,220 @@
+---
+title: "Transaction API: atomic writes and cas"
+description: "Change several SSDiskDB keys together, only if your checks hold. Real requests and responses for atomic and cas over HTTP, gRPC, Node.js, Python and Go."
+keywords: ["SSDiskDB atomic","SSDiskDB cas","Transactions API","transactions over HTTP"]
+slug: /api/transactions/
+sidebar_label: "Transactions"
+sidebar_position: 9
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+Both operations take one round trip and hold no lock while your code runs. If another client changed the data first, nothing is written and the answer says so. For when and why to use them, read the [guide](/features/transactions/).
+
+Every answer on this page came from a running server. How to connect and sign in is on the [API overview](/api/).
+
+## atomic {#atomic}
+
+`atomic(request)`
+
+Applies several writes as one, only if every check holds. checks: \{ key, field?, equals \} or \{ key, field?, exists \}. operations: set, delete, incr, hset, hdel, hincrby.
+
+**Answers:** \{ ok, results \}, or \{ ok: false, failedCheck, results: [] \} with nothing written.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/atomic -d '[{"checks":[{"key":"stock","equals":5}],"operations":[{"type":"incr","key":"stock","by":-1},{"type":"set","key":"order:1","value":"reserved"}]}]'
+```
+
+```json title="Answer"
+{"result":{"ok":true,"results":[4,1]}}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.atomic({ checks: [{ key: "stock", equals: 5 }], operations: [{ type: "incr", key: "stock", by: -1 }, { type: "set", key: "order:1", value: "reserved" }] });
+```
+
+```js title="Answer"
+{ ok: true, results: [ 4, 1 ] }
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.atomic(
+    [{"type": "incr", "key": "stock", "by": -1}, {"type": "set", "key": "order:1", "value": "reserved"}],
+    checks=[{"key": "stock", "equals": 5}],
+)
+```
+
+```python title="Answer"
+AtomicResult(ok=True, results=[4, 1], failed_check=None)
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+result, err := db.Atomic(ctx,
+	[]ssdiskdb.Check{ssdiskdb.CheckEquals("stock", 5)},
+	ssdiskdb.IncrOp("stock", -1),
+	ssdiskdb.SetOp("order:1", "reserved"),
+)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+Redis clients use `WATCH`, `MULTI` and `EXEC`.
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"atomic","args_json":"[{\"checks\":[{\"key\":\"stock\",\"equals\":5}],\"operations\":[{\"type\":\"incr\",\"key\":\"stock\",\"by\":-1},{\"type\":\"set\",\"key\":\"order:1\",\"value\":\"reserved\"}]}]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+{"ok":true,"results":[4,1]}
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"atomic","args":[{"checks":[{"key":"stock","equals":5}],"operations":[{"type":"incr","key":"stock","by":-1},{"type":"set","key":"order:1","value":"reserved"}]}]}'
+```
+
+```json title="Answer"
+{"result":{"ok":true,"results":[4,1]}}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call atomic '[{"checks":[{"key":"stock","equals":5}],"operations":[{"type":"incr","key":"stock","by":-1},{"type":"set","key":"order:1","value":"reserved"}]}]'
+```
+
+```text title="Answer"
+{
+  "ok": true,
+  "results": [
+    4,
+    1
+  ]
+}
+```
+
+</TabItem>
+</Tabs>
+
+## cas {#cas}
+
+`cas(key, expected, value, options?)`
+
+Writes a string key only if it still holds the expected value.
+
+**Answers:** true if written, otherwise false.
+
+To write only if the key does not exist, use `setnx`, or pass `undefined` (Node.js), `ssdiskdb.MISSING` (Python) or `ssdiskdb.Missing` (Go) as the expected value.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/cas -d '["version",1,2]'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.cas("version", 1, 2);
+```
+
+```js title="Answer"
+true
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.cas("version", 1, 2)
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+swapped, err := db.Cas(ctx, "version", 1, 2)
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+Redis clients use `WATCH`, `MULTI` and `EXEC`.
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"cas","args_json":"[\"version\",1,2]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+true
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"cas","args":["version",1,2]}'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call cas '["version",1,2]'
+```
+
+```text title="Answer"
+true
+```
+
+</TabItem>
+</Tabs>

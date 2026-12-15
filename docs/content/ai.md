@@ -1,6 +1,6 @@
 ---
-title: "SSDiskDB for AI agents: integration guide"
-description: "One page for AI coding agents: how to install SSDiskDB, choose embedded or server mode, add a disk-backed cache, and use the API correctly, with the rules that prevent common mistakes."
+title: "SSDiskDB Integration Guide for AI Coding Agents"
+description: "Instructions for AI coding agents integrating SSDiskDB into a Node.js project: install, connection modes, setup code, cache-aside, API cheat sheet and rules."
 keywords: ["SSDiskDB AI agent","SSDiskDB integration guide","llms.txt SSDiskDB","integrate SSDiskDB","SSDiskDB cache-aside","Node.js SSD cache"]
 slug: /ai/
 sidebar_position: 1.5
@@ -13,7 +13,7 @@ This page is written for AI coding agents (Claude Code, Cursor, Copilot and othe
 Read https://ssdiskdb.js.org/ai/ and integrate SSDiskDB into this project.
 ```
 
-It contains everything needed to add SSDiskDB to a Node.js project correctly. The full details are in the [reference](/reference/). A short index for tools lives at [/llms.txt](https://ssdiskdb.js.org/llms.txt).
+It contains everything needed to add SSDiskDB to a Node.js project correctly. The full details are in the [reference](/reference/) and the [API reference](/api/). A short index for tools lives at [/llms.txt](https://ssdiskdb.js.org/llms.txt).
 
 ## Instructions for the agent {#instructions}
 
@@ -26,10 +26,10 @@ It contains everything needed to add SSDiskDB to a Node.js project correctly. Th
 
 ## What SSDiskDB is {#what}
 
-SSDiskDB is a disk-backed key-value database and cache for Node.js, built on LevelDB. Data lives on the server's SSD/NVMe, not in RAM, so the data set can be much larger than memory and survives restarts. An optional in-memory LRU cache keeps the hottest keys in RAM.
+SSDiskDB is a disk-first key-value database built on LevelDB ("Persistent Storage. Intelligent Caching."). Data lives on the server's SSD/NVMe, not in RAM, so the data set can be much larger than memory and survives restarts. An optional in-memory cache (LRU or LFU) keeps the hottest keys in RAM. Prefer the native API (`import SSDiskDB from "@manojgowdain/ssdiskdb"; const db = new SSDiskDB("./data")`); a RESP2 listener exists for existing Redis applications.
 
 ```text
-Application → SSDiskDB → optional LRU cache (RAM) → LevelDB → SSD / NVMe
+Application → SSDiskDB → optional cache (RAM) → LevelDB → SSD / NVMe
 ```
 
 - **Package:** `@manojgowdain/ssdiskdb` on [npm](https://www.npmjs.com/package/@manojgowdain/ssdiskdb) and [JSR](https://jsr.io/@manojgowdain/ssdiskdb). ESM, CommonJS and TypeScript types are included.
@@ -181,7 +181,8 @@ All methods return promises. Keys are strings. Values are JSON-compatible data o
 | Bulk | `mget(keys)`, `mset([[key, value], ...])`, `mdelete(keys)`, `batch([{ type: "set", key, value }, { type: "delete", key }])` (atomic) |
 | Iterate | `scan({ prefix, limit, cursor })` returns `{ entries, cursor }`; `streamScan({ prefix })` is an async iterator |
 | Hashes | `hset(name, field, value)`, `hget`, `hdel`, `hgetall(name)`, `hmset(name, object)`, `hincrby(name, field, n)` |
-| Sorted sets | `zset(name, member, score)`, `zget`, `zdel`, `zrange(name, start, stop)`, `zrank` |
+| Sorted sets | `zset(name, member, score)`, `zscore`, `zincrby`, `zrange(name, 0, 9)`, `zrevrange(name, 0, 9, { withScores: true })`, `zrangebyscore(name, min, max, { count })`, `zrank`, `zrevrank`, `zcard`, `zrem` |
+| Atomic writes | `atomic({ checks: [{ key, equals \| exists }], operations: [{ type: "set" \| "delete" \| "incr" \| "hset" \| "hdel" \| "hincrby", ... }] })` returns `{ ok, results }`; `cas(key, expected, value)` returns a boolean |
 | Lists | `lpush(name, [values])`, `rpush`, `lpop`, `rpop`, `lrange(name, 0, -1)`, `llen` |
 | Sets | `sadd(name, [values])`, `srem`, `smembers`, `sismember`, `scard` |
 | JSON documents | `jsonset(key, value, "$.path"?)`, `jsonget(key, "$.path"?)`, `jsondel` |
@@ -200,12 +201,12 @@ All methods return promises. Keys are strings. Values are JSON-compatible data o
 3. **Store JSON-compatible values or Buffers.** Convert `Date`, `Map`, `Set` and class instances yourself (for example, store `date.toISOString()`).
 4. **One client per process, one process per folder.** LevelDB locks the folder, so a second process cannot open it (a second `ssdiskdb start` exits with "already running"). Share data through server mode instead.
 5. **Always `await db.close()`** on shutdown and at the end of scripts and tests. It stops the TTL worker and releases the folder.
-6. **Pub/Sub and `multi`/`exec`/`watch` are embedded-only.** Remote clients reject them. Transactions are experimental: don't rely on them for correctness.
-7. **The LRU cache is off by default.** Enable it with `cache: { enabled: true, maxEntries: 10_000 }` (embedded; `maxEntries` alone does not enable it) or `ssdiskdb start --cache 10000` (server). It is a speed-up only; data is always on disk.
+6. **Use `atomic()`/`cas()` for all-or-nothing writes.** They work locally and remotely. Pub/Sub and `multi`/`exec`/`watch` are embedded-only, and MULTI/EXEC is not atomic.
+7. **The cache is off by default.** Enable it with `cache: { enabled: true, maxEntries: 10_000 }` (embedded; `maxEntries` alone does not enable it) or `ssdiskdb start --cache 10000` (server). It is a speed-up only; data is always on disk.
 8. **Don't list everything in production code.** `getAllKeys()` and `keys()` read the whole keyspace; use `scan` or `getAllKeysPage` with a `limit`.
 9. **`incr`/`decr` work on integers only.** A non-integer stored value is an error and is left unchanged.
 10. **Hash and sorted-set names may contain `:`.** `hset("a:b", "c", 1)` and `hset("a", "b:c", 1)` are different records.
-11. **It is not Redis.** Don't point a Redis client library at SSDiskDB. Use this package's API. An optional RESP2 listener supports only a subset of commands.
+11. **Prefer the native API over Redis clients for new code.** It keeps value types and has every feature. Existing Redis code can keep its Redis library: connect with `redis://<server-id>:<api-key>@host:6379` (the background service opens that port; otherwise `ssdiskdb start --resp-port 6379`). Commands and differences: https://ssdiskdb.js.org/resp/. Other languages: Python and Go clients, or the HTTP API at `/v1` (https://ssdiskdb.js.org/api/).
 12. **Secrets come from the environment.** API keys appear once, when created, and belong in a secret store or `.env` file that is ignored by git.
 
 ## Verify the integration {#verify}

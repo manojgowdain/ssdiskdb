@@ -3,7 +3,9 @@ import { formatRate, niceTicks } from "../charts";
 
 export interface LineSeries { id: string; label: string; color: string; values: number[] }
 
-const MARGIN = { top: 14, right: 84, bottom: 28, left: 44 };
+const MARGIN = { top: 14, bottom: 28, left: 44 };
+/** Below this width the legend names the lines, and the plot takes the room of the end labels. */
+const NARROW = 460;
 /** End labels closer than this would collide; then the legend and the tooltip carry the names. */
 const LABEL_GAP = 14;
 
@@ -45,7 +47,8 @@ export function LineChart({ title, times, series, windowMs, height = 240 }: {
   const [active, setActive] = useState<number | null>(null);
   const [showTable, setShowTable] = useState(false);
 
-  const plotWidth = width - MARGIN.left - MARGIN.right;
+  const narrow = width < NARROW;
+  const plotWidth = width - MARGIN.left - (narrow ? 10 : 84);
   const plotHeight = height - MARGIN.top - MARGIN.bottom;
   const end = times.at(-1) ?? 0;
   const start = end - windowMs;
@@ -57,7 +60,7 @@ export function LineChart({ title, times, series, windowMs, height = 240 }: {
   const point = active !== null && active <= last ? active : null;
 
   const endLabels = series.map((line) => ({ line, at: y(line.values[last] ?? 0) })).sort((a, b) => a.at - b.at);
-  const labelsFit = endLabels.every((label, index) => index === 0 || label.at - endLabels[index - 1].at >= LABEL_GAP);
+  const labelsFit = !narrow && endLabels.every((label, index) => index === 0 || label.at - endLabels[index - 1].at >= LABEL_GAP);
 
   const nearest = (event: PointerEvent<HTMLDivElement>) => {
     const left = event.currentTarget.getBoundingClientRect().left;

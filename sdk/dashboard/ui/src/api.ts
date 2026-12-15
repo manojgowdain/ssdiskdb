@@ -1,3 +1,4 @@
+import { noteServerTime } from "./time";
 import { fromWire } from "./wire";
 
 export type Role = "admin" | "senior" | "junior";
@@ -21,6 +22,8 @@ export interface KeyEntry {
   fullName: string;
   rawKey: string;
   value: unknown;
+  /** When this row expires (ms since 1970). Null or absent: never, or the connection doesn't say. */
+  expiresAt?: number | null;
 }
 
 /** With `page` in the query: `total` keys match, exactly or (exact false) at least. */
@@ -49,19 +52,133 @@ export interface Subaccount { username: string; role: "junior" | "senior"; creat
 
 export type Stats = Record<string, number>;
 
-/** Distinct keys by type and by namespace; `exact` is false when counting stopped early. */
 /** A channel with at least one exact subscriber (pattern subscriptions aren't listed). */
 export interface PubSubChannel { channel: string; subscribers: number }
 
 /** One message from the live event stream. */
 export interface PubSubMessage { channel: string; message: string; at: number }
 
+/** Distinct keys by type and by namespace; `exact` is false when counting stopped early. */
 export interface KeyOverview { total: number; exact: boolean; types: Record<string, number>; namespaces: Record<string, number> }
 
-export type NewKey =
-  | { type: "string"; key: string; value: unknown }
+/** `ttl` is in milliseconds. Saving a string, hash field or JSON document without one removes its expiry. */
+export type NewKey = { ttl?: number } & (
+  | { type: "string" | "json"; key: string; value: unknown }
   | { type: "hash"; name: string; key: string; value: unknown }
-  | { type: "zset"; name: string; key: string; score: number };
+  | { type: "zset"; name: string; key: string; score: number }
+  | { type: "list" | "set"; key: string; value: unknown[] }
+);
+
+export interface UsageGroup { keys: number; records: number; bytes: number }
+
+/** What takes up space. With `exact: false` counting stopped early and every number is a lower bound. */
+export interface UsageReport {
+  exact: boolean;
+  keys: number;
+  records: number;
+  /** Keys and values before compression. */
+  logicalBytes: number;
+  indexBytes: number;
+  types: Record<string, UsageGroup>;
+  namespaces: Record<string, UsageGroup>;
+  largest: Array<{ key: string; namespace: string; type: string; records: number; bytes: number }>;
+  expiry: { withinHour: number; withinDay: number; withinWeek: number; later: number; never: number };
+  /** What the files occupy: compressed, and including data that waits for compaction. */
+  disk: { totalBytes: number; dataBytes: number; logBytes: number; configBytes: number; otherBytes: number };
+}
+
+export interface HealthReport {
+  status: "ok" | "degraded" | "error";
+  checks: {
+    storage: { ok: boolean; latencyMs?: number; error?: string };
+    disk: { ok: boolean; freeBytes?: number; totalBytes?: number; minFreeBytes: number };
+    ttl: { ok: boolean };
+    writable: { ok: boolean; reason?: string };
+  };
+}
+
+export interface CacheStats {
+  enabled: boolean;
+  policy: string;
+  admission: string;
+  entries: number;
+  bytes: number;
+  maxEntries: number;
+  maxBytes: number | null;
+  evictions: number;
+  negativeEntries: number;
+}
+
+export interface StorageReport {
+  usage: UsageReport;
+  health: HealthReport;
+  /** Only sent to the admin. */
+  storagePath?: string;
+  disk: { usageBytes?: number; freeBytes?: number; totalBytes?: number };
+  durability: string;
+  readOnly: boolean;
+  uptimeMs: number;
+  cache: CacheStats;
+  leveldb: { approximateMemoryUsage?: number; filesPerLevel?: number[] };
+}
+
+export interface IntegrityReport {
+  ok: boolean;
+  scannedKeys: number;
+  records: number;
+  expiredPending: number;
+  corrupt: string[];
+  corruptCount: number;
+  staleTtlRows: number;
+  missingTtlRows: number;
+  orphanIndexRows: number;
+  missingIndexRows: number;
+  unknownKeys: number;
+  repaired: number;
+  engineError?: string;
+}
+
+export type MaintenanceAction =
+  | { action: "compact" | "clear-cache" }
+  | { action: "check"; repair?: boolean }
+  | { action: "readonly"; readOnly: boolean };
+
+export type BackupPlace = "local" | "remote";
+
+export interface BackupItem {
+  name: string;
+  bytes: number;
+  createdAt?: string;
+  /** Records, encryption and errors are only known for files on the server. */
+  records?: number;
+  encrypted?: boolean;
+  error?: string;
+  places: BackupPlace[];
+}
+
+export interface BackupSchedule { enabled: boolean; intervalMinutes: number; keep: number; upload: boolean }
+
+export interface BackupStorage { endpoint: string; region: string; bucket: string; prefix?: string; accessKeyId: string }
+
+export interface BackupOverview {
+  directory: string;
+  backups: BackupItem[];
+  schedule: BackupSchedule & { encrypted: boolean; lastRunAt?: string; nextRunAt?: string; lastError?: string };
+  storage?: BackupStorage;
+  storageError?: string;
+  /** What is running right now, if anything. */
+  busy?: string;
+}
+
+export type BackupAction =
+  | { action: "create"; passphrase?: string; upload?: boolean }
+  | { action: "upload" | "fetch"; name: string }
+  | { action: "delete"; name: string; place: BackupPlace }
+  | { action: "connect"; storage: BackupStorage & { secretAccessKey: string } }
+  | { action: "disconnect" }
+  | { action: "schedule"; schedule: BackupSchedule };
+
+export interface RestoreRequest { name: string; mode: "replace" | "merge"; passphrase?: string }
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
@@ -70,13 +187,14 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+async function request<T>(path: string, init: { method?: string; body?: unknown; file?: Blob } = {}): Promise<T> {
   const response = await fetch(path, {
     method: init.method ?? "GET",
     credentials: "same-origin",
-    headers: init.body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body)
+    headers: init.file ? { "Content-Type": "application/octet-stream" } : init.body === undefined ? undefined : { "Content-Type": "application/json" },
+    body: init.file ?? (init.body === undefined ? undefined : JSON.stringify(init.body))
   });
+  noteServerTime(response.headers.get("Date"));
   const text = await response.text();
   let data: unknown = text;
   try { data = text ? JSON.parse(text) : undefined; } catch { /* plain-text reply */ }
@@ -115,7 +233,21 @@ export const api = {
   },
   saveKey: (entry: NewKey) => request<string>("/api/keys", { method: "POST", body: entry }),
   deleteKey: (rawKey: string) => request<string>("/api/keys", { method: "DELETE", body: { key: rawKey } }),
+  /** Sets the expiry of the whole key: every field of a hash, every member of a sorted set. Null: never expire. */
+  setTtl: (rawKey: string, ttl: number | null) => request<{ ttl: number }>("/api/keys/ttl", { method: "POST", body: { key: rawKey, ttl } }),
   flush: () => request<string>("/api/flush", { method: "POST" }),
+
+  storage: (fresh = false) => request<StorageReport>(fresh ? "/api/storage?fresh=1" : "/api/storage"),
+  maintenance: async <T = unknown>(action: MaintenanceAction) =>
+    (await request<{ result: T }>("/api/maintenance", { method: "POST", body: action })).result,
+
+  backups: () => request<BackupOverview>("/api/backups"),
+  runBackup: async <T = unknown>(action: BackupAction) =>
+    (await request<{ result?: T } | undefined>("/api/backups", { method: "POST", body: action }))?.result,
+  restoreBackup: async (restore: RestoreRequest) =>
+    (await request<{ result: { restored: number; skippedExpired: number; safetyBackup: string } }>("/api/backups", { method: "POST", body: { action: "restore", ...restore } })).result,
+  backupFileUrl: (name: string, place: BackupPlace) => `/api/backups/file?name=${encodeURIComponent(name)}&place=${place}`,
+  addBackupFile: (file: File) => request<unknown>(`/api/backups/file?name=${encodeURIComponent(file.name)}`, { method: "POST", file }),
 
   operations: () => request<Operation[]>("/api/operations"),
   runOperation: async (method: string, args: unknown[], confirmed: boolean) => {

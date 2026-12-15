@@ -1,6 +1,6 @@
 ---
-title: "LevelDB Storage in SSDiskDB"
-description: "Learn how SSDiskDB stores records in LevelDB, owns a local database directory, encodes values, and handles indexes, TTL, persistence, and limits."
+title: "How SSDiskDB Uses LevelDB for Storage"
+description: "Why SSDiskDB is built on LevelDB: sorted keys, write-ahead log, LSM-tree compaction on SSD, the key layout it uses and what the folder lock means for you."
 keywords: ["LevelDB storage in SSDiskDB","LevelDB Node.js database","embedded key-value storage","disk-based JavaScript database","how SSDiskDB stores data in LevelDB","LevelDB storage directory for Node.js"]
 slug: /features/leveldb-storage/
 sidebar_position: 1

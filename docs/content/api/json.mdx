@@ -1,0 +1,320 @@
+---
+title: "JSON API: jsonset, jsonget and jsondel calls"
+description: "Store JSON documents in SSDiskDB and read or change one part by path. Real requests and responses over HTTP, gRPC, Redis clients, Node.js, Python and Go."
+keywords: ["SSDiskDB jsonset","SSDiskDB jsonget","SSDiskDB jsondel","JSON documents API","json documents over HTTP"]
+slug: /api/json/
+sidebar_label: "JSON documents"
+sidebar_position: 10
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+A JSON key holds a document that you can read and change by path: `$` is the whole document, and `$.user.name` one part of it. For when and why to use them, read the [guide](/features/json/).
+
+Every answer on this page came from a running server. How to connect and sign in is on the [API overview](/api/).
+
+## jsonset {#jsonset}
+
+`jsonset(key, value, path?)`
+
+Writes a JSON document, or the part of it at a path such as $.address.city.
+
+**Answers:** true.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/jsonset -d '["cart:1",{"items":2,"user":{"name":"Asha"}}]'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.jsonset("cart:1", { items: 2, user: { name: "Asha" } });
+```
+
+```js title="Answer"
+true
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.jsonset("cart:1", {"items": 2, "user": {"name": "Asha"}})
+```
+
+```python title="Answer"
+None
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+err := db.JSONSet(ctx, "cart:1", "$", map[string]any{"items": 2, "user": map[string]any{"name": "Asha"}})
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+JSON.SET cart:1 $ '{"items":2,"user":{"name":"Asha"}}'
+```
+
+```text title="Answer"
+OK
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"jsonset","args_json":"[\"cart:1\",{\"items\":2,\"user\":{\"name\":\"Asha\"}}]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+true
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"jsonset","args":["cart:1",{"items":2,"user":{"name":"Asha"}}]}'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call jsonset '["cart:1",{"items":2,"user":{"name":"Asha"}}]'
+```
+
+```text title="Answer"
+true
+```
+
+</TabItem>
+</Tabs>
+
+## jsonget {#jsonget}
+
+`jsonget(key, path?)`
+
+Reads a JSON document, or the part of it at a path.
+
+**Answers:** The value, or null if there is none.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/jsonget -d '["cart:1","$.user.name"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" 'http://localhost:8971/v1/jsonget/cart:1/%24.user.name'
+```
+
+```json title="Answer"
+{"result":"Asha"}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.jsonget("cart:1", "$.user.name");
+```
+
+```js title="Answer"
+'Asha'
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.jsonget("cart:1", "$.user.name")
+```
+
+```python title="Answer"
+'Asha'
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+name, err := db.JSONGet(ctx, "cart:1", "$.user.name")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+JSON.GET cart:1 .user.name
+```
+
+```text title="Answer"
+"\"Asha\""
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"jsonget","args_json":"[\"cart:1\",\"$.user.name\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+"Asha"
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"jsonget","args":["cart:1","$.user.name"]}'
+```
+
+```json title="Answer"
+{"result":"Asha"}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call jsonget '["cart:1","$.user.name"]'
+```
+
+```text title="Answer"
+"Asha"
+```
+
+</TabItem>
+</Tabs>
+
+## jsondel {#jsondel}
+
+`jsondel(key, path?)`
+
+Deletes a JSON document, or the part of it at a path.
+
+**Answers:** 1 if something was deleted, otherwise 0.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/jsondel -d '["cart:1","$.items"]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.jsondel("cart:1", "$.items");
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.jsondel("cart:1", "$.items")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+deleted, err := db.JSONDel(ctx, "cart:1", "$.items")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+JSON.DEL cart:1 $.items
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"jsondel","args_json":"[\"cart:1\",\"$.items\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"jsondel","args":["cart:1","$.items"]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call jsondel '["cart:1","$.items"]' --yes
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>

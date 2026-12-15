@@ -1,6 +1,6 @@
 ---
-title: "Does SSDiskDB Support TTL Expiration?"
-description: "Yes. SSDiskDB supports TTL in milliseconds, remaining-time checks, expiration updates, and persistence controls, with transport and cleanup caveats."
+title: "Does SSDiskDB Support TTL and Key Expiry?"
+description: "Yes: every SSDiskDB data type supports a time-to-live in milliseconds, stored on disk so it survives restarts, with lazy expiry on read and background cleanup."
 keywords: ["does SSDiskDB support TTL","SSDiskDB expiration support","Node.js key TTL","set key expiration","how to set key expiration in SSDiskDB","what does SSDiskDB ttl return"]
 slug: /questions/does-ssdiskdb-support-ttl/
 sidebar_position: 3

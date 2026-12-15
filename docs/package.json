@@ -5,10 +5,13 @@
   "description": "ssdiskdb.js.org: the SSDiskDB documentation site (Docusaurus).",
   "scripts": {
     "start": "docusaurus start",
-    "build": "docusaurus build && node scripts/check-site.mjs",
+    "build": "docusaurus build && node scripts/check-site.mjs && node scripts/seo-audit.mjs --strict",
     "serve": "docusaurus serve",
     "clear": "docusaurus clear",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:examples": "node scripts/check-examples.mjs",
+    "seo:audit": "node scripts/seo-audit.mjs --warnings",
+    "api:reference": "node scripts/generate-api-reference.mjs"
   },
   "browserslist": {
     "production": [

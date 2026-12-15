@@ -1,0 +1,12 @@
+# The repository's .gitignore has "*db/", which would hide the package itself.
+!src/ssdiskdb/
+
+.venv/
+venv/
+dist/
+build/
+*.egg-info/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/

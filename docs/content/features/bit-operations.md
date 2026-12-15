@@ -1,6 +1,6 @@
 ---
-title: "Bit Operations and Bitfields in SSDiskDB"
-description: "Learn which bitmap and bitfield calls SSDiskDB implements, see Node.js examples, and review the differences from Redis bitfield semantics."
+title: "Bitmaps and Bit Operations in SSDiskDB"
+description: "Use SSDiskDB bitmaps with setbit, getbit, bitcount, bitop and bitfield for flags and daily-active-user tracking, with offset limits and Redis differences."
 keywords: ["SSDiskDB bit operations","Node.js bitmap storage","setbit getbit bitcount","JavaScript bitfield API","use setbit in SSDiskDB","read a bitfield offset with Node.js"]
 slug: /features/bit-operations/
 sidebar_position: 11

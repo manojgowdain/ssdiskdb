@@ -1,0 +1,528 @@
+---
+title: "Set API: sadd, srem, smembers, sismember"
+description: "Keep unique members with SSDiskDB set operations: add, remove, list, test and count members over HTTP, gRPC, Redis libraries, Node.js, Python and Go."
+keywords: ["SSDiskDB sadd","SSDiskDB srem","SSDiskDB smembers","SSDiskDB sismember","Sets API","sets over HTTP"]
+slug: /api/sets/
+sidebar_label: "Sets"
+sidebar_position: 7
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+A set holds each member once, in no particular order. For when and why to use them, read the [guide](/features/sets/).
+
+Every answer on this page came from a running server. How to connect and sign in is on the [API overview](/api/).
+
+## sadd {#sadd}
+
+`sadd(name, values)`
+
+Adds members to a set.
+
+**Answers:** The number that were new.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/sadd -d '["tags",["fast","disk"]]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.sadd("tags", ["fast", "disk"]);
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.sadd("tags", "fast", "disk")
+```
+
+```python title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+added, err := db.SAdd(ctx, "tags", "fast", "disk")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+SADD tags fast disk
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"sadd","args_json":"[\"tags\",[\"fast\",\"disk\"]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"sadd","args":["tags",["fast","disk"]]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call sadd '["tags",["fast","disk"]]'
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## srem {#srem}
+
+`srem(name, values)`
+
+Removes members from a set.
+
+**Answers:** The number removed.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/srem -d '["tags",["fast"]]'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.srem("tags", ["fast"]);
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.srem("tags", "fast")
+```
+
+```python title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+removed, err := db.SRem(ctx, "tags", "fast")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+SREM tags fast
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"srem","args_json":"[\"tags\",[\"fast\"]]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"srem","args":["tags",["fast"]]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call srem '["tags",["fast"]]' --yes
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>
+
+## smembers {#smembers}
+
+`smembers(name)`
+
+Reads a whole set.
+
+**Answers:** An array of members, in no promised order.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/smembers -d '["tags"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/smembers/tags
+```
+
+```json title="Answer"
+{"result":["fast"]}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.smembers("tags");
+```
+
+```js title="Answer"
+[ 'fast' ]
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.smembers("tags")
+```
+
+```python title="Answer"
+['fast']
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+members, err := db.SMembers(ctx, "tags")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+SMEMBERS tags
+```
+
+```text title="Answer"
+1) "fast"
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"smembers","args_json":"[\"tags\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+["fast"]
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"smembers","args":["tags"]}'
+```
+
+```json title="Answer"
+{"result":["fast"]}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call smembers '["tags"]'
+```
+
+```text title="Answer"
+[
+  "fast"
+]
+```
+
+</TabItem>
+</Tabs>
+
+## sismember {#sismember}
+
+`sismember(name, value)`
+
+Checks whether a set has a member.
+
+**Answers:** true or false.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/sismember -d '["tags","fast"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/sismember/tags/fast
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.sismember("tags", "fast");
+```
+
+```js title="Answer"
+true
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.sismember("tags", "fast")
+```
+
+```python title="Answer"
+True
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+member, err := db.SIsMember(ctx, "tags", "fast")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+SISMEMBER tags fast
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"sismember","args_json":"[\"tags\",\"fast\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+true
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"sismember","args":["tags","fast"]}'
+```
+
+```json title="Answer"
+{"result":true}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call sismember '["tags","fast"]'
+```
+
+```text title="Answer"
+true
+```
+
+</TabItem>
+</Tabs>
+
+## scard {#scard}
+
+`scard(name)`
+
+Counts the members of a set.
+
+**Answers:** The number of members.
+
+<Tabs groupId="api" queryString>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/scard -d '["tags"]'
+
+# The same as a GET
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/scard/tags
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.scard("tags");
+```
+
+```js title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.scard("tags")
+```
+
+```python title="Answer"
+1
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+count, err := db.SCard(ctx, "tags")
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+```text
+SCARD tags
+```
+
+```text title="Answer"
+(integer) 1
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"scard","args_json":"[\"tags\"]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+1
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"scard","args":["tags"]}'
+```
+
+```json title="Answer"
+{"result":1}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call scard '["tags"]'
+```
+
+```text title="Answer"
+1
+```
+
+</TabItem>
+</Tabs>

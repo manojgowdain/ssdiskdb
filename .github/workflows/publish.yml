@@ -1,0 +1,107 @@
+name: Publish Python client
+
+# Publishes python-sdk/ to PyPI with Trusted Publishing (OIDC): no API token is stored anywhere.
+#
+#   PyPI:     push a tag python-v<version>, e.g. python-v0.1.0 (or publish a GitHub release with it).
+#             <version> must equal __version__ in python-sdk/src/ssdiskdb/__init__.py.
+#   TestPyPI: Actions -> "Publish Python client" -> Run workflow, target "testpypi".
+#
+# The npm release (release.yml) uses v* tags; this workflow ignores those.
+on:
+  push:
+    tags: ["python-v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Where to publish"
+        type: choice
+        options: [testpypi, pypi]
+        default: testpypi
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-python
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: python-sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Version matches the release tag
+        if: github.event_name == 'push'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          code=$(python -c "import re,pathlib;print(re.search(r'__version__ = \"([^\"]+)\"', pathlib.Path('src/ssdiskdb/__init__.py').read_text()).group(1))")
+          if [ "python-v$code" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match __version__ $code"
+            exit 1
+          fi
+
+      - name: Tools
+        run: python -m pip install --upgrade pip build twine
+
+      - name: Build wheel and source distribution
+        run: python -m build
+
+      - name: Check metadata and README rendering
+        run: python -m twine check --strict dist/*
+
+      - name: Install the wheel in a clean environment and import it
+        run: |
+          set -euo pipefail
+          python -m venv /tmp/check
+          /tmp/check/bin/pip install dist/*.whl
+          cd /tmp && /tmp/check/bin/python -c "import ssdiskdb; print('ssdiskdb', ssdiskdb.__version__); ssdiskdb.connect"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: python-sdk/dist/
+          if-no-files-found: error
+
+  publish-testpypi:
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'testpypi'
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/ssdiskdb
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  publish-pypi:
+    needs: build
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.target == 'pypi')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/ssdiskdb
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

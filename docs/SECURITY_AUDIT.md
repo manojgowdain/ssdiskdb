@@ -45,3 +45,16 @@ production deployment.
   network policy in the deployment environment.
 - Re-run this review after changing listener defaults, auth, TLS, or key
   storage.
+
+## 0.5 review notes (2026-12-14)
+
+| Severity | Finding | Status |
+|---|---|---|
+| High | The RESP listener had no `error` handler on client sockets: a client resetting its connection (ECONNRESET) raised an uncaught exception and terminated the whole SSDiskDB process. Present since the listener was added. | Fixed: sockets are destroyed on error; regression test `a client that resets its connection does not crash the server`. |
+| High | New operations would have run against the whole keyspace for remote (namespaced) callers if a mapping was forgotten: the namespace proxy fell through to the unscoped database for unknown properties. | Fixed fail-closed: any catalog operation without a namespace mapping is refused; a test asserts every catalog operation is mapped. |
+| Medium | Backup, restore, import/export and read-only toggling read or write files on the host. | Not in the data catalog: HTTP RPC, gRPC, RESP and the dashboard cannot call them. The CLI reaches a running server only through the loopback control channel, which needs the token in the folder's SQLite file. |
+| Medium | Metrics can reveal workload details. | `/metrics` requires an admin session or the `SSDISKDB_METRICS_TOKEN` bearer token (compared in constant time); without a token configured, only admin sessions can read it. `/health` stays public and returns only a status word. |
+| Medium | Backup passphrases on the command line would be visible to other users. | The CLI reads them only from `SSDISKDB_BACKUP_PASSPHRASE` or `--passphrase-file`. Encrypted backups use AES-256-GCM with scrypt; tampering is detected before any data changes. Migration reports redact URL passwords. |
+| Medium | RESP `HELLO 2 AUTH` is a second way to authenticate. | Uses the same constant-time comparison as `AUTH`; wrong passwords answer `WRONGPASS`. |
+| Open | API keys are stored in plaintext in SQLite; no per-key permission scopes; no audit log; remote HTTP URIs (`ssdiskdb://`) always use plain HTTP; no TLS-required mode. | Phase 2 of PRODUCTION_ROADMAP.md. |
+| Open | Dashboard password verification uses synchronous scrypt (~tens of ms of event-loop time per sign-in attempt). | Throttled per address/username; switching to async scrypt is a Phase 2 item. |

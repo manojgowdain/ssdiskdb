@@ -1,49 +1,52 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
-import { bytes, compact, formatRate, toRate, type CounterSnapshot, type RateSample } from "../charts";
-import { Meter, RankedBars, Sparkline } from "../components/Figures";
-import { LineChart } from "../components/LineChart";
+import { toRate, type CounterSnapshot, type RateSample } from "../charts";
+import { Skeleton } from "../components/Feedback";
 import { Notice } from "../components/Notice";
-import { useLoader } from "../session";
+import { useInterval } from "../hooks";
+import { DEFAULT_LAYOUT, usePreferences, WINDOW_CHOICES, type WidgetId, type WidgetSetting } from "../preferences";
+import { useLoader, useSession } from "../session";
+import { Widget, type OverviewData } from "./overview/widgets";
+import { WIDGET_TITLES, WidgetFrame, type Move } from "./overview/WidgetFrame";
 
-const SAMPLE_MS = 2_000;
-const WINDOW_MS = 120_000;
 const RECOUNT_MS = 30_000;
+const KEEP_MS = Math.max(...WINDOW_CHOICES);
 
-// Samples outlive the page, so leaving the Overview and coming back keeps the chart.
-const history: { last: CounterSnapshot | null; rates: RateSample[] } = { last: null, rates: [] };
+// Samples outlive the page, so leaving the Overview and coming back keeps the chart. `source` is whose counters they are.
+const history: { source: string; last: CounterSnapshot | null; rates: RateSample[] } = { source: "", last: null, rates: [] };
 
-/** Calls `callback` every `ms` while `running`, always the latest callback. */
-function useInterval(callback: () => void, ms: number, running = true) {
-  const latest = useRef(callback);
-  latest.current = callback;
-  useEffect(() => {
-    if (!running) return;
-    const timer = window.setInterval(() => latest.current(), ms);
-    return () => window.clearInterval(timer);
-  }, [ms, running]);
-}
-
-function Stat({ label, value, detail, children }: { label: string; value: string; detail?: ReactNode; children?: ReactNode }) {
-  return (
-    <div className="kpi" role="group" aria-label={label}>
-      <span className="kpi-label">{label}</span>
-      <span className="kpi-value">{value}</span>
-      {children}
-      {detail && <span className="kpi-detail">{detail}</span>}
-    </div>
-  );
+/** `layout` with the widget at `from` moved to the place of the one at `to`. */
+export function moveWidget(layout: WidgetSetting[], from: WidgetId, to: WidgetId): WidgetSetting[] {
+  const fromIndex = layout.findIndex((widget) => widget.id === from);
+  const toIndex = layout.findIndex((widget) => widget.id === to);
+  if (fromIndex < 0 || toIndex < 0 || fromIndex === toIndex) return layout;
+  const next = [...layout];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next;
 }
 
 export function Overview() {
+  const { session } = useSession();
+  const { preferences, update } = usePreferences();
+  const { layout, refreshMs, windowMs } = preferences;
   const [live, setLive] = useState(true);
+  const [editing, setEditing] = useState(false);
+  const shown = layout.filter((widget) => widget.visible);
+  const shows = (...ids: WidgetId[]) => shown.some((widget) => ids.includes(widget.id));
+  const wantsStorage = !session.remote && shows("storage", "expiring", "cache");
+
+  const source = session.connection ?? "local";
+  if (history.source !== source) Object.assign(history, { source, last: null, rates: [] });
+
   const { data: stats, error, reload } = useLoader(() => api.stats(), []);
   const counts = useLoader(() => api.overview(), []);
+  const storage = useLoader(async () => (wantsStorage ? api.storage() : undefined), [wantsStorage]);
   const [rates, setRates] = useState<RateSample[]>(history.rates);
   const [countedAt, setCountedAt] = useState<number | null>(null);
 
-  useInterval(reload, SAMPLE_MS, live);
-  useInterval(counts.reload, RECOUNT_MS, live);
+  useInterval(reload, refreshMs, live);
+  useInterval(() => { counts.reload(); if (wantsStorage) storage.reload(); }, RECOUNT_MS, live);
 
   useEffect(() => {
     if (counts.data) setCountedAt(Date.now());
@@ -53,106 +56,108 @@ export function Overview() {
   useEffect(() => {
     if (!stats) return;
     const snapshot = { at: Date.now(), reads: stats.reads ?? 0, writes: stats.writes ?? 0, deletes: stats.deletes ?? 0 };
-    if (history.last && snapshot.at - history.last.at < SAMPLE_MS / 2) return;
+    if (history.last && snapshot.at - history.last.at < refreshMs / 2) return;
     const rate = history.last ? toRate(history.last, snapshot) : null;
     history.last = snapshot;
-    if (rate) history.rates = [...history.rates, rate].filter((sample) => sample.at >= snapshot.at - WINDOW_MS);
+    if (rate) history.rates = [...history.rates, rate].filter((sample) => sample.at >= snapshot.at - KEEP_MS);
     setRates(history.rates);
-  }, [stats]);
+  }, [stats, refreshMs]);
 
   if (error && !stats) return <Notice kind="error">{error}</Notice>;
-  if (!stats) return <p role="status">Loading…</p>;
+  if (!stats) return <div className="panel"><Skeleton lines={5} /></div>;
 
-  const latest = rates.at(-1);
-  const totals = rates.map((sample) => sample.reads + sample.writes + sample.deletes);
-  const lookups = (stats.cacheHits ?? 0) + (stats.cacheMisses ?? 0);
-  const hitRate = lookups ? (stats.cacheHits ?? 0) / lookups : null;
-  const overview = counts.data;
-  const namespaceCount = overview ? Object.keys(overview.namespaces).length : 0;
+  const newest = rates.at(-1)?.at ?? 0;
+  const data: OverviewData = {
+    stats,
+    rates: rates.filter((sample) => sample.at >= newest - windowMs),
+    windowMs,
+    counts: { data: counts.data, error: counts.error, loading: counts.loading, at: countedAt, recount: counts.reload },
+    storage: session.remote ? null : { data: storage.data, error: storage.error }
+  };
 
   return (
     <div className="overview">
       <div className="overview-bar">
         <span className="live small">
           <span className={live ? "live-dot" : "live-dot paused"} aria-hidden="true" />
-          {live ? "Live" : "Paused"} <span className="muted">· updates every {SAMPLE_MS / 1000} s</span>
+          {live ? "Live" : "Paused"} <span className="muted">· updates every {refreshMs / 1000} s</span>
         </span>
         <span className="spacer" />
         <button type="button" className="ghost" onClick={() => setLive(!live)}>{live ? "Pause" : "Resume"}</button>
+        {!editing && <button type="button" className="ghost" onClick={() => setEditing(true)}>Edit layout</button>}
       </div>
       <Notice kind="error">{error}</Notice>
-
-      <section className="kpis" aria-label="Summary">
-        <Stat
-          label="Keys"
-          value={overview ? `${compact(overview.total)}${overview.exact ? "" : "+"}` : "—"}
-          detail={overview ? `in ${namespaceCount} namespace${namespaceCount === 1 ? "" : "s"}` : undefined}
-        />
-        <Stat label="Operations / s" value={latest ? formatRate(totals.at(-1)!) : "—"} detail="reads, writes and deletes">
-          <Sparkline values={totals} />
-        </Stat>
-        <Stat label="Reads" value={compact(stats.reads ?? 0)} detail={latest ? `${formatRate(latest.reads)}/s now` : undefined} />
-        <Stat label="Writes" value={compact(stats.writes ?? 0)} detail={latest ? `${formatRate(latest.writes)}/s now` : undefined} />
-        <Stat
-          label="Cache hit rate"
-          value={hitRate === null ? "Off" : `${Math.round(hitRate * 100)}%`}
-          detail={hitRate === null
-            ? "No lookups yet. Start the server with --cache <entries> (or SSDISKDB_CACHE_ENTRIES) to keep hot keys in RAM."
-            : `${compact(stats.cacheHits ?? 0)} hits · ${compact(stats.cacheMisses ?? 0)} misses`}
-        >
-          {hitRate !== null && <Meter value={hitRate} />}
-        </Stat>
-      </section>
-
-      <section className="panel">
-        <LineChart
-          title="Throughput"
-          windowMs={WINDOW_MS}
-          times={rates.map((sample) => sample.at)}
-          series={[
-            { id: "reads", label: "Reads/s", color: "var(--series-1)", values: rates.map((sample) => sample.reads) },
-            { id: "writes", label: "Writes/s", color: "var(--series-2)", values: rates.map((sample) => sample.writes) },
-            { id: "deletes", label: "Deletes/s", color: "var(--series-3)", values: rates.map((sample) => sample.deletes) }
-          ]}
-        />
-      </section>
-
-      {counts.error && !overview && <p className="panel muted small">Couldn't count the keys: {counts.error}</p>}
-      <div className="overview-grid">
-        {overview && (["types", "namespaces"] as const).map((kind) => {
-          const title = kind === "types" ? "Keys by type" : "Keys by namespace";
-          return (
-            <section className="panel" key={kind}>
-              <div className="panel-head">
-                <h2>{title}</h2>
-                {kind === "types" && (
-                  <button type="button" className="ghost small-button" onClick={counts.reload} disabled={counts.loading}>Recount</button>
-                )}
-              </div>
-              <RankedBars label={title} counts={overview[kind]} unit="keys" maxRows={kind === "types" ? 9 : 6} />
-              {kind === "types" && (
-                <p className="muted small panel-note">
-                  {overview.exact ? "" : "Counted the first 50,000 stored records. "}
-                  A hash or sorted set counts as one key.{countedAt ? ` Counted at ${new Date(countedAt).toLocaleTimeString("en-GB")}.` : ""}
-                </p>
-              )}
-            </section>
-          );
-        })}
-      </div>
-
-      <section className="panel">
-        <div className="panel-head"><h2>Storage and expiry</h2></div>
-        <dl className="facts">
-          <div><dt>Bytes read</dt><dd>{bytes(stats.bytesRead ?? 0)}</dd></div>
-          <div><dt>Bytes written</dt><dd>{bytes(stats.bytesWritten ?? 0)}</dd></div>
-          <div><dt>Deletes</dt><dd>{compact(stats.deletes ?? 0)}</dd></div>
-          <div><dt>Expired keys</dt><dd>{compact(stats.expiredKeys ?? 0)}</dd></div>
-          <div><dt>TTL sweeps</dt><dd>{compact(stats.ttlCleanupRuns ?? 0)}</dd></div>
-          <div><dt>Keys removed by sweeps</dt><dd>{compact(stats.ttlCleanupKeysDeleted ?? 0)}</dd></div>
-          <div><dt>Active connections</dt><dd>{compact(stats.activeConnections ?? 0)}</dd></div>
-        </dl>
-      </section>
+      {counts.error && !counts.data && <p className="panel muted small">Couldn't count the keys: {counts.error}</p>}
+      {shown.length === 0 && !editing && <p className="panel muted">Every widget is hidden. Choose “Edit layout” to bring some back.</p>}
+      <LayoutGrid layout={layout} data={data} editing={editing} onChange={(next) => update({ layout: next })} onDone={() => setEditing(false)} />
     </div>
+  );
+}
+
+function LayoutGrid({ layout, data, editing, onChange, onDone }: {
+  layout: WidgetSetting[];
+  data: OverviewData;
+  editing: boolean;
+  onChange: (layout: WidgetSetting[]) => void;
+  onDone: () => void;
+}) {
+  const grid = useRef<HTMLDivElement>(null);
+  const refocus = useRef<{ id: WidgetId; move: Move } | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const shown = layout.filter((widget) => widget.visible);
+  const hidden = layout.filter((widget) => !widget.visible);
+
+  // Moving an element in the page drops its focus: put it back, so the same button can be pressed again.
+  useEffect(() => {
+    const target = refocus.current;
+    if (!target) return;
+    refocus.current = null;
+    const buttons = [...(grid.current?.querySelectorAll<HTMLButtonElement>(`[data-widget="${target.id}"] [data-move]`) ?? [])];
+    (buttons.find((button) => button.dataset.move === target.move && !button.disabled) ?? buttons.find((button) => !button.disabled))?.focus();
+  }, [layout]);
+
+  const change = (id: WidgetId, part: Partial<WidgetSetting>) => onChange(layout.map((widget) => (widget.id === id ? { ...widget, ...part } : widget)));
+  const place = (id: WidgetId, target: WidgetId) => {
+    const next = moveWidget(layout, id, target);
+    if (next === layout) return;
+    const visible = next.filter((widget) => widget.visible);
+    setAnnouncement(`${WIDGET_TITLES[id]} is now ${visible.findIndex((widget) => widget.id === id) + 1} of ${visible.length}.`);
+    onChange(next);
+  };
+
+  return (
+    <>
+      {editing && (
+        <section className="panel edit-bar" aria-label="Edit layout">
+          <p>Drag widgets into the order you like, or use the arrow buttons. Changes are saved as you go, on this browser only.</p>
+          <div className="toolbar">
+            {hidden.map((widget) => (
+              <button type="button" key={widget.id} className="ghost small-button" onClick={() => change(widget.id, { visible: true })}>Show {WIDGET_TITLES[widget.id]}</button>
+            ))}
+            <span className="spacer" />
+            <button type="button" className="ghost" onClick={() => { onChange(DEFAULT_LAYOUT); setAnnouncement("The layout is back to the original."); }}>Reset layout</button>
+            <button type="button" onClick={onDone}>Done</button>
+          </div>
+        </section>
+      )}
+      <p className="sr-only" aria-live="polite">{announcement}</p>
+      <div className="widgets" ref={grid}>
+        {shown.map((setting, index) => (
+          <WidgetFrame
+            key={setting.id}
+            setting={setting}
+            editing={editing}
+            first={index === 0}
+            last={index === shown.length - 1}
+            onMove={(move) => { refocus.current = { id: setting.id, move }; place(setting.id, shown[index + (move === "up" ? -1 : 1)].id); }}
+            onWidth={() => change(setting.id, { width: setting.width === "full" ? "half" : "full" })}
+            onHide={() => { change(setting.id, { visible: false }); setAnnouncement(`${WIDGET_TITLES[setting.id]} is hidden.`); }}
+            onDropWidget={(dragged) => place(dragged as WidgetId, setting.id)}
+          >
+            <Widget id={setting.id} data={data} />
+          </WidgetFrame>
+        ))}
+      </div>
+    </>
   );
 }

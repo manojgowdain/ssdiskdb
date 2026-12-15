@@ -1,0 +1,2 @@
+# Scripts served to shells must keep Unix line endings.
+*.sh text eol=lf

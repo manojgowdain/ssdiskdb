@@ -1,6 +1,6 @@
 ---
-title: "Troubleshoot SSDiskDB Connection Refused"
-description: "Diagnose refused SSDiskDB HTTP or gRPC connections by checking listener startup, host and port, container mapping, credentials, and TLS configuration."
+title: "Fix 'Connection Refused' Errors in SSDiskDB"
+description: "Diagnose SSDiskDB connection refused errors: server not running, wrong port or host, firewall rules, TLS mismatches, locked database folders and API key issues."
 keywords: ["SSDiskDB connection refused","gRPC connection error","HTTP database connection troubleshooting","SSDiskDB listener port","why can't my app connect to SSDiskDB","debug refused gRPC connection"]
 slug: /troubleshooting/connection-refused/
 sidebar_position: 2
@@ -21,6 +21,14 @@ curl -i http://127.0.0.1:8971/health
 # Start local dashboard and gRPC listeners
 npx ssdiskdb start --path ./data --port 8971 --grpc-port 8972
 ```
+
+## Server exits with "already running" {#locked}
+
+If `ssdiskdb start` exits immediately, another process holds the database folder (LevelDB lock), so no listener starts and clients see "connection refused". Stop the other process or point `--path` to a different folder.
+
+## API key or server ID rejected {#api-key}
+
+A 403 or "Forbidden" after connecting means the API key and server ID do not match a registered server: run `npx ssdiskdb server list --path <folder>` and use the key printed by `server add`.
 
 ## Limitations and trade-offs {#limitations}
 

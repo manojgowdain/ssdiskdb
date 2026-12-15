@@ -1,6 +1,6 @@
 ---
-title: "Batch Operations in SSDiskDB"
-description: "Group supported SSDiskDB set and delete operations into a LevelDB batch, reduce request overhead, and understand atomicity and transport limits."
+title: "Batch Writes, mget and mset in SSDiskDB"
+description: "Read and write many keys at once in SSDiskDB with mget, mset, msetnx, mdelete and batch: one LevelDB batch per call, all or nothing, fewer round trips."
 keywords: ["SSDiskDB batch operations","LevelDB batch writes","Node.js bulk database operations","SSDiskDB mset mdelete","batch writes in SSDiskDB","bulk set and delete with LevelDB"]
 slug: /features/batch-operations/
 sidebar_position: 5
@@ -23,7 +23,7 @@ await db.batch([
 
 ## Limitations and trade-offs {#limitations}
 
-The batch API is not a general transaction engine across every collection family. `MULTI/EXEC` and `WATCH` are local and experimental, and `exec` is not an atomic Redis transaction. Check the selected transport's supported methods and limits.
+The batch API is not a general transaction engine across every collection family. `MULTI/EXEC` is local and not atomic; for conditional all-or-nothing writes across keys use [`atomic()`](/features/transactions/). Check the selected transport's supported methods and limits.
 
 ## Frequently asked questions {#faq}
 
@@ -33,7 +33,7 @@ The supported batch operations are submitted through a LevelDB batch.
 
 ### Does `batch` provide Redis transaction semantics? {#faq-2}
 
-No. The batch API and the experimental local transaction methods are distinct, and SSDiskDB does not claim Redis transaction compatibility.
+No. `batch` applies unconditional writes in one LevelDB batch; [`atomic()`](/features/transactions/) adds conditions; MULTI/EXEC is a separate, non-atomic API.
 
 ## Related documentation {#related}
 

@@ -1,46 +1,50 @@
 ---
-title: "SSDiskDB SDKs"
-description: "Find supported SSDiskDB client packages for Node.js, JavaScript, and TypeScript, plus transport notes and integrations the project does not ship."
-keywords: ["SSDiskDB SDKs","SSDiskDB Node.js client","JavaScript LevelDB SDK","TypeScript database package","which language SDKs does SSDiskDB support","install SSDiskDB JavaScript client"]
+title: "SSDiskDB SDKs: Node.js, Python, Go and More"
+description: "Official SSDiskDB clients for Node.js and TypeScript, Python and Go, plus how every other language connects through the HTTP API, gRPC or its own Redis library."
+keywords: ["SSDiskDB SDKs","SSDiskDB Node.js client","SSDiskDB Python client","SSDiskDB Go client","which languages does SSDiskDB support","SSDiskDB client libraries"]
 slug: /sdks/
 ---
 
-The maintained client surface in this repository is a JavaScript/TypeScript package for Node.js, with npm and JSR package entry points. Network protocols do not imply that official client SDKs exist for other languages.
+SSDiskDB has official clients for three languages, and every other language can use HTTP, gRPC or a Redis library. All of them reach the same data and the same 94 operations.
 
-## Browse sdks pages {#browse}
+## Official clients {#official}
 
-- [SSDiskDB Node.js SDK](/sdks/nodejs/): Install the SSDiskDB Node.js package, open a LevelDB-backed local client, use its typed API, and learn the differences among remote transports.
+| Client | Install | Runs the database inside your process | Connects to a server |
+| --- | --- | --- | --- |
+| [Node.js and TypeScript](/sdks/nodejs/) | `npm install @manojgowdain/ssdiskdb` (also JSR for Deno) | yes | HTTP, HTTPS or gRPC |
+| [Python](/sdks/python/) 3.9+ | `pip install ssdiskdb` | no | HTTP or HTTPS |
+| [Go](/sdks/go/) 1.21+ | `go get github.com/manojgowdain/ssdiskdb/go-sdk` | no | HTTP or HTTPS |
 
-## How it works {#how-it-works}
+All three connect with the same address, `ssdiskdb://<api-key>@host:8971/<server-id>`, keep the type of your values (numbers, objects, bytes), and work inside the server ID's namespace. The Python and Go clients are new in 0.5.
 
-Install the npm package for Node.js or use the JSR package with Deno where its native LevelDB dependency is supported. Import `connect`, choose a local path or configured remote transport, and close clients when finished.
+## Every other language {#other}
 
-## Example {#example}
+| Use | When |
+| --- | --- |
+| [HTTP API](/rest-api/) | Any language with an HTTP library. An OpenAPI description lets you generate a client. |
+| [gRPC](/grpc/) | Your services already use gRPC. Generate stubs from the proto file. |
+| [Redis protocol](/resp/) | Your language has a Redis library, which almost every language does: Jedis or Lettuce for Java, StackExchange.Redis for .NET, redis-rs for Rust, Predis or phpredis for PHP. |
 
-```js
-import { connect } from "@manojgowdain/ssdiskdb";
-const db = await connect({ storagePath: "./data" });
-await db.set("hello", "world");
-await db.close();
-```
-
-## Limitations and trade-offs {#limitations}
-
-This repository does not ship official Python, Rust, Java, or Go SDKs, nor dedicated Express/Fastify plugins. gRPC can be called using generated clients, but that is not equivalent to a maintained language SDK or full API parity.
+The [API reference](/api/) shows each operation over HTTP, gRPC, the Redis protocol and in each official client.
 
 ## Frequently asked questions {#faq}
 
-### Is there a Python SDK? {#faq-1}
+### Is there a Python client? {#faq-1}
 
-No official Python SDK is present in this repository.
+Yes, since 0.5: [Python client](/sdks/python/), with a synchronous and an asyncio API. redis-py works too.
 
-### Is the Node.js package TypeScript-compatible? {#faq-2}
+### Is there a Go client? {#faq-2}
 
-Yes. The package ships TypeScript declarations and supports JavaScript/TypeScript imports.
+Yes, since 0.5: [Go client](/sdks/go/). go-redis can also connect over the Redis protocol.
+
+### Is the Node.js package written in TypeScript? {#faq-3}
+
+Yes. It ships type declarations and works from JavaScript and TypeScript.
 
 ## Related documentation {#related}
 
-- [SSDiskDB Node.js SDK](/sdks/nodejs/)
-- [SSDiskDB API Reference](/api/)
-- [SSDiskDB gRPC API](/grpc/)
-- [How to Install SSDiskDB for Node.js](/guides/how-to-install-ssdiskdb/)
+- [API reference](/api/)
+- [Node.js client](/sdks/nodejs/)
+- [Python client](/sdks/python/)
+- [Go client](/sdks/go/)
+- [Protocols](/protocols/)

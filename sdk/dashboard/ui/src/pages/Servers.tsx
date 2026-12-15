@@ -1,14 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { api, connectionUri, type AllowedServer } from "../api";
+import { copyText, EmptyState } from "../components/Feedback";
 import { ConfirmDialog } from "../components/Modal";
 import { Notice } from "../components/Notice";
 import { canWrite, errorText, useLoader, useSession } from "../session";
 
 const ADDRESS = /^[A-Za-z0-9._-]{1,128}$/;
-
-async function copy(text: string): Promise<boolean> {
-  try { await navigator.clipboard.writeText(text); return true; } catch { return false; }
-}
 
 export function Servers() {
   const { session } = useSession();
@@ -72,7 +69,7 @@ export function Servers() {
                 <td className="actions">
                   {admin && (
                     <button type="button" className="ghost" onClick={async () => {
-                      const ok = await copy(connectionUri(server, window.location.host));
+                      const ok = await copyText(connectionUri(server, window.location.host));
                       setMessage(ok ? `Copied the connection URI for ${server.address}.` : null);
                       setFailure(ok ? null : "The browser blocked clipboard access.");
                     }}>Copy URI</button>
@@ -83,7 +80,7 @@ export function Servers() {
                 </td>
               </tr>
             ))}
-            {servers && servers.length === 0 && <tr><td colSpan={5} className="muted">No servers are allowed yet.</td></tr>}
+            {servers && servers.length === 0 && <tr><td colSpan={5}><EmptyState icon="servers" title="No servers are allowed yet">{writable ? "Give your app a name above, such as web-1, to create its API key." : "An admin or senior account can add one."}</EmptyState></td></tr>}
           </tbody>
         </table>
       </div>
