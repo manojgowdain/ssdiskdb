@@ -11,6 +11,22 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 5.5: locks.rs · home
+- **Changed:** `engine/crates/ssdb-core/src/locks.rs` (new: `KeyLocks` with
+  4,096 FIFO-fair `tokio::sync::Mutex` shards by default, `shard_of` (fixed
+  SipHash), `lock(key)`, `lock_many(keys)` taking shards sorted and deduped,
+  `KeyGuard`), `src/lib.rs`, `Cargo.toml` (tokio `sync`; dev: multi-thread,
+  macros, time), `engine/Cargo.lock`.
+- **Check:** `cargo test -p ssdb-core locks` → 3 passed, including
+  `stress_64_tasks_no_deadlock_no_lost_increment` (64 tasks × 200 rounds on 8
+  worker threads, 1–4 unsorted, sometimes repeated keys from 24 over only 8
+  shards, read → yield → write; finishes within the 60 s deadlock timeout and
+  every counter equals its expected count) and `a_key_waits_for_its_holder`.
+  Clippy clean.
+- **Notes for next session:** 0.5 locks exact keys with promise chains; Rust
+  locks shards (keys sharing a shard also wait for each other, which costs
+  only concurrency). Guards borrow the `KeyLocks`, so `Core` owns it.
+
 ## 2026-12-16 · Step 5.4: value.rs · home
 - **Changed:** `engine/crates/ssdb-core/src/value.rs` (new: `Value`
   (Undefined, Null, Bool, Number, String, Bytes, Array, Object in JS order),

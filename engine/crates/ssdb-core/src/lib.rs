@@ -2,11 +2,13 @@
 //!
 //! Ported module by module from `sdk/core/` in phase 5 (see `project-phases/`):
 //! [`keys`] is the storage key layout, [`codec`] the record envelope, [`js_json`] JSON as
-//! JavaScript reads and writes it, [`value`] stored values and their wire form.
+//! JavaScript reads and writes it, [`value`] stored values and their wire form, [`locks`]
+//! per-key async locks.
 
 pub mod codec;
 pub mod js_json;
 pub mod keys;
+pub mod locks;
 pub mod value;
 
 /// The version of this crate, the same for every crate of the engine.
