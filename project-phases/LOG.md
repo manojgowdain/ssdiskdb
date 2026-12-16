@@ -11,6 +11,28 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 5.7: TTL operations · home
+- **Changed:** `engine/crates/ssdb-core/src/core.rs` (`ttl`, `pttl`,
+  `expire`, `pexpire`, `expireat`, `persist`, shared `set_key_expiry`; TTL
+  rows already go in the same batch via `write_record`, lazy expiry via
+  `read_live_record`), `tests/common/mod.rs` (new: shared golden-script runner
+  and op dispatcher), `tests/core_basics.rs` (now uses it), `tests/core_ttl.rs`,
+  `tests/golden/run-script.cjs` (new: shared Node runner),
+  `tests/golden/make-core-basics.cjs` (uses it; output unchanged, checked
+  with cmp), `tests/golden/make-core-ttl.cjs` + `tests/golden/core-ttl.json`.
+- **Check:** `cargo test -p ssdb-core --test core_ttl` → pass: a 53-step
+  script (ttl/pttl on missing, persistent and expiring keys; expire with
+  fractions, 0, negative, Infinity, 1e300; expireat in the future, in the past
+  (deletes), not a safe integer; persist; time steps that expire keys) gives
+  Node's results and leaves Node's 4 records incl. the moved `ttl/` row.
+  `core_basics` still passes. Clippy clean.
+- **Notes for next session:** CI run 49866698113 (on 5.6) failed only in "SDK
+  (ubuntu-latest, Node 20.19)", npm test; the other three SDK jobs passed,
+  nothing in `sdk/` changed since the green 763ac74, and `cd sdk && npm test`
+  passes locally (287/287): a flaky test (log needs auth to read). Watch the
+  next run. New golden scripts: add steps to a `make-core-*.cjs` with
+  `runScript(name, steps)`, and ops to `tests/common/mod.rs` `call`.
+
 ## 2026-12-16 · Step 5.6: Core basics · home
 - **Changed:** `engine/crates/ssdb-core/src/core.rs` (new: `Core<S: Storage>`
   on `AsyncStorage` with `KeyLocks` and an injectable `Clock`;

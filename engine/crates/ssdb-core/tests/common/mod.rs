@@ -1,0 +1,164 @@
+//! Runs a golden script (`tests/golden/run-script.cjs`) on a Rust `Core` and compares every
+//! result and the final records with what Node 0.5 did.
+
+#![allow(dead_code)]
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use ssdb_core::core::{Core, CoreError, CoreOptions, DelOptions, SetOptions};
+use ssdb_core::js_json::{self, JsObject, JsValue};
+use ssdb_core::value::Value;
+use ssdb_storage::{Direction, KeyRange, MemStorage, Storage};
+
+pub fn get<'a>(v: &'a JsValue, key: &str) -> Option<&'a JsValue> {
+    match v {
+        JsValue::Object(o) => o.get(key),
+        _ => None,
+    }
+}
+
+pub fn arr(v: Option<&JsValue>) -> &[JsValue] {
+    match v {
+        Some(JsValue::Array(a)) => a,
+        other => panic!("expected an array, got {other:?}"),
+    }
+}
+
+pub fn s(v: &JsValue) -> &str {
+    match v {
+        JsValue::String(s) => s,
+        other => panic!("expected a string, got {other}"),
+    }
+}
+
+/// A number argument; `null` is how JSON wrote NaN or an infinity.
+pub fn num(v: &JsValue) -> f64 {
+    match v {
+        JsValue::Number(n) => *n,
+        JsValue::Null => f64::NAN,
+        other => panic!("expected a number, got {other}"),
+    }
+}
+
+pub fn flag(o: Option<&JsValue>, key: &str) -> bool {
+    matches!(o.and_then(|o| get(o, key)), Some(JsValue::Bool(true)))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn n(x: impl Into<f64>) -> Value {
+    Value::Number(x.into())
+}
+
+/// Calls the Core operation `op` with wire-form `args`.
+pub async fn call<S: Storage>(
+    core: &Core<S>,
+    op: &str,
+    args: &[JsValue],
+) -> Result<Value, CoreError> {
+    let key = || s(&args[0]);
+    Ok(match op {
+        "get" => core.get(key()).await?.unwrap_or(Value::Undefined),
+        "exists" => Value::Bool(core.exists(key()).await?),
+        "set" => {
+            let o = args.get(2);
+            let options = SetOptions {
+                ttl: o.and_then(|o| get(o, "ttl")).map(num),
+                nx: flag(o, "nx"),
+                xx: flag(o, "xx"),
+                keep_ttl: flag(o, "keepTtl"),
+                get: flag(o, "get"),
+            };
+            core.set(key(), &Value::from_wire(args[1].clone()), &options)
+                .await?
+        }
+        "del" => {
+            let r#type = args
+                .get(1)
+                .and_then(|o| get(o, "type"))
+                .map(|t| s(t).to_string());
+            n(core.del(key(), &DelOptions { r#type }).await?)
+        }
+        "ttl" => n(core.ttl(key()).await? as f64),
+        "pttl" => n(core.pttl(key()).await? as f64),
+        "expire" => Value::Bool(core.expire(key(), num(&args[1])).await?),
+        "pexpire" => Value::Bool(core.pexpire(key(), num(&args[1])).await?),
+        "expireat" => Value::Bool(core.expireat(key(), num(&args[1])).await?),
+        "persist" => Value::Bool(core.persist(key()).await?),
+        other => panic!("no such op {other}"),
+    })
+}
+
+/// Runs the golden script `text` and asserts Node's results and records.
+pub async fn run_golden(text: &str) {
+    let golden = js_json::parse(text).unwrap();
+    let steps = arr(get(&golden, "steps"));
+    let results = arr(get(&golden, "results"));
+    assert_eq!(steps.len(), results.len());
+    let clock = Arc::new(AtomicU64::new(1_700_000_000_000));
+    if let Some(JsValue::Number(t)) = get(&steps[0], "clock") {
+        clock.store(*t as u64, Ordering::SeqCst);
+    }
+    let c = Arc::clone(&clock);
+    let core = Core::open(
+        MemStorage::new(),
+        CoreOptions {
+            clock: Arc::new(move || c.load(Ordering::SeqCst)),
+        },
+    )
+    .await
+    .unwrap();
+
+    let mut failures = Vec::new();
+    for (i, (step, want)) in steps.iter().zip(results).enumerate() {
+        if let Some(JsValue::Number(t)) = get(step, "clock") {
+            clock.store(*t as u64, Ordering::SeqCst);
+            continue;
+        }
+        let op = s(get(step, "op").unwrap());
+        let args = arr(get(step, "args"));
+        let got = match call(&core, op, args).await {
+            Ok(v) => JsValue::String(js_json::stringify(&v.to_wire())),
+            Err(e) => {
+                let mut o = JsObject::new();
+                o.insert(
+                    "error",
+                    JsValue::String(format!("{}: {}", e.name(), e.message())),
+                );
+                JsValue::Object(o)
+            }
+        };
+        if &got != want {
+            failures.push(format!(
+                "step {i} {op} {}: Node {want} Rust {got}",
+                JsValue::Array(args.to_vec())
+            ));
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "{} results differ:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+
+    let records: Vec<String> = core
+        .storage()
+        .inner()
+        .iter(&KeyRange::all(), Direction::Forward, None, None)
+        .unwrap()
+        .into_iter()
+        .map(|(k, v)| format!("{}\t{}", hex(&k), hex(&v)))
+        .collect();
+    let want: Vec<String> = arr(get(&golden, "records"))
+        .iter()
+        .map(|r| s(r).to_string())
+        .collect();
+    assert!(
+        records == want,
+        "records differ:\nNode {want:#?}\nRust {records:#?}"
+    );
+}

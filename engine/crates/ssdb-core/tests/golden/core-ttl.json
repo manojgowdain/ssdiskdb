@@ -1,0 +1,420 @@
+{
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "missing"
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "missing"
+   ]
+  },
+  {
+   "op": "expire",
+   "args": [
+    "missing",
+    1000
+   ]
+  },
+  {
+   "op": "persist",
+   "args": [
+    "missing"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "a",
+    "1"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "persist",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "expire",
+   "args": [
+    "a",
+    10000
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "expire",
+   "args": [
+    "a",
+    20000.9
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "pexpire",
+   "args": [
+    "a",
+    30000
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "persist",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "persist",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "expire",
+   "args": [
+    "a",
+    0
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "b",
+    {
+     "v": [
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "op": "expireat",
+   "args": [
+    "b",
+    1700000005000
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "b"
+   ]
+  },
+  {
+   "op": "expireat",
+   "args": [
+    "b",
+    1700000005000.5
+   ]
+  },
+  {
+   "op": "expireat",
+   "args": [
+    "b",
+    9007199254740992
+   ]
+  },
+  {
+   "op": "expireat",
+   "args": [
+    "b",
+    1700000004000
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "b"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "c",
+    "gone soon"
+   ]
+  },
+  {
+   "op": "expireat",
+   "args": [
+    "c",
+    1700000000000
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "c"
+   ]
+  },
+  {
+   "op": "expireat",
+   "args": [
+    "missing",
+    1699999999999
+   ]
+  },
+  {
+   "op": "expire",
+   "args": [
+    "b",
+    -5
+   ]
+  },
+  {
+   "op": "expire",
+   "args": [
+    "b",
+    null
+   ]
+  },
+  {
+   "op": "expire",
+   "args": [
+    "b",
+    1e+300
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "d",
+    "x",
+    {
+     "ttl": 50000
+    }
+   ]
+  },
+  {
+   "op": "expire",
+   "args": [
+    "d",
+    60000
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "e",
+    "y",
+    {
+     "ttl": 1000
+    }
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "f",
+    "z",
+    {
+     "ttl": 3000
+    }
+   ]
+  },
+  {
+   "clock": 1700000002000
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "b"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "e"
+   ]
+  },
+  {
+   "op": "expire",
+   "args": [
+    "e",
+    5000
+   ]
+  },
+  {
+   "op": "persist",
+   "args": [
+    "e"
+   ]
+  },
+  {
+   "op": "exists",
+   "args": [
+    "e"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "f"
+   ]
+  },
+  {
+   "clock": 1700000004000
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "b"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "f"
+   ]
+  },
+  {
+   "op": "exists",
+   "args": [
+    "b"
+   ]
+  },
+  {
+   "op": "persist",
+   "args": [
+    "f"
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "b"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "d"
+   ]
+  }
+ ],
+ "results": [
+  null,
+  "-2",
+  "-2",
+  "false",
+  "false",
+  "1",
+  "-1",
+  "false",
+  "true",
+  "10000",
+  "10000",
+  "true",
+  "20000",
+  "true",
+  "30000",
+  "true",
+  "-1",
+  "false",
+  "true",
+  "{\"$ssdb\":\"undefined\"}",
+  "-2",
+  "1",
+  "true",
+  "5000",
+  {
+   "error": "RangeError: Expiration timestamp must be a safe integer"
+  },
+  {
+   "error": "RangeError: Expiration timestamp must be a safe integer"
+  },
+  "true",
+  "4000",
+  "1",
+  "true",
+  "{\"$ssdb\":\"undefined\"}",
+  "false",
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  {
+   "error": "RangeError: TTL exceeds the supported timestamp range"
+  },
+  "1",
+  "true",
+  "1",
+  "1",
+  null,
+  "2000",
+  "-2",
+  "false",
+  "false",
+  "false",
+  "1000",
+  null,
+  "-2",
+  "-2",
+  "false",
+  "false",
+  "{\"$ssdb\":\"undefined\"}",
+  "56000"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "733a64\t010000018bcfe6526000227822",
+  "74746c2f303030303030313730303030303036303030302f733a64\t"
+ ]
+}

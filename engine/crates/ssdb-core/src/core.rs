@@ -1,6 +1,6 @@
 //! `Core`: the data model on a [`Storage`], the Rust form of 0.5's `DatabaseCore`
-//! (`sdk/core/index.ts`). Step 5.6 has the record layer and `get`, `set`, `del`, `exists`;
-//! the other operations come in the next steps of phase 5.
+//! (`sdk/core/index.ts`): the record layer, `get`, `set`, `del`, `exists` (5.6) and the TTL
+//! operations (5.7); the other operations come in the next steps of phase 5.
 //!
 //! Every record is `codec` envelope + `value` payload under a `keys` storage key. A write
 //! takes the key's lock ([`KeyLocks`]); a TTL write also puts `ttl/<expiresAt>/<key>`, and a
@@ -478,6 +478,85 @@ impl<S: Storage> Core<S> {
             }
         }
         Ok("none")
+    }
+
+    /// `ttl` / `pttl`: milliseconds until the key is gone (until its last record expires);
+    /// -1 if any part never expires, -2 if the key does not exist.
+    pub async fn ttl(&self, key: &str) -> Result<i64> {
+        let now = self.now();
+        let full_keys = self.storage_keys_of(key, &DATA_PREFIXES).await?;
+        let raw = self
+            .store
+            .multi_get(full_keys.into_iter().map(String::into_bytes).collect())
+            .await?;
+        let mut remaining = -2i64;
+        for record in raw.iter().flatten().map(|r| decode_record(r)) {
+            match record.expires_at {
+                Some(at) if at <= now => {}
+                None => return Ok(-1),
+                Some(at) => remaining = remaining.max((at - now) as i64),
+            }
+        }
+        Ok(remaining)
+    }
+
+    /// `pttl`: the same as [`ttl`](Self::ttl) (both are in milliseconds in 0.5).
+    pub async fn pttl(&self, key: &str) -> Result<i64> {
+        self.ttl(key).await
+    }
+
+    /// Gives every live record of `key` the expiry `expires_at`, or with `None` removes it.
+    /// Returns how many records changed.
+    async fn set_key_expiry(&self, key: &str, expires_at: Option<u64>) -> Result<u32> {
+        let full_keys = self.storage_keys_of(key, &DATA_PREFIXES).await?;
+        let _guard = self.locks.lock_many(&full_keys).await;
+        let mut changed = 0;
+        for full in &full_keys {
+            let Some(record) = self.read_live_record(full).await? else {
+                continue;
+            };
+            if expires_at.is_none() && record.expires_at.is_none() {
+                continue;
+            }
+            self.write_record(full, &record.payload, expires_at, record.expires_at)
+                .await?;
+            changed += 1;
+        }
+        Ok(changed)
+    }
+
+    /// `expire` / `pexpire`: expires the whole key, of any type, after `ttl` ms. False if it
+    /// does not exist.
+    pub async fn expire(&self, key: &str, ttl: f64) -> Result<bool> {
+        let at = self.validate_ttl(ttl)?;
+        Ok(self.set_key_expiry(key, Some(at)).await? > 0)
+    }
+
+    /// `pexpire`: the same as [`expire`](Self::expire).
+    pub async fn pexpire(&self, key: &str, ttl: f64) -> Result<bool> {
+        self.expire(key, ttl).await
+    }
+
+    /// `expireat`: expires the key at `timestamp_ms`; a time already past deletes it.
+    pub async fn expireat(&self, key: &str, timestamp_ms: f64) -> Result<bool> {
+        if !timestamp_ms.is_finite()
+            || timestamp_ms.fract() != 0.0
+            || timestamp_ms.abs() > 9_007_199_254_740_991.0
+        {
+            return Err(CoreError::Range(
+                "Expiration timestamp must be a safe integer".into(),
+            ));
+        }
+        let now = self.now() as f64;
+        if timestamp_ms <= now {
+            return Ok(self.del(key, &DelOptions::default()).await? > 0);
+        }
+        self.expire(key, timestamp_ms - now).await
+    }
+
+    /// `persist`: removes the expiry of every part of the key. True if any part had one.
+    pub async fn persist(&self, key: &str) -> Result<bool> {
+        Ok(self.set_key_expiry(key, None).await? > 0)
     }
 
     /// `exists`: true if the key exists as any type.

@@ -7,14 +7,8 @@
 // Steps are {clock: ms} (sets Date.now) or {op, args} with args in the $ssdb wire form.
 // Results are JSON.stringify(toWire(result)), or {error: "<Error name>: <message>"}.
 "use strict";
-const fs = require("node:fs");
-const os = require("node:os");
-const path = require("node:path");
-const root = path.resolve(__dirname, "../../../../..");
-const { connect } = require(path.join(root, "sdk/dist/cjs/core/index.js"));
-const { toWire, fromWire } = require(path.join(root, "sdk/dist/cjs/core/wire-json.js"));
+const { T0, runScript } = require("./run-script.cjs");
 
-const T0 = 1700000000000;
 const buf = (hex) => ({ $ssdb: "buffer", base64: Buffer.from(hex, "hex").toString("base64") });
 const steps = [
   { clock: T0 },
@@ -83,28 +77,4 @@ const steps = [
   { op: "get", args: ["t3"] },
 ];
 
-(async () => {
-  let now = T0;
-  Date.now = () => now;
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ssdb-golden-core-"));
-  const folder = path.join(dir, "db");
-  const db = await connect(folder, { ttl: { cleanupInterval: 1e9 } });
-  const results = [];
-  for (const step of steps) {
-    if (step.clock !== undefined) { now = step.clock; results.push(null); continue; }
-    try {
-      const value = await db[step.op](...step.args.map(fromWire));
-      results.push(JSON.stringify(toWire(value)));
-    } catch (e) {
-      results.push({ error: `${e.name}: ${e.message}` });
-    }
-  }
-  await db.close();
-  const { execFileSync } = require("node:child_process");
-  const dump = execFileSync(process.execPath, [path.join(root, "conformance/corpus/dump-corpus.cjs"), folder], { encoding: "utf8" });
-  fs.rmSync(dir, { recursive: true, force: true });
-  const records = dump.split("\n").filter(Boolean);
-  const file = path.join(__dirname, "core-basics.json");
-  fs.writeFileSync(file, JSON.stringify({ steps, results, records }, null, 1) + "\n");
-  console.log(`wrote ${steps.length} steps, ${records.length} records`);
-})();
+runScript("core-basics", steps);
