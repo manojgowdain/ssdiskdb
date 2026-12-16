@@ -9,7 +9,7 @@
   `cmake` crate, with `HAVE_SNAPPY` forced on.
   **Check:** a test calls `leveldb_major_version()==1` and
   `leveldb_minor_version()==23`.
-- [ ] **4.2 Raw FFI declarations.** `extern "C"` declarations for the
+- [x] **4.2 Raw FFI declarations.** `extern "C"` declarations for the
   `leveldb/c.h` functions used (open, close, put, get, delete, write,
   writebatch, iterators, snapshots, readoptions, writeoptions, options,
   compact_range, property_value, repair_db, destroy_db, free).

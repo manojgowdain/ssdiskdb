@@ -11,6 +11,23 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 4.2: Raw FFI declarations · home
+- **Changed:** `engine/crates/ssdb-leveldb-sys/src/lib.rs`: opaque types and
+  `unsafe extern "C"` declarations for open, close, put, get, delete, write,
+  writebatch (create/destroy/clear/put/delete), iterators, snapshots, read
+  and write options, options (create-if-missing, error-if-exists, paranoid
+  checks, write buffer, open files, cache, block size, max file size,
+  compression), LRU cache, compact_range, property_value, repair_db,
+  destroy_db, free; module docs on the `errptr` and `leveldb_free` rules.
+- **Check:** `cargo test -p ssdb-leveldb-sys` → `raw_open_put_get_close` ok
+  (open, put, get, missing key, batch with delete, iterate, `leveldb.stats`,
+  close, reopen, destroy). `cargo clippy --workspace --all-targets -D
+  warnings` clean.
+- **Notes for next session:** step 4.1 was committed (`0fc69cc`) and pushed
+  at the user's request; CI run 49856176396 → engine job green on
+  ubuntu, macos and windows (LevelDB + Snappy build and link everywhere).
+  `gh` is not installed on the home PC (the public Actions API works).
+
 ## 2026-12-16 · Step 4.1: Vendor LevelDB · home
 - **Changed:** `.gitmodules` + submodules `engine/crates/ssdb-leveldb-sys/leveldb`
   (google/leveldb tag `1.23`, `99b3c03`) and `.../snappy` (google/snappy tag
