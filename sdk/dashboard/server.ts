@@ -1525,6 +1525,19 @@ export function startDashboardServer(
         return;
       }
 
+      // API: rateLimit() activity with the most refused keys. Not in stats(): it names keys.
+      if (url === "/api/ratelimits" && method === "GET") {
+        if (dedicatedRemote || sessions.get(parseCookies(req.headers.cookie).session)?.connectionUri) {
+          return sendJson(501, { error: "Rate-limit activity is only available on the server that owns the database" });
+        }
+        try {
+          sendJson(200, (client as any).rateLimitActivity());
+        } catch (error: any) {
+          sendJson(500, { error: error.message });
+        }
+        return;
+      }
+
       // API: Storage usage, health and engine details of the local database.
       if (url === "/api/storage" && method === "GET") {
         if (dedicatedRemote || sessions.get(parseCookies(req.headers.cookie).session)?.connectionUri) {

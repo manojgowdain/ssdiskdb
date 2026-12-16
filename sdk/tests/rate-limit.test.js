@@ -234,3 +234,69 @@ test("POST /v1/rateLimit answers the result, and bad options are a 400", async (
   assert.equal(result.remaining, 2);
   assert.equal((await post([KEY, { limit: 0, period: 3000 }])).status, 400);
 });
+
+// ---- Activity: stats totals and the most refused keys ----
+
+const { RateLimitActivity } = require("../dist/cjs/core/metrics.js");
+
+test("stats counts checks and refusals", async (t) => {
+  const { db } = await openDb(t);
+  await fourCalls(db);
+  assert.deepEqual((await db.stats()).rateLimits, { checks: 4, refused: 1 });
+});
+
+test("rateLimitActivity lists the most refused keys with their namespace", async (t) => {
+  const { db, apiKey, grpcAddress } = await servers(t);
+  const one = { limit: 1, period: 60_000 };
+  for (let i = 0; i < 4; i++) await db.rateLimit("a", one);
+  const remote = await connect(`ssdiskdb+grpc://${apiKey}@${grpcAddress}/ns-a`);
+  t.after(() => remote.close());
+  for (let i = 0; i < 2; i++) await remote.rateLimit("b", one);
+  assert.deepEqual(db.rateLimitActivity(), {
+    checks: 6,
+    refused: 4,
+    topRefused: [{ namespace: "Local", key: "a", refused: 3 }, { namespace: "ns-a", key: "b", refused: 1 }]
+  });
+});
+
+test("keeps at most 100 keys, dropping the least recently refused", () => {
+  const activity = new RateLimitActivity();
+  for (let i = 0; i < 150; i++) activity.record(`k${i}`, false);
+  activity.record("k60", false);
+  const top = activity.top(1000);
+  assert.equal(top.length, 100);
+  assert.deepEqual(top[0], { key: "k60", refused: 2 });
+  assert.ok(!top.some((entry) => entry.key === "k0"), "oldest refusal dropped");
+  assert.ok(top.some((entry) => entry.key === "k149"));
+  activity.record("allowed-only", true);
+  assert.ok(!activity.top(1000).some((entry) => entry.key === "allowed-only"));
+});
+
+test("remote stats never show key names", async (t) => {
+  const { apiKey, grpcAddress, port } = await servers(t);
+  const overGrpc = await connect(`ssdiskdb+grpc://${apiKey}@${grpcAddress}/ns-a`);
+  const overHttp = await connect(`ssdiskdb://${apiKey}@127.0.0.1:${port}/ns-a`);
+  t.after(async () => { await overGrpc.close(); await overHttp.close(); });
+  for (let i = 0; i < 2; i++) await overGrpc.rateLimit("secret-key-name", { limit: 1, period: 60_000 });
+  // gRPC's Stats message carries only the basic counters (no latency, no rate limits); HTTP has the full snapshot.
+  const viaHttp = await overHttp.stats();
+  assert.deepEqual(viaHttp.rateLimits, { checks: 2, refused: 1 });
+  for (const stats of [viaHttp, await overGrpc.stats()]) assert.ok(!JSON.stringify(stats).includes("secret-key-name"));
+});
+
+test("GET /api/ratelimits needs sign-in", async (t) => {
+  const { db, port } = await servers(t);
+  const base = `http://127.0.0.1:${port}`;
+  assert.equal((await fetch(`${base}/api/ratelimits`)).status, 401);
+  db.config.setAdmin("owner", crypto.createHash("sha256").update("owner-password").digest("hex"));
+  const login = await fetch(`${base}/api/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username: "owner", password: "owner-password" })
+  });
+  assert.equal(login.status, 200);
+  for (let i = 0; i < 2; i++) await db.rateLimit("api:lin", { limit: 1, period: 60_000 });
+  const response = await fetch(`${base}/api/ratelimits`, { headers: { Cookie: login.headers.get("set-cookie").split(";")[0] } });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { checks: 2, refused: 1, topRefused: [{ namespace: "Local", key: "api:lin", refused: 1 }] });
+});

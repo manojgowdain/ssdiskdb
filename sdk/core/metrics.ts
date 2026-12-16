@@ -46,6 +46,40 @@ export interface StatsSnapshot {
   uptimeMs: number;
   /** Redis commands clients sent over RESP that SSDiskDB does not implement, with counts. */
   unsupportedCommands: Record<string, number>;
+  /** rateLimit() calls and how many were refused. No key names: remote API keys can read stats(). */
+  rateLimits: { checks: number; refused: number };
+}
+
+/** Most keys whose refusals RateLimitActivity remembers; the least recently refused goes first. */
+const RATE_LIMIT_KEYS = 100;
+
+/**
+ * rateLimit() activity since the process started: totals, and refusal counts
+ * for at most 100 keys, so memory stays bounded however many keys are limited.
+ */
+export class RateLimitActivity {
+  checks = 0;
+  refused = 0;
+  /** Refusals per key, in order of the last refusal (oldest first). */
+  private readonly byKey = new Map<string, number>();
+
+  record(key: string, allowed: boolean): void {
+    this.checks++;
+    if (allowed) return;
+    this.refused++;
+    const count = (this.byKey.get(key) ?? 0) + 1;
+    this.byKey.delete(key);
+    this.byKey.set(key, count);
+    if (this.byKey.size > RATE_LIMIT_KEYS) this.byKey.delete(this.byKey.keys().next().value!);
+  }
+
+  /** The n most refused keys, most first; ties go to the most recently refused. */
+  top(n: number): Array<{ key: string; refused: number }> {
+    return [...this.byKey].reverse()
+      .map(([key, refused]) => ({ key, refused }))
+      .sort((a, b) => b.refused - a.refused)
+      .slice(0, Math.max(0, n));
+  }
 }
 
 /**
@@ -133,6 +167,7 @@ export class Metrics {
   readonly writeLatency = new LatencyHistogram();
   readonly operations = new Map<string, OperationRecord>();
   readonly unsupportedCommands = new Map<string, number>();
+  readonly rateLimits = new RateLimitActivity();
 
   private readonly start = Date.now();
   private lastSecond = 0;
@@ -226,7 +261,8 @@ export class Metrics {
       writeLatency: this.writeLatency.summary(),
       operations,
       uptimeMs: Date.now() - this.start,
-      unsupportedCommands: Object.fromEntries([...this.unsupportedCommands].sort(([a], [b]) => a.localeCompare(b)))
+      unsupportedCommands: Object.fromEntries([...this.unsupportedCommands].sort(([a], [b]) => a.localeCompare(b))),
+      rateLimits: { checks: this.rateLimits.checks, refused: this.rateLimits.refused }
     };
   }
 }
