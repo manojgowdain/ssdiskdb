@@ -96,6 +96,17 @@ test("CLI exposes typed data operations and requires confirmation for destructiv
   }
 });
 
+test("db call rateLimit", () => {
+  const storagePath = tempDir("ssdiskdb-cli-ratelimit-");
+  try {
+    const call = runCli(["db", "call", "rateLimit", '["k",{"limit":1,"period":1000}]', "--path", storagePath]);
+    assert.equal(call.status, 0, call.stderr);
+    assert.match(call.stdout, /"?allowed"?: true/);
+  } finally {
+    fs.rmSync(storagePath, { recursive: true, force: true });
+  }
+});
+
 test("operation catalog contains only callable public client methods", async (t) => {
   const { db } = await require("./helpers.cjs").openDb(t);
   for (const operation of DATA_OPERATIONS) {
