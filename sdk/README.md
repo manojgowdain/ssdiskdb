@@ -198,11 +198,11 @@ npx ssdiskdb --help
 ### Deno / JSR
 
 ```bash
-deno add jsr:@manojgowdain/ssdiskdb@0.5.0
+deno add jsr:@manojgowdain/ssdiskdb@0.5.1
 ```
 
 ```ts
-import { connect } from "jsr:@manojgowdain/ssdiskdb@0.5.0";
+import { connect } from "jsr:@manojgowdain/ssdiskdb@0.5.1";
 ```
 
 See [Deno and JSR](#deno-and-jsr) for the native LevelDB limitation observed on
@@ -1085,7 +1085,7 @@ The Deno smoke test imports the public source and parses a gRPC URI. It uses
 variables:
 
 ```bash
-deno check jsr:@manojgowdain/ssdiskdb@0.5.0
+deno check jsr:@manojgowdain/ssdiskdb@0.5.1
 deno test --allow-env tests/deno_test.ts
 ```
 

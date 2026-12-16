@@ -9,7 +9,7 @@
 #
 # Settings, as environment variables of bash:
 #   SSDISKDB_NO_SERVICE=1     only install the command, run nothing
-#   SSDISKDB_VERSION=0.5.0    install this version instead of the latest
+#   SSDISKDB_VERSION=0.5.1    install this version instead of the latest
 #   SSDISKDB_SERVICE_ARGS=""  options for 'ssdiskdb service install', such as "--port 9000"
 #
 # In PowerShell use: irm https://ssdiskdb.js.org/install.ps1 | iex
