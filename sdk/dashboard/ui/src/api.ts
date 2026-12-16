@@ -53,6 +53,20 @@ export interface Subaccount { username: string; role: "junior" | "senior"; creat
 
 export type Stats = Record<string, number>;
 
+/** stats().rateLimits: rateLimit() calls since the server started, and how many were refused. */
+export interface RateLimitTotals { checks: number; refused: number }
+
+/** Reads the one counter group that is not a number; absent from servers before rate limiting (and over gRPC). */
+export function rateLimitTotals(stats: Stats): RateLimitTotals | undefined {
+  const totals = (stats as unknown as { rateLimits?: RateLimitTotals }).rateLimits;
+  return totals && typeof totals.checks === "number" ? totals : undefined;
+}
+
+/** GET /api/ratelimits: the totals and the most refused keys (local database only). */
+export interface RateLimitActivity extends RateLimitTotals {
+  topRefused: Array<{ namespace: string; key: string; refused: number }>;
+}
+
 /** A channel with at least one exact subscriber (pattern subscriptions aren't listed). */
 export interface PubSubChannel { channel: string; subscribers: number }
 
@@ -217,6 +231,7 @@ export const api = {
   logout: () => request<{ status: string }>("/api/logout", { method: "POST" }),
 
   stats: () => request<Stats>("/api/stats"),
+  rateLimits: () => request<RateLimitActivity>("/api/ratelimits"),
   overview: () => request<KeyOverview>("/api/overview"),
   pubsubChannels: () => request<PubSubChannel[]>("/api/pubsub/channels"),
   publish: (channel: string, message: string) =>

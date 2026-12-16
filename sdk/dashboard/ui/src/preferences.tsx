@@ -7,7 +7,7 @@ export const REFRESH_CHOICES = [2_000, 5_000, 10_000, 30_000];
 export const WINDOW_CHOICES = [60_000, 120_000, 300_000, 900_000];
 export const PAGE_SIZES = [25, 50, 100, 200];
 
-export const WIDGETS = ["summary", "throughput", "storage", "types", "expiring", "namespaces", "cache", "activity", "connect"] as const;
+export const WIDGETS = ["summary", "throughput", "storage", "types", "expiring", "namespaces", "cache", "activity", "ratelimits", "connect"] as const;
 export type WidgetId = (typeof WIDGETS)[number];
 export interface WidgetSetting { id: WidgetId; visible: boolean; width: "half" | "full" }
 
