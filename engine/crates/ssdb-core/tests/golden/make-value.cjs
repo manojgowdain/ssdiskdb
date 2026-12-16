@@ -5,13 +5,14 @@
 //
 //   node engine/crates/ssdb-core/tests/golden/make-value.cjs
 "use strict";
+const { dist } = require("./sdk-dir.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const root = path.resolve(__dirname, "../../../../..");
-const core = require(path.join(root, "sdk/dist/cjs/core/index.js"));
-const codec = require(path.join(root, "sdk/dist/cjs/core/codec.js"));
-const keys = require(path.join(root, "sdk/dist/cjs/core/keys.js"));
-const { toWire, fromWire } = require(path.join(root, "sdk/dist/cjs/core/wire-json.js"));
+const core = require(dist("core/index.js"));
+const codec = require(dist("core/codec.js"));
+const keys = require(dist("core/keys.js"));
+const { toWire, fromWire } = require(dist("core/wire-json.js"));
 const proto = core.DatabaseCore.prototype;
 const decodePayload = (p) => proto.decodePayload.call(null, p);
 const encodePayload = (v) => proto.encodePayload.call(null, v);

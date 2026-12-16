@@ -6,9 +6,10 @@
 //
 // Each entry is { fn, args, out }: `out` is the return value (null for undefined).
 "use strict";
+const { dist } = require("./sdk-dir.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
-const keys = require(path.resolve(__dirname, "../../../../../sdk/dist/cjs/core/keys.js"));
+const keys = require(dist("core/keys.js"));
 
 const names = [
   "", "a", "user:1", "a:b", "a%b", "%3A", "%25", "a%3Ab", "::", "%", ":", "100%:done",
