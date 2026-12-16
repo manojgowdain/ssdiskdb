@@ -123,6 +123,7 @@ name = "ssdb-core"
 version = "1.0.0-dev"
 dependencies = [
  "serde_json",
+ "ssdb-storage",
  "tokio",
 ]
 

@@ -24,7 +24,7 @@ named in the step.
 - [x] **5.5 `locks.rs`.** Sharded per-key async locks; multi-key locking in
   sorted order. Test: a 64-task stress test with no deadlock and no lost
   increment.
-- [ ] **5.6 `Core` basics.** `Core::open(storage, options)`, `get`, `set`
+- [x] **5.6 `Core` basics.** `Core::open(storage, options)`, `get`, `set`
   (with `ttl` option), `del`, `exists`. Test: values written by Rust match
   what Node writes for the same calls (golden).
 - [ ] **5.7 TTL operations.** `expire`, `expireat`, `pexpire`, `ttl`,

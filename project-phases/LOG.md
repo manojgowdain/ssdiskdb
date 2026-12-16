@@ -11,6 +11,30 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 5.6: Core basics · home
+- **Changed:** `engine/crates/ssdb-core/src/core.rs` (new: `Core<S: Storage>`
+  on `AsyncStorage` with `KeyLocks` and an injectable `Clock`;
+  `Core::open(storage, CoreOptions)` writes the two 0.5 format markers on an
+  empty store; record layer `read_record`, `read_live_record` (deletes an
+  expired record with its `ttl/` and `zs:` rows), `write_record`,
+  `remove_live_record`, `zset_companion_keys`; `get`, `set` (ttl, nx, xx,
+  keepTtl, get), `del` (with `type`), `key_type`, `exists`; `CoreError` named
+  like 0.5's JS errors), `src/lib.rs`, `Cargo.toml` (depends on
+  ssdb-storage), `tests/core_basics.rs`, `tests/golden/make-core-basics.cjs`
+  + `tests/golden/core-basics.json`, `engine/Cargo.lock`.
+- **Check:** `cargo test -p ssdb-core --test core_basics` → pass: a 59-step
+  script (values of every kind, Buffers, unicode and empty keys, TTL with a
+  fixed clock and expiry on read, nx/xx/get/keepTtl, the four error
+  messages, del by type) gives Node's 51 results and leaves Node's 17
+  records byte for byte (markers, the stale `ttl/` row a TTL-less overwrite
+  leaves). Workspace: 62 tests pass. Clippy clean.
+- **Notes for next session:** **0.5 bug kept for parity** (decide later, fix in
+  both): listing a hash's or sorted set's fields uses the bound `prefix` +
+  U+FFFF, so a field starting with a character above U+FFFF (emoji) is missed
+  by `del`, `type` and friends (`node_prefix_range` in core.rs). No cache or
+  metrics yet (5.26–5.29): `get` follows 0.5's cache-disabled path. Markers
+  are written only on an empty store; old folders are 5.33.
+
 ## 2026-12-16 · Step 5.5: locks.rs · home
 - **Changed:** `engine/crates/ssdb-core/src/locks.rs` (new: `KeyLocks` with
   4,096 FIFO-fair `tokio::sync::Mutex` shards by default, `shard_of` (fixed
