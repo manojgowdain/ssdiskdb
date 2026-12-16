@@ -69,7 +69,7 @@ The installers read three environment variables:
 | Variable | Effect |
 | --- | --- |
 | `SSDISKDB_NO_SERVICE=1` | Only install the `ssdiskdb` command; start nothing. It then prints how to start it yourself. |
-| `SSDISKDB_VERSION=0.5.0` | Install this version instead of the latest. |
+| `SSDISKDB_VERSION=0.5.1` | Install this version instead of the latest. |
 | `SSDISKDB_SERVICE_ARGS="--port 9000"` | Options for `ssdiskdb service install`, separated by spaces, such as `--port 9000 --cache 100000` or `--no-redis`. |
 
 With `bash`, set the variable for `bash`, not for `curl`:
@@ -82,7 +82,7 @@ curl -fsSL https://ssdiskdb.js.org/install.sh | SSDISKDB_NO_SERVICE=1 bash
 In PowerShell, set it in the same window first:
 
 ```powershell
-$env:SSDISKDB_VERSION = "0.5.0"
+$env:SSDISKDB_VERSION = "0.5.1"
 irm https://ssdiskdb.js.org/install.ps1 | iex
 ```
 

@@ -16,7 +16,7 @@ Everything from installation to deployment on one page. Each topic also has its 
 | Installer scripts (Linux, macOS, Windows) | [`install.sh` or `install.ps1`, one command](#linux-and-macos) | Node.js if it is missing, a global `ssdiskdb` command and a background service. |
 | Docker Compose | [`docker compose up -d --build`](#docker-compose) in a clone | The server and dashboard in a container built from source. |
 | Docker installer script (Linux, macOS) | [`docker-install.sh`, one command](#docker-installer-script) | Docker if it is missing, then the Docker Compose setup. |
-| Deno / JSR | `deno add jsr:@manojgowdain/ssdiskdb@0.5.0` | The library for Deno; see the [runtime notes](#sdk-support). |
+| Deno / JSR | `deno add jsr:@manojgowdain/ssdiskdb@0.5.1` | The library for Deno; see the [runtime notes](#sdk-support). |
 
 ### Node.js application
 
