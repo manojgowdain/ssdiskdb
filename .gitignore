@@ -27,8 +27,9 @@ Thumbs.db
 # Databases & local development databases
 ssdb-local-db/
 *db/
-# ...but not the contract folder, whose name also ends in "db".
+# ...but not source folders whose names also end in "db": the contract and the Go CLI.
 !proto/ssdiskdb/
+!cli/cmd/ssdiskdb/
 
 # end-to-end test secrets and data
 test/.env

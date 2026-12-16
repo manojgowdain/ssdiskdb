@@ -40,7 +40,14 @@ Linux, macOS and Windows · dashboard and engine on the same machine.
 
 ## Blockers
 
-None.
+- **3.2 Go modules: waiting for a push and CI.** `dashboard/` and `cli/` are
+  written and the local Check passes in both (`go vet`, `go test ./...`,
+  `golangci-lint run` → 0 issues, gofmt clean). The new `go-modules` CI job
+  (Linux, macOS, Windows × dashboard, cli) runs after the push. If those 6
+  jobs are green, tick 3.2: Phase 3 is then done, and Phase 4 is next.
+  `.gitignore` now has `!cli/cmd/ssdiskdb/`: the `*db/` rule was hiding
+  the CLI's `main.go` (as it once hid `proto/ssdiskdb/`), so without it the
+  commit would miss the entry point and CI would fail.
 
 ## Machine notes
 
