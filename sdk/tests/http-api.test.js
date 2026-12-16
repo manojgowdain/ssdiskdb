@@ -130,6 +130,17 @@ test("the index and OpenAPI description list every operation", async (t) => {
   for (const { name } of DATA_OPERATIONS) assert.ok(api.paths[`/v1/${name}`].post.summary, name);
 });
 
+test("the served OpenAPI document equals the checked-in contract in api-spec/openapi.json", async (t) => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const file = path.join(__dirname, "..", "..", "api-spec", "openapi.json");
+  if (!fs.existsSync(file)) return t.skip("api-spec/ is not part of this checkout");
+  const { call } = await server(t);
+  const served = (await call("GET", "/v1/openapi.json", undefined, {})).body;
+  assert.deepEqual(served, JSON.parse(fs.readFileSync(file, "utf8")),
+    "the contract changed: run `npm run build && node scripts/export-openapi.cjs` and review the diff");
+});
+
 test("expiry from the dashboard: on a new key, changed, and removed, for the whole key", async (t) => {
   const { db, signIn } = await server(t);
   const admin = await signIn("owner");

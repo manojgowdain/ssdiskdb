@@ -35,7 +35,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "build": "tsc && tsc -p tsconfig.cjs.json && node scripts/write-package-markers.cjs",
+    "build": "node scripts/sync-proto.cjs && tsc && tsc -p tsconfig.cjs.json && node scripts/write-package-markers.cjs",
     "test": "node scripts/run-node-tests.cjs",
     "typecheck": "tsc --noEmit",
     "test:package": "node scripts/test-npm-pack.cjs",

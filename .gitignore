@@ -27,6 +27,8 @@ Thumbs.db
 # Databases & local development databases
 ssdb-local-db/
 *db/
+# ...but not the contract folder, whose name also ends in "db".
+!proto/ssdiskdb/
 
 # end-to-end test secrets and data
 test/.env
