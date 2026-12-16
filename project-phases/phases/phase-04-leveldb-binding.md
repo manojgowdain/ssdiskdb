@@ -22,7 +22,7 @@
 - [x] **4.4 Write batches.** `WriteBatch` put/delete/clear and
   `Db::write(&batch, sync: bool)`.
   **Check:** a test shows a batch is all-or-nothing, plus a sync write test.
-- [ ] **4.5 Iterators and snapshots.** `Snapshot` (holds `Arc<Db>`) and
+- [x] **4.5 Iterators and snapshots.** `Snapshot` (holds `Arc<Db>`) and
   `Iter` with seek, next, prev and a range; it borrows its snapshot.
   **Check:** range tests over bytewise order (including `EF BF BF` and
   `F0…` keys), and a snapshot that does not see later writes.

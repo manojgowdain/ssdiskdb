@@ -6,8 +6,8 @@
 **Last updated:** 2026-12-16 (home)
 **Branch:** `rust-1.0.0`
 **Current phase:** Phase 4: LevelDB binding
-**Last step done:** 4.4 Write batches
-**Next step:** **4.5 Iterators and snapshots** ([phase-04-leveldb-binding.md](phases/phase-04-leveldb-binding.md))
+**Last step done:** 4.5 Iterators and snapshots
+**Next step:** **4.6 Maintenance calls** ([phase-04-leveldb-binding.md](phases/phase-04-leveldb-binding.md))
 
 ## Progress
 
@@ -17,7 +17,7 @@
 | [1 Contract](phases/phase-01-contract.md) | 6 / 6 | ✅ Done 2026-12-16 |
 | [2 Safety net](phases/phase-02-safety-net.md) | 7 / 7 | ✅ Done 2026-12-16 |
 | [3 Scaffolding](phases/phase-03-scaffolding.md) | 2 / 2 | ✅ Done 2026-12-16 |
-| [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 4 / 11 | ▶ In progress (next: 4.5) |
+| [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 5 / 11 | ▶ In progress (next: 4.6) |
 | [5 Rust core](phases/phase-05-rust-core.md) | 0 / 42 | ⏳ |
 | [6 Rust server](phases/phase-06-rust-server.md) | 0 / 21 | ⏳ |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 0 / 17 | ⏳ |
@@ -28,8 +28,8 @@
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 8 | ⏳ (runs before 12 and 13) |
 | [12 New modules](phases/phase-12-new-modules.md) | 0 / 5 | ⏳ after 1.0 |
 | [13 Security](phases/phase-13-security.md) | 0 / 6 | ⏳ after 1.0 |
-| **To 1.0.0** (phases 0–11, 14) | **20 / 138** | |
-| **All** | **20 / 149** | |
+| **To 1.0.0** (phases 0–11, 14) | **21 / 138** | |
+| **All** | **21 / 149** | |
 
 ## Decisions in force (plan section J)
 
