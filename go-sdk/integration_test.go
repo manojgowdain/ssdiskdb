@@ -175,3 +175,25 @@ func TestIntegrationAuthentication(t *testing.T) {
 		t.Errorf("got %v, want ErrAuthentication", err)
 	}
 }
+
+func TestIntegrationRateLimit(t *testing.T) {
+	ctx, db := connectForTest(t)
+	options := RateLimitOptions{Limit: 3, Period: 3 * time.Second}
+	var last RateLimitResult
+	for i := 0; i < 4; i++ {
+		result, err := db.RateLimit(ctx, "rl:go", options)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.Allowed != (i < 3) {
+			t.Fatalf("call %d: allowed %v", i+1, result.Allowed)
+		}
+		last = result
+	}
+	if last.RetryAfter <= 0 || last.RetryAfter > time.Second {
+		t.Errorf("RetryAfter %v, want (0, 1s]", last.RetryAfter)
+	}
+	if _, err := db.RateLimit(ctx, "rl:go", RateLimitOptions{Limit: 0, Period: time.Second}); err == nil {
+		t.Error("limit 0 was accepted")
+	}
+}

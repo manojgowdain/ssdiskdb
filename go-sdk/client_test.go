@@ -237,6 +237,31 @@ func TestArguments(t *testing.T) {
 		{func(c *Client) (any, error) { return c.Cas(ctx, "k", Missing, nil) }, `true`, `"cas","args":["k",{"$ssdb":"undefined"},null,{}]`, true},
 		{func(c *Client) (any, error) { return c.LPush(ctx, "l") }, `0`, `"lpush","args":["l",[]]`, int64(0)},
 		{
+			func(c *Client) (any, error) {
+				return c.RateLimit(ctx, "api:1", RateLimitOptions{Limit: 3, Period: 3 * time.Second})
+			},
+			`{"allowed":false,"limit":3,"remaining":0,"retryAfter":1000,"resetAfter":3000}`,
+			`"rateLimit","args":["api:1",{"limit":3,"period":3000}]`,
+			RateLimitResult{Limit: 3, RetryAfter: time.Second, ResetAfter: 3 * time.Second},
+		},
+		{
+			func(c *Client) (any, error) {
+				zero := 0
+				return c.RateLimit(ctx, "api:1", RateLimitOptions{Limit: 3, Period: 3 * time.Second, Burst: 5, Cost: &zero})
+			},
+			`{"allowed":true,"limit":3,"remaining":5,"retryAfter":0,"resetAfter":0}`,
+			`"rateLimit","args":["api:1",{"burst":5,"cost":0,"limit":3,"period":3000}]`,
+			RateLimitResult{Allowed: true, Limit: 3, Remaining: 5},
+		},
+		{
+			func(c *Client) (any, error) {
+				return c.RateLimit(ctx, "api:1", RateLimitOptions{Limit: 3, Period: time.Second, Cost: new(int)})
+			},
+			`{"allowed":false,"limit":3,"remaining":3,"retryAfter":-1,"resetAfter":0}`,
+			`"rateLimit","args":["api:1",{"cost":0,"limit":3,"period":1000}]`,
+			RateLimitResult{Limit: 3, Remaining: 3, RetryAfter: -1},
+		},
+		{
 			func(c *Client) (any, error) { return c.HGetAll(ctx, "h") },
 			`{"$ssdb":"object","value":{"$ssdb":1,"b":{"$ssdb":"buffer","base64":"dg=="}}}`,
 			`"hgetall","args":["h"]`,

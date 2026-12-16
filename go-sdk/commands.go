@@ -554,6 +554,28 @@ type atomicAnswer struct {
 	Results     []wireValue
 }
 
+// RateLimit counts a request against a token-bucket (GCRA) limit on key and
+// reports whether it is allowed. A refused call changes nothing. Servers
+// before SSDiskDB 0.5.1 answer with an "Unknown operation" error.
+func (c *Client) RateLimit(ctx context.Context, key string, opts RateLimitOptions) (RateLimitResult, error) {
+	options := rateLimitOptions{Limit: opts.Limit, Period: opts.Period.Milliseconds(), Burst: opts.Burst, Cost: opts.Cost}
+	answer, err := query[rateLimitAnswer](ctx, c, write, "rateLimit", key, options)
+	if err != nil {
+		return RateLimitResult{}, err
+	}
+	retryAfter := time.Duration(answer.RetryAfter) * time.Millisecond
+	if answer.RetryAfter < 0 {
+		retryAfter = -1
+	}
+	return RateLimitResult{
+		Allowed:    answer.Allowed,
+		Limit:      answer.Limit,
+		Remaining:  answer.Remaining,
+		RetryAfter: retryAfter,
+		ResetAfter: time.Duration(answer.ResetAfter) * time.Millisecond,
+	}, nil
+}
+
 // Cas (compare and set) stores value only if the string key currently equals
 // expected, and reports whether it did. Pass Missing as expected to require
 // that the key does not exist.
