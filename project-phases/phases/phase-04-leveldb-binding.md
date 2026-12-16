@@ -33,7 +33,7 @@
   write, iter, snapshot, compact, property) and `LevelStorage`. Blocking
   calls are wrapped for async (`spawn_blocking`).
   **Check:** trait tests pass on `LevelStorage`.
-- [ ] **4.8 In-memory storage.** `MemStorage` (a `BTreeMap` with
+- [x] **4.8 In-memory storage.** `MemStorage` (a `BTreeMap` with
   snapshots). One shared test suite runs against both implementations.
   **Check:** `cargo test -p ssdb-storage` runs every test twice.
 - [ ] **4.9 Corpus read gate.** `ssdb-compat dump <folder>` prints the
