@@ -1,24 +1,58 @@
-// Command ssdiskdb-dashboard is the SSDiskDB 1.0 dashboard. It prints its version until it is ported
-// (see project-phases/).
+// Command ssdiskdb-dashboard is the SSDiskDB 1.0 dashboard. It serves the
+// web dashboard on port 8970 and talks to the engine's admin API.
 package main
 
 import (
+	"context"
+	"errors"
+	"flag"
 	"fmt"
 	"io"
+	"log/slog"
+	"net"
 	"os"
+	"os/signal"
+	"syscall"
 
+	"github.com/manojgowdain/ssdiskdb/dashboard/internal/config"
+	"github.com/manojgowdain/ssdiskdb/dashboard/internal/server"
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/version"
 )
 
 func main() {
-	if err := run(os.Stdout); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr, nil); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return
+		}
+		fmt.Fprintln(os.Stderr, "ssdiskdb-dashboard:", err)
 		os.Exit(1)
 	}
 }
 
-// run writes the program's output to w.
-func run(w io.Writer) error {
-	_, err := fmt.Fprintf(w, "ssdiskdb-dashboard %s\n", version.Version)
-	return err
+// run starts the dashboard and blocks until ctx is cancelled. ready, when
+// not nil, receives the listen address once the port is open (for tests,
+// which use port 0).
+func run(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer, ready chan<- string) error {
+	cfg, err := config.Load(args, getenv, stderr)
+	if err != nil {
+		return err
+	}
+	if cfg.ShowVersion {
+		_, err := fmt.Fprintf(stdout, "ssdiskdb-dashboard %s\n", version.Version)
+		return err
+	}
+
+	log := slog.New(slog.NewTextHandler(stderr, nil))
+	ln, err := net.Listen("tcp", cfg.Addr())
+	if err != nil {
+		return err
+	}
+	addr := ln.Addr().String()
+	log.Info("ssdiskdb-dashboard listening", "version", version.Version, "url", "http://"+addr, "data_dir", cfg.DataDir, "engine_admin", cfg.EngineAdminAddr)
+	if ready != nil {
+		ready <- addr
+	}
+	return server.Serve(ctx, ln, server.Handler(), cfg.ShutdownTimeout, log)
 }
