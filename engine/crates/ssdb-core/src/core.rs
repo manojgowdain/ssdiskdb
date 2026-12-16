@@ -1,6 +1,6 @@
 //! `Core`: the data model on a [`Storage`], the Rust form of 0.5's `DatabaseCore`
 //! (`sdk/core/index.ts`): the record layer, `get`, `set`, `del`, `exists` (5.6) and the TTL
-//! operations (5.7), the TTL sweeper (5.8); the other operations come in the next steps of
+//! operations (5.7), the TTL sweeper (5.8), string operations (5.9); the other operations come in the next steps of
 //! phase 5.
 //!
 //! Every record is `codec` envelope + `value` payload under a `keys` storage key. A write
@@ -84,6 +84,42 @@ fn parse_ttl_index_key(index_key: &str) -> Option<(u64, &str)> {
     let digits = at.len() - at.trim_start_matches(|c: char| c.is_ascii_digit()).len();
     let at = at[..digits].parse().ok()?;
     (!full_key.is_empty()).then_some((at, full_key))
+}
+
+/// 0.5's error for a counter amount or stored value that is not a safe integer.
+pub const NOT_AN_INTEGER: &str = "ERR value is not an integer or out of range";
+/// 0.5's error for an operation on a key of another type.
+pub const WRONGTYPE: &str = "WRONGTYPE Operation against a non-string key";
+const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
+
+fn is_safe_integer(n: f64) -> bool {
+    n.is_finite() && n.fract() == 0.0 && n.abs() <= MAX_SAFE_INTEGER
+}
+
+/// `assertSafeInteger`: a counter amount (NaN stands for anything that is not a number).
+fn assert_safe_integer(n: f64) -> Result<f64> {
+    if is_safe_integer(n) {
+        Ok(n)
+    } else {
+        Err(CoreError::Type(NOT_AN_INTEGER.into()))
+    }
+}
+
+/// `storedInteger`: a stored counter, an integer number or a string of digits.
+fn stored_integer(v: &Value) -> Result<f64> {
+    let n = match v {
+        Value::Number(n) => *n,
+        Value::String(s) => {
+            let digits = s.strip_prefix(['-', '+']).unwrap_or(s);
+            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+                return Err(CoreError::Type(NOT_AN_INTEGER.into()));
+            }
+            s.parse()
+                .map_err(|_| CoreError::Type(NOT_AN_INTEGER.into()))?
+        }
+        _ => f64::NAN,
+    };
+    assert_safe_integer(n)
 }
 
 /// Options of [`Core::open`].
@@ -678,6 +714,120 @@ impl<S: Storage> Core<S> {
             stop,
             task: Some(task),
         }
+    }
+
+    /// `setnx`: writes the string key only if it does not exist; 1 if written.
+    pub async fn setnx(&self, key: &str, value: &Value, ttl: Option<f64>) -> Result<u32> {
+        let full = keys::storage_key("s", key, None);
+        let _guard = self.locks.lock(full.as_bytes()).await;
+        if self.read_live_record(&full).await?.is_some() {
+            return Ok(0);
+        }
+        let expires_at = ttl.map(|t| self.validate_ttl(t)).transpose()?;
+        self.write_record(&full, &encode_payload(value), expires_at, None)
+            .await?;
+        Ok(1)
+    }
+
+    /// `getset`: writes the string key and returns its previous value (`Undefined` if none).
+    /// The expiry becomes `ttl` (none when `None`).
+    pub async fn getset(&self, key: &str, value: &Value, ttl: Option<f64>) -> Result<Value> {
+        let full = keys::storage_key("s", key, None);
+        let _guard = self.locks.lock(full.as_bytes()).await;
+        let record = self.read_live_record(&full).await?;
+        let previous = match &record {
+            Some(r) => decode_payload(&r.payload)?,
+            None => Value::Undefined,
+        };
+        let expires_at = ttl.map(|t| self.validate_ttl(t)).transpose()?;
+        self.write_record(
+            &full,
+            &encode_payload(value),
+            expires_at,
+            record.and_then(|r| r.expires_at),
+        )
+        .await?;
+        Ok(previous)
+    }
+
+    /// `append`: appends a string to the string key (missing counts as ""), keeping its expiry.
+    /// Returns the new length in UTF-8 bytes.
+    pub async fn append(&self, key: &str, value: &Value) -> Result<usize> {
+        let Value::String(suffix) = value else {
+            return Err(CoreError::Type("APPEND value must be a string".into()));
+        };
+        let full = keys::storage_key("s", key, None);
+        let _guard = self.locks.lock(full.as_bytes()).await;
+        let record = self.read_live_record(&full).await?;
+        let mut next = match &record {
+            Some(r) => match decode_payload(&r.payload)? {
+                Value::String(s) => s,
+                _ => return Err(CoreError::Type(WRONGTYPE.into())),
+            },
+            None => String::new(),
+        };
+        next.push_str(suffix);
+        let expires_at = record.and_then(|r| r.expires_at);
+        self.write_record(
+            &full,
+            &encode_payload(&Value::String(next.clone())),
+            expires_at,
+            None,
+        )
+        .await?;
+        Ok(next.len())
+    }
+
+    /// `strlen`: the length of the string value in UTF-8 bytes; 0 if missing.
+    pub async fn strlen(&self, key: &str) -> Result<usize> {
+        match self.get(key).await? {
+            None => Ok(0),
+            Some(Value::String(s)) => Ok(s.len()),
+            Some(_) => Err(CoreError::Type(WRONGTYPE.into())),
+        }
+    }
+
+    /// `incr` / `incrby`: adds `num` to an integer counter (missing counts as 0), keeping its
+    /// expiry. Non-integer amounts or stored values and results beyond the safe integer range
+    /// are errors and leave the value unchanged. Numbers are JavaScript doubles, as in 0.5.
+    pub async fn incr(&self, key: &str, num: f64) -> Result<f64> {
+        assert_safe_integer(num)?;
+        let full = keys::storage_key("s", key, None);
+        let _guard = self.locks.lock(full.as_bytes()).await;
+        let record = self.read_live_record(&full).await?;
+        let current = match &record {
+            Some(r) => stored_integer(&decode_payload(&r.payload)?)?,
+            None => 0.0,
+        };
+        let next = current + num;
+        if !is_safe_integer(next) {
+            return Err(CoreError::Range(
+                "ERR increment or decrement would overflow".into(),
+            ));
+        }
+        self.write_record(
+            &full,
+            &encode_payload(&Value::Number(next)),
+            record.and_then(|r| r.expires_at),
+            None,
+        )
+        .await?;
+        Ok(next)
+    }
+
+    /// `incrby`: the same as [`incr`](Self::incr).
+    pub async fn incrby(&self, key: &str, num: f64) -> Result<f64> {
+        self.incr(key, assert_safe_integer(num)?).await
+    }
+
+    /// `decr` / `decrby`: subtracts `num`.
+    pub async fn decr(&self, key: &str, num: f64) -> Result<f64> {
+        self.incr(key, -assert_safe_integer(num)?).await
+    }
+
+    /// `decrby`: the same as [`decr`](Self::decr).
+    pub async fn decrby(&self, key: &str, num: f64) -> Result<f64> {
+        self.decr(key, num).await
     }
 
     /// `exists`: true if the key exists as any type.

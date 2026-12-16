@@ -3,7 +3,7 @@
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 
-- [ ] **7.1 HTTP skeleton.** Config (port 8970, data dir, engine admin
+- [x] **7.1 HTTP skeleton.** Config (port 8970, data dir, engine admin
   address and token), `net/http` server, `/healthz`, graceful shutdown.
   **Check:** `go test ./...` and `curl /healthz`.
 - [ ] **7.2 Store.** `modernc.org/sqlite`, `dashboard.sqlite`, WAL,
