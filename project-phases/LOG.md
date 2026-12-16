@@ -11,6 +11,26 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 3.2: Go modules (not ticked: CI pending) · home
+- **Changed:** `dashboard/` (module `github.com/manojgowdain/ssdiskdb/dashboard`,
+  `cmd/ssdiskdb-dashboard`, `internal/version`, `.golangci.yml`), `cli/`
+  (module `.../ssdiskdb/cli`, `cmd/ssdiskdb`, `internal/version`,
+  `.golangci.yml`), `.github/workflows/ci.yml` (job `go-modules`: `go vet`
+  and `go test ./...` on ubuntu, macos and windows for each module;
+  golangci-lint v2.16 on ubuntu).
+- **Check:** in both modules `gofmt -l .` → empty; `go vet ./...` → OK;
+  `go test ./...` → ok (one test each); `golangci-lint run ./...` (v2.16,
+  installed with `go install`) → 0 issues. `go run` prints
+  `ssdiskdb-dashboard 1.0.0-dev` and `ssdiskdb 1.0.0-dev`; `-ldflags "-X
+  …/internal/version.Version=9.9.9"` overrides it. **CI not run yet**: the
+  commit and push were blocked in this session (auto mode), so the step is
+  not ticked.
+- **Notes for next session:** `go 1.25` in both go.mod files (CI uses it via
+  `go-version-file`); no `go.work` at the root, so `test/go` and `go-sdk`
+  are unaffected. Version `1.0.0-dev` matches `engine/Cargo.toml`; Phase 14
+  sets all three from one place. golangci-lint flagged an unchecked
+  `fmt.Fprintf`, so `run` returns the write error.
+
 ## 2026-12-16 · Step 3.1 ticked; full re-verification of phases 0–3.1 · home
 - **Changed:** `.gitattributes` (`conformance/corpus/** -text`: with
   `core.autocrlf=true` a Windows checkout would turn the LevelDB `CURRENT`
