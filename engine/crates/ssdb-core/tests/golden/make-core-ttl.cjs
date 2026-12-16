@@ -1,0 +1,65 @@
+#!/usr/bin/env node
+// Writes core-ttl.json: expire, expireat, pexpire, ttl, pttl, persist and lazy expiry, as
+// Node 0.5 does them (step 5.7). See run-script.cjs for the format.
+//
+//   node engine/crates/ssdb-core/tests/golden/make-core-ttl.cjs
+"use strict";
+const { T0, runScript } = require("./run-script.cjs");
+
+const steps = [
+  { clock: T0 },
+  { op: "ttl", args: ["missing"] },
+  { op: "pttl", args: ["missing"] },
+  { op: "expire", args: ["missing", 1000] },
+  { op: "persist", args: ["missing"] },
+  { op: "set", args: ["a", "1"] },
+  { op: "ttl", args: ["a"] },
+  { op: "persist", args: ["a"] },
+  { op: "expire", args: ["a", 10000] },
+  { op: "ttl", args: ["a"] },
+  { op: "pttl", args: ["a"] },
+  { op: "expire", args: ["a", 20000.9] },
+  { op: "ttl", args: ["a"] },
+  { op: "pexpire", args: ["a", 30000] },
+  { op: "ttl", args: ["a"] },
+  { op: "persist", args: ["a"] },
+  { op: "ttl", args: ["a"] },
+  { op: "persist", args: ["a"] },
+  { op: "expire", args: ["a", 0] },
+  { op: "get", args: ["a"] },
+  { op: "ttl", args: ["a"] },
+  { op: "set", args: ["b", { v: [1, 2] }] },
+  { op: "expireat", args: ["b", T0 + 5000] },
+  { op: "ttl", args: ["b"] },
+  { op: "expireat", args: ["b", T0 + 5000.5] },
+  { op: "expireat", args: ["b", Number.MAX_SAFE_INTEGER + 2] },
+  { op: "expireat", args: ["b", T0 + 4000] },
+  { op: "ttl", args: ["b"] },
+  { op: "set", args: ["c", "gone soon"] },
+  { op: "expireat", args: ["c", T0] },
+  { op: "get", args: ["c"] },
+  { op: "expireat", args: ["missing", T0 - 1] },
+  { op: "expire", args: ["b", -5] },
+  { op: "expire", args: ["b", Infinity] },
+  { op: "expire", args: ["b", 1e300] },
+  { op: "set", args: ["d", "x", { ttl: 50000 }] },
+  { op: "expire", args: ["d", 60000] },
+  { op: "set", args: ["e", "y", { ttl: 1000 }] },
+  { op: "set", args: ["f", "z", { ttl: 3000 }] },
+  { clock: T0 + 2000 },
+  { op: "ttl", args: ["b"] },
+  { op: "ttl", args: ["e"] },
+  { op: "expire", args: ["e", 5000] },
+  { op: "persist", args: ["e"] },
+  { op: "exists", args: ["e"] },
+  { op: "ttl", args: ["f"] },
+  { clock: T0 + 4000 },
+  { op: "ttl", args: ["b"] },
+  { op: "ttl", args: ["f"] },
+  { op: "exists", args: ["b"] },
+  { op: "persist", args: ["f"] },
+  { op: "get", args: ["b"] },
+  { op: "ttl", args: ["d"] },
+];
+
+runScript("core-ttl", steps);

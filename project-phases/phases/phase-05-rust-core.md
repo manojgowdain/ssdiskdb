@@ -27,7 +27,7 @@ named in the step.
 - [x] **5.6 `Core` basics.** `Core::open(storage, options)`, `get`, `set`
   (with `ttl` option), `del`, `exists`. Test: values written by Rust match
   what Node writes for the same calls (golden).
-- [ ] **5.7 TTL operations.** `expire`, `expireat`, `pexpire`, `ttl`,
+- [x] **5.7 TTL operations.** `expire`, `expireat`, `pexpire`, `ttl`,
   `pttl`, `persist`, lazy expiry on read, and `ttl/` index rows in the same
   batch.
 - [ ] **5.8 TTL sweeper.** A bounded background sweep (same batch size and
