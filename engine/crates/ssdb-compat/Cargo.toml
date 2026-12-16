@@ -10,3 +10,10 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+ssdb-storage = { path = "../ssdb-storage" }
+
+[[bin]]
+name = "ssdb-compat"
+path = "src/main.rs"

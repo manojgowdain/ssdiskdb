@@ -36,7 +36,7 @@
 - [x] **4.8 In-memory storage.** `MemStorage` (a `BTreeMap` with
   snapshots). One shared test suite runs against both implementations.
   **Check:** `cargo test -p ssdb-storage` runs every test twice.
-- [ ] **4.9 Corpus read gate.** `ssdb-compat dump <folder>` prints the
+- [x] **4.9 Corpus read gate.** `ssdb-compat dump <folder>` prints the
   same format as `dump-corpus.cjs`.
   **Check:** `diff <(ssdb-compat dump corpus/v0.5-full) corpus/v0.5-full.dump`
   is empty. **This proves snappy works.**

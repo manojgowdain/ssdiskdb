@@ -11,6 +11,22 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 4.9: Corpus read gate · home
+- **Changed:** `engine/crates/ssdb-compat/src/lib.rs` (`dump_folder`: copies
+  the folder to a temp dir without `LOCK`, opens the copy with
+  `LevelStorage` (create-if-missing off), prints `key-hex<TAB>value-hex`
+  lines), `src/main.rs` (binary `ssdb-compat dump <folder>`, `--version`),
+  `Cargo.toml` (depends on `ssdb-storage`, `[[bin]]`).
+- **Check:** `diff <(ssdb-compat dump conformance/corpus/v0.5-full)
+  conformance/corpus/v0.5-full.dump` → empty (233 records); same for
+  v0.5-basic (146). **Snappy works**: v0.5-full is a compacted snappy
+  `.ldb` table. Also as `cargo test -p ssdb-compat`: `corpus_dumps_match_node`
+  (both corpora, so CI runs the gate on all three OSes),
+  `dumping_does_not_change_the_folder`, refuses a folder without CURRENT.
+  Clippy clean.
+- **Notes for next session:** the gate test reads `conformance/corpus` through
+  `CARGO_MANIFEST_DIR/../../..`, so it needs the repo checkout (CI has it).
+
 ## 2026-12-16 · Step 4.8: In-memory storage · home
 - **Changed:** `engine/crates/ssdb-storage/src/mem.rs` (new: `MemStorage`, a
   `BTreeMap` in `RwLock<Arc<_>>` with copy-on-write snapshots, `MemSnapshot`;
