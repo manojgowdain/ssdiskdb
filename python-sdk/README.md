@@ -88,6 +88,11 @@ db.atomic(
 )
 db.cas("version", 1, 2)                         # compare and set
 db.cas("version", ssdiskdb.MISSING, 1)          # only if it does not exist
+
+# Rate limiting: 100 requests a minute per user (token bucket)
+check = db.rate_limit("api:user:1", limit=100, period_ms=60_000)
+if not check.allowed:
+    print(f"Too many requests, retry in {check.retry_after} ms")
 ```
 
 Things to know:

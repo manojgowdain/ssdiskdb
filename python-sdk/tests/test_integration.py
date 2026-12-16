@@ -267,3 +267,12 @@ def test_namespaces_are_separate(db, server_url):
         assert other.get("k") is None
         other.flush()
     assert db.get("k") == 1
+
+
+def test_rate_limit(db):
+    results = [db.rate_limit("rl:py", limit=3, period_ms=3000) for _ in range(4)]
+    assert [result.allowed for result in results] == [True, True, True, False]
+    assert results[2].remaining == 0
+    assert 1 <= results[3].retry_after <= 1000
+    with pytest.raises(OperationError):
+        db.rate_limit("rl:py", limit=0, period_ms=3000)

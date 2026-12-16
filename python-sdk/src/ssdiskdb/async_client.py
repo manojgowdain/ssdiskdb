@@ -172,6 +172,7 @@ class AsyncSSDiskDB:
     # Conditional writes
     atomic = _async(SSDiskDB.atomic)
     cas = _async(SSDiskDB.cas)
+    rate_limit = _async(SSDiskDB.rate_limit)
 
     # Lists
     lpush = _async(SSDiskDB.lpush)

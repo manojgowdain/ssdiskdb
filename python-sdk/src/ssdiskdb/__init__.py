@@ -11,9 +11,9 @@ from .errors import (
     SSDiskDBError,
     SSDiskDBTimeoutError,
 )
-from .results import AtomicResult, KeyEntry, KeyPage, ScanKeysResult, ScanResult, StreamEntry
+from .results import AtomicResult, KeyEntry, KeyPage, RateLimitResult, ScanKeysResult, ScanResult, StreamEntry
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 connect = SSDiskDB.connect
 
@@ -26,6 +26,7 @@ __all__ = [
     "KeyEntry",
     "KeyPage",
     "OperationError",
+    "RateLimitResult",
     "SSDiskDB",
     "SSDiskDBConnectionError",
     "SSDiskDBError",

@@ -17,6 +17,7 @@ from .results import (
     KeyEntry,
     KeyPage,
     Milliseconds,
+    RateLimitResult,
     ScanKeysResult,
     ScanResult,
     ScoreBound,
@@ -590,6 +591,31 @@ class SSDiskDB:
         exist; ``None`` means a stored ``None``.
         """
         return bool(self._write("cas", key, expected, value, _ttl(ttl_ms)))
+
+    def rate_limit(
+        self, key: str, *, limit: int, period_ms: Milliseconds, burst: Optional[int] = None, cost: int = 1
+    ) -> RateLimitResult:
+        """Count a request against a token-bucket limit of ``limit`` requests per ``period_ms``.
+
+        :param burst: most requests at once; defaults to ``limit``.
+        :param cost: how many requests this one counts as; 0 checks without counting.
+
+        A refused call changes nothing. Needs a server with rate limiting (0.5.1 or later);
+        an older one answers with an :class:`OperationError` ("Unknown operation").
+        """
+        options: dict[str, Any] = {"limit": limit, "period": _ms(period_ms)}
+        if burst is not None:
+            options["burst"] = burst
+        if cost != 1:
+            options["cost"] = cost
+        answer = self._write("rateLimit", key, options)
+        return RateLimitResult(
+            allowed=bool(answer["allowed"]),
+            limit=answer["limit"],
+            remaining=answer["remaining"],
+            retry_after=answer["retryAfter"],
+            reset_after=answer["resetAfter"],
+        )
 
     # -- Lists --------------------------------------------------------------------
 

@@ -34,6 +34,20 @@ class KeyEntry(NamedTuple):
     expires_at: Optional[int] = None
 
 
+class RateLimitResult(NamedTuple):
+    """The answer of :meth:`SSDiskDB.rate_limit`. Times are whole milliseconds.
+
+    ``retry_after`` is 0 when allowed, and -1 when ``cost`` is above ``burst`` (it can never succeed).
+    ``reset_after`` is the time until the bucket is full again.
+    """
+
+    allowed: bool
+    limit: int
+    remaining: int
+    retry_after: int
+    reset_after: int
+
+
 class KeyPage(NamedTuple):
     """One page of stored records. ``cursor`` is ``None`` after the last page."""
 
