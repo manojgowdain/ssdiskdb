@@ -108,14 +108,76 @@ export function ssdiskdbUrl(target: Target): string {
   return `${target.secure ? "ssdiskdb+https" : "ssdiskdb"}://${target.apiKey}@${target.hostPort}/${target.serverId}`;
 }
 
+/** ssdiskdb+grpc://<api-key>@host:port/<server-id>: the same server over gRPC (Node.js client only). */
+export function ssdiskdbGrpcUrl(target: Target): string | undefined {
+  return target.grpc && `ssdiskdb+grpc://${target.apiKey}@${target.grpc.target}/${target.serverId}`;
+}
+
+const portOf = (hostPort: string) => hostPort.slice(hostPort.lastIndexOf(":") + 1);
+
+/** One way to reach this server: the connection string to copy and who can use it. */
+export interface ConnectionString {
+  id: "http" | "grpc" | "redis";
+  /** The transport as the page shows it: HTTPS, HTTP, gRPC (TLS), gRPC or Redis protocol (RESP). */
+  transport: string;
+  value: string;
+  clients: string;
+  note: string;
+}
+
+/**
+ * Every connection string this server answers, one per transport. They all reach the same
+ * keys with the same server ID and API key: an app picks the one its network lets through.
+ */
+export function connectionStrings(target: Target): ConnectionString[] {
+  const list: ConnectionString[] = [{
+    id: "http",
+    transport: target.secure ? "HTTPS" : "HTTP",
+    value: ssdiskdbUrl(target),
+    clients: "Node.js, Python, Go and the CLI (--uri)",
+    note: target.secure
+      ? "Works wherever HTTPS does, through Cloudflare and other proxies too. The default choice."
+      : "Not encrypted: use it on this machine or a private network only."
+  }];
+  const grpcUrl = ssdiskdbGrpcUrl(target);
+  if (grpcUrl && target.grpc) {
+    list.push({
+      id: "grpc",
+      transport: target.grpc.tls ? "gRPC (TLS)" : "gRPC",
+      value: grpcUrl,
+      clients: "Node.js. Other languages use the gRPC address below with the proto file.",
+      note: `Goes to port ${portOf(target.grpc.target)} directly: HTTPS proxies such as Cloudflare do not carry it.`
+        + (target.grpc.tls ? " Pass { grpcTls: {} } to connect() for TLS." : " Not encrypted.")
+    });
+  }
+  if (target.redis) {
+    list.push({
+      id: "redis",
+      transport: target.redis.tls ? "Redis protocol (RESP, TLS)" : "Redis protocol (RESP)",
+      value: target.redis.url,
+      clients: "Any Redis library and redis-cli",
+      note: target.redis.thisMachineOnly
+        ? "Reachable from this server's own machine only."
+        : "Goes to the Redis port directly, not through an HTTPS proxy."
+    });
+  }
+  return list;
+}
+
 /** The Redis URL, or the one the default Redis port would have, for code shown while it is off. */
 export function redisUrlOf(target: Target): string {
   return target.redis?.url ?? `redis://${target.serverId}:${target.apiKey}@localhost:6379`;
 }
 
 export function envSnippet(target: Target): string {
+  const grpcUrl = ssdiskdbGrpcUrl(target);
   return `# Keep these out of your code: set them in your host's environment or a .env file
-SSDISKDB_URL=${ssdiskdbUrl(target)}${target.redis ? `\nREDIS_URL=${target.redis.url}` : ""}`;
+# ${target.secure ? "HTTPS" : "HTTP"}: Node.js, Python, Go and the CLI
+SSDISKDB_URL=${ssdiskdbUrl(target)}${grpcUrl ? `
+# Or, where gRPC is allowed (Node.js only), use this line instead:
+# SSDISKDB_URL=${grpcUrl}` : ""}${target.redis ? `
+# Redis libraries
+REDIS_URL=${target.redis.url}` : ""}`;
 }
 
 export function nodeSnippet(target: Target): string {
@@ -132,11 +194,8 @@ await db.close();`;
 const grpcSnippet = (target: Target, grpc: NonNullable<Target["grpc"]>) => `// npm install @manojgowdain/ssdiskdb
 import { connect } from "@manojgowdain/ssdiskdb";
 
-const db = await connect({
-  grpcTarget: "${grpc.target}",
-  apiKey: "${target.apiKey}",
-  serverId: "${target.serverId}"${grpc.tls ? ",\n  grpcTls: {}" : ""}
-});
+// gRPC goes to port ${portOf(grpc.target)} directly, not through an HTTPS proxy.
+const db = await connect("${ssdiskdbGrpcUrl(target)}"${grpc.tls ? ", { grpcTls: {} }" : ""});
 
 await db.set("user:1", { name: "Ada" });
 console.log(await db.get("user:1"));
@@ -297,16 +356,16 @@ export function snippetGroups(target: Target): SnippetGroup[] {
       id: "node", label: "Node.js",
       note: "The native client has every feature. Connect to this server, or open a folder directly inside your own process.",
       snippets: [
-        { title: "Connect to this server", code: nodeSnippet(target) },
+        { title: `Connect over ${target.secure ? "HTTPS" : "HTTP"}`, code: nodeSnippet(target) },
         ...(target.grpc ? [{ title: "Connect over gRPC", code: grpcSnippet(target, target.grpc) }] : []),
         { title: "Run inside your app, no server", code: embeddedSnippet }
       ]
     },
     {
-      id: "python", label: "Python", note: "Python 3.9 or newer. The client talks to this server over HTTP or HTTPS.",
+      id: "python", label: "Python", note: "Python 3.9 or newer. The client talks to this server over HTTP or HTTPS only, so use the ssdiskdb:// or ssdiskdb+https:// URL, not ssdiskdb+grpc://.",
       snippets: [{ title: "Python", code: pythonSnippet(target) }, { title: "Python with asyncio", code: pythonAsyncSnippet(target) }]
     },
-    { id: "go", label: "Go", note: "Go 1.21 or newer; the client needs only the standard library.", snippets: [{ title: "Go", code: goSnippet(target) }] },
+    { id: "go", label: "Go", note: "Go 1.21 or newer; the client needs only the standard library. It talks HTTP or HTTPS only, so use the ssdiskdb:// or ssdiskdb+https:// URL, not ssdiskdb+grpc://.", snippets: [{ title: "Go", code: goSnippet(target) }] },
     {
       id: "redis", label: "Redis libraries", note: redisNote(target),
       snippets: [

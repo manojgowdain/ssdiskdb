@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
-import { api, connectionUri, type AllowedServer } from "../api";
+import { api, type AllowedServer } from "../api";
+import { buildTarget, connectionStrings } from "../snippets";
 import { copyText, EmptyState } from "../components/Feedback";
 import { ConfirmDialog } from "../components/Modal";
 import { Notice } from "../components/Notice";
@@ -12,6 +13,8 @@ export function Servers() {
   const admin = session.role === "admin";
   const writable = canWrite(session.role);
   const { data: servers, error, reload } = useLoader(() => api.servers(), []);
+  // The public address (domain, HTTPS, gRPC port) for the Copy URI buttons; without it they use this page's address.
+  const { data: connection } = useLoader(() => (admin ? api.connection().catch(() => null) : Promise.resolve(null)), [admin]);
   const [address, setAddress] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [message, setMessage] = useState<string | null>(null);
@@ -67,13 +70,15 @@ export function Servers() {
                 </td>
                 <td className="muted">{server.lastHeartbeat === "Never" ? "Never" : new Date(server.lastHeartbeat).toLocaleString()}</td>
                 <td className="actions">
-                  {admin && (
-                    <button type="button" className="ghost" onClick={async () => {
-                      const ok = await copyText(connectionUri(server, window.location.host));
-                      setMessage(ok ? `Copied the connection URI for ${server.address}.` : null);
-                      setFailure(ok ? null : "The browser blocked clipboard access.");
-                    }}>Copy URI</button>
-                  )}
+                  {admin && connectionStrings(buildTarget(window.location, connection, { serverId: server.address, apiKey: server.apiKey }))
+                    .filter((entry) => entry.id !== "redis")
+                    .map((entry) => (
+                      <button key={entry.id} type="button" className="ghost" title={`${entry.clients}. ${entry.note}`} onClick={async () => {
+                        const ok = await copyText(entry.value);
+                        setMessage(ok ? `Copied the ${entry.transport} connection URI for ${server.address}. Your app needs only one; see Connect for every option.` : null);
+                        setFailure(ok ? null : "The browser blocked clipboard access.");
+                      }}>Copy {entry.id === "grpc" ? "gRPC" : entry.transport} URI</button>
+                    ))}
                   {writable && <button type="button" className="ghost" onClick={() => act(() => api.toggleServer(server.address), server.blocked ? `Unblocked ${server.address}.` : `Blocked ${server.address}.`)}>{server.blocked ? "Unblock" : "Block"}</button>}
                   {admin && <button type="button" className="ghost" onClick={() => setReissuing(server)}>New key</button>}
                   {writable && <button type="button" className="ghost danger" onClick={() => setRemoving(server)}>Remove</button>}

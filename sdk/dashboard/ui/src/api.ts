@@ -290,7 +290,3 @@ export const api = {
     request<string>("/api/subaccounts", { method: "DELETE", body: { username, adminPassword } })
 };
 
-/** The connection URI a remote client uses, for the host the dashboard is opened on. */
-export function connectionUri(server: Pick<AllowedServer, "address" | "apiKey">, host: string): string {
-  return `ssdiskdb://${server.apiKey}@${host}/${server.address}`;
-}

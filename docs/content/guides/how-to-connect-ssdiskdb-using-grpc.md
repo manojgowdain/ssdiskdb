@@ -19,17 +19,23 @@ Register an identity against the local data directory, start the gRPC service, t
 npx ssdiskdb server add app-server --path ./data
 npx ssdiskdb start --path ./data --grpc-port 8972
 
-// In the client application
-const db = await connect({
+// In the client application: a connection string...
+const db = await connect("ssdiskdb+grpc://<api-key>@db.example.com:8972/app-server");
+// ...over TLS, when the server has a certificate
+const secure = await connect("ssdiskdb+grpc://<api-key>@db.example.com:8972/app-server", { grpcTls: {} });
+// ...or the same as options
+const same = await connect({
   grpcTarget: "db.example.com:8972",
   apiKey: process.env.SSDISKDB_API_KEY,
   serverId: "app-server",
 });
 ```
 
+The dashboard's [Connect page](/dashboard/#connect) shows the `ssdiskdb+grpc://` string for your server next to the HTTPS one. gRPC is for Node.js; the Python and Go clients speak HTTP(S) only. gRPC connects to its port directly, so HTTPS proxies such as Cloudflare don't carry it: when only HTTPS gets through, use `ssdiskdb+https://` instead. See [Connection strings](/guides/connection-strings/).
+
 ## Limitations and trade-offs {#limitations}
 
-This example omits TLS for brevity; do not expose plaintext gRPC publicly. Every catalog method works over gRPC, through typed RPCs or the generic `Call` RPC. That includes `atomic()` and `cas()` for all-or-nothing writes. Publish and subscribe is not available over gRPC; use the [Redis protocol](/resp/) for it. The [gRPC reference](/grpc/) lists every RPC.
+Use `{ grpcTls: {} }` whenever gRPC crosses a network you don't control; do not expose plaintext gRPC publicly. Every catalog method works over gRPC, through typed RPCs or the generic `Call` RPC. That includes `atomic()` and `cas()` for all-or-nothing writes. Publish and subscribe is not available over gRPC; use the [Redis protocol](/resp/) for it. The [gRPC reference](/grpc/) lists every RPC.
 
 ## Frequently asked questions {#faq}
 
