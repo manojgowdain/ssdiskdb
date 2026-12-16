@@ -34,7 +34,7 @@ named in the step.
   interval as `sdk/core/ttl.ts`), including the companion `zs:` rows.
 - [x] **5.9 String operations.** `setnx`, `getset`, `append`, `strlen`,
   `incr`, `decr`, `incrby`, `decrby`, with the same errors for non-numbers.
-- [ ] **5.10 Key operations.** `type`, `rename`, `renamenx`, `keys(pattern)`,
+- [x] **5.10 Key operations.** `type`, `rename`, `renamenx`, `keys(pattern)`,
   `randomkey`, `dbsize`, `flushall` (keeps `config:`).
 - [ ] **5.11 Scans.** `scan`, `scanKeys`, `getAllKeysPage`, `streamScan`,
   `getAllKeys`, with **the same cursor strings** as Node and the `￿`

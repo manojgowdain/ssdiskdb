@@ -1,6 +1,7 @@
 //! `Core`: the data model on a [`Storage`], the Rust form of 0.5's `DatabaseCore`
 //! (`sdk/core/index.ts`): the record layer, `get`, `set`, `del`, `exists` (5.6) and the TTL
-//! operations (5.7), the TTL sweeper (5.8), string operations (5.9); the other operations come in the next steps of
+//! operations (5.7), the TTL sweeper (5.8), string operations (5.9), key operations (5.10);
+//! the other operations come in the next steps of
 //! phase 5.
 //!
 //! Every record is `codec` envelope + `value` payload under a `keys` storage key. A write
@@ -120,6 +121,40 @@ fn stored_integer(v: &Value) -> Result<f64> {
         _ => f64::NAN,
     };
     assert_safe_integer(n)
+}
+
+/// A `keys` glob as 0.5 matches it (`globToRegExp`): `*` is any run and `?` one UTF-16 code
+/// unit, neither matching a line terminator (`\n`, `\r`, U+2028, U+2029, as `.` in a
+/// JavaScript regex); every other character is literal.
+pub fn glob_matches(pattern: &str, name: &str) -> bool {
+    fn any(u: u16) -> bool {
+        !matches!(u, 0x0a | 0x0d | 0x2028 | 0x2029)
+    }
+    let p: Vec<u16> = pattern.encode_utf16().collect();
+    let n: Vec<u16> = name.encode_utf16().collect();
+    // Iterative matcher with one backtrack point per `*`, like a greedy regex. A `*` may only
+    // stretch over units that `any` accepts, so a skipped terminator ends that `*`.
+    let (mut pi, mut ni) = (0, 0);
+    let mut star: Option<(usize, usize)> = None;
+    while ni < n.len() {
+        if pi < p.len() && p[pi] == u16::from(b'*') {
+            star = Some((pi, ni));
+            pi += 1;
+        } else if pi < p.len()
+            && ((p[pi] == u16::from(b'?') && any(n[ni]))
+                || (p[pi] != u16::from(b'?') && p[pi] == n[ni]))
+        {
+            pi += 1;
+            ni += 1;
+        } else if let Some((sp, sn)) = star.filter(|&(_, sn)| any(n[sn])) {
+            pi = sp + 1;
+            ni = sn + 1;
+            star = Some((sp, sn + 1));
+        } else {
+            return false;
+        }
+    }
+    p[pi..].iter().all(|&c| c == u16::from(b'*'))
 }
 
 /// Options of [`Core::open`].
@@ -830,6 +865,169 @@ impl<S: Storage> Core<S> {
         self.decr(key, num).await
     }
 
+    /// `rename`: moves the key, every type of it, to `new_key`, keeping expiries. Whatever
+    /// `new_key` held is deleted first, as with Redis RENAME. `ERR no such key` (a RangeError
+    /// in 0.5) if nothing live is there.
+    pub async fn rename(&self, key: &str, new_key: &str) -> Result<()> {
+        if key == new_key {
+            return Ok(());
+        }
+        let sources = self.storage_keys_of(key, &DATA_PREFIXES).await?;
+        let destinations = self.storage_keys_of(new_key, &DATA_PREFIXES).await?;
+        let target = |full: &str| {
+            let p = keys::parse_storage_key(full).expect("a data key");
+            keys::storage_key(&p.kind, new_key, p.field.as_deref())
+        };
+        let mut touched = sources.clone();
+        touched.extend(destinations.iter().cloned());
+        touched.extend(sources.iter().map(|k| target(k)));
+        let _guard = self.locks.lock_many(&touched).await;
+        let mut live = Vec::new();
+        for full in &sources {
+            if let Some(record) = self.read_live_record(full).await? {
+                live.push((full, record));
+            }
+        }
+        if live.is_empty() {
+            return Err(CoreError::Range("ERR no such key".into()));
+        }
+        let mut batch = Batch::new();
+        for full in &destinations {
+            let Some(record) = self.read_record(full).await? else {
+                continue;
+            };
+            batch.delete(full.as_str());
+            if let Some(at) = record.expires_at {
+                batch.delete(keys::ttl_index_key(at as i64, full));
+            }
+            for companion in zset_companion_keys(full, &record.payload) {
+                batch.delete(companion);
+            }
+        }
+        for (full, record) in live {
+            let moved = target(full);
+            batch.delete(full.as_str());
+            if let Some(at) = record.expires_at {
+                batch.delete(keys::ttl_index_key(at as i64, full));
+            }
+            for companion in zset_companion_keys(full, &record.payload) {
+                batch.delete(companion);
+            }
+            batch.put(
+                moved.as_str(),
+                encode_record(&record.payload, record.expires_at),
+            );
+            if let Some(at) = record.expires_at {
+                batch.put(keys::ttl_index_key(at as i64, &moved), Vec::new());
+            }
+            for companion in zset_companion_keys(&moved, &record.payload) {
+                batch.put(companion, encode_record(&[], record.expires_at));
+            }
+        }
+        self.store.write(batch, false).await?;
+        Ok(())
+    }
+
+    /// `renamenx`: renames only if `new_key` does not exist; true if renamed.
+    pub async fn renamenx(&self, key: &str, new_key: &str) -> Result<bool> {
+        if key == new_key || self.exists(new_key).await? {
+            return Ok(false);
+        }
+        self.rename(key, new_key).await?;
+        Ok(true)
+    }
+
+    /// `listLogicalKeys`: every live logical key whose name starts with `name_prefix`, each
+    /// once, kind by kind in [`DATA_PREFIXES`] order, in storage order within a kind.
+    async fn list_logical_keys(&self, name_prefix: &str) -> Result<Vec<String>> {
+        let now = self.now();
+        let mut seen = std::collections::HashSet::new();
+        let mut names = Vec::new();
+        for kind in DATA_PREFIXES {
+            let prefix = keys::storage_prefix(kind, name_prefix);
+            for (raw_key, raw_value) in self
+                .store
+                .iter(node_prefix_range(&prefix), Direction::Forward, None, None)
+                .await?
+            {
+                let Some(parsed) = keys::parse_storage_key(&String::from_utf8_lossy(&raw_key))
+                else {
+                    continue;
+                };
+                if seen.contains(&parsed.name) || !parsed.name.starts_with(name_prefix) {
+                    continue;
+                }
+                if decode_record(&raw_value)
+                    .expires_at
+                    .is_some_and(|at| at <= now)
+                {
+                    continue;
+                }
+                seen.insert(parsed.name.clone());
+                names.push(parsed.name);
+            }
+        }
+        Ok(names)
+    }
+
+    /// `keysUnder`: keys under a logical-name prefix (returned without it) matching `pattern`.
+    pub async fn keys_under(&self, name_prefix: &str, pattern: &str) -> Result<Vec<String>> {
+        Ok(self
+            .list_logical_keys(name_prefix)
+            .await?
+            .into_iter()
+            .map(|name| name[name_prefix.len()..].to_string())
+            .filter(|k| glob_matches(pattern, k))
+            .collect())
+    }
+
+    /// `keys`: keys of the local keyspace matching `pattern` (remote namespaces left out).
+    pub async fn keys(&self, pattern: &str) -> Result<Vec<String>> {
+        Ok(self
+            .keys_under("", pattern)
+            .await?
+            .into_iter()
+            .filter(|k| keys::split_namespace(k).server == "Local")
+            .collect())
+    }
+
+    /// `randomkey`: one of [`keys`](Self::keys), or `None` when there is none.
+    pub async fn randomkey(&self) -> Result<Option<String>> {
+        let mut all = self.keys("*").await?;
+        if all.is_empty() {
+            return Ok(None);
+        }
+        let i = (self.now() as usize ^ std::process::id() as usize ^ all.len().rotate_left(17))
+            % all.len();
+        Ok(Some(all.swap_remove(i)))
+    }
+
+    /// `dbsize`: how many local keys there are.
+    pub async fn dbsize(&self) -> Result<usize> {
+        Ok(self.keys("*").await?.len())
+    }
+
+    /// `flush` / `flushall`: deletes every record except `config:` ones (configuration and
+    /// format markers), in batches of 10,000 as in 0.5.
+    pub async fn flushall(&self) -> Result<()> {
+        let all = self
+            .store
+            .iter(KeyRange::all(), Direction::Forward, None, None)
+            .await?;
+        let mut batch = Batch::new();
+        for (key, _) in all {
+            if key.starts_with(b"config:") {
+                continue;
+            }
+            batch.delete(key);
+            if batch.len() >= 10_000 {
+                self.store.write(std::mem::take(&mut batch), false).await?;
+            }
+        }
+        self.store.write(batch, false).await?;
+        Ok(())
+    }
+
     /// `exists`: true if the key exists as any type.
     pub async fn exists(&self, key: &str) -> Result<bool> {
         Ok(self.key_type(key).await? != "none")
@@ -846,6 +1044,30 @@ mod tests {
         let t = Arc::clone(t);
         CoreOptions {
             clock: Arc::new(move || t.load(Ordering::SeqCst)),
+        }
+    }
+
+    #[test]
+    fn globs_match_like_javascript() {
+        for (p, n, want) in [
+            ("*", "", true),
+            ("*", "anything", true),
+            ("a*", "abc", true),
+            ("a*c", "abxc", true),
+            ("a*c", "abxd", false),
+            ("?", "a", true),
+            ("?", "😀", false),
+            ("??", "😀", true),
+            ("a.c", "abc", false),
+            ("a.c", "a.c", true),
+            ("[ab]", "a", false),
+            ("[ab]", "[ab]", true),
+            ("*", "a\nb", false),
+            ("a?b", "a\rb", false),
+            ("*b*", "aab", true),
+            ("u:*:x", "u:1:2:x", true),
+        ] {
+            assert_eq!(glob_matches(p, n), want, "{p:?} {n:?}");
         }
     }
 

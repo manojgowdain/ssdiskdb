@@ -126,6 +126,28 @@ pub async fn call<S: Storage>(
         "incrby" => n(core.incrby(key(), any_num(&args[1])).await?),
         "decr" => n(core.decr(key(), args.get(1).map_or(1.0, any_num)).await?),
         "decrby" => n(core.decrby(key(), any_num(&args[1])).await?),
+        "type" => Value::String(core.key_type(key()).await?.into()),
+        "rename" => {
+            core.rename(key(), s(&args[1])).await?;
+            Value::Undefined
+        }
+        "renamenx" => Value::Bool(core.renamenx(key(), s(&args[1])).await?),
+        "keys" => Value::Array(
+            core.keys(args.first().map_or("*", s))
+                .await?
+                .into_iter()
+                .map(Value::String)
+                .collect(),
+        ),
+        "randomkey" => core
+            .randomkey()
+            .await?
+            .map_or(Value::Undefined, Value::String),
+        "dbsize" => n(core.dbsize().await? as f64),
+        "flushall" => {
+            core.flushall().await?;
+            Value::Undefined
+        }
         "sweep" => {
             core.sweep_expired(sweep_batch).await?;
             Value::Undefined
