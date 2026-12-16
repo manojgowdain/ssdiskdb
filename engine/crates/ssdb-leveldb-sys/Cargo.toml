@@ -1,12 +1,18 @@
 [package]
 name = "ssdb-leveldb-sys"
-description = "FFI bindings to Google LevelDB, built from source (Phase 4)."
+description = "FFI bindings to Google LevelDB 1.23 with Snappy, built from source."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
+# The C library this crate links; only one crate in a build may link it.
+links = "leveldb"
+build = "build.rs"
 
 [lints]
 workspace = true
+
+[build-dependencies]
+cmake = "0.1"

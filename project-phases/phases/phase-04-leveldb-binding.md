@@ -3,7 +3,7 @@
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 
-- [ ] **4.1 Vendor LevelDB.** Git submodules `google/leveldb` at tag `1.23`
+- [x] **4.1 Vendor LevelDB.** Git submodules `google/leveldb` at tag `1.23`
   and `google/snappy` at a pinned tag, under
   `engine/crates/ssdb-leveldb-sys/`. `build.rs` builds both with the
   `cmake` crate, with `HAVE_SNAPPY` forced on.

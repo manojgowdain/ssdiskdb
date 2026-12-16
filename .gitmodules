@@ -1,0 +1,6 @@
+[submodule "engine/crates/ssdb-leveldb-sys/snappy"]
+	path = engine/crates/ssdb-leveldb-sys/snappy
+	url = https://github.com/google/snappy.git
+[submodule "engine/crates/ssdb-leveldb-sys/leveldb"]
+	path = engine/crates/ssdb-leveldb-sys/leveldb
+	url = https://github.com/google/leveldb.git

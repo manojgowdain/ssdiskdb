@@ -29,6 +29,8 @@ ssdb-local-db/
 *db/
 # ...but not source folders whose names also end in "db": the contract and the Go CLI.
 !proto/ssdiskdb/
+# ...nor the vendored LevelDB source (a git submodule).
+!engine/crates/ssdb-leveldb-sys/leveldb/
 !cli/cmd/ssdiskdb/
 
 # end-to-end test secrets and data

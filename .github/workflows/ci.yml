@@ -69,6 +69,10 @@ jobs:
         working-directory: engine
     steps:
       - uses: actions/checkout@v4
+        with:
+          # LevelDB and Snappy sources (engine/crates/ssdb-leveldb-sys). Not recursive:
+          # their own test dependencies are not built. CMake is preinstalled on all runners.
+          submodules: true
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
