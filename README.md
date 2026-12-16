@@ -1,5 +1,56 @@
 # SSDiskDB
 
+> [!IMPORTANT]
+> **You are on the `rust-1.0.0` branch: SSDiskDB 1.0.0 is being built here.
+> It is a work in progress and not ready for use.** It is merged into `main`
+> once it is complete and tested. The current release is **0.5** (on `main`,
+> npm and JSR), and everything below this box describes 0.5.
+
+## About this branch: SSDiskDB 1.0.0
+
+SSDiskDB 1.0.0 rebuilds SSDiskDB as a standalone database server, keeping
+your data, your API and your tools:
+
+| Part | 0.5 (today) | 1.0.0 (this branch) |
+|---|---|---|
+| Database engine | TypeScript, inside a Node.js process | **Rust** (`ssdiskdb-server`) |
+| Storage | Google LevelDB 1.20 (through the `level` package) | **Google LevelDB 1.23** via the official C API: the same on-disk format, so 0.5 data folders open as they are |
+| Dashboard backend | Node.js, same process as the engine | **Go** (`ssdiskdb-dashboard`), the same React UI, its own SQLite file |
+| CLI | Node.js | **Go** (`ssdiskdb`) |
+| App protocols | HTTP RPC, REST `/v1`, gRPC, Redis protocol | the same, unchanged, on the same port 8971 |
+| SDKs | Node.js (embedded or remote), Python, Go | Node.js, Python, Go and **Rust**, all remote clients of the server |
+| Install | `install.sh` installs Node.js and the npm package | `install.sh` installs the server, the dashboard and the CLI together, one download |
+
+**What stays the same:** existing 0.5 data folders, backups and API keys
+work without conversion. The HTTP, REST and gRPC APIs and their error
+messages are frozen ([`proto/`](proto/), [`api-spec/`](api-spec/),
+[`conformance/errors.md`](conformance/errors.md)), so the Python and Go
+clients keep working. Until 1.0.0 has been released, a folder can always go
+back to 0.5.
+
+**What changes:** the Node.js package becomes a remote client only. The
+embedded mode (`connect("./folder")`, `new SSDiskDB()`) is removed in 1.0;
+0.x stays on npm for anyone who needs it. The dashboard moves to its own
+port (8970).
+
+**How it is built:** in small steps of about 30 minutes each. Each step
+ends with a check that must pass, and the Rust engine is tested against the
+0.5 engine until both give the same results, byte for byte.
+
+- **Progress:** [`project-phases/STATUS.md`](project-phases/STATUS.md):
+  the current phase, the next step, and what is done
+- **Steps:** [`project-phases/phases/`](project-phases/phases/), one
+  checklist per phase
+- **Design, audit and decisions:**
+  [`docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md`](docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md)
+- **Session log:** [`project-phases/LOG.md`](project-phases/LOG.md)
+
+Please do not use this branch in production. To use SSDiskDB today, follow
+the 0.5 instructions below or switch to
+[`main`](https://github.com/manojgowdain/ssdiskdb/tree/main).
+
+---
+
 **Persistent Storage. Intelligent Caching.**
 
 SSDiskDB is a disk-first key-value database built on LevelDB, offering
