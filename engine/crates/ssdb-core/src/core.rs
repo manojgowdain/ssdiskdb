@@ -269,7 +269,7 @@ pub struct Record {
 /// The data model on a store.
 pub struct Core<S: Storage> {
     pub(crate) store: AsyncStorage<S>,
-    locks: KeyLocks,
+    pub(crate) locks: KeyLocks,
     clock: Clock,
 }
 
@@ -495,7 +495,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `validateTtl`: the absolute expiry of a TTL in ms.
-    fn validate_ttl(&self, ttl: f64) -> Result<u64> {
+    pub(crate) fn validate_ttl(&self, ttl: f64) -> Result<u64> {
         if !ttl.is_finite() || ttl < 0.0 {
             return Err(CoreError::Range(
                 "TTL must be a finite non-negative number of milliseconds".into(),

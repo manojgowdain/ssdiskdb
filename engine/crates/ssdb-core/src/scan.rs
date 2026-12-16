@@ -320,7 +320,7 @@ fn js_number(v: &Value) -> f64 {
 }
 
 /// JavaScript `String(v)`.
-fn js_string(v: &Value) -> String {
+pub(crate) fn js_string(v: &Value) -> String {
     match v {
         Value::Undefined => "undefined".into(),
         Value::Null => "null".into(),

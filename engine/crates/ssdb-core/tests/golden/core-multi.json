@@ -1,0 +1,666 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "mget",
+   "args": [
+    []
+   ]
+  },
+  {
+   "op": "mget",
+   "args": [
+    [
+     "a",
+     "b"
+    ]
+   ]
+  },
+  {
+   "op": "mset",
+   "args": [
+    []
+   ]
+  },
+  {
+   "op": "mset",
+   "args": [
+    [
+     [
+      "a",
+      1
+     ],
+     [
+      "b",
+      "two"
+     ],
+     [
+      "c",
+      {
+       "$ssdb": "buffer",
+       "base64": "AAE="
+      }
+     ]
+    ]
+   ]
+  },
+  {
+   "op": "mget",
+   "args": [
+    [
+     "a",
+     "b",
+     "c",
+     "missing",
+     "a"
+    ]
+   ]
+  },
+  {
+   "op": "mset",
+   "args": [
+    [
+     {
+      "key": "t1",
+      "value": "x",
+      "ttl": 1000
+     },
+     {
+      "key": "t2",
+      "value": [
+       1,
+       2
+      ],
+      "ttl": 5000
+     },
+     [
+      "p",
+      null
+     ]
+    ]
+   ]
+  },
+  {
+   "op": "mset",
+   "args": [
+    [
+     [
+      "d",
+      1
+     ],
+     [
+      "d",
+      2
+     ],
+     {
+      "key": "d",
+      "value": 3
+     }
+    ]
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "d"
+   ]
+  },
+  {
+   "op": "mset",
+   "args": [
+    [
+     [
+      5,
+      "five"
+     ],
+     [],
+     [
+      true,
+      "yes"
+     ]
+    ]
+   ]
+  },
+  {
+   "op": "mget",
+   "args": [
+    [
+     "5",
+     "undefined",
+     "true"
+    ]
+   ]
+  },
+  {
+   "op": "mset",
+   "args": [
+    [
+     {
+      "key": "bad",
+      "value": 1,
+      "ttl": -1
+     }
+    ]
+   ]
+  },
+  {
+   "op": "mset",
+   "args": [
+    [
+     {
+      "key": "bad",
+      "value": 1,
+      "ttl": "10"
+     }
+    ]
+   ]
+  },
+  {
+   "op": "mset",
+   "args": [
+    [
+     {
+      "key": "bad",
+      "value": 1,
+      "ttl": null
+     }
+    ]
+   ]
+  },
+  {
+   "op": "mset",
+   "args": [
+    [
+     {
+      "key": "ok",
+      "value": 1
+     },
+     {
+      "key": "bad",
+      "value": 1,
+      "ttl": null
+     }
+    ]
+   ]
+  },
+  {
+   "op": "mget",
+   "args": [
+    [
+     "ok",
+     "bad"
+    ]
+   ]
+  },
+  {
+   "op": "mset",
+   "args": [
+    [
+     [
+      "t1",
+      "again"
+     ]
+    ]
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "t1"
+   ]
+  },
+  {
+   "op": "msetnx",
+   "args": [
+    []
+   ]
+  },
+  {
+   "op": "msetnx",
+   "args": [
+    [
+     [
+      "n1",
+      1
+     ],
+     [
+      "n2",
+      2
+     ]
+    ]
+   ]
+  },
+  {
+   "op": "msetnx",
+   "args": [
+    [
+     [
+      "n2",
+      9
+     ],
+     [
+      "n3",
+      3
+     ]
+    ]
+   ]
+  },
+  {
+   "op": "mget",
+   "args": [
+    [
+     "n1",
+     "n2",
+     "n3"
+    ]
+   ]
+  },
+  {
+   "op": "msetnx",
+   "args": [
+    [
+     [
+      "n4",
+      4
+     ],
+     [
+      "n4",
+      5
+     ]
+    ]
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "n4"
+   ]
+  },
+  {
+   "op": "msetnx",
+   "args": [
+    [
+     [
+      5,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "op": "msetnx",
+   "args": [
+    [
+     {
+      "key": "n5",
+      "value": 1,
+      "ttl": -5
+     },
+     [
+      6,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "op": "msetnx",
+   "args": [
+    [
+     [
+      "n6",
+      1
+     ],
+     [
+      7,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "op": "msetnx",
+   "args": [
+    [
+     {
+      "key": "n7",
+      "value": 1,
+      "ttl": 100
+     }
+    ]
+   ]
+  },
+  {
+   "op": "mdelete",
+   "args": [
+    []
+   ]
+  },
+  {
+   "op": "mdelete",
+   "args": [
+    [
+     "a",
+     "a",
+     "missing",
+     "b"
+    ]
+   ]
+  },
+  {
+   "op": "mget",
+   "args": [
+    [
+     "a",
+     "b",
+     "c"
+    ]
+   ]
+  },
+  {
+   "op": "mdelete",
+   "args": [
+    [
+     "t2"
+    ]
+   ]
+  },
+  {
+   "op": "batch",
+   "args": [
+    []
+   ]
+  },
+  {
+   "op": "batch",
+   "args": [
+    [
+     {
+      "type": "set",
+      "key": "b1",
+      "value": 1
+     },
+     {
+      "type": "set",
+      "key": "b2",
+      "value": "x",
+      "ttl": 2000
+     },
+     {
+      "type": "delete",
+      "key": "c"
+     },
+     {
+      "type": "delete",
+      "key": "nothing"
+     }
+    ]
+   ]
+  },
+  {
+   "op": "batch",
+   "args": [
+    [
+     {
+      "type": "set",
+      "key": "b3",
+      "value": 1
+     },
+     {
+      "type": "delete",
+      "key": "b3"
+     },
+     {
+      "type": "set",
+      "key": "b4",
+      "value": 1
+     },
+     {
+      "type": "set",
+      "key": "b4",
+      "value": 2
+     }
+    ]
+   ]
+  },
+  {
+   "op": "mget",
+   "args": [
+    [
+     "b1",
+     "b2",
+     "b3",
+     "b4",
+     "c"
+    ]
+   ]
+  },
+  {
+   "op": "batch",
+   "args": [
+    [
+     {
+      "type": "put",
+      "key": "x"
+     }
+    ]
+   ]
+  },
+  {
+   "op": "batch",
+   "args": [
+    [
+     {
+      "type": "set",
+      "key": 5
+     }
+    ]
+   ]
+  },
+  {
+   "op": "batch",
+   "args": [
+    [
+     {
+      "type": "set",
+      "key": "x",
+      "value": 1,
+      "ttl": -1
+     }
+    ]
+   ]
+  },
+  {
+   "op": "batch",
+   "args": [
+    [
+     {
+      "type": "set",
+      "key": "x",
+      "value": 1,
+      "ttl": -1
+     },
+     {
+      "type": "get",
+      "key": "y"
+     }
+    ]
+   ]
+  },
+  {
+   "op": "batch",
+   "args": [
+    [
+     {
+      "type": "delete",
+      "key": "y",
+      "ttl": -1
+     }
+    ]
+   ]
+  },
+  {
+   "op": "batch",
+   "args": [
+    [
+     {
+      "type": "set",
+      "key": "b5"
+     }
+    ]
+   ]
+  },
+  {
+   "op": "mget",
+   "args": [
+    [
+     "b5"
+    ]
+   ]
+  },
+  {
+   "clock": 1700000001500
+  },
+  {
+   "op": "mget",
+   "args": [
+    [
+     "t1",
+     "t2",
+     "n7",
+     "b2"
+    ]
+   ]
+  },
+  {
+   "clock": 1700000006000
+  },
+  {
+   "op": "mget",
+   "args": [
+    [
+     "t2",
+     "b2",
+     "b2"
+    ]
+   ]
+  },
+  {
+   "op": "msetnx",
+   "args": [
+    [
+     [
+      "b2",
+      "new"
+     ]
+    ]
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "b2"
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  }
+ ],
+ "results": [
+  null,
+  "[]",
+  "[{\"$ssdb\":\"undefined\"},{\"$ssdb\":\"undefined\"}]",
+  "0",
+  "3",
+  "[1,\"two\",{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"},{\"$ssdb\":\"undefined\"},1]",
+  "3",
+  "1",
+  "3",
+  "3",
+  "[\"five\",null,\"yes\"]",
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  "[{\"$ssdb\":\"undefined\"},{\"$ssdb\":\"undefined\"}]",
+  "1",
+  "-1",
+  "0",
+  "2",
+  "0",
+  "[1,2,{\"$ssdb\":\"undefined\"}]",
+  "1",
+  "5",
+  {
+   "error": "TypeError: MSET key must be a string"
+  },
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  {
+   "error": "TypeError: MSET key must be a string"
+  },
+  "1",
+  "0",
+  "3",
+  "[{\"$ssdb\":\"undefined\"},{\"$ssdb\":\"undefined\"},{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}]",
+  "1",
+  "0",
+  "4",
+  "2",
+  "[1,\"x\",{\"$ssdb\":\"undefined\"},2,{\"$ssdb\":\"undefined\"}]",
+  {
+   "error": "TypeError: Batch operation type must be 'set' or 'delete'"
+  },
+  {
+   "error": "TypeError: Batch operation key must be a string"
+  },
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  {
+   "error": "TypeError: Batch operation type must be 'set' or 'delete'"
+  },
+  "1",
+  "1",
+  "[null]",
+  null,
+  "[\"again\",{\"$ssdb\":\"undefined\"},{\"$ssdb\":\"undefined\"},\"x\"]",
+  null,
+  "[{\"$ssdb\":\"undefined\"},{\"$ssdb\":\"undefined\"},{\"$ssdb\":\"undefined\"}]",
+  "1",
+  "\"new\"",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"s:5\",\"s:b1\",\"s:b2\",\"s:b4\",\"s:b5\",\"s:d\",\"s:n1\",\"s:n2\",\"s:n4\",\"s:p\",\"s:t1\",\"s:true\",\"s:undefined\",\"ttl/0000001700000001000/s:t1\",\"ttl/0000001700000005000/s:t2\"]"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "733a35\t0000226669766522",
+  "733a6231\t000031",
+  "733a6232\t0000226e657722",
+  "733a6234\t000032",
+  "733a6235\t00006e756c6c",
+  "733a64\t000033",
+  "733a6e31\t000031",
+  "733a6e32\t000032",
+  "733a6e34\t000035",
+  "733a70\t00006e756c6c",
+  "733a7431\t000022616761696e22",
+  "733a74727565\t00002279657322",
+  "733a756e646566696e6564\t00006e756c6c",
+  "74746c2f303030303030313730303030303030313030302f733a7431\t",
+  "74746c2f303030303030313730303030303030353030302f733a7432\t"
+ ]
+}
