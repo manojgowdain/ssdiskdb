@@ -21,7 +21,7 @@ named in the step.
 - [x] **5.4 `value.rs`.** Payload `0x00`+JSON or `0x01`+bytes, and the
   `Value` type matching the `$ssdb` wire tags. Golden: every corpus payload
   round-trips unchanged.
-- [ ] **5.5 `locks.rs`.** Sharded per-key async locks; multi-key locking in
+- [x] **5.5 `locks.rs`.** Sharded per-key async locks; multi-key locking in
   sorted order. Test: a 64-task stress test with no deadlock and no lost
   increment.
 - [ ] **5.6 `Core` basics.** `Core::open(storage, options)`, `get`, `set`

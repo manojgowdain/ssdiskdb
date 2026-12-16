@@ -11,6 +11,11 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[dependencies]
+# Per-key async locks.
+tokio = { version = "1", features = ["sync"] }
+
 [dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
 # Golden files (tests/golden/*.json).
 serde_json = "1"
