@@ -5,6 +5,7 @@
 //!   bytes; order is bytewise, as on disk. The core never sees LevelDB types.
 //! - [`LevelStorage`]: the implementation on a LevelDB folder (the [`leveldb`] module is the
 //!   safe wrapper over the C API).
+//! - [`MemStorage`]: the same behaviour in memory, for unit tests of the layers above.
 //! - [`AsyncStorage`]: runs the blocking calls of any [`Storage`] on tokio's blocking thread
 //!   pool (`spawn_blocking`), never on the async reactor.
 //!
@@ -18,9 +19,11 @@ use std::ops::Bound;
 mod asyncs;
 mod level;
 pub mod leveldb;
+mod mem;
 
 pub use asyncs::AsyncStorage;
 pub use level::{LevelSnapshot, LevelStorage};
+pub use mem::{MemSnapshot, MemStorage};
 
 /// The version of this crate, the same for every crate of the engine.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

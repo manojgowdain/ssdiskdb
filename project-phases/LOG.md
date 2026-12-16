@@ -11,6 +11,19 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 4.8: In-memory storage · home
+- **Changed:** `engine/crates/ssdb-storage/src/mem.rs` (new: `MemStorage`, a
+  `BTreeMap` in `RwLock<Arc<_>>` with copy-on-write snapshots, `MemSnapshot`;
+  batches applied under the write lock; `property("mem.keys")`),
+  `src/lib.rs` (exports, docs).
+- **Check:** `cargo test -p ssdb-storage --locked` → 26 passed. The shared
+  suite runs on both stores: `storage_suite_on_leveldb` and
+  `storage_suite_on_memory` (`--nocapture` shows 18 "storage suite:" lines =
+  9 tests × 2), plus concurrent writers on each, and
+  `async_storage_on_leveldb` / `async_storage_on_memory`. Clippy clean.
+- **Notes for next session:** `MemStorage` ignores `sync` and `compact`. An
+  inverted range returns nothing (`BTreeMap::range` would panic).
+
 ## 2026-12-16 · Step 4.7: Storage trait · home
 - **Changed:** `engine/crates/ssdb-storage/src/lib.rs` (`Storage` trait:
   `get`, `multi_get`, `write(batch, sync)`, `snapshot`, `iter(range,
