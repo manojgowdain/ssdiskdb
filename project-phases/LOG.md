@@ -11,6 +11,26 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 5.3: js_json.rs · home
+- **Changed:** `engine/crates/ssdb-core/src/js_json.rs` (new: `JsValue`,
+  `JsObject` with JavaScript key order (array-index keys first, ascending;
+  repeated keys keep first position, last value), `parse` (strict
+  `JSON.parse` grammar, depth limit 512), `stringify`, `number_to_string`
+  (ECMAScript Number::toString), `write_string`, `array_index`),
+  `src/lib.rs`, `tests/js_json.rs`, `tests/golden/make-json.cjs` +
+  `tests/golden/json.jsonl` (10,500 cases, fixed-seed PRNG).
+- **Check:** `cargo test -p ssdb-core js_json` → 4 unit tests pass;
+  `cargo test -p ssdb-core --test js_json` → **all 10,500 Node cases match
+  byte for byte**: 4,002 `String(number)` (random bit patterns, every power of
+  ten 1e-330..1e310, thresholds 1e21 / 1e-7, -0, NaN, ±Infinity) and 6,498
+  `JSON.stringify(JSON.parse(text))` (random nested values with control
+  characters, U+2028, emoji, index-like keys, random indentation; plus
+  hand-written number forms, escapes, duplicate keys). Clippy clean.
+- **Notes for next session:** the one documented difference: a lone UTF-16
+  surrogate escape (`"\ud800"`) becomes U+FFFD (Rust strings are UTF-8; gRPC
+  strings cannot carry one either). Deeper than 512 levels is refused.
+  `value.rs` (5.4) builds on `JsValue`.
+
 ## 2026-12-16 · Step 5.2: codec.rs · home
 - **Changed:** `engine/crates/ssdb-core/src/codec.rs` (new: `encode_record`,
   `decode_record` → `DecodedRecord { payload: &[u8], expires_at: Option<u64>,

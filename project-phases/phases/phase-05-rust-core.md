@@ -14,7 +14,7 @@ named in the step.
 - [x] **5.2 `codec.rs`.** Record envelope: flag, u64 BE expiry, legacy
   detection (`sdk/core/codec.ts`). Golden: the first 100 records of the
   corpus decode to the same expiry and payload as in Node.
-- [ ] **5.3 `js_json.rs`.** JSON writer identical to `JSON.stringify`
+- [x] **5.3 `js_json.rs`.** JSON writer identical to `JSON.stringify`
   (ECMAScript number→string, `-0`→`0`, escaping, key order kept). Golden:
   10,000 Node-generated values (`tests/golden/json.jsonl`) match byte for
   byte.

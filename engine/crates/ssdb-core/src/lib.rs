@@ -1,9 +1,11 @@
 //! SSDiskDB's data model: key layout, value codec, data types, TTL, cache, atomic writes, backups and metrics.
 //!
 //! Ported module by module from `sdk/core/` in phase 5 (see `project-phases/`):
-//! [`keys`] is the storage key layout, [`codec`] the record envelope.
+//! [`keys`] is the storage key layout, [`codec`] the record envelope, [`js_json`] JSON as
+//! JavaScript reads and writes it.
 
 pub mod codec;
+pub mod js_json;
 pub mod keys;
 
 /// The version of this crate, the same for every crate of the engine.
