@@ -11,6 +11,32 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-17 · Step 5.8: TTL sweeper · home
+- **Changed:** `engine/crates/ssdb-core/src/core.rs` (`sweep_expired(batch)`
+  = one `runCleanup` pass: up to `batch` due `ttl/` rows oldest first; under
+  the key lock, a record whose expiry is still the row's is deleted with its
+  `zs:` row, the `ttl/` row always; `start_sweeper(interval_ms, batch)` →
+  `SweeperHandle` (tokio task, next pass `interval` after the last ends,
+  `stop()` waits for the pass in progress, drop aborts); defaults
+  `DEFAULT_SWEEP_INTERVAL_MS = 1000`, `DEFAULT_SWEEP_BATCH = 500` as in
+  `sdk/core/ttl.ts`; `parse_ttl_index_key` like `parseIndexKey`; unit tests),
+  `Cargo.toml` (tokio rt, time, macros), `tests/core_sweep.rs`,
+  `tests/common/mod.rs` (ops `sweep`, `records`; batch size from the golden
+  file), `tests/golden/run-script.cjs` (ops `sweep` → `ttlEngine.runCleanup()`,
+  `records` → every stored key; writes `ttlOptions`),
+  `tests/golden/make-core-sweep.cjs` + `core-sweep.json`, `core-basics.json`
+  and `core-ttl.json` regenerated (only the new `ttlOptions` field).
+- **Check:** `cargo test -p ssdb-core` → all pass: `sweeper_matches_node`
+  (batch size 3; the stored keys after every pass equal Node's, so the bound
+  and order are the same; stale rows from an overwrite and from a moved
+  expiry delete nothing else), `sweep_deletes_zset_companion_rows`,
+  `background_sweeper_runs_and_stops`, `ttl_index_keys_parse_like_node`.
+  Clippy clean.
+- **Notes for next session:** sorted-set ops are not ported yet, so the `zs:`
+  companion is tested with `write_record` directly; the zset golden scripts
+  (5.14–5.15) will cover it against Node too. No metrics yet (5.29):
+  `SweepStats` carries the counts.
+
 ## 2026-12-16 · Step 5.7: TTL operations · home
 - **Changed:** `engine/crates/ssdb-core/src/core.rs` (`ttl`, `pttl`,
   `expire`, `pexpire`, `expireat`, `persist`, shared `set_key_expiry`; TTL

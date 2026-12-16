@@ -30,7 +30,7 @@ named in the step.
 - [x] **5.7 TTL operations.** `expire`, `expireat`, `pexpire`, `ttl`,
   `pttl`, `persist`, lazy expiry on read, and `ttl/` index rows in the same
   batch.
-- [ ] **5.8 TTL sweeper.** A bounded background sweep (same batch size and
+- [x] **5.8 TTL sweeper.** A bounded background sweep (same batch size and
   interval as `sdk/core/ttl.ts`), including the companion `zs:` rows.
 - [ ] **5.9 String operations.** `setnx`, `getset`, `append`, `strlen`,
   `incr`, `decr`, `incrby`, `decrby`, with the same errors for non-numbers.

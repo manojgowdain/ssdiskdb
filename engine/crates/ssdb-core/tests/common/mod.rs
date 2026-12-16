@@ -58,6 +58,7 @@ pub async fn call<S: Storage>(
     core: &Core<S>,
     op: &str,
     args: &[JsValue],
+    sweep_batch: usize,
 ) -> Result<Value, CoreError> {
     let key = || s(&args[0]);
     Ok(match op {
@@ -88,6 +89,18 @@ pub async fn call<S: Storage>(
         "pexpire" => Value::Bool(core.pexpire(key(), num(&args[1])).await?),
         "expireat" => Value::Bool(core.expireat(key(), num(&args[1])).await?),
         "persist" => Value::Bool(core.persist(key()).await?),
+        "sweep" => {
+            core.sweep_expired(sweep_batch).await?;
+            Value::Undefined
+        }
+        "records" => Value::Array(
+            core.storage()
+                .inner()
+                .iter(&KeyRange::all(), Direction::Forward, None, None)?
+                .into_iter()
+                .map(|(k, _)| Value::String(String::from_utf8_lossy(&k).into_owned()))
+                .collect(),
+        ),
         other => panic!("no such op {other}"),
     })
 }
@@ -97,6 +110,10 @@ pub async fn run_golden(text: &str) {
     let golden = js_json::parse(text).unwrap();
     let steps = arr(get(&golden, "steps"));
     let results = arr(get(&golden, "results"));
+    let sweep_batch = match get(&golden, "ttlOptions").and_then(|o| get(o, "cleanupBatchSize")) {
+        Some(JsValue::Number(n)) => *n as usize,
+        _ => ssdb_core::core::DEFAULT_SWEEP_BATCH,
+    };
     assert_eq!(steps.len(), results.len());
     let clock = Arc::new(AtomicU64::new(1_700_000_000_000));
     if let Some(JsValue::Number(t)) = get(&steps[0], "clock") {
@@ -120,7 +137,7 @@ pub async fn run_golden(text: &str) {
         }
         let op = s(get(step, "op").unwrap());
         let args = arr(get(step, "args"));
-        let got = match call(&core, op, args).await {
+        let got = match call(&core, op, args, sweep_batch).await {
             Ok(v) => JsValue::String(js_json::stringify(&v.to_wire())),
             Err(e) => {
                 let mut o = JsObject::new();
