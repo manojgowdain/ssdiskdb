@@ -2,7 +2,8 @@
 //!
 //! [`Db`] owns one open database folder. It is `Send + Sync`: LevelDB allows concurrent use
 //! of one handle from many threads. It is handed out as `Arc<Db>` so that iterators and
-//! snapshots (later steps) can hold it and never outlive it. Every error message LevelDB
+//! snapshots (later steps) can hold it and never outlive it. [`WriteBatch`] groups writes
+//! that [`Db::write`] applies atomically. Every error message LevelDB
 //! returns through `errptr` is copied into an [`Error`] and freed with `leveldb_free`.
 
 use std::ffi::{CStr, CString};
@@ -266,12 +267,115 @@ impl Db {
         check(err)
     }
 
+    /// Applies every operation of `batch` atomically. With `sync`, the batch is on disk
+    /// (fsync) before this returns. The batch is left as it was and can be written again.
+    pub fn write(&self, batch: &WriteBatch, sync: bool) -> Result<()> {
+        let mut err: *mut c_char = ptr::null_mut();
+        // SAFETY: LevelDB only reads the batch during the call.
+        unsafe {
+            sys::leveldb_write(
+                self.db.as_ptr(),
+                self.write_options(sync),
+                batch.batch.as_ptr(),
+                &mut err,
+            )
+        };
+        check(err)
+    }
+
     fn write_options(&self, sync: bool) -> *const sys::leveldb_writeoptions_t {
         if sync {
             self.write_sync.as_ptr()
         } else {
             self.write.as_ptr()
         }
+    }
+}
+
+/// A set of puts and deletes applied together by [`Db::write`]: either all of them reach the
+/// database or none do. Operations apply in the order they were added.
+pub struct WriteBatch {
+    batch: NonNull<sys::leveldb_writebatch_t>,
+    ops: usize,
+}
+
+// SAFETY: a write batch is plain memory owned by this value; it is only changed through
+// `&mut self`, so moving it to another thread is fine.
+unsafe impl Send for WriteBatch {}
+
+impl WriteBatch {
+    /// An empty batch.
+    pub fn new() -> Self {
+        // SAFETY: plain constructor; freed in Drop.
+        let batch = nonnull(
+            unsafe { sys::leveldb_writebatch_create() },
+            "leveldb_writebatch_create",
+        );
+        Self { batch, ops: 0 }
+    }
+
+    /// Adds "store `value` under `key`".
+    pub fn put(&mut self, key: &[u8], value: &[u8]) -> &mut Self {
+        // SAFETY: LevelDB copies both slices into the batch.
+        unsafe {
+            sys::leveldb_writebatch_put(
+                self.batch.as_ptr(),
+                key.as_ptr().cast(),
+                key.len(),
+                value.as_ptr().cast(),
+                value.len(),
+            )
+        };
+        self.ops += 1;
+        self
+    }
+
+    /// Adds "delete `key`".
+    pub fn delete(&mut self, key: &[u8]) -> &mut Self {
+        // SAFETY: LevelDB copies the key into the batch.
+        unsafe {
+            sys::leveldb_writebatch_delete(self.batch.as_ptr(), key.as_ptr().cast(), key.len())
+        };
+        self.ops += 1;
+        self
+    }
+
+    /// Removes every operation.
+    pub fn clear(&mut self) {
+        // SAFETY: the batch is valid while self lives.
+        unsafe { sys::leveldb_writebatch_clear(self.batch.as_ptr()) };
+        self.ops = 0;
+    }
+
+    /// How many operations were added since creation or the last [`clear`](Self::clear).
+    pub fn len(&self) -> usize {
+        self.ops
+    }
+
+    /// True when the batch has no operations.
+    pub fn is_empty(&self) -> bool {
+        self.ops == 0
+    }
+}
+
+impl Default for WriteBatch {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Drop for WriteBatch {
+    fn drop(&mut self) {
+        // SAFETY: freed exactly once.
+        unsafe { sys::leveldb_writebatch_destroy(self.batch.as_ptr()) };
+    }
+}
+
+impl fmt::Debug for WriteBatch {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("WriteBatch")
+            .field("ops", &self.ops)
+            .finish()
     }
 }
 
@@ -414,5 +518,109 @@ pub(crate) mod tests {
             t.join().unwrap();
         }
         assert_eq!(db.get(b"t7:199").unwrap().as_deref(), Some(&b"t7:199"[..]));
+    }
+    #[test]
+    fn batch_applies_in_order_and_only_when_written() {
+        let dir = TempDir::new("batch");
+        let db = Db::open(&dir.0, &Options::default()).unwrap();
+        db.put(b"old", b"x", false).unwrap();
+        let mut batch = WriteBatch::new();
+        batch
+            .put(b"a", b"1")
+            .put(b"b", b"2")
+            .delete(b"old")
+            .put(b"c", b"first")
+            .put(b"c", b"second");
+        batch.put(b"gone", b"y").delete(b"gone");
+        assert_eq!(batch.len(), 7);
+        // Nothing is visible until the batch is written.
+        assert_eq!(db.get(b"a").unwrap(), None);
+        assert!(db.get(b"old").unwrap().is_some());
+        db.write(&batch, false).unwrap();
+        assert_eq!(db.get(b"a").unwrap().as_deref(), Some(&b"1"[..]));
+        assert_eq!(db.get(b"b").unwrap().as_deref(), Some(&b"2"[..]));
+        assert_eq!(
+            db.get(b"c").unwrap().as_deref(),
+            Some(&b"second"[..]),
+            "later operations win"
+        );
+        assert_eq!(db.get(b"old").unwrap(), None);
+        assert_eq!(db.get(b"gone").unwrap(), None);
+        // A cleared batch writes nothing.
+        batch.clear();
+        assert!(batch.is_empty());
+        batch.put(b"after-clear", b"1");
+        batch.clear();
+        db.write(&batch, false).unwrap();
+        assert_eq!(db.get(b"after-clear").unwrap(), None);
+    }
+
+    /// While one thread keeps writing batches that set `a` and `b` to the same counter,
+    /// readers looking at a snapshot never see them differ: a batch is all or nothing.
+    #[test]
+    fn batch_is_all_or_nothing_for_readers() {
+        let dir = TempDir::new("atomic");
+        let db = Db::open(&dir.0, &Options::default()).unwrap();
+        db.put(b"a", b"0", false).unwrap();
+        db.put(b"b", b"0", false).unwrap();
+        let writer = {
+            let db = Arc::clone(&db);
+            std::thread::spawn(move || {
+                let mut batch = WriteBatch::new();
+                for i in 1..=2000u32 {
+                    let v = i.to_string();
+                    batch.clear();
+                    batch.put(b"a", v.as_bytes()).put(b"b", v.as_bytes());
+                    db.write(&batch, false).unwrap();
+                }
+            })
+        };
+        let mut checks = 0;
+        while !writer.is_finished() || checks < 10 {
+            // SAFETY: raw snapshot for the test only (the safe Snapshot type is step 4.5);
+            // released below, before the handle can be dropped.
+            unsafe {
+                let snap = sys::leveldb_create_snapshot(db.db.as_ptr());
+                let ro = sys::leveldb_readoptions_create();
+                sys::leveldb_readoptions_set_snapshot(ro, snap);
+                let read = |k: &[u8]| {
+                    let (mut len, mut err) = (0usize, ptr::null_mut());
+                    let v = sys::leveldb_get(
+                        db.db.as_ptr(),
+                        ro,
+                        k.as_ptr().cast(),
+                        k.len(),
+                        &mut len,
+                        &mut err,
+                    );
+                    check(err).unwrap();
+                    let out = std::slice::from_raw_parts(v.cast::<u8>(), len).to_vec();
+                    sys::leveldb_free(v.cast());
+                    out
+                };
+                let (a, b) = (read(b"a"), read(b"b"));
+                sys::leveldb_readoptions_destroy(ro);
+                sys::leveldb_release_snapshot(db.db.as_ptr(), snap);
+                assert_eq!(a, b, "a batch was seen half applied");
+            }
+            checks += 1;
+        }
+        writer.join().unwrap();
+        assert_eq!(db.get(b"a").unwrap().as_deref(), Some(&b"2000"[..]));
+    }
+
+    #[test]
+    fn sync_writes_reach_the_disk() {
+        let dir = TempDir::new("sync");
+        let db = Db::open(&dir.0, &Options::default()).unwrap();
+        let mut batch = WriteBatch::new();
+        batch.put(b"synced", b"yes");
+        db.write(&batch, true).unwrap();
+        db.put(b"synced-put", b"yes", true).unwrap();
+        db.delete(b"synced-put", true).unwrap();
+        drop(db);
+        let db = Db::open(&dir.0, &Options::default()).unwrap();
+        assert_eq!(db.get(b"synced").unwrap().as_deref(), Some(&b"yes"[..]));
+        assert_eq!(db.get(b"synced-put").unwrap(), None);
     }
 }
