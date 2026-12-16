@@ -1,8 +1,33 @@
 import type { KeyEntry } from "./api";
 
-export const KEY_TYPES = ["string", "hash", "zset", "list", "set", "exact-set", "geospatial", "stream", "json"] as const;
+export const KEY_TYPES = ["string", "hash", "zset", "list", "set", "exact-set", "geospatial", "stream", "json", "ratelimit"] as const;
 
-const TYPE_LABELS: Record<string, string> = { zset: "sorted set", pf: "exact-set", geo: "geospatial" };
+const TYPE_LABELS: Record<string, string> = { zset: "sorted set", pf: "exact-set", geo: "geospatial", ratelimit: "rate limit" };
+
+/** The stored value of a rate-limit key: when the bucket is full again (tat) and the settings last used. */
+export interface RateLimitValue { tat: number; limit: number; period: number; burst: number }
+
+export function isRateLimitValue(value: unknown): value is RateLimitValue {
+  const record = value as Record<string, unknown> | null;
+  return typeof record === "object" && record !== null && ["tat", "limit", "period", "burst"].every((name) => typeof record[name] === "number");
+}
+
+/** "2 s", "0.6 s", "3 min". */
+function shortTime(ms: number): string {
+  if (ms >= 120_000) return `${Math.round(ms / 60_000)} min`;
+  return `${ms < 10_000 ? Number((ms / 1000).toFixed(1)) : Math.round(ms / 1000)} s`;
+}
+
+/** "87 of 100 left · full in 8 s", or "0 of 100 left · next in 0.6 s": the same arithmetic as the server's rateLimit. */
+export function rateLimitSummary(value: RateLimitValue, now: number): string {
+  const emission = value.period / value.limit;
+  const ahead = Math.max(0, value.tat - now);
+  const remaining = Math.min(value.burst, Math.max(0, Math.floor((emission * value.burst - ahead) / emission)));
+  const left = `${remaining} of ${value.burst} left`;
+  if (ahead === 0) return left;
+  if (remaining > 0) return `${left} · full in ${shortTime(ahead)}`;
+  return `${left} · next in ${shortTime(Math.max(0, ahead + emission - emission * value.burst))}`;
+}
 
 /** The storage report and the key list name a few types differently; people see one name. */
 export function typeLabel(type: string): string {

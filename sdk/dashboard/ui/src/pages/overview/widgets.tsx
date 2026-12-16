@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { KeyOverview, Stats, StorageReport } from "../../api";
+import { rateLimitTotals, type KeyOverview, type RateLimitActivity, type Stats, type StorageReport } from "../../api";
 import { bytes, compact, formatRate, type RateSample } from "../../charts";
 import { Bars, Meter, RankedBars, Sparkline, Status } from "../../components/Figures";
 import { EmptyState, Skeleton, Snippet } from "../../components/Feedback";
@@ -19,6 +19,8 @@ export interface OverviewData {
   counts: Loaded<KeyOverview> & { at: number | null; loading: boolean; recount: () => void };
   /** Null on a remote connection, which has no storage report. */
   storage: Loaded<StorageReport> | null;
+  /** Null on a remote connection: the most refused keys are only shown where the database lives. */
+  rateLimits: Loaded<RateLimitActivity> | null;
 }
 
 function Panel({ id, action, children }: { id: WidgetId; action?: ReactNode; children: ReactNode }) {
@@ -206,6 +208,30 @@ function Activity({ stats }: OverviewData) {
   );
 }
 
+function RateLimits({ stats, rateLimits }: OverviewData) {
+  const totals = rateLimitTotals(stats) ?? { checks: 0, refused: 0 };
+  const share = totals.checks > 0 ? (totals.refused / totals.checks) * 100 : 0;
+  const top = rateLimits?.data?.topRefused ?? [];
+  return (
+    <Panel id="ratelimits" action={<PageLink to="keys?type=ratelimit">Rate-limit keys</PageLink>}>
+      <p className="figure-line">
+        <strong>{totals.checks.toLocaleString("en-US")} checks</strong> <span className="muted">· {share.toFixed(1)}% refused since the server started</span>
+      </p>
+      {top.length > 0 && (
+        <dl className="facts panel-note" aria-label="Most refused">
+          {top.map((entry) => (
+            <div key={`${entry.namespace}:${entry.key}`}>
+              <dt className="mono">{entry.namespace !== "Local" && <span className="muted">{entry.namespace} › </span>}{entry.key}</dt>
+              <dd>{compact(entry.refused)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {rateLimits?.error && <p className="muted small">Couldn't load the most refused keys: {rateLimits.error}</p>}
+    </Panel>
+  );
+}
+
 function ConnectApp() {
   return (
     <Panel id="connect" action={<PageLink to="connect">All languages</PageLink>}>
@@ -227,6 +253,7 @@ export function Widget({ id, data }: { id: WidgetId; data: OverviewData }) {
     case "expiring": return <Expiring {...data} />;
     case "cache": return <Cache {...data} />;
     case "activity": return <Activity {...data} />;
+    case "ratelimits": return <RateLimits {...data} />;
     case "connect": return <ConnectApp />;
   }
 }

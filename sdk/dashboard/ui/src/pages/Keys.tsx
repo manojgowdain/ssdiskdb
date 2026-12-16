@@ -4,7 +4,7 @@ import { CopyButton, EmptyState, Skeleton } from "../components/Feedback";
 import { Icon } from "../components/Icon";
 import { Notice } from "../components/Notice";
 import { Pager } from "../components/Pager";
-import { KEY_TYPES, logicalName, plural, runBulk, typeLabel, type BulkResult } from "../keys";
+import { isRateLimitValue, KEY_TYPES, logicalName, plural, rateLimitSummary, runBulk, typeLabel, type BulkResult } from "../keys";
 import { usePreferences } from "../preferences";
 import { canWrite, errorText, useLoader, useSession } from "../session";
 import { countdown, dateTime, MINUTE, useNow } from "../time";
@@ -161,7 +161,7 @@ export function Keys() {
                   <td><span className="badge">{typeLabel(entry.type)}</span></td>
                   <td className="wide-only">{entry.server}</td>
                   <td className="mono wrap">{entry.name ? <><span className="muted">{entry.name} › </span>{entry.key}</> : entry.key}</td>
-                  <td className="mono muted wide-only preview">{preview(entry.value)}</td>
+                  <td className="mono muted wide-only preview">{entry.type === "ratelimit" && isRateLimitValue(entry.value) ? <RateLimitLeft value={entry.value} /> : preview(entry.value)}</td>
                   <td className="nowrap"><Expires entry={entry} known={known} onChange={writable ? () => setDialog({ kind: "ttl", entry }) : undefined} /></td>
                   <td className="actions">
                     <button type="button" className="ghost small-button" aria-label={`View ${entry.fullName}`} onClick={() => setDialog({ kind: "view", entry })}>View</button>
@@ -208,6 +208,11 @@ function BulkFailure({ result, verb }: { result: BulkResult<KeyEntry>; verb: str
       {failed.length > 5 && <span className="failure-row">and {failed.length - 5} more</span>}
     </>
   );
+}
+
+/** A rate limit's requests left, kept current like the expiry next to it. */
+function RateLimitLeft({ value }: { value: Parameters<typeof rateLimitSummary>[0] }) {
+  return <>{rateLimitSummary(value, useNow())}</>;
 }
 
 /** The time left, counting down. For accounts that can write it opens the expiry dialog. */

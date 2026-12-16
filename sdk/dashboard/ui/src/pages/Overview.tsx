@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "../api";
+import { api, rateLimitTotals } from "../api";
 import { toRate, type CounterSnapshot, type RateSample } from "../charts";
 import { Skeleton } from "../components/Feedback";
 import { Notice } from "../components/Notice";
@@ -42,10 +42,13 @@ export function Overview() {
   const { data: stats, error, reload } = useLoader(() => api.stats(), []);
   const counts = useLoader(() => api.overview(), []);
   const storage = useLoader(async () => (wantsStorage ? api.storage() : undefined), [wantsStorage]);
+  const checked = (stats ? rateLimitTotals(stats)?.checks ?? 0 : 0) > 0;
+  const wantsRateLimits = checked && !session.remote && shows("ratelimits");
+  const rateLimits = useLoader(async () => (wantsRateLimits ? api.rateLimits() : undefined), [wantsRateLimits]);
   const [rates, setRates] = useState<RateSample[]>(history.rates);
   const [countedAt, setCountedAt] = useState<number | null>(null);
 
-  useInterval(reload, refreshMs, live);
+  useInterval(() => { reload(); if (wantsRateLimits) rateLimits.reload(); }, refreshMs, live);
   useInterval(() => { counts.reload(); if (wantsStorage) storage.reload(); }, RECOUNT_MS, live);
 
   useEffect(() => {
@@ -72,8 +75,11 @@ export function Overview() {
     rates: rates.filter((sample) => sample.at >= newest - windowMs),
     windowMs,
     counts: { data: counts.data, error: counts.error, loading: counts.loading, at: countedAt, recount: counts.reload },
-    storage: session.remote ? null : { data: storage.data, error: storage.error }
+    storage: session.remote ? null : { data: storage.data, error: storage.error },
+    rateLimits: session.remote ? null : { data: rateLimits.data, error: rateLimits.error }
   };
+  // A panel with nothing to show yet is left out, and doesn't count as a place in the layout.
+  const available = (id: WidgetId) => id !== "ratelimits" || checked;
 
   return (
     <div className="overview">
@@ -89,13 +95,14 @@ export function Overview() {
       <Notice kind="error">{error}</Notice>
       {counts.error && !counts.data && <p className="panel muted small">Couldn't count the keys: {counts.error}</p>}
       {shown.length === 0 && !editing && <p className="panel muted">Every widget is hidden. Choose “Edit layout” to bring some back.</p>}
-      <LayoutGrid layout={layout} data={data} editing={editing} onChange={(next) => update({ layout: next })} onDone={() => setEditing(false)} />
+      <LayoutGrid layout={layout} available={available} data={data} editing={editing} onChange={(next) => update({ layout: next })} onDone={() => setEditing(false)} />
     </div>
   );
 }
 
-function LayoutGrid({ layout, data, editing, onChange, onDone }: {
+function LayoutGrid({ layout, available, data, editing, onChange, onDone }: {
   layout: WidgetSetting[];
+  available: (id: WidgetId) => boolean;
   data: OverviewData;
   editing: boolean;
   onChange: (layout: WidgetSetting[]) => void;
@@ -104,7 +111,7 @@ function LayoutGrid({ layout, data, editing, onChange, onDone }: {
   const grid = useRef<HTMLDivElement>(null);
   const refocus = useRef<{ id: WidgetId; move: Move } | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const shown = layout.filter((widget) => widget.visible);
+  const shown = layout.filter((widget) => widget.visible && available(widget.id));
   const hidden = layout.filter((widget) => !widget.visible);
 
   // Moving an element in the page drops its focus: put it back, so the same button can be pressed again.
@@ -120,7 +127,7 @@ function LayoutGrid({ layout, data, editing, onChange, onDone }: {
   const place = (id: WidgetId, target: WidgetId) => {
     const next = moveWidget(layout, id, target);
     if (next === layout) return;
-    const visible = next.filter((widget) => widget.visible);
+    const visible = next.filter((widget) => widget.visible && available(widget.id));
     setAnnouncement(`${WIDGET_TITLES[id]} is now ${visible.findIndex((widget) => widget.id === id) + 1} of ${visible.length}.`);
     onChange(next);
   };

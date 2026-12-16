@@ -43,7 +43,8 @@ describe("the layout", () => {
     await user.click(screen.getByRole("button", { name: "Show Cache" }));
     expect(order()).toContain("cache");
     await user.click(screen.getByRole("button", { name: "Reset layout" }));
-    expect(order()).toEqual(DEFAULTS.layout.map((widget) => widget.id));
+    // Rate limits stays out until there has been a check.
+    expect(order()).toEqual(DEFAULTS.layout.map((widget) => widget.id).filter((id) => id !== "ratelimits"));
   });
 
   it("shows how much is stored and what expires", async () => {
@@ -86,5 +87,24 @@ describe("stored preferences", () => {
     await userEvent.setup().click(await screen.findByRole("radio", { name: "Compact" }));
     await waitFor(() => expect(document.documentElement).toHaveAttribute("data-density", "compact"));
     expect(screen.getByText(/doesn't let the page store anything/)).toBeInTheDocument();
+  });
+});
+
+describe("the rate-limit panel", () => {
+  const activity = { checks: 1240, refused: 38, topRefused: [{ namespace: "Local", key: "api:lin", refused: 210 }, { namespace: "my-app", key: "bot-7", refused: 9 }] };
+  it("shows once there are checks", async () => {
+    server({ ...routes, "GET /api/stats": () => ({ reads: 1, writes: 2, deletes: 0, rateLimits: { checks: 1240, refused: 38 } }), "GET /api/ratelimits": () => activity });
+    render(<App />);
+    const panel = await screen.findByRole("region", { name: "Rate limits" });
+    expect(panel).toHaveTextContent("1,240 checks · 3.1% refused");
+    expect(await within(panel).findByText("api:lin")).toBeInTheDocument();
+    expect(panel).toHaveTextContent("api:lin210");
+    expect(panel).toHaveTextContent("my-app › bot-79");
+  });
+  it("stays hidden while nothing was checked", async () => {
+    server({ ...routes, "GET /api/stats": () => ({ reads: 1, writes: 2, deletes: 0, rateLimits: { checks: 0, refused: 0 } }) });
+    render(<App />);
+    await screen.findByRole("region", { name: "Summary" });
+    expect(screen.queryByRole("region", { name: "Rate limits" })).toBeNull();
   });
 });

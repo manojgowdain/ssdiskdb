@@ -148,3 +148,16 @@ describe("several keys at once", () => {
     expect(post(calls, "/api/keys/ttl")).toHaveLength(2);
   });
 });
+
+describe("rate limits", () => {
+  it("shows rate limits with their namespace and logical name, and can't edit them", async () => {
+    const value = { tat: Date.now() + 2_000, limit: 100, period: 60_000, burst: 100 };
+    open([keyRow("ratelimit", "api:asha", "rl:client:my-app:api:asha", { server: "my-app", value, expiresAt: value.tat })]);
+    const row = (await screen.findByRole("button", { name: "View api:asha" })).closest("tr")!;
+    expect(within(row).getByText("rate limit")).toHaveClass("badge");
+    expect(within(row).getByText("my-app")).toBeInTheDocument();
+    expect(row).toHaveTextContent(/9\d of 100 left · full in [\d.]+ s/);
+    await userEvent.setup().click(within(row).getByRole("button", { name: "View api:asha" }));
+    expect(screen.queryByRole("button", { name: "Edit value" })).toBeNull();
+  });
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasBinary, isEditable, logicalName, runBulk } from "./keys";
+import { hasBinary, isEditable, logicalName, rateLimitSummary, runBulk } from "./keys";
 import { countdown, duration, HOUR, MINUTE, DAY } from "./time";
 import { newTtlDraft, resolveTtl } from "./ttl";
 import { keyRow } from "./test/data";
@@ -61,5 +61,17 @@ describe("resolveTtl", () => {
     expect(() => resolveTtl(newTtlDraft("date"), now)).toThrow(/Pick a date/);
     for (const amount of ["", "0", "-5", "soon"]) expect(() => resolveTtl({ ...newTtlDraft("custom"), amount }, now)).toThrow(/above 0/);
     expect(() => resolveTtl({ ...newTtlDraft("custom"), amount: "1e15", unit: "days" }, now)).toThrow(/too far/);
+  });
+});
+
+describe("rateLimitSummary", () => {
+  const now = 1_000_000;
+  const settings = { limit: 100, period: 60_000, burst: 100 };
+  it("says how many requests are left and when the bucket is full again", () => {
+    expect(rateLimitSummary({ tat: now + 2_000, ...settings }, now)).toBe("96 of 100 left · full in 2 s");
+    expect(rateLimitSummary({ tat: now - 5, ...settings }, now)).toBe("100 of 100 left");
+  });
+  it("says when the next request is allowed once none are left", () => {
+    expect(rateLimitSummary({ tat: now + 60_000, ...settings }, now)).toBe("0 of 100 left · next in 0.6 s");
   });
 });

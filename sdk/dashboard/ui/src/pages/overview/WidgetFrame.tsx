@@ -11,6 +11,7 @@ export const WIDGET_TITLES: Record<WidgetId, string> = {
   namespaces: "Keys by namespace",
   cache: "Cache",
   activity: "Activity since start",
+  ratelimits: "Rate limits",
   connect: "Connect an app"
 };
 
