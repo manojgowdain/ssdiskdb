@@ -10,7 +10,7 @@ Yes, for most applications that use Redis as a data store, cache, session store 
 
 ## Can existing Redis clients connect? {#clients}
 
-Yes, over RESP2 or RESP3. node-redis (5 and 6), ioredis, redis-py (sync and asyncio) and connect-redis sessions were tested against a running server, including transactions with `WATCH`, Pub/Sub, blocking pops and streams. go-redis, Jedis, Lettuce and StackExchange.Redis were not tested yet. A client signs in with a server ID and API key (`redis://<server-id>:<api-key>@host:6379`) and sees the same keys as the HTTP API, gRPC and the native clients.
+Yes, over RESP2 or RESP3. node-redis (5 and 6), ioredis, redis-py (sync and asyncio), go-redis and connect-redis sessions were tested against a running server, including transactions with `WATCH`, Pub/Sub, blocking pops and streams. Jedis, Lettuce and StackExchange.Redis were not tested yet. A client signs in with a server ID and API key (`redis://<server-id>:<api-key>@host:6379`) and sees the same keys as the HTTP API, gRPC and the native clients.
 
 ## What does not work? {#limits}
 

@@ -148,7 +148,7 @@ options, err := redis.ParseURL("redis://my-app:" + os.Getenv("API_KEY") + "@loca
 client := redis.NewClient(options)
 ```
 
-go-redis has not been tested against SSDiskDB yet; node-redis, ioredis and redis-py have. See [Redis compatibility](/resp/).
+go-redis v9 was tested against SSDiskDB 0.5: pipelines, transactions with `Watch` and Pub/Sub work. Lua scripts do not. See [Redis compatibility](/resp/#go-redis).
 
 ## Related documentation {#related}
 

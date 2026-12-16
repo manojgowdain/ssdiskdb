@@ -144,7 +144,7 @@ r = redis.Redis.from_url("redis://<server-id>:<api-key>@localhost:6379")
 Which keys you see depends on how you sign in:
 
 - `redis://<server-id>:<api-key>@localhost:6379` opens the namespace of that server ID: the **same keys** as this package with the same server ID. This needs SSDiskDB 0.5 or newer.
-- `redis://localhost:6379`, or the listener's own password, opens the server's main keyspace. This package always works inside its server ID's namespace, so the two **do not see each other's keys**.
+- The listener's own password (`redis://default:<password>@localhost:6379`; `ssdiskdb service url` prints it) opens the server's main keyspace. `redis://localhost:6379` without a password works only on a server started with `--resp-port` and no `--resp-password`; the background service always sets one. This package always works inside its server ID's namespace, so the two **do not see each other's keys**.
 
 The server supports a subset of the Redis commands. Lua scripts (`EVAL`) are not supported, nor is anything built on them, such as the `Lock` of redis-py.
 

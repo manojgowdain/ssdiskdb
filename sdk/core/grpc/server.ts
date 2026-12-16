@@ -3,7 +3,7 @@ import * as protoLoader from "@grpc/proto-loader";
 import { once } from "node:events";
 import type { SSDiskDBClient, BatchOperation, MSetEntry, KeyPageOptions, ScanOptions } from "../index.ts";
 import { authenticateRemote } from "../auth.ts";
-import { protoFilePath } from "./proto-path.ts";
+import { SSDISKDB_PROTO_JSON } from "./proto-schema.generated.ts";
 import { callOperation, OperationError, transportTarget } from "../service.ts";
 import { fromWire, toWire } from "../wire-json.ts";
 
@@ -53,7 +53,7 @@ export async function startGrpcServer(
   database: SSDiskDBClient,
   options: GrpcServerOptions = {}
 ): Promise<GrpcServerHandle> {
-  const definition = protoLoader.loadSync(protoFilePath(), {
+  const definition = protoLoader.fromJSON(SSDISKDB_PROTO_JSON, {
     keepCase: false,
     longs: Number,
     enums: String,

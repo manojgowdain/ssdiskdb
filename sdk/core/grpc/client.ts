@@ -2,7 +2,7 @@ import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
 import type { SSDiskDBClient, SetOptions, MSetEntry, BatchOperation, ScanOptions, ScanResult, KeyPageOptions, KeyPageResult } from "../index.ts";
 import { StatsSnapshot } from "../metrics.ts";
-import { protoFilePath } from "./proto-path.ts";
+import { SSDISKDB_PROTO_JSON } from "./proto-schema.generated.ts";
 import { decodeValue, encodeValue } from "./value.ts";
 import { fromWire, toWire } from "../wire-json.ts";
 import type { DashboardTlsOptions } from "../../dashboard/server.ts";
@@ -39,7 +39,7 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   private closed = false;
 
   constructor(private readonly options: GrpcClientOptions) {
-    const definition = protoLoader.loadSync(protoFilePath(), {
+    const definition = protoLoader.fromJSON(SSDISKDB_PROTO_JSON, {
       keepCase: false,
       longs: Number,
       enums: String,

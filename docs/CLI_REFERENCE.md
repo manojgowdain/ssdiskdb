@@ -29,7 +29,7 @@ ssdiskdb backups disconnect
 ssdiskdb credentials --username NAME --password PASSWORD [--path PATH]
 ssdiskdb server add ADDRESS [API_KEY] [--path PATH]
 ssdiskdb server remove ADDRESS [--path PATH]
-ssdiskdb server list [--path PATH]
+ssdiskdb server list [--show-keys] [--path PATH]
 ssdiskdb subaccount create --username NAME --password PASSWORD [--role junior|senior] [--path PATH]
 ssdiskdb subaccount remove USERNAME [--path PATH]
 ssdiskdb subaccount list [--path PATH]
@@ -209,8 +209,8 @@ accept single-quoted JSON as shown; adjust quoting for `cmd.exe`.
 - `server add ADDRESS [API_KEY]` registers an IP, hostname, or server ID. If no
   key is supplied, the CLI generates one and prints it once.
 - `server remove ADDRESS` removes the registration.
-- `server list` prints registered entries and API keys; protect terminal logs
-  and command output accordingly.
+- `server list` prints registered entries with their API keys shortened;
+  `--show-keys` prints the keys in full, so protect that output.
 - `subaccount create` and `subaccount remove` prompt for the admin password.
 - Sub-account roles are `junior` (read-only dashboard data operations) and
   `senior` (data writes); only an admin can manage accounts.
