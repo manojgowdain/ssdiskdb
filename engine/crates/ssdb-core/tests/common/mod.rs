@@ -41,6 +41,20 @@ pub fn num(v: &JsValue) -> f64 {
     }
 }
 
+/// A number argument as 0.5's checks see it: anything that is not a number fails them,
+/// like NaN does.
+pub fn any_num(v: &JsValue) -> f64 {
+    match v {
+        JsValue::Number(n) => *n,
+        _ => f64::NAN,
+    }
+}
+
+/// The `ttl` of an options argument.
+pub fn ttl_option(o: Option<&JsValue>) -> Option<f64> {
+    o.and_then(|o| get(o, "ttl")).map(num)
+}
+
 pub fn flag(o: Option<&JsValue>, key: &str) -> bool {
     matches!(o.and_then(|o| get(o, key)), Some(JsValue::Bool(true)))
 }
@@ -89,6 +103,29 @@ pub async fn call<S: Storage>(
         "pexpire" => Value::Bool(core.pexpire(key(), num(&args[1])).await?),
         "expireat" => Value::Bool(core.expireat(key(), num(&args[1])).await?),
         "persist" => Value::Bool(core.persist(key()).await?),
+        "setnx" => n(core
+            .setnx(
+                key(),
+                &Value::from_wire(args[1].clone()),
+                ttl_option(args.get(2)),
+            )
+            .await?),
+        "getset" => {
+            core.getset(
+                key(),
+                &Value::from_wire(args[1].clone()),
+                ttl_option(args.get(2)),
+            )
+            .await?
+        }
+        "append" => n(core
+            .append(key(), &Value::from_wire(args[1].clone()))
+            .await? as f64),
+        "strlen" => n(core.strlen(key()).await? as f64),
+        "incr" => n(core.incr(key(), args.get(1).map_or(1.0, any_num)).await?),
+        "incrby" => n(core.incrby(key(), any_num(&args[1])).await?),
+        "decr" => n(core.decr(key(), args.get(1).map_or(1.0, any_num)).await?),
+        "decrby" => n(core.decrby(key(), any_num(&args[1])).await?),
         "sweep" => {
             core.sweep_expired(sweep_batch).await?;
             Value::Undefined

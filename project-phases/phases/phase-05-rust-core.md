@@ -32,7 +32,7 @@ named in the step.
   batch.
 - [x] **5.8 TTL sweeper.** A bounded background sweep (same batch size and
   interval as `sdk/core/ttl.ts`), including the companion `zs:` rows.
-- [ ] **5.9 String operations.** `setnx`, `getset`, `append`, `strlen`,
+- [x] **5.9 String operations.** `setnx`, `getset`, `append`, `strlen`,
   `incr`, `decr`, `incrby`, `decrby`, with the same errors for non-numbers.
 - [ ] **5.10 Key operations.** `type`, `rename`, `renamenx`, `keys(pattern)`,
   `randomkey`, `dbsize`, `flushall` (keeps `config:`).

@@ -11,6 +11,51 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-17 · Step 5.9: String operations · home
+- **Changed:** `engine/crates/ssdb-core/src/core.rs` (`setnx`, `getset`,
+  `append`, `strlen`, `incr`, `incrby`, `decr`, `decrby`; `assert_safe_integer`
+  / `stored_integer` as 0.5's `assertSafeInteger` / `storedInteger`;
+  `NOT_AN_INTEGER`, `WRONGTYPE`), `tests/common/mod.rs` (the new ops,
+  `any_num`, `ttl_option`), `tests/core_strings.rs`,
+  `tests/golden/make-core-strings.cjs` + `core-strings.json`.
+- **Check:** `cargo test -p ssdb-core --test core_strings` → pass: a 65-step
+  script gives Node's results, errors and 21 records. It covers setnx/getset
+  with TTL, append/strlen in UTF-8 bytes with emoji, `APPEND value must be a
+  string`, WRONGTYPE, counters from numbers and digit strings ("+17", "007",
+  "-0"), `ERR value is not an integer or out of range` (1.5, "5", null, 2^53,
+  "12a", 20 digits, 1.5 stored, an object), the overflow RangeError at
+  ±MAX_SAFE_INTEGER, and expiry kept by append/incr up to lazy expiry. Other
+  golden scripts still pass. Clippy clean. CI on 9de4c09: 20/20 green (the
+  5.6 SDK failure was a flake).
+- **Notes for next session:** counters are f64 like JS numbers. Core methods
+  take numbers as `f64`; the server layer will map a non-number argument to
+  NaN so the same errors come out (the test dispatcher does this with
+  `any_num`).
+
+## 2026-12-17 · Step 7.1: HTTP skeleton · home (parallel track)
+- **Why out of order:** the user asked for one task in parallel with Phase
+  5. Phase 7 lives in `dashboard/` only, and 7.1–7.6 need no engine, so it
+  cannot collide with the Rust steps.
+- **Changed:** `dashboard/internal/config/` (flags > environment > defaults:
+  `--host` 127.0.0.1, `--port` 8970, `--data-dir` `~/.ssdiskdb/dashboard`,
+  `--engine-admin` 127.0.0.1:8972, `--engine-token-file` (the token is read
+  from a file, never a flag), `--shutdown-timeout` 10s, `--version`; env
+  `SSDISKDB_DASHBOARD_HOST/PORT/DATA_DIR`, `SSDISKDB_ENGINE_ADMIN_ADDR`,
+  `SSDISKDB_ENGINE_ADMIN_TOKEN_FILE`), `dashboard/internal/server/`
+  (`GET /healthz` → `{"status":"ok","service":"ssdiskdb-dashboard",
+  "version":…}`, `Serve` with graceful shutdown), `cmd/ssdiskdb-dashboard`
+  (`signal.NotifyContext` on Ctrl+C and SIGTERM), tests for all three.
+- **Check:** `go test ./...` → ok in cmd, config, server (start on port 0 →
+  healthz → stop; an in-flight request finishes during shutdown; a request
+  that outlives the timeout makes `Serve` return an error; invalid flags
+  rejected). `go vet`, gofmt, `golangci-lint run` → 0 issues. Built binary on
+  port 18970: `curl /healthz` → 200 with the JSON above, POST → 405.
+- **Notes for next session:** listens on 127.0.0.1 by default (J: the
+  dashboard and engine are on one machine); Docker will pass `--host
+  0.0.0.0`. From Git Bash, `kill -INT` does not reach a Windows program, so
+  the signal path is tested through context cancellation. Next: 7.2 Store
+  (`modernc.org/sqlite`, first external dependency of the module).
+
 ## 2026-12-17 · Step 5.8: TTL sweeper · home
 - **Changed:** `engine/crates/ssdb-core/src/core.rs` (`sweep_expired(batch)`
   = one `runCleanup` pass: up to `batch` due `ttl/` rows oldest first; under

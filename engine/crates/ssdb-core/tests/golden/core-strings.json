@@ -1,0 +1,556 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "setnx",
+   "args": [
+    "n1",
+    "first"
+   ]
+  },
+  {
+   "op": "setnx",
+   "args": [
+    "n1",
+    "second"
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "n1"
+   ]
+  },
+  {
+   "op": "setnx",
+   "args": [
+    "n2",
+    "temp",
+    {
+     "ttl": 5000
+    }
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "n2"
+   ]
+  },
+  {
+   "op": "getset",
+   "args": [
+    "g1",
+    "a"
+   ]
+  },
+  {
+   "op": "getset",
+   "args": [
+    "g1",
+    {
+     "b": 2
+    }
+   ]
+  },
+  {
+   "op": "getset",
+   "args": [
+    "g1",
+    "c",
+    {
+     "ttl": 7000
+    }
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "g1"
+   ]
+  },
+  {
+   "op": "getset",
+   "args": [
+    "g1",
+    "d"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "g1"
+   ]
+  },
+  {
+   "op": "append",
+   "args": [
+    "s",
+    "héllo"
+   ]
+  },
+  {
+   "op": "append",
+   "args": [
+    "s",
+    " wörld 😀"
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "s"
+   ]
+  },
+  {
+   "op": "strlen",
+   "args": [
+    "s"
+   ]
+  },
+  {
+   "op": "strlen",
+   "args": [
+    "missing"
+   ]
+  },
+  {
+   "op": "append",
+   "args": [
+    "s",
+    5
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "num",
+    42
+   ]
+  },
+  {
+   "op": "append",
+   "args": [
+    "num",
+    "x"
+   ]
+  },
+  {
+   "op": "strlen",
+   "args": [
+    "num"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "exp",
+    "e",
+    {
+     "ttl": 9000
+    }
+   ]
+  },
+  {
+   "op": "append",
+   "args": [
+    "exp",
+    "f"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "exp"
+   ]
+  },
+  {
+   "op": "incr",
+   "args": [
+    "c"
+   ]
+  },
+  {
+   "op": "incr",
+   "args": [
+    "c"
+   ]
+  },
+  {
+   "op": "incrby",
+   "args": [
+    "c",
+    10
+   ]
+  },
+  {
+   "op": "decr",
+   "args": [
+    "c"
+   ]
+  },
+  {
+   "op": "decrby",
+   "args": [
+    "c",
+    5
+   ]
+  },
+  {
+   "op": "decr",
+   "args": [
+    "c",
+    3
+   ]
+  },
+  {
+   "op": "incr",
+   "args": [
+    "c",
+    -100
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "c"
+   ]
+  },
+  {
+   "op": "incr",
+   "args": [
+    "c",
+    1.5
+   ]
+  },
+  {
+   "op": "incrby",
+   "args": [
+    "c",
+    "5"
+   ]
+  },
+  {
+   "op": "incr",
+   "args": [
+    "c",
+    null
+   ]
+  },
+  {
+   "op": "decrby",
+   "args": [
+    "c",
+    9007199254740992
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "sd",
+    "+17"
+   ]
+  },
+  {
+   "op": "incr",
+   "args": [
+    "sd"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "sz",
+    "007"
+   ]
+  },
+  {
+   "op": "incr",
+   "args": [
+    "sz"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "neg0",
+    "-0"
+   ]
+  },
+  {
+   "op": "incr",
+   "args": [
+    "neg0",
+    0
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bad",
+    "12a"
+   ]
+  },
+  {
+   "op": "incr",
+   "args": [
+    "bad"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "huge",
+    "99999999999999999999"
+   ]
+  },
+  {
+   "op": "incr",
+   "args": [
+    "huge"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "flt",
+    1.5
+   ]
+  },
+  {
+   "op": "incr",
+   "args": [
+    "flt"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "obj",
+    {
+     "a": 1
+    }
+   ]
+  },
+  {
+   "op": "decr",
+   "args": [
+    "obj"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "max",
+    9007199254740991
+   ]
+  },
+  {
+   "op": "incr",
+   "args": [
+    "max"
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "max"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "min",
+    -9007199254740991
+   ]
+  },
+  {
+   "op": "decr",
+   "args": [
+    "min"
+   ]
+  },
+  {
+   "op": "decrby",
+   "args": [
+    "min",
+    -9007199254740991
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "cnt",
+    1,
+    {
+     "ttl": 4000
+    }
+   ]
+  },
+  {
+   "op": "incr",
+   "args": [
+    "cnt"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "cnt"
+   ]
+  },
+  {
+   "clock": 1700000004000
+  },
+  {
+   "op": "incr",
+   "args": [
+    "cnt"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "cnt"
+   ]
+  },
+  {
+   "op": "strlen",
+   "args": [
+    "n2"
+   ]
+  },
+  {
+   "op": "append",
+   "args": [
+    "n2",
+    "new"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "n2"
+   ]
+  }
+ ],
+ "results": [
+  null,
+  "1",
+  "0",
+  "\"first\"",
+  "1",
+  "5000",
+  "{\"$ssdb\":\"undefined\"}",
+  "\"a\"",
+  "{\"b\":2}",
+  "7000",
+  "\"c\"",
+  "-1",
+  "6",
+  "18",
+  "\"héllo wörld 😀\"",
+  "18",
+  "0",
+  {
+   "error": "TypeError: APPEND value must be a string"
+  },
+  "1",
+  {
+   "error": "TypeError: WRONGTYPE Operation against a non-string key"
+  },
+  {
+   "error": "TypeError: WRONGTYPE Operation against a non-string key"
+  },
+  "1",
+  "2",
+  "9000",
+  "1",
+  "2",
+  "12",
+  "11",
+  "6",
+  "3",
+  "-97",
+  "-97",
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  "1",
+  "18",
+  "1",
+  "8",
+  "1",
+  "0",
+  "1",
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  "1",
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  "1",
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  "1",
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  "1",
+  {
+   "error": "RangeError: ERR increment or decrement would overflow"
+  },
+  "9007199254740991",
+  "1",
+  {
+   "error": "RangeError: ERR increment or decrement would overflow"
+  },
+  "0",
+  "1",
+  "2",
+  "4000",
+  null,
+  "1",
+  "-1",
+  "4",
+  "7",
+  "1000"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "733a626164\t00002231326122",
+  "733a63\t00002d3937",
+  "733a636e74\t000031",
+  "733a657870\t010000018bcfe58b280022656622",
+  "733a666c74\t0000312e35",
+  "733a6731\t0000226422",
+  "733a68756765\t000022393939393939393939393939393939393939393922",
+  "733a6d6178\t000039303037313939323534373430393931",
+  "733a6d696e\t000030",
+  "733a6e31\t000022666972737422",
+  "733a6e32\t010000018bcfe57b88002274656d706e657722",
+  "733a6e656730\t000030",
+  "733a6e756d\t00003432",
+  "733a6f626a\t00007b2261223a317d",
+  "733a73\t00002268c3a96c6c6f2077c3b6726c6420f09f988022",
+  "733a7364\t00003138",
+  "733a737a\t000038",
+  "74746c2f303030303030313730303030303030353030302f733a6e32\t",
+  "74746c2f303030303030313730303030303030393030302f733a657870\t"
+ ]
+}
