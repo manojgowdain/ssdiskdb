@@ -1,0 +1,2221 @@
+{
+ "payloads": [
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3A%253A%253A1%3Ahash%25percent:f",
+   "payload": "002270657263656e7420696e206e616d6522",
+   "wire": "\"percent in name\"",
+   "encoded": "002270657263656e7420696e206e616d6522"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3A%253A%253A1%3Ahits:about",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3A%253A%253A1%3Ahits:home",
+   "payload": "0033",
+   "wire": "3",
+   "encoded": "0033"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3A%253A%253A1%3Attl%3Ahash:f",
+   "payload": "00227622",
+   "wire": "\"v\"",
+   "encoded": "00227622"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3A%253A%253A1%3Auser%3A1:age",
+   "payload": "003331",
+   "wire": "31",
+   "encoded": "003331"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3A%253A%253A1%3Auser%3A1:field:with:colons",
+   "payload": "00227822",
+   "wire": "\"x\"",
+   "encoded": "00227822"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3A%253A%253A1%3Auser%3A1:name",
+   "payload": "00224173686122",
+   "wire": "\"Asha\"",
+   "encoded": "00224173686122"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3A%253A%253A1%3Auser%3A1:profile",
+   "payload": "007b2263697479223a2242656e67616c757275222c226c616e6773223a5b226b6e222c22656e225d7d",
+   "wire": "{\"city\":\"Bengaluru\",\"langs\":[\"kn\",\"en\"]}",
+   "encoded": "007b2263697479223a2242656e67616c757275222c226c616e6773223a5b226b6e222c22656e225d7d"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3Aapp-a%3Ahash%25percent:f",
+   "payload": "002270657263656e7420696e206e616d6522",
+   "wire": "\"percent in name\"",
+   "encoded": "002270657263656e7420696e206e616d6522"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3Aapp-a%3Ahits:about",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3Aapp-a%3Ahits:home",
+   "payload": "0033",
+   "wire": "3",
+   "encoded": "0033"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3Aapp-a%3Attl%3Ahash:f",
+   "payload": "00227622",
+   "wire": "\"v\"",
+   "encoded": "00227622"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3Aapp-a%3Auser%3A1:age",
+   "payload": "003331",
+   "wire": "31",
+   "encoded": "003331"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3Aapp-a%3Auser%3A1:field:with:colons",
+   "payload": "00227822",
+   "wire": "\"x\"",
+   "encoded": "00227822"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3Aapp-a%3Auser%3A1:name",
+   "payload": "00224173686122",
+   "wire": "\"Asha\"",
+   "encoded": "00224173686122"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:client%3Aapp-a%3Auser%3A1:profile",
+   "payload": "007b2263697479223a2242656e67616c757275222c226c616e6773223a5b226b6e222c22656e225d7d",
+   "wire": "{\"city\":\"Bengaluru\",\"langs\":[\"kn\",\"en\"]}",
+   "encoded": "007b2263697479223a2242656e67616c757275222c226c616e6773223a5b226b6e222c22656e225d7d"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:hash%25percent:f",
+   "payload": "002270657263656e7420696e206e616d6522",
+   "wire": "\"percent in name\"",
+   "encoded": "002270657263656e7420696e206e616d6522"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:hits:about",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:hits:home",
+   "payload": "0033",
+   "wire": "3",
+   "encoded": "0033"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:ttl%3Ahash:f",
+   "payload": "00227622",
+   "wire": "\"v\"",
+   "encoded": "00227622"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:user%3A1:age",
+   "payload": "003331",
+   "wire": "31",
+   "encoded": "003331"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:user%3A1:field:with:colons",
+   "payload": "00227822",
+   "wire": "\"x\"",
+   "encoded": "00227822"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:user%3A1:name",
+   "payload": "00224173686122",
+   "wire": "\"Asha\"",
+   "encoded": "00224173686122"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "h:user%3A1:profile",
+   "payload": "007b2263697479223a2242656e67616c757275222c226c616e6773223a5b226b6e222c22656e225d7d",
+   "wire": "{\"city\":\"Bengaluru\",\"langs\":[\"kn\",\"en\"]}",
+   "encoded": "007b2263697479223a2242656e67616c757275222c226c616e6773223a5b226b6e222c22656e225d7d"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:counter",
+   "payload": "0035",
+   "wire": "5",
+   "encoded": "0035"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:name with spaces",
+   "payload": "002273706163657322",
+   "wire": "\"spaces\"",
+   "encoded": "002273706163657322"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:name%with%percent",
+   "payload": "002270657263656e7422",
+   "wire": "\"percent\"",
+   "encoded": "002270657263656e7422"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:name:with:colons",
+   "payload": "0022636f6c6f6e7322",
+   "wire": "\"colons\"",
+   "encoded": "0022636f6c6f6e7322"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:array",
+   "payload": "005b312c2274776f222c7b227468726565223a337d2c6e756c6c5d",
+   "wire": "[1,\"two\",{\"three\":3},null]",
+   "encoded": "005b312c2274776f222c7b227468726565223a337d2c6e756c6c5d"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:empty",
+   "payload": "002222",
+   "wire": "\"\"",
+   "encoded": "002222"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:false",
+   "payload": "0066616c7365",
+   "wire": "false",
+   "encoded": "0066616c7365"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:float",
+   "payload": "00332e3134313539",
+   "wire": "3.14159",
+   "encoded": "00332e3134313539"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:int",
+   "payload": "003432",
+   "wire": "42",
+   "encoded": "003432"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:large",
+   "payload": "0039303037313939323534373430393931",
+   "wire": "9007199254740991",
+   "encoded": "0039303037313939323534373430393931"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:negative",
+   "payload": "002d37",
+   "wire": "-7",
+   "encoded": "002d37"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:null",
+   "payload": "006e756c6c",
+   "wire": "null",
+   "encoded": "006e756c6c"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:object",
+   "payload": "007b226e616d65223a2241736861222c2274616773223a5b2261222c2262225d2c226e6573746564223a7b226e223a312c226f6b223a747275657d7d",
+   "wire": "{\"name\":\"Asha\",\"tags\":[\"a\",\"b\"],\"nested\":{\"n\":1,\"ok\":true}}",
+   "encoded": "007b226e616d65223a2241736861222c2274616773223a5b2261222c2262225d2c226e6573746564223a7b226e223a312c226f6b223a747275657d7d"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:quotes",
+   "payload": "0022736179205c2268695c225c6e5c747461625c5c736c61736822",
+   "wire": "\"say \\\"hi\\\"\\n\\ttab\\\\slash\"",
+   "encoded": "0022736179205c2268695c225c6e5c747461625c5c736c61736822"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:small",
+   "payload": "0031652d37",
+   "wire": "1e-7",
+   "encoded": "0031652d37"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:text",
+   "payload": "002268656c6c6f22",
+   "wire": "\"hello\"",
+   "encoded": "002268656c6c6f22"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:true",
+   "payload": "0074727565",
+   "wire": "true",
+   "encoded": "0074727565"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:str:unicode",
+   "payload": "002268c3a96c6c6f2077c3b6726c6420c2b720e697a5e69cace8aa9e22",
+   "wire": "\"héllo wörld · 日本語\"",
+   "encoded": "002268c3a96c6c6f2077c3b6726c6420c2b720e697a5e69cace8aa9e22"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:ttl:obj",
+   "payload": "007b2273657373696f6e223a22616263222c226e223a317d",
+   "wire": "{\"session\":\"abc\",\"n\":1}",
+   "encoded": "007b2273657373696f6e223a22616263222c226e223a317d"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:%3A%3A1:ttl:str",
+   "payload": "00226578706972657320696e203231303022",
+   "wire": "\"expires in 2100\"",
+   "encoded": "00226578706972657320696e203231303022"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:counter",
+   "payload": "0035",
+   "wire": "5",
+   "encoded": "0035"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:name with spaces",
+   "payload": "002273706163657322",
+   "wire": "\"spaces\"",
+   "encoded": "002273706163657322"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:name%with%percent",
+   "payload": "002270657263656e7422",
+   "wire": "\"percent\"",
+   "encoded": "002270657263656e7422"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:name:with:colons",
+   "payload": "0022636f6c6f6e7322",
+   "wire": "\"colons\"",
+   "encoded": "0022636f6c6f6e7322"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:array",
+   "payload": "005b312c2274776f222c7b227468726565223a337d2c6e756c6c5d",
+   "wire": "[1,\"two\",{\"three\":3},null]",
+   "encoded": "005b312c2274776f222c7b227468726565223a337d2c6e756c6c5d"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:empty",
+   "payload": "002222",
+   "wire": "\"\"",
+   "encoded": "002222"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:false",
+   "payload": "0066616c7365",
+   "wire": "false",
+   "encoded": "0066616c7365"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:float",
+   "payload": "00332e3134313539",
+   "wire": "3.14159",
+   "encoded": "00332e3134313539"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:int",
+   "payload": "003432",
+   "wire": "42",
+   "encoded": "003432"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:large",
+   "payload": "0039303037313939323534373430393931",
+   "wire": "9007199254740991",
+   "encoded": "0039303037313939323534373430393931"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:negative",
+   "payload": "002d37",
+   "wire": "-7",
+   "encoded": "002d37"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:null",
+   "payload": "006e756c6c",
+   "wire": "null",
+   "encoded": "006e756c6c"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:object",
+   "payload": "007b226e616d65223a2241736861222c2274616773223a5b2261222c2262225d2c226e6573746564223a7b226e223a312c226f6b223a747275657d7d",
+   "wire": "{\"name\":\"Asha\",\"tags\":[\"a\",\"b\"],\"nested\":{\"n\":1,\"ok\":true}}",
+   "encoded": "007b226e616d65223a2241736861222c2274616773223a5b2261222c2262225d2c226e6573746564223a7b226e223a312c226f6b223a747275657d7d"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:quotes",
+   "payload": "0022736179205c2268695c225c6e5c747461625c5c736c61736822",
+   "wire": "\"say \\\"hi\\\"\\n\\ttab\\\\slash\"",
+   "encoded": "0022736179205c2268695c225c6e5c747461625c5c736c61736822"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:small",
+   "payload": "0031652d37",
+   "wire": "1e-7",
+   "encoded": "0031652d37"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:text",
+   "payload": "002268656c6c6f22",
+   "wire": "\"hello\"",
+   "encoded": "002268656c6c6f22"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:true",
+   "payload": "0074727565",
+   "wire": "true",
+   "encoded": "0074727565"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:str:unicode",
+   "payload": "002268c3a96c6c6f2077c3b6726c6420c2b720e697a5e69cace8aa9e22",
+   "wire": "\"héllo wörld · 日本語\"",
+   "encoded": "002268c3a96c6c6f2077c3b6726c6420c2b720e697a5e69cace8aa9e22"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:ttl:obj",
+   "payload": "007b2273657373696f6e223a22616263222c226e223a317d",
+   "wire": "{\"session\":\"abc\",\"n\":1}",
+   "encoded": "007b2273657373696f6e223a22616263222c226e223a317d"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:client:app-a:ttl:str",
+   "payload": "00226578706972657320696e203231303022",
+   "wire": "\"expires in 2100\"",
+   "encoded": "00226578706972657320696e203231303022"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:counter",
+   "payload": "0035",
+   "wire": "5",
+   "encoded": "0035"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:name with spaces",
+   "payload": "002273706163657322",
+   "wire": "\"spaces\"",
+   "encoded": "002273706163657322"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:name%with%percent",
+   "payload": "002270657263656e7422",
+   "wire": "\"percent\"",
+   "encoded": "002270657263656e7422"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:name:with:colons",
+   "payload": "0022636f6c6f6e7322",
+   "wire": "\"colons\"",
+   "encoded": "0022636f6c6f6e7322"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:array",
+   "payload": "005b312c2274776f222c7b227468726565223a337d2c6e756c6c5d",
+   "wire": "[1,\"two\",{\"three\":3},null]",
+   "encoded": "005b312c2274776f222c7b227468726565223a337d2c6e756c6c5d"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:empty",
+   "payload": "002222",
+   "wire": "\"\"",
+   "encoded": "002222"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:false",
+   "payload": "0066616c7365",
+   "wire": "false",
+   "encoded": "0066616c7365"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:float",
+   "payload": "00332e3134313539",
+   "wire": "3.14159",
+   "encoded": "00332e3134313539"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:int",
+   "payload": "003432",
+   "wire": "42",
+   "encoded": "003432"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:large",
+   "payload": "0039303037313939323534373430393931",
+   "wire": "9007199254740991",
+   "encoded": "0039303037313939323534373430393931"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:negative",
+   "payload": "002d37",
+   "wire": "-7",
+   "encoded": "002d37"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:null",
+   "payload": "006e756c6c",
+   "wire": "null",
+   "encoded": "006e756c6c"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:object",
+   "payload": "007b226e616d65223a2241736861222c2274616773223a5b2261222c2262225d2c226e6573746564223a7b226e223a312c226f6b223a747275657d7d",
+   "wire": "{\"name\":\"Asha\",\"tags\":[\"a\",\"b\"],\"nested\":{\"n\":1,\"ok\":true}}",
+   "encoded": "007b226e616d65223a2241736861222c2274616773223a5b2261222c2262225d2c226e6573746564223a7b226e223a312c226f6b223a747275657d7d"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:quotes",
+   "payload": "0022736179205c2268695c225c6e5c747461625c5c736c61736822",
+   "wire": "\"say \\\"hi\\\"\\n\\ttab\\\\slash\"",
+   "encoded": "0022736179205c2268695c225c6e5c747461625c5c736c61736822"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:small",
+   "payload": "0031652d37",
+   "wire": "1e-7",
+   "encoded": "0031652d37"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:text",
+   "payload": "002268656c6c6f22",
+   "wire": "\"hello\"",
+   "encoded": "002268656c6c6f22"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:true",
+   "payload": "0074727565",
+   "wire": "true",
+   "encoded": "0074727565"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:str:unicode",
+   "payload": "002268c3a96c6c6f2077c3b6726c6420c2b720e697a5e69cace8aa9e22",
+   "wire": "\"héllo wörld · 日本語\"",
+   "encoded": "002268c3a96c6c6f2077c3b6726c6420c2b720e697a5e69cace8aa9e22"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:ttl:obj",
+   "payload": "007b2273657373696f6e223a22616263222c226e223a317d",
+   "wire": "{\"session\":\"abc\",\"n\":1}",
+   "encoded": "007b2273657373696f6e223a22616263222c226e223a317d"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "s:ttl:str",
+   "payload": "00226578706972657320696e203231303022",
+   "wire": "\"expires in 2100\"",
+   "encoded": "00226578706972657320696e203231303022"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:board:alice",
+   "payload": "00313030",
+   "wire": "100",
+   "encoded": "00313030"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:board:bob",
+   "payload": "003235302e35",
+   "wire": "250.5",
+   "encoded": "003235302e35"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:board:carol",
+   "payload": "002d33",
+   "wire": "-3",
+   "encoded": "002d33"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:board:dave",
+   "payload": "0030",
+   "wire": "0",
+   "encoded": "0030"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:board:huge",
+   "payload": "0031652b3231",
+   "wire": "1e+21",
+   "encoded": "0031652b3231"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:board:tiny-negative",
+   "payload": "002d31652d39",
+   "wire": "-1e-9",
+   "encoded": "002d31652d39"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3A%253A%253A1%3Aboard:alice",
+   "payload": "00313030",
+   "wire": "100",
+   "encoded": "00313030"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3A%253A%253A1%3Aboard:bob",
+   "payload": "003235302e35",
+   "wire": "250.5",
+   "encoded": "003235302e35"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3A%253A%253A1%3Aboard:carol",
+   "payload": "002d33",
+   "wire": "-3",
+   "encoded": "002d33"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3A%253A%253A1%3Aboard:dave",
+   "payload": "0030",
+   "wire": "0",
+   "encoded": "0030"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3A%253A%253A1%3Aboard:huge",
+   "payload": "0031652b3231",
+   "wire": "1e+21",
+   "encoded": "0031652b3231"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3A%253A%253A1%3Aboard:tiny-negative",
+   "payload": "002d31652d39",
+   "wire": "-1e-9",
+   "encoded": "002d31652d39"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3A%253A%253A1%3Attl%3Azset:m",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3A%253A%253A1%3Az%3Awith%3Acolons:member:with:colons",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3Aapp-a%3Aboard:alice",
+   "payload": "00313030",
+   "wire": "100",
+   "encoded": "00313030"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3Aapp-a%3Aboard:bob",
+   "payload": "003235302e35",
+   "wire": "250.5",
+   "encoded": "003235302e35"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3Aapp-a%3Aboard:carol",
+   "payload": "002d33",
+   "wire": "-3",
+   "encoded": "002d33"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3Aapp-a%3Aboard:dave",
+   "payload": "0030",
+   "wire": "0",
+   "encoded": "0030"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3Aapp-a%3Aboard:huge",
+   "payload": "0031652b3231",
+   "wire": "1e+21",
+   "encoded": "0031652b3231"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3Aapp-a%3Aboard:tiny-negative",
+   "payload": "002d31652d39",
+   "wire": "-1e-9",
+   "encoded": "002d31652d39"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3Aapp-a%3Attl%3Azset:m",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:client%3Aapp-a%3Az%3Awith%3Acolons:member:with:colons",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:ttl%3Azset:m",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-basic",
+   "key": "z:z%3Awith%3Acolons:member:with:colons",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "geo:cities",
+   "payload": "005b7b226c6f6e676974756465223a37372e353934362c226c61746974756465223a31322e393731362c226d656d626572223a2242656e67616c757275227d2c7b226c6f6e676974756465223a2d302e313237362c226c61746974756465223a35312e353037322c226d656d626572223a224c6f6e646f6e227d2c7b226c6f6e676974756465223a3133392e363931372c226c61746974756465223a33352e363839352c226d656d626572223a22546f6b796f227d5d",
+   "wire": "[{\"longitude\":77.5946,\"latitude\":12.9716,\"member\":\"Bengaluru\"},{\"longitude\":-0.1276,\"latitude\":51.5072,\"member\":\"London\"},{\"longitude\":139.6917,\"latitude\":35.6895,\"member\":\"Tokyo\"}]",
+   "encoded": "005b7b226c6f6e676974756465223a37372e353934362c226c61746974756465223a31322e393731362c226d656d626572223a2242656e67616c757275227d2c7b226c6f6e676974756465223a2d302e313237362c226c61746974756465223a35312e353037322c226d656d626572223a224c6f6e646f6e227d2c7b226c6f6e676974756465223a3133392e363931372c226c61746974756465223a33352e363839352c226d656d626572223a22546f6b796f227d5d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "geo:client:%3A%3A1:cities",
+   "payload": "005b7b226c6f6e676974756465223a37372e353934362c226c61746974756465223a31322e393731362c226d656d626572223a2242656e67616c757275227d2c7b226c6f6e676974756465223a2d302e313237362c226c61746974756465223a35312e353037322c226d656d626572223a224c6f6e646f6e227d2c7b226c6f6e676974756465223a3133392e363931372c226c61746974756465223a33352e363839352c226d656d626572223a22546f6b796f227d5d",
+   "wire": "[{\"longitude\":77.5946,\"latitude\":12.9716,\"member\":\"Bengaluru\"},{\"longitude\":-0.1276,\"latitude\":51.5072,\"member\":\"London\"},{\"longitude\":139.6917,\"latitude\":35.6895,\"member\":\"Tokyo\"}]",
+   "encoded": "005b7b226c6f6e676974756465223a37372e353934362c226c61746974756465223a31322e393731362c226d656d626572223a2242656e67616c757275227d2c7b226c6f6e676974756465223a2d302e313237362c226c61746974756465223a35312e353037322c226d656d626572223a224c6f6e646f6e227d2c7b226c6f6e676974756465223a3133392e363931372c226c61746974756465223a33352e363839352c226d656d626572223a22546f6b796f227d5d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "geo:client:app-a:cities",
+   "payload": "005b7b226c6f6e676974756465223a37372e353934362c226c61746974756465223a31322e393731362c226d656d626572223a2242656e67616c757275227d2c7b226c6f6e676974756465223a2d302e313237362c226c61746974756465223a35312e353037322c226d656d626572223a224c6f6e646f6e227d2c7b226c6f6e676974756465223a3133392e363931372c226c61746974756465223a33352e363839352c226d656d626572223a22546f6b796f227d5d",
+   "wire": "[{\"longitude\":77.5946,\"latitude\":12.9716,\"member\":\"Bengaluru\"},{\"longitude\":-0.1276,\"latitude\":51.5072,\"member\":\"London\"},{\"longitude\":139.6917,\"latitude\":35.6895,\"member\":\"Tokyo\"}]",
+   "encoded": "005b7b226c6f6e676974756465223a37372e353934362c226c61746974756465223a31322e393731362c226d656d626572223a2242656e67616c757275227d2c7b226c6f6e676974756465223a2d302e313237362c226c61746974756465223a35312e353037322c226d656d626572223a224c6f6e646f6e227d2c7b226c6f6e676974756465223a3133392e363931372c226c61746974756465223a33352e363839352c226d656d626572223a22546f6b796f227d5d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:bin%3Ahash:png-header",
+   "payload": "0189504e470d0a1a0a",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"iVBORw0KGgo=\"}",
+   "encoded": "0189504e470d0a1a0a"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3A%253A%253A1%3Abin%3Ahash:png-header",
+   "payload": "0189504e470d0a1a0a",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"iVBORw0KGgo=\"}",
+   "encoded": "0189504e470d0a1a0a"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3A%253A%253A1%3Ahash%25percent:f",
+   "payload": "002270657263656e7420696e206e616d6522",
+   "wire": "\"percent in name\"",
+   "encoded": "002270657263656e7420696e206e616d6522"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3A%253A%253A1%3Ahash%3A🙂:field:🎉",
+   "payload": "0022706172747920f09f8e8922",
+   "wire": "\"party 🎉\"",
+   "encoded": "0022706172747920f09f8e8922"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3A%253A%253A1%3Ahits:about",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3A%253A%253A1%3Ahits:home",
+   "payload": "0033",
+   "wire": "3",
+   "encoded": "0033"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3A%253A%253A1%3Attl%3Ahash:f",
+   "payload": "00227622",
+   "wire": "\"v\"",
+   "encoded": "00227622"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3A%253A%253A1%3Auser%3A1:age",
+   "payload": "003331",
+   "wire": "31",
+   "encoded": "003331"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3A%253A%253A1%3Auser%3A1:field:with:colons",
+   "payload": "00227822",
+   "wire": "\"x\"",
+   "encoded": "00227822"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3A%253A%253A1%3Auser%3A1:name",
+   "payload": "00224173686122",
+   "wire": "\"Asha\"",
+   "encoded": "00224173686122"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3A%253A%253A1%3Auser%3A1:profile",
+   "payload": "007b2263697479223a2242656e67616c757275222c226c616e6773223a5b226b6e222c22656e225d7d",
+   "wire": "{\"city\":\"Bengaluru\",\"langs\":[\"kn\",\"en\"]}",
+   "encoded": "007b2263697479223a2242656e67616c757275222c226c616e6773223a5b226b6e222c22656e225d7d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3Aapp-a%3Abin%3Ahash:png-header",
+   "payload": "0189504e470d0a1a0a",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"iVBORw0KGgo=\"}",
+   "encoded": "0189504e470d0a1a0a"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3Aapp-a%3Ahash%25percent:f",
+   "payload": "002270657263656e7420696e206e616d6522",
+   "wire": "\"percent in name\"",
+   "encoded": "002270657263656e7420696e206e616d6522"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3Aapp-a%3Ahash%3A🙂:field:🎉",
+   "payload": "0022706172747920f09f8e8922",
+   "wire": "\"party 🎉\"",
+   "encoded": "0022706172747920f09f8e8922"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3Aapp-a%3Ahits:about",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3Aapp-a%3Ahits:home",
+   "payload": "0033",
+   "wire": "3",
+   "encoded": "0033"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3Aapp-a%3Attl%3Ahash:f",
+   "payload": "00227622",
+   "wire": "\"v\"",
+   "encoded": "00227622"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3Aapp-a%3Auser%3A1:age",
+   "payload": "003331",
+   "wire": "31",
+   "encoded": "003331"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3Aapp-a%3Auser%3A1:field:with:colons",
+   "payload": "00227822",
+   "wire": "\"x\"",
+   "encoded": "00227822"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3Aapp-a%3Auser%3A1:name",
+   "payload": "00224173686122",
+   "wire": "\"Asha\"",
+   "encoded": "00224173686122"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:client%3Aapp-a%3Auser%3A1:profile",
+   "payload": "007b2263697479223a2242656e67616c757275222c226c616e6773223a5b226b6e222c22656e225d7d",
+   "wire": "{\"city\":\"Bengaluru\",\"langs\":[\"kn\",\"en\"]}",
+   "encoded": "007b2263697479223a2242656e67616c757275222c226c616e6773223a5b226b6e222c22656e225d7d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:hash%25percent:f",
+   "payload": "002270657263656e7420696e206e616d6522",
+   "wire": "\"percent in name\"",
+   "encoded": "002270657263656e7420696e206e616d6522"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:hash%3A🙂:field:🎉",
+   "payload": "0022706172747920f09f8e8922",
+   "wire": "\"party 🎉\"",
+   "encoded": "0022706172747920f09f8e8922"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:hits:about",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:hits:home",
+   "payload": "0033",
+   "wire": "3",
+   "encoded": "0033"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:legacy%3Ahash:field",
+   "payload": "226f6c64206669656c6422",
+   "wire": "\"old field\"",
+   "encoded": "00226f6c64206669656c6422"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:ttl%3Ahash:f",
+   "payload": "00227622",
+   "wire": "\"v\"",
+   "encoded": "00227622"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:user%3A1:age",
+   "payload": "003331",
+   "wire": "31",
+   "encoded": "003331"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:user%3A1:field:with:colons",
+   "payload": "00227822",
+   "wire": "\"x\"",
+   "encoded": "00227822"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:user%3A1:name",
+   "payload": "00224173686122",
+   "wire": "\"Asha\"",
+   "encoded": "00224173686122"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "h:user%3A1:profile",
+   "payload": "007b2263697479223a2242656e67616c757275222c226c616e6773223a5b226b6e222c22656e225d7d",
+   "wire": "{\"city\":\"Bengaluru\",\"langs\":[\"kn\",\"en\"]}",
+   "encoded": "007b2263697479223a2242656e67616c757275222c226c616e6773223a5b226b6e222c22656e225d7d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "json:client:%3A%3A1:doc",
+   "payload": "007b2275736572223a7b226e616d65223a2241736861222c226c616e6773223a5b226b6e222c22656e225d2c22667269656e64223a2252617669227d2c226e223a312e352c226f6b223a747275652c226e6f6e65223a6e756c6c7d",
+   "wire": "{\"user\":{\"name\":\"Asha\",\"langs\":[\"kn\",\"en\"],\"friend\":\"Ravi\"},\"n\":1.5,\"ok\":true,\"none\":null}",
+   "encoded": "007b2275736572223a7b226e616d65223a2241736861222c226c616e6773223a5b226b6e222c22656e225d2c22667269656e64223a2252617669227d2c226e223a312e352c226f6b223a747275652c226e6f6e65223a6e756c6c7d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "json:client:app-a:doc",
+   "payload": "007b2275736572223a7b226e616d65223a2241736861222c226c616e6773223a5b226b6e222c22656e225d2c22667269656e64223a2252617669227d2c226e223a312e352c226f6b223a747275652c226e6f6e65223a6e756c6c7d",
+   "wire": "{\"user\":{\"name\":\"Asha\",\"langs\":[\"kn\",\"en\"],\"friend\":\"Ravi\"},\"n\":1.5,\"ok\":true,\"none\":null}",
+   "encoded": "007b2275736572223a7b226e616d65223a2241736861222c226c616e6773223a5b226b6e222c22656e225d2c22667269656e64223a2252617669227d2c226e223a312e352c226f6b223a747275652c226e6f6e65223a6e756c6c7d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "json:doc",
+   "payload": "007b2275736572223a7b226e616d65223a2241736861222c226c616e6773223a5b226b6e222c22656e225d2c22667269656e64223a2252617669227d2c226e223a312e352c226f6b223a747275652c226e6f6e65223a6e756c6c7d",
+   "wire": "{\"user\":{\"name\":\"Asha\",\"langs\":[\"kn\",\"en\"],\"friend\":\"Ravi\"},\"n\":1.5,\"ok\":true,\"none\":null}",
+   "encoded": "007b2275736572223a7b226e616d65223a2241736861222c226c616e6773223a5b226b6e222c22656e225d2c22667269656e64223a2252617669227d2c226e223a312e352c226f6b223a747275652c226e6f6e65223a6e756c6c7d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "l:client:%3A%3A1:list:with:colons",
+   "payload": "005b2278225d",
+   "wire": "[\"x\"]",
+   "encoded": "005b2278225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "l:client:%3A%3A1:queue",
+   "payload": "005b226669727374222c2261222c2262222c7b2263223a337d2c345d",
+   "wire": "[\"first\",\"a\",\"b\",{\"c\":3},4]",
+   "encoded": "005b226669727374222c2261222c2262222c7b2263223a337d2c345d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "l:client:app-a:list:with:colons",
+   "payload": "005b2278225d",
+   "wire": "[\"x\"]",
+   "encoded": "005b2278225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "l:client:app-a:queue",
+   "payload": "005b226669727374222c2261222c2262222c7b2263223a337d2c345d",
+   "wire": "[\"first\",\"a\",\"b\",{\"c\":3},4]",
+   "encoded": "005b226669727374222c2261222c2262222c7b2263223a337d2c345d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "l:list:with:colons",
+   "payload": "005b2278225d",
+   "wire": "[\"x\"]",
+   "encoded": "005b2278225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "l:queue",
+   "payload": "005b226669727374222c2261222c2262222c7b2263223a337d2c345d",
+   "wire": "[\"first\",\"a\",\"b\",{\"c\":3},4]",
+   "encoded": "005b226669727374222c2261222c2262222c7b2263223a337d2c345d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "pf:client:%3A%3A1:visitors",
+   "payload": "005b2261222c2262222c2263222c2264225d",
+   "wire": "[\"a\",\"b\",\"c\",\"d\"]",
+   "encoded": "005b2261222c2262222c2263222c2264225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "pf:client:%3A%3A1:visitors:2",
+   "payload": "005b2263222c2265225d",
+   "wire": "[\"c\",\"e\"]",
+   "encoded": "005b2263222c2265225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "pf:client:app-a:visitors",
+   "payload": "005b2261222c2262222c2263222c2264225d",
+   "wire": "[\"a\",\"b\",\"c\",\"d\"]",
+   "encoded": "005b2261222c2262222c2263222c2264225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "pf:client:app-a:visitors:2",
+   "payload": "005b2263222c2265225d",
+   "wire": "[\"c\",\"e\"]",
+   "encoded": "005b2263222c2265225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "pf:visitors",
+   "payload": "005b2261222c2262222c2263222c2264225d",
+   "wire": "[\"a\",\"b\",\"c\",\"d\"]",
+   "encoded": "005b2261222c2262222c2263222c2264225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "pf:visitors:2",
+   "payload": "005b2263222c2265225d",
+   "wire": "[\"c\",\"e\"]",
+   "encoded": "005b2263222c2265225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "rl:api:asha",
+   "payload": "007b22746174223a313938363635323339363332302c226c696d6974223a352c22706572696f64223a3331353336303030303030302c226275727374223a357d",
+   "wire": "{\"tat\":1986652396320,\"limit\":5,\"period\":315360000000,\"burst\":5}",
+   "encoded": "007b22746174223a313938363635323339363332302c226c696d6974223a352c22706572696f64223a3331353336303030303030302c226275727374223a357d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "rl:api:burst",
+   "payload": "007b22746174223a313831303035303739363332312c226c696d6974223a3130302c22706572696f64223a3331353336303030303030302c226275727374223a31307d",
+   "wire": "{\"tat\":1810050796321,\"limit\":100,\"period\":315360000000,\"burst\":10}",
+   "encoded": "007b22746174223a313831303035303739363332312c226c696d6974223a3130302c22706572696f64223a3331353336303030303030302c226275727374223a31307d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "rl:client:%3A%3A1:api:asha",
+   "payload": "007b22746174223a313938363635323339363336392c226c696d6974223a352c22706572696f64223a3331353336303030303030302c226275727374223a357d",
+   "wire": "{\"tat\":1986652396369,\"limit\":5,\"period\":315360000000,\"burst\":5}",
+   "encoded": "007b22746174223a313938363635323339363336392c226c696d6974223a352c22706572696f64223a3331353336303030303030302c226275727374223a357d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "rl:client:%3A%3A1:api:burst",
+   "payload": "007b22746174223a313831303035303739363337302c226c696d6974223a3130302c22706572696f64223a3331353336303030303030302c226275727374223a31307d",
+   "wire": "{\"tat\":1810050796370,\"limit\":100,\"period\":315360000000,\"burst\":10}",
+   "encoded": "007b22746174223a313831303035303739363337302c226c696d6974223a3130302c22706572696f64223a3331353336303030303030302c226275727374223a31307d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "rl:client:app-a:api:asha",
+   "payload": "007b22746174223a313938363635323339363335342c226c696d6974223a352c22706572696f64223a3331353336303030303030302c226275727374223a357d",
+   "wire": "{\"tat\":1986652396354,\"limit\":5,\"period\":315360000000,\"burst\":5}",
+   "encoded": "007b22746174223a313938363635323339363335342c226c696d6974223a352c22706572696f64223a3331353336303030303030302c226275727374223a357d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "rl:client:app-a:api:burst",
+   "payload": "007b22746174223a313831303035303739363335352c226c696d6974223a3130302c22706572696f64223a3331353336303030303030302c226275727374223a31307d",
+   "wire": "{\"tat\":1810050796355,\"limit\":100,\"period\":315360000000,\"burst\":10}",
+   "encoded": "007b22746174223a313831303035303739363335352c226c696d6974223a3130302c22706572696f64223a3331353336303030303030302c226275727374223a31307d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:bin:all-bytes",
+   "payload": "01000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w==\"}",
+   "encoded": "01000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:bin:empty",
+   "payload": "01",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"\"}",
+   "encoded": "01"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:bin:zero-one",
+   "payload": "0100010001",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"AAEAAQ==\"}",
+   "encoded": "0100010001"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:bitmap",
+   "payload": "0101000000000000000000000008",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"AQAAAAAAAAAAAAAACA==\"}",
+   "encoded": "0101000000000000000000000008"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:bin:all-bytes",
+   "payload": "01000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w==\"}",
+   "encoded": "01000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:bin:empty",
+   "payload": "01",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"\"}",
+   "encoded": "01"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:bin:zero-one",
+   "payload": "0100010001",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"AAEAAQ==\"}",
+   "encoded": "0100010001"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:bitmap",
+   "payload": "0101000000000000000000000008",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"AQAAAAAAAAAAAAAACA==\"}",
+   "encoded": "0101000000000000000000000008"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:counter",
+   "payload": "0035",
+   "wire": "5",
+   "encoded": "0035"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:emoji:😀",
+   "payload": "00226772696e6e696e6720f09f988022",
+   "wire": "\"grinning 😀\"",
+   "encoded": "00226772696e6e696e6720f09f988022"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:music:𝄞",
+   "payload": "007b22636c6566223a22f09d849e222c2274657874223a22f0908d8820676f74686963227d",
+   "wire": "{\"clef\":\"𝄞\",\"text\":\"𐍈 gothic\"}",
+   "encoded": "007b22636c6566223a22f09d849e222c2274657874223a22f0908d8820676f74686963227d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:name with spaces",
+   "payload": "002273706163657322",
+   "wire": "\"spaces\"",
+   "encoded": "002273706163657322"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:name%with%percent",
+   "payload": "002270657263656e7422",
+   "wire": "\"percent\"",
+   "encoded": "002270657263656e7422"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:name:with:colons",
+   "payload": "0022636f6c6f6e7322",
+   "wire": "\"colons\"",
+   "encoded": "0022636f6c6f6e7322"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:array",
+   "payload": "005b312c2274776f222c7b227468726565223a337d2c6e756c6c5d",
+   "wire": "[1,\"two\",{\"three\":3},null]",
+   "encoded": "005b312c2274776f222c7b227468726565223a337d2c6e756c6c5d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:empty",
+   "payload": "002222",
+   "wire": "\"\"",
+   "encoded": "002222"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:false",
+   "payload": "0066616c7365",
+   "wire": "false",
+   "encoded": "0066616c7365"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:float",
+   "payload": "00332e3134313539",
+   "wire": "3.14159",
+   "encoded": "00332e3134313539"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:int",
+   "payload": "003432",
+   "wire": "42",
+   "encoded": "003432"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:large",
+   "payload": "0039303037313939323534373430393931",
+   "wire": "9007199254740991",
+   "encoded": "0039303037313939323534373430393931"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:negative",
+   "payload": "002d37",
+   "wire": "-7",
+   "encoded": "002d37"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:null",
+   "payload": "006e756c6c",
+   "wire": "null",
+   "encoded": "006e756c6c"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:object",
+   "payload": "007b226e616d65223a2241736861222c2274616773223a5b2261222c2262225d2c226e6573746564223a7b226e223a312c226f6b223a747275657d7d",
+   "wire": "{\"name\":\"Asha\",\"tags\":[\"a\",\"b\"],\"nested\":{\"n\":1,\"ok\":true}}",
+   "encoded": "007b226e616d65223a2241736861222c2274616773223a5b2261222c2262225d2c226e6573746564223a7b226e223a312c226f6b223a747275657d7d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:quotes",
+   "payload": "0022736179205c2268695c225c6e5c747461625c5c736c61736822",
+   "wire": "\"say \\\"hi\\\"\\n\\ttab\\\\slash\"",
+   "encoded": "0022736179205c2268695c225c6e5c747461625c5c736c61736822"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:small",
+   "payload": "0031652d37",
+   "wire": "1e-7",
+   "encoded": "0031652d37"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:text",
+   "payload": "002268656c6c6f22",
+   "wire": "\"hello\"",
+   "encoded": "002268656c6c6f22"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:true",
+   "payload": "0074727565",
+   "wire": "true",
+   "encoded": "0074727565"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:str:unicode",
+   "payload": "002268c3a96c6c6f2077c3b6726c6420c2b720e697a5e69cace8aa9e22",
+   "wire": "\"héllo wörld · 日本語\"",
+   "encoded": "002268c3a96c6c6f2077c3b6726c6420c2b720e697a5e69cace8aa9e22"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:ttl:obj",
+   "payload": "007b2273657373696f6e223a22616263222c226e223a317d",
+   "wire": "{\"session\":\"abc\",\"n\":1}",
+   "encoded": "007b2273657373696f6e223a22616263222c226e223a317d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:%3A%3A1:ttl:str",
+   "payload": "00226578706972657320696e203231303022",
+   "wire": "\"expires in 2100\"",
+   "encoded": "00226578706972657320696e203231303022"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:bin:all-bytes",
+   "payload": "01000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w==\"}",
+   "encoded": "01000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:bin:empty",
+   "payload": "01",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"\"}",
+   "encoded": "01"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:bin:zero-one",
+   "payload": "0100010001",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"AAEAAQ==\"}",
+   "encoded": "0100010001"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:bitmap",
+   "payload": "0101000000000000000000000008",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"AQAAAAAAAAAAAAAACA==\"}",
+   "encoded": "0101000000000000000000000008"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:counter",
+   "payload": "0035",
+   "wire": "5",
+   "encoded": "0035"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:emoji:😀",
+   "payload": "00226772696e6e696e6720f09f988022",
+   "wire": "\"grinning 😀\"",
+   "encoded": "00226772696e6e696e6720f09f988022"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:legacy:object",
+   "payload": "7b226e616d65737061636564223a747275657d",
+   "wire": "{\"namespaced\":true}",
+   "encoded": "007b226e616d65737061636564223a747275657d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:music:𝄞",
+   "payload": "007b22636c6566223a22f09d849e222c2274657874223a22f0908d8820676f74686963227d",
+   "wire": "{\"clef\":\"𝄞\",\"text\":\"𐍈 gothic\"}",
+   "encoded": "007b22636c6566223a22f09d849e222c2274657874223a22f0908d8820676f74686963227d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:name with spaces",
+   "payload": "002273706163657322",
+   "wire": "\"spaces\"",
+   "encoded": "002273706163657322"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:name%with%percent",
+   "payload": "002270657263656e7422",
+   "wire": "\"percent\"",
+   "encoded": "002270657263656e7422"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:name:with:colons",
+   "payload": "0022636f6c6f6e7322",
+   "wire": "\"colons\"",
+   "encoded": "0022636f6c6f6e7322"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:array",
+   "payload": "005b312c2274776f222c7b227468726565223a337d2c6e756c6c5d",
+   "wire": "[1,\"two\",{\"three\":3},null]",
+   "encoded": "005b312c2274776f222c7b227468726565223a337d2c6e756c6c5d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:empty",
+   "payload": "002222",
+   "wire": "\"\"",
+   "encoded": "002222"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:false",
+   "payload": "0066616c7365",
+   "wire": "false",
+   "encoded": "0066616c7365"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:float",
+   "payload": "00332e3134313539",
+   "wire": "3.14159",
+   "encoded": "00332e3134313539"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:int",
+   "payload": "003432",
+   "wire": "42",
+   "encoded": "003432"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:large",
+   "payload": "0039303037313939323534373430393931",
+   "wire": "9007199254740991",
+   "encoded": "0039303037313939323534373430393931"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:negative",
+   "payload": "002d37",
+   "wire": "-7",
+   "encoded": "002d37"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:null",
+   "payload": "006e756c6c",
+   "wire": "null",
+   "encoded": "006e756c6c"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:object",
+   "payload": "007b226e616d65223a2241736861222c2274616773223a5b2261222c2262225d2c226e6573746564223a7b226e223a312c226f6b223a747275657d7d",
+   "wire": "{\"name\":\"Asha\",\"tags\":[\"a\",\"b\"],\"nested\":{\"n\":1,\"ok\":true}}",
+   "encoded": "007b226e616d65223a2241736861222c2274616773223a5b2261222c2262225d2c226e6573746564223a7b226e223a312c226f6b223a747275657d7d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:quotes",
+   "payload": "0022736179205c2268695c225c6e5c747461625c5c736c61736822",
+   "wire": "\"say \\\"hi\\\"\\n\\ttab\\\\slash\"",
+   "encoded": "0022736179205c2268695c225c6e5c747461625c5c736c61736822"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:small",
+   "payload": "0031652d37",
+   "wire": "1e-7",
+   "encoded": "0031652d37"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:text",
+   "payload": "002268656c6c6f22",
+   "wire": "\"hello\"",
+   "encoded": "002268656c6c6f22"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:true",
+   "payload": "0074727565",
+   "wire": "true",
+   "encoded": "0074727565"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:str:unicode",
+   "payload": "002268c3a96c6c6f2077c3b6726c6420c2b720e697a5e69cace8aa9e22",
+   "wire": "\"héllo wörld · 日本語\"",
+   "encoded": "002268c3a96c6c6f2077c3b6726c6420c2b720e697a5e69cace8aa9e22"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:ttl:obj",
+   "payload": "007b2273657373696f6e223a22616263222c226e223a317d",
+   "wire": "{\"session\":\"abc\",\"n\":1}",
+   "encoded": "007b2273657373696f6e223a22616263222c226e223a317d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:client:app-a:ttl:str",
+   "payload": "00226578706972657320696e203231303022",
+   "wire": "\"expires in 2100\"",
+   "encoded": "00226578706972657320696e203231303022"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:counter",
+   "payload": "0035",
+   "wire": "5",
+   "encoded": "0035"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:emoji:😀",
+   "payload": "00226772696e6e696e6720f09f988022",
+   "wire": "\"grinning 😀\"",
+   "encoded": "00226772696e6e696e6720f09f988022"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:legacy:array",
+   "payload": "5b312c2274776f222c6e756c6c5d",
+   "wire": "[1,\"two\",null]",
+   "encoded": "005b312c2274776f222c6e756c6c5d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:legacy:negative",
+   "payload": "2d322e35",
+   "wire": "-2.5",
+   "encoded": "002d322e35"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:legacy:null",
+   "payload": "6e756c6c",
+   "wire": "null",
+   "encoded": "006e756c6c"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:legacy:number",
+   "payload": "3132333435",
+   "wire": "12345",
+   "encoded": "003132333435"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:legacy:object",
+   "payload": "7b226e616d65223a226f6c64222c226e223a317d",
+   "wire": "{\"name\":\"old\",\"n\":1}",
+   "encoded": "007b226e616d65223a226f6c64222c226e223a317d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:legacy:string",
+   "payload": "22706c61696e206f6c6420737472696e6722",
+   "wire": "\"plain old string\"",
+   "encoded": "0022706c61696e206f6c6420737472696e6722"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:legacy:true",
+   "payload": "74727565",
+   "wire": "true",
+   "encoded": "0074727565"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:music:𝄞",
+   "payload": "007b22636c6566223a22f09d849e222c2274657874223a22f0908d8820676f74686963227d",
+   "wire": "{\"clef\":\"𝄞\",\"text\":\"𐍈 gothic\"}",
+   "encoded": "007b22636c6566223a22f09d849e222c2274657874223a22f0908d8820676f74686963227d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:name with spaces",
+   "payload": "002273706163657322",
+   "wire": "\"spaces\"",
+   "encoded": "002273706163657322"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:name%with%percent",
+   "payload": "002270657263656e7422",
+   "wire": "\"percent\"",
+   "encoded": "002270657263656e7422"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:name:with:colons",
+   "payload": "0022636f6c6f6e7322",
+   "wire": "\"colons\"",
+   "encoded": "0022636f6c6f6e7322"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:array",
+   "payload": "005b312c2274776f222c7b227468726565223a337d2c6e756c6c5d",
+   "wire": "[1,\"two\",{\"three\":3},null]",
+   "encoded": "005b312c2274776f222c7b227468726565223a337d2c6e756c6c5d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:empty",
+   "payload": "002222",
+   "wire": "\"\"",
+   "encoded": "002222"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:false",
+   "payload": "0066616c7365",
+   "wire": "false",
+   "encoded": "0066616c7365"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:float",
+   "payload": "00332e3134313539",
+   "wire": "3.14159",
+   "encoded": "00332e3134313539"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:int",
+   "payload": "003432",
+   "wire": "42",
+   "encoded": "003432"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:large",
+   "payload": "0039303037313939323534373430393931",
+   "wire": "9007199254740991",
+   "encoded": "0039303037313939323534373430393931"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:negative",
+   "payload": "002d37",
+   "wire": "-7",
+   "encoded": "002d37"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:null",
+   "payload": "006e756c6c",
+   "wire": "null",
+   "encoded": "006e756c6c"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:object",
+   "payload": "007b226e616d65223a2241736861222c2274616773223a5b2261222c2262225d2c226e6573746564223a7b226e223a312c226f6b223a747275657d7d",
+   "wire": "{\"name\":\"Asha\",\"tags\":[\"a\",\"b\"],\"nested\":{\"n\":1,\"ok\":true}}",
+   "encoded": "007b226e616d65223a2241736861222c2274616773223a5b2261222c2262225d2c226e6573746564223a7b226e223a312c226f6b223a747275657d7d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:quotes",
+   "payload": "0022736179205c2268695c225c6e5c747461625c5c736c61736822",
+   "wire": "\"say \\\"hi\\\"\\n\\ttab\\\\slash\"",
+   "encoded": "0022736179205c2268695c225c6e5c747461625c5c736c61736822"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:small",
+   "payload": "0031652d37",
+   "wire": "1e-7",
+   "encoded": "0031652d37"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:text",
+   "payload": "002268656c6c6f22",
+   "wire": "\"hello\"",
+   "encoded": "002268656c6c6f22"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:true",
+   "payload": "0074727565",
+   "wire": "true",
+   "encoded": "0074727565"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:str:unicode",
+   "payload": "002268c3a96c6c6f2077c3b6726c6420c2b720e697a5e69cace8aa9e22",
+   "wire": "\"héllo wörld · 日本語\"",
+   "encoded": "002268c3a96c6c6f2077c3b6726c6420c2b720e697a5e69cace8aa9e22"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:ttl:obj",
+   "payload": "007b2273657373696f6e223a22616263222c226e223a317d",
+   "wire": "{\"session\":\"abc\",\"n\":1}",
+   "encoded": "007b2273657373696f6e223a22616263222c226e223a317d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "s:ttl:str",
+   "payload": "00226578706972657320696e203231303022",
+   "wire": "\"expires in 2100\"",
+   "encoded": "00226578706972657320696e203231303022"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "st:client:%3A%3A1:set:with:colons",
+   "payload": "005b226d656d6265723a776974683a636f6c6f6e73225d",
+   "wire": "[\"member:with:colons\"]",
+   "encoded": "005b226d656d6265723a776974683a636f6c6f6e73225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "st:client:%3A%3A1:set:🌍",
+   "payload": "005b22f09f8c8d222c22f09f8c8e222c22f09f8c8f225d",
+   "wire": "[\"🌍\",\"🌎\",\"🌏\"]",
+   "encoded": "005b22f09f8c8d222c22f09f8c8e222c22f09f8c8f225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "st:client:%3A%3A1:tags",
+   "payload": "005b22726564222c22677265656e222c22626c7565222c375d",
+   "wire": "[\"red\",\"green\",\"blue\",7]",
+   "encoded": "005b22726564222c22677265656e222c22626c7565222c375d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "st:client:app-a:set:with:colons",
+   "payload": "005b226d656d6265723a776974683a636f6c6f6e73225d",
+   "wire": "[\"member:with:colons\"]",
+   "encoded": "005b226d656d6265723a776974683a636f6c6f6e73225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "st:client:app-a:set:🌍",
+   "payload": "005b22f09f8c8d222c22f09f8c8e222c22f09f8c8f225d",
+   "wire": "[\"🌍\",\"🌎\",\"🌏\"]",
+   "encoded": "005b22f09f8c8d222c22f09f8c8e222c22f09f8c8f225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "st:client:app-a:tags",
+   "payload": "005b22726564222c22677265656e222c22626c7565222c375d",
+   "wire": "[\"red\",\"green\",\"blue\",7]",
+   "encoded": "005b22726564222c22677265656e222c22626c7565222c375d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "st:set:with:colons",
+   "payload": "005b226d656d6265723a776974683a636f6c6f6e73225d",
+   "wire": "[\"member:with:colons\"]",
+   "encoded": "005b226d656d6265723a776974683a636f6c6f6e73225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "st:set:🌍",
+   "payload": "005b22f09f8c8d222c22f09f8c8e222c22f09f8c8f225d",
+   "wire": "[\"🌍\",\"🌎\",\"🌏\"]",
+   "encoded": "005b22f09f8c8d222c22f09f8c8e222c22f09f8c8f225d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "st:tags",
+   "payload": "005b22726564222c22677265656e222c22626c7565222c375d",
+   "wire": "[\"red\",\"green\",\"blue\",7]",
+   "encoded": "005b22726564222c22677265656e222c22626c7565222c375d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "x:client:%3A%3A1:events",
+   "payload": "005b7b226964223a22313730303030303030303030302d30222c226669656c6473223a7b2274797065223a227369676e7570222c2275736572223a2261736861227d7d2c7b226964223a22313730303030303030303030302d31222c226669656c6473223a7b2274797065223a226c6f67696e222c226e223a327d7d2c7b226964223a22313730303030303030303030312d30222c226669656c6473223a7b2274797065223a226c6f676f7574227d7d5d",
+   "wire": "[{\"id\":\"1700000000000-0\",\"fields\":{\"type\":\"signup\",\"user\":\"asha\"}},{\"id\":\"1700000000000-1\",\"fields\":{\"type\":\"login\",\"n\":2}},{\"id\":\"1700000000001-0\",\"fields\":{\"type\":\"logout\"}}]",
+   "encoded": "005b7b226964223a22313730303030303030303030302d30222c226669656c6473223a7b2274797065223a227369676e7570222c2275736572223a2261736861227d7d2c7b226964223a22313730303030303030303030302d31222c226669656c6473223a7b2274797065223a226c6f67696e222c226e223a327d7d2c7b226964223a22313730303030303030303030312d30222c226669656c6473223a7b2274797065223a226c6f676f7574227d7d5d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "x:client:app-a:events",
+   "payload": "005b7b226964223a22313730303030303030303030302d30222c226669656c6473223a7b2274797065223a227369676e7570222c2275736572223a2261736861227d7d2c7b226964223a22313730303030303030303030302d31222c226669656c6473223a7b2274797065223a226c6f67696e222c226e223a327d7d2c7b226964223a22313730303030303030303030312d30222c226669656c6473223a7b2274797065223a226c6f676f7574227d7d5d",
+   "wire": "[{\"id\":\"1700000000000-0\",\"fields\":{\"type\":\"signup\",\"user\":\"asha\"}},{\"id\":\"1700000000000-1\",\"fields\":{\"type\":\"login\",\"n\":2}},{\"id\":\"1700000000001-0\",\"fields\":{\"type\":\"logout\"}}]",
+   "encoded": "005b7b226964223a22313730303030303030303030302d30222c226669656c6473223a7b2274797065223a227369676e7570222c2275736572223a2261736861227d7d2c7b226964223a22313730303030303030303030302d31222c226669656c6473223a7b2274797065223a226c6f67696e222c226e223a327d7d2c7b226964223a22313730303030303030303030312d30222c226669656c6473223a7b2274797065223a226c6f676f7574227d7d5d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "x:events",
+   "payload": "005b7b226964223a22313730303030303030303030302d30222c226669656c6473223a7b2274797065223a227369676e7570222c2275736572223a2261736861227d7d2c7b226964223a22313730303030303030303030302d31222c226669656c6473223a7b2274797065223a226c6f67696e222c226e223a327d7d2c7b226964223a22313730303030303030303030312d30222c226669656c6473223a7b2274797065223a226c6f676f7574227d7d5d",
+   "wire": "[{\"id\":\"1700000000000-0\",\"fields\":{\"type\":\"signup\",\"user\":\"asha\"}},{\"id\":\"1700000000000-1\",\"fields\":{\"type\":\"login\",\"n\":2}},{\"id\":\"1700000000001-0\",\"fields\":{\"type\":\"logout\"}}]",
+   "encoded": "005b7b226964223a22313730303030303030303030302d30222c226669656c6473223a7b2274797065223a227369676e7570222c2275736572223a2261736861227d7d2c7b226964223a22313730303030303030303030302d31222c226669656c6473223a7b2274797065223a226c6f67696e222c226e223a327d7d2c7b226964223a22313730303030303030303030312d30222c226669656c6473223a7b2274797065223a226c6f676f7574227d7d5d"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:board:alice",
+   "payload": "00313030",
+   "wire": "100",
+   "encoded": "00313030"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:board:bob",
+   "payload": "003235302e35",
+   "wire": "250.5",
+   "encoded": "003235302e35"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:board:carol",
+   "payload": "002d33",
+   "wire": "-3",
+   "encoded": "002d33"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:board:dave",
+   "payload": "0030",
+   "wire": "0",
+   "encoded": "0030"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:board:huge",
+   "payload": "0031652b3231",
+   "wire": "1e+21",
+   "encoded": "0031652b3231"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:board:tiny-negative",
+   "payload": "002d31652d39",
+   "wire": "-1e-9",
+   "encoded": "002d31652d39"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3A%253A%253A1%3Aboard:alice",
+   "payload": "00313030",
+   "wire": "100",
+   "encoded": "00313030"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3A%253A%253A1%3Aboard:bob",
+   "payload": "003235302e35",
+   "wire": "250.5",
+   "encoded": "003235302e35"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3A%253A%253A1%3Aboard:carol",
+   "payload": "002d33",
+   "wire": "-3",
+   "encoded": "002d33"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3A%253A%253A1%3Aboard:dave",
+   "payload": "0030",
+   "wire": "0",
+   "encoded": "0030"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3A%253A%253A1%3Aboard:huge",
+   "payload": "0031652b3231",
+   "wire": "1e+21",
+   "encoded": "0031652b3231"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3A%253A%253A1%3Aboard:tiny-negative",
+   "payload": "002d31652d39",
+   "wire": "-1e-9",
+   "encoded": "002d31652d39"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3A%253A%253A1%3Attl%3Azset:m",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3A%253A%253A1%3Az%3Awith%3Acolons:member:with:colons",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3A%253A%253A1%3Azset%3A🏆:member:🥇",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3Aapp-a%3Aboard:alice",
+   "payload": "00313030",
+   "wire": "100",
+   "encoded": "00313030"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3Aapp-a%3Aboard:bob",
+   "payload": "003235302e35",
+   "wire": "250.5",
+   "encoded": "003235302e35"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3Aapp-a%3Aboard:carol",
+   "payload": "002d33",
+   "wire": "-3",
+   "encoded": "002d33"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3Aapp-a%3Aboard:dave",
+   "payload": "0030",
+   "wire": "0",
+   "encoded": "0030"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3Aapp-a%3Aboard:huge",
+   "payload": "0031652b3231",
+   "wire": "1e+21",
+   "encoded": "0031652b3231"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3Aapp-a%3Aboard:tiny-negative",
+   "payload": "002d31652d39",
+   "wire": "-1e-9",
+   "encoded": "002d31652d39"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3Aapp-a%3Attl%3Azset:m",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3Aapp-a%3Az%3Awith%3Acolons:member:with:colons",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:client%3Aapp-a%3Azset%3A🏆:member:🥇",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:ttl%3Azset:m",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:z%3Awith%3Acolons:member:with:colons",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "corpus": "v0.5-full",
+   "key": "z:zset%3A🏆:member:🥇",
+   "payload": "0031",
+   "wire": "1",
+   "encoded": "0031"
+  }
+ ],
+ "odd": [
+  {
+   "payload": "",
+   "wire": "\"\"",
+   "encoded": "002222"
+  },
+  {
+   "payload": "00",
+   "wire": "\"\"",
+   "encoded": "002222"
+  },
+  {
+   "payload": "01",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"\"}",
+   "encoded": "01"
+  },
+  {
+   "payload": "02",
+   "error": "LegacyEncryptedValueError"
+  },
+  {
+   "payload": "0068656c6c6f",
+   "wire": "\"hello\"",
+   "encoded": "002268656c6c6f22"
+  },
+  {
+   "payload": "00226869",
+   "wire": "\"\\\"hi\"",
+   "encoded": "00225c22686922"
+  },
+  {
+   "payload": "7b7d",
+   "wire": "{}",
+   "encoded": "007b7d"
+  },
+  {
+   "payload": "6e756c6c",
+   "wire": "null",
+   "encoded": "006e756c6c"
+  },
+  {
+   "payload": "ff",
+   "wire": "\"�\"",
+   "encoded": "0022efbfbd22"
+  },
+  {
+   "payload": "00ff22",
+   "wire": "\"�\\\"\"",
+   "encoded": "0022efbfbd5c2222"
+  },
+  {
+   "payload": "0022e282ac22",
+   "wire": "\"€\"",
+   "encoded": "0022e282ac22"
+  },
+  {
+   "payload": "67636d3a76313a616263",
+   "error": "LegacyEncryptedValueError"
+  },
+  {
+   "payload": "73736469736b64623a62797465733a61476b3d",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"aGk=\"}",
+   "encoded": "016869"
+  },
+  {
+   "payload": "0073736469736b64623a62797465733a414145432f773d3d",
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"AAEC/w==\"}",
+   "encoded": "01000102ff"
+  },
+  {
+   "payload": "002273736469736b64623a62797465733a61476b3d22",
+   "wire": "\"ssdiskdb:bytes:aGk=\"",
+   "encoded": "002273736469736b64623a62797465733a61476b3d22"
+  },
+  {
+   "payload": "00203120",
+   "wire": "1",
+   "encoded": "0031"
+  },
+  {
+   "payload": "007b222473736462223a22627566666572222c22626173653634223a2261476b3d227d",
+   "wire": "{\"$ssdb\":\"object\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"aGk=\"}}",
+   "encoded": "007b222473736462223a22627566666572222c22626173653634223a2261476b3d227d"
+  }
+ ],
+ "wire": [
+  {
+   "in": "null",
+   "payload": "006e756c6c",
+   "stored": "null",
+   "wire": "null"
+  },
+  {
+   "in": "1",
+   "payload": "0031",
+   "stored": "1",
+   "wire": "1"
+  },
+  {
+   "in": "\"s\"",
+   "payload": "00227322",
+   "stored": "\"s\"",
+   "wire": "\"s\""
+  },
+  {
+   "in": "[1,null]",
+   "payload": "005b312c6e756c6c5d",
+   "stored": "[1,null]",
+   "wire": "[1,null]"
+  },
+  {
+   "in": "{\"$ssdb\":\"undefined\"}",
+   "payload": "006e756c6c",
+   "stored": "null",
+   "wire": "{\"$ssdb\":\"undefined\"}"
+  },
+  {
+   "in": "[{\"$ssdb\":\"undefined\"},1]",
+   "payload": "005b6e756c6c2c315d",
+   "stored": "[null,1]",
+   "wire": "[{\"$ssdb\":\"undefined\"},1]"
+  },
+  {
+   "in": "{\"a\":{\"$ssdb\":\"undefined\"},\"b\":2}",
+   "payload": "007b2262223a327d",
+   "stored": "{\"b\":2}",
+   "wire": "{\"b\":2}"
+  },
+  {
+   "in": "{\"$ssdb\":\"buffer\",\"base64\":\"AAEC/w==\"}",
+   "payload": "01000102ff",
+   "stored": null,
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"AAEC/w==\"}"
+  },
+  {
+   "in": "{\"x\":{\"$ssdb\":\"buffer\",\"base64\":\"aGk=\"}}",
+   "payload": "007b2278223a7b2274797065223a22427566666572222c2264617461223a5b3130342c3130355d7d7d",
+   "stored": "{\"x\":{\"type\":\"Buffer\",\"data\":[104,105]}}",
+   "wire": "{\"x\":{\"$ssdb\":\"buffer\",\"base64\":\"aGk=\"}}"
+  },
+  {
+   "in": "[{\"$ssdb\":\"buffer\",\"base64\":\"\"}]",
+   "payload": "005b7b2274797065223a22427566666572222c2264617461223a5b5d7d5d",
+   "stored": "[{\"type\":\"Buffer\",\"data\":[]}]",
+   "wire": "[{\"$ssdb\":\"buffer\",\"base64\":\"\"}]"
+  },
+  {
+   "in": "{\"$ssdb\":\"object\",\"value\":{\"$ssdb\":\"buffer\",\"n\":1}}",
+   "payload": "007b222473736462223a22627566666572222c226e223a317d",
+   "stored": "{\"$ssdb\":\"buffer\",\"n\":1}",
+   "wire": "{\"$ssdb\":\"object\",\"value\":{\"$ssdb\":\"buffer\",\"n\":1}}"
+  },
+  {
+   "in": "{\"$ssdb\":\"buffer\"}",
+   "payload": "007b222473736462223a22627566666572227d",
+   "stored": "{\"$ssdb\":\"buffer\"}",
+   "wire": "{\"$ssdb\":\"object\",\"value\":{\"$ssdb\":\"buffer\"}}"
+  },
+  {
+   "in": "{\"$ssdb\":\"other\",\"a\":1}",
+   "payload": "007b222473736462223a226f74686572222c2261223a317d",
+   "stored": "{\"$ssdb\":\"other\",\"a\":1}",
+   "wire": "{\"$ssdb\":\"object\",\"value\":{\"$ssdb\":\"other\",\"a\":1}}"
+  },
+  {
+   "in": "{\"$ssdb\":\"buffer\",\"base64\":1}",
+   "payload": "007b222473736462223a22627566666572222c22626173653634223a317d",
+   "stored": "{\"$ssdb\":\"buffer\",\"base64\":1}",
+   "wire": "{\"$ssdb\":\"object\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":1}}"
+  },
+  {
+   "in": "{\"$ssdb\":\"object\",\"value\":[1]}",
+   "payload": "007b222473736462223a226f626a656374222c2276616c7565223a5b315d7d",
+   "stored": "{\"$ssdb\":\"object\",\"value\":[1]}",
+   "wire": "{\"$ssdb\":\"object\",\"value\":{\"$ssdb\":\"object\",\"value\":[1]}}"
+  },
+  {
+   "in": "{\"$ssdb\":\"buffer\",\"base64\":\"aG k=\\n\"}",
+   "payload": "016869",
+   "stored": null,
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"aGk=\"}"
+  },
+  {
+   "in": "{\"$ssdb\":\"buffer\",\"base64\":\"-_8\"}",
+   "payload": "01fbff",
+   "stored": null,
+   "wire": "{\"$ssdb\":\"buffer\",\"base64\":\"+/8=\"}"
+  },
+  {
+   "in": "{\"b\":1,\"2\":2,\"a\":{\"1\":1,\"0\":0}}",
+   "payload": "007b2232223a322c2262223a312c2261223a7b2230223a302c2231223a317d7d",
+   "stored": "{\"2\":2,\"b\":1,\"a\":{\"0\":0,\"1\":1}}",
+   "wire": "{\"2\":2,\"b\":1,\"a\":{\"0\":0,\"1\":1}}"
+  },
+  {
+   "in": "{\"__proto__\":{\"x\":1}}",
+   "payload": "007b225f5f70726f746f5f5f223a7b2278223a317d7d",
+   "stored": "{\"__proto__\":{\"x\":1}}",
+   "wire": "{\"__proto__\":{\"x\":1}}"
+  }
+ ]
+}
