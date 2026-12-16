@@ -14,7 +14,7 @@
   writebatch, iterators, snapshots, readoptions, writeoptions, options,
   compact_range, property_value, repair_db, destroy_db, free).
   **Check:** a raw open/put/get/close smoke test passes.
-- [ ] **4.3 Safe `Db` handle.** `Db::open(path, &Options) -> Result<Arc<Db>>`,
+- [x] **4.3 Safe `Db` handle.** `Db::open(path, &Options) -> Result<Arc<Db>>`,
   `get/put/delete`, `Error` from `errptr` (always freed with `leveldb_free`),
   `Drop` closes.
   **Check:** tests for open, missing folder, the LOCK conflict on a second

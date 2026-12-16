@@ -11,6 +11,22 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 4.3: Safe `Db` handle · home
+- **Changed:** `engine/crates/ssdb-storage/src/leveldb.rs` (new: `Db`,
+  `Options` with the `level` defaults — create-if-missing, snappy, 8 MiB
+  cache, 4 MiB write buffer, 4 KiB blocks, 1000 files, 2 MiB tables —
+  `Error` with `is_lock_conflict`/`is_not_found`, `check()` that frees every
+  `errptr` with `leveldb_free`), `src/lib.rs` (`pub mod leveldb`),
+  `Cargo.toml` (depends on `ssdb-leveldb-sys`).
+- **Check:** `cargo test -p ssdb-storage` → 7 passed: open creates the folder,
+  missing folder without create-if-missing, error-if-exists, second open
+  hits the LOCK until the first closes, get/put/delete (binary key, empty
+  value, survives a close), 8 threads sharing one `Arc<Db>`. Clippy clean.
+- **Notes for next session:** `Db::open` returns `Arc<Db>`; `Drop` closes the
+  database, then frees the cache and the option objects. Paths must be UTF-8
+  (LevelDB 1.23's Windows env uses the narrow API: non-ASCII paths are not
+  tested yet). Writes take `sync: bool` (two stored write options).
+
 ## 2026-12-16 · Step 4.2: Raw FFI declarations · home
 - **Changed:** `engine/crates/ssdb-leveldb-sys/src/lib.rs`: opaque types and
   `unsafe extern "C"` declarations for open, close, put, get, delete, write,

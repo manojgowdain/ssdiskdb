@@ -10,3 +10,6 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+ssdb-leveldb-sys = { path = "../ssdb-leveldb-sys" }
