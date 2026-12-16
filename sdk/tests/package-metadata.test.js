@@ -24,7 +24,7 @@ test("npm, Deno, and JSR manifests use the scoped package identity", () => {
   assert.deepEqual(jsr.publish.include, deno.publish.include);
   assert.ok(jsr.publish.include.includes("proto/ssdiskdb.proto"));
   assert.equal(pkg.repository.url, "git+https://github.com/manojgowdain/ssdiskdb.git");
-  assert.equal(pkg.homepage, "https://manojgowda.in/");
+  assert.equal(pkg.homepage, "https://ssdiskdb.js.org/");
   assert.match(fs.readFileSync(path.join(root, "README.md"), "utf8"), /actions\/workflows\/ci\.yml\/badge\.svg/);
   assert.equal(fs.existsSync(path.join(repo, ".github", "workflows", "ci.yml")), true);
   assert.match(fs.readFileSync(path.join(root, "LICENSE"), "utf8"), /Apache License\s+Version 2\.0/);

@@ -52,6 +52,12 @@ const tiers: Array<{ title: string; text: string }> = [
 const architecture = `Usual cache:   Application → Redis / RAM → Database
 SSDiskDB:      Application → SSDiskDB → cache (RAM, optional) → LevelDB → SSD / NVMe`;
 
+const requestFlow = `API request
+  → SSDiskDB: cache hit? → yes → return the data
+  → no → load from the primary database
+  → store it in SSDiskDB
+  → return the data`;
+
 const quickStarts: Array<{ value: string; label: string; language: string; install: string; code: string }> = [
   {
     value: "node", label: "Node.js", language: "js", install: "npm install @manojgowdain/ssdiskdb",
@@ -201,6 +207,41 @@ export default function Home(): ReactNode {
             post <a href="https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching">SSDiskDB: Disk-Backed Caching for Node.js with SSD/NVMe</a> by{" "}
             <Link to="/developer/">Manoj Gowda</Link>.
           </p>
+        </section>
+
+        <section id="developer-note" className={styles.section}>
+          <Heading as="h2">Developer note: why I built SSDiskDB</Heading>
+          <div className={styles.note}>
+            <p>
+              When we talk about caching, the idea is simple: instead of making the same database call again and again,
+              we keep frequently reused data somewhere faster and read it from there. The usual answer is
+              Application → Redis/RAM → Database. RAM is extremely fast, but it becomes expensive as the cached data grows.
+            </p>
+            <p>
+              So I started exploring a different approach: what if the server&apos;s SSD or NVMe storage became a
+              persistent caching layer? That idea led to SSDiskDB, a disk-backed key-value database built on LevelDB.
+              Instead of keeping the whole cache in RAM, it uses the server&apos;s storage and keeps an internal cache for
+              the data that is read most often:
+            </p>
+            <ul>
+              <li><strong>RAM</strong> for hot data.</li>
+              <li><strong>SSD</strong> for larger reusable data.</li>
+              <li><strong>Your primary database</strong> as the source of truth.</li>
+            </ul>
+            <CodeBlock language="text">{requestFlow}</CodeBlock>
+            <p>
+              The goal isn&apos;t to replace Redis or your primary database. It&apos;s another option for when you want
+              persistent, disk-backed caching and storage without the whole data set having to fit in RAM.
+            </p>
+            <p>
+              The project started from a simple question: <em>why should caching always mean RAM?</em> Maybe the better
+              question is: <em>which data actually needs RAM, and which data can live efficiently on fast persistent
+              storage?</em> That&apos;s the idea I&apos;m exploring with SSDiskDB.
+            </p>
+            <p className={styles.signature}>
+              — <Link to="/developer/">Manoj Gowda</Link>, creator of SSDiskDB
+            </p>
+          </div>
         </section>
 
         <section id="documentation-directory" className={styles.section}>

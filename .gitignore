@@ -27,3 +27,9 @@ Thumbs.db
 # Databases & local development databases
 ssdb-local-db/
 *db/
+
+# end-to-end test secrets and data
+test/.env
+test/**/node_modules/
+test/**/.venv/
+test/**/tmp/
