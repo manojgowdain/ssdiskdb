@@ -2,8 +2,9 @@
 //!
 //! [`Db`] owns one open database folder. It is `Send + Sync`: LevelDB allows concurrent use
 //! of one handle from many threads. It is handed out as `Arc<Db>` so that iterators and
-//! snapshots (later steps) can hold it and never outlive it. [`WriteBatch`] groups writes
-//! that [`Db::write`] applies atomically. Every error message LevelDB
+//! snapshots can hold it and never outlive it. [`WriteBatch`] groups writes that
+//! [`Db::write`] applies atomically; [`Snapshot`] is a fixed view, and [`Iter`] walks a key
+//! range of a snapshot in bytewise order. Every error message LevelDB
 //! returns through `errptr` is copied into an [`Error`] and freed with `leveldb_free`.
 
 use std::ffi::{CStr, CString};
@@ -210,13 +211,21 @@ impl Db {
 
     /// The value stored under `key`, or `None`.
     pub fn get(&self, key: &[u8]) -> Result<Option<Vec<u8>>> {
+        self.get_with(self.read.as_ptr(), key)
+    }
+
+    fn get_with(
+        &self,
+        read: *const sys::leveldb_readoptions_t,
+        key: &[u8],
+    ) -> Result<Option<Vec<u8>>> {
         let mut len = 0usize;
         let mut err: *mut c_char = ptr::null_mut();
-        // SAFETY: the handle and options are valid while self lives; key is a valid slice.
+        // SAFETY: the handle and `read` (ours, or a live snapshot's) are valid for the call.
         let value = unsafe {
             sys::leveldb_get(
                 self.db.as_ptr(),
-                self.read.as_ptr(),
+                read,
                 key.as_ptr().cast(),
                 key.len(),
                 &mut len,
@@ -376,6 +385,224 @@ impl fmt::Debug for WriteBatch {
         f.debug_struct("WriteBatch")
             .field("ops", &self.ops)
             .finish()
+    }
+}
+
+/// A consistent, read-only view of the database at one moment. Later writes are not seen.
+/// Holds the database open (`Arc<Db>`) until it is dropped.
+pub struct Snapshot {
+    db: Arc<Db>,
+    snap: NonNull<sys::leveldb_snapshot_t>,
+    read: NonNull<sys::leveldb_readoptions_t>,
+}
+
+// SAFETY: a LevelDB snapshot is immutable and may be read from many threads; the read
+// options pointing at it are only read after construction.
+unsafe impl Send for Snapshot {}
+// SAFETY: as above.
+unsafe impl Sync for Snapshot {}
+
+impl Db {
+    /// Takes a snapshot of the current state.
+    pub fn snapshot(self: &Arc<Self>) -> Snapshot {
+        // SAFETY: the handle is valid; the snapshot is released in Snapshot's Drop, which
+        // runs before the Arc it holds can close the database.
+        unsafe {
+            let snap = sys::leveldb_create_snapshot(self.db.as_ptr());
+            let snap = nonnull(snap.cast_mut(), "leveldb_create_snapshot");
+            let read = nonnull(
+                sys::leveldb_readoptions_create(),
+                "leveldb_readoptions_create",
+            );
+            sys::leveldb_readoptions_set_snapshot(read.as_ptr(), snap.as_ptr());
+            Snapshot {
+                db: Arc::clone(self),
+                snap,
+                read,
+            }
+        }
+    }
+}
+
+impl Snapshot {
+    /// The value `key` had when the snapshot was taken.
+    pub fn get(&self, key: &[u8]) -> Result<Option<Vec<u8>>> {
+        self.db.get_with(self.read.as_ptr(), key)
+    }
+
+    /// An iterator over the keys in `start..end` (`start` included, `end` excluded, `None`
+    /// for no bound), in bytewise order. It starts unpositioned: call a `seek` method first.
+    pub fn iter(&self, start: Option<&[u8]>, end: Option<&[u8]>) -> Iter<'_> {
+        // SAFETY: the iterator reads through this snapshot's options; Iter borrows the
+        // snapshot, so it is destroyed before the snapshot is released.
+        let iter = unsafe { sys::leveldb_create_iterator(self.db.db.as_ptr(), self.read.as_ptr()) };
+        Iter {
+            iter: nonnull(iter, "leveldb_create_iterator"),
+            start: start.map(<[u8]>::to_vec),
+            end: end.map(<[u8]>::to_vec),
+            _snapshot: std::marker::PhantomData,
+        }
+    }
+
+    /// The database this snapshot belongs to.
+    pub fn db(&self) -> &Arc<Db> {
+        &self.db
+    }
+}
+
+impl Drop for Snapshot {
+    fn drop(&mut self) {
+        // SAFETY: no iterator can still use the snapshot (they borrow it); released once.
+        unsafe {
+            sys::leveldb_readoptions_destroy(self.read.as_ptr());
+            sys::leveldb_release_snapshot(self.db.db.as_ptr(), self.snap.as_ptr());
+        }
+    }
+}
+
+impl fmt::Debug for Snapshot {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Snapshot").finish_non_exhaustive()
+    }
+}
+
+/// A cursor over a key range of a [`Snapshot`], in bytewise key order.
+///
+/// Move it with [`seek_to_first`](Self::seek_to_first), [`seek_to_last`](Self::seek_to_last),
+/// [`seek`](Self::seek), [`next`](Self::next) and [`prev`](Self::prev); read the entry under
+/// it with [`key`](Self::key) and [`value`](Self::value) while [`valid`](Self::valid) is true.
+/// Leaving the range makes it invalid. Check [`status`](Self::status) after a scan.
+pub struct Iter<'s> {
+    iter: NonNull<sys::leveldb_iterator_t>,
+    start: Option<Vec<u8>>,
+    end: Option<Vec<u8>>,
+    _snapshot: std::marker::PhantomData<&'s Snapshot>,
+}
+
+// SAFETY: a LevelDB iterator may be used from any one thread at a time; it is moved only
+// through `&mut self`, and the snapshot it reads is Sync. (Not Sync: moving needs `&mut`.)
+unsafe impl Send for Iter<'_> {}
+
+impl Iter<'_> {
+    fn raw_valid(&self) -> bool {
+        // SAFETY: the iterator is valid while self lives.
+        unsafe { sys::leveldb_iter_valid(self.iter.as_ptr()) != 0 }
+    }
+
+    fn raw_key(&self) -> &[u8] {
+        let mut len = 0usize;
+        // SAFETY: only called when raw_valid(); the key lives until the iterator moves, and
+        // moving needs `&mut self`, which this shared borrow prevents.
+        unsafe {
+            let k = sys::leveldb_iter_key(self.iter.as_ptr(), &mut len);
+            std::slice::from_raw_parts(k.cast::<u8>(), len)
+        }
+    }
+
+    /// True when the cursor is on an entry inside the range.
+    pub fn valid(&self) -> bool {
+        if !self.raw_valid() {
+            return false;
+        }
+        let key = self.raw_key();
+        self.start.as_deref().is_none_or(|s| key >= s)
+            && self.end.as_deref().is_none_or(|e| key < e)
+    }
+
+    /// Moves to the first entry of the range.
+    pub fn seek_to_first(&mut self) {
+        match self.start.clone() {
+            Some(start) => self.seek_raw(&start),
+            // SAFETY: the iterator is valid while self lives.
+            None => unsafe { sys::leveldb_iter_seek_to_first(self.iter.as_ptr()) },
+        }
+    }
+
+    /// Moves to the last entry of the range.
+    pub fn seek_to_last(&mut self) {
+        let end = self.end.clone();
+        // SAFETY: the iterator is valid while self lives.
+        unsafe {
+            match end {
+                Some(end) => {
+                    // The first key ≥ end, then one back; past the last key, the last key.
+                    self.seek_raw(&end);
+                    if self.raw_valid() {
+                        sys::leveldb_iter_prev(self.iter.as_ptr());
+                    } else {
+                        sys::leveldb_iter_seek_to_last(self.iter.as_ptr());
+                    }
+                }
+                None => sys::leveldb_iter_seek_to_last(self.iter.as_ptr()),
+            }
+        }
+    }
+
+    /// Moves to the first entry with a key ≥ `key` (and inside the range).
+    pub fn seek(&mut self, key: &[u8]) {
+        match self.start.clone() {
+            Some(start) if key < start.as_slice() => self.seek_raw(&start),
+            _ => self.seek_raw(key),
+        }
+    }
+
+    fn seek_raw(&mut self, key: &[u8]) {
+        // SAFETY: LevelDB copies what it needs from the key during the call.
+        unsafe { sys::leveldb_iter_seek(self.iter.as_ptr(), key.as_ptr().cast(), key.len()) };
+    }
+
+    /// Moves to the next entry. Only call while [`valid`](Self::valid).
+    pub fn next(&mut self) {
+        assert!(self.raw_valid(), "Iter::next on an invalid iterator");
+        // SAFETY: LevelDB requires a valid iterator, checked above.
+        unsafe { sys::leveldb_iter_next(self.iter.as_ptr()) };
+    }
+
+    /// Moves to the previous entry. Only call while [`valid`](Self::valid).
+    pub fn prev(&mut self) {
+        assert!(self.raw_valid(), "Iter::prev on an invalid iterator");
+        // SAFETY: LevelDB requires a valid iterator, checked above.
+        unsafe { sys::leveldb_iter_prev(self.iter.as_ptr()) };
+    }
+
+    /// The current key. Only call while [`valid`](Self::valid).
+    pub fn key(&self) -> &[u8] {
+        assert!(self.valid(), "Iter::key on an invalid iterator");
+        self.raw_key()
+    }
+
+    /// The current value. Only call while [`valid`](Self::valid).
+    pub fn value(&self) -> &[u8] {
+        assert!(self.valid(), "Iter::value on an invalid iterator");
+        let mut len = 0usize;
+        // SAFETY: as in raw_key().
+        unsafe {
+            let v = sys::leveldb_iter_value(self.iter.as_ptr(), &mut len);
+            std::slice::from_raw_parts(v.cast::<u8>(), len)
+        }
+    }
+
+    /// An error LevelDB met while iterating (a corrupt block, an I/O error), if any.
+    pub fn status(&self) -> Result<()> {
+        let mut err: *mut c_char = ptr::null_mut();
+        // SAFETY: the iterator is valid while self lives.
+        unsafe { sys::leveldb_iter_get_error(self.iter.as_ptr(), &mut err) };
+        check(err)
+    }
+}
+
+impl Drop for Iter<'_> {
+    fn drop(&mut self) {
+        // SAFETY: destroyed once, while its snapshot (borrowed) is still alive.
+        unsafe { sys::leveldb_iter_destroy(self.iter.as_ptr()) };
+    }
+}
+
+impl fmt::Debug for Iter<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Iter")
+            .field("valid", &self.valid())
+            .finish_non_exhaustive()
     }
 }
 
@@ -577,32 +804,9 @@ pub(crate) mod tests {
         };
         let mut checks = 0;
         while !writer.is_finished() || checks < 10 {
-            // SAFETY: raw snapshot for the test only (the safe Snapshot type is step 4.5);
-            // released below, before the handle can be dropped.
-            unsafe {
-                let snap = sys::leveldb_create_snapshot(db.db.as_ptr());
-                let ro = sys::leveldb_readoptions_create();
-                sys::leveldb_readoptions_set_snapshot(ro, snap);
-                let read = |k: &[u8]| {
-                    let (mut len, mut err) = (0usize, ptr::null_mut());
-                    let v = sys::leveldb_get(
-                        db.db.as_ptr(),
-                        ro,
-                        k.as_ptr().cast(),
-                        k.len(),
-                        &mut len,
-                        &mut err,
-                    );
-                    check(err).unwrap();
-                    let out = std::slice::from_raw_parts(v.cast::<u8>(), len).to_vec();
-                    sys::leveldb_free(v.cast());
-                    out
-                };
-                let (a, b) = (read(b"a"), read(b"b"));
-                sys::leveldb_readoptions_destroy(ro);
-                sys::leveldb_release_snapshot(db.db.as_ptr(), snap);
-                assert_eq!(a, b, "a batch was seen half applied");
-            }
+            let snap = db.snapshot();
+            let (a, b) = (snap.get(b"a").unwrap(), snap.get(b"b").unwrap());
+            assert_eq!(a, b, "a batch was seen half applied");
             checks += 1;
         }
         writer.join().unwrap();
@@ -622,5 +826,158 @@ pub(crate) mod tests {
         let db = Db::open(&dir.0, &Options::default()).unwrap();
         assert_eq!(db.get(b"synced").unwrap().as_deref(), Some(&b"yes"[..]));
         assert_eq!(db.get(b"synced-put").unwrap(), None);
+    }
+    /// Keys whose bytewise order differs from UTF-16 order: U+FFFF (`EF BF BF`) sorts before
+    /// U+1F600 (`F0 9F 98 80`) in bytes, after it in UTF-16. LevelDB (and 0.5 on disk) use bytes.
+    const KEYS: [&[u8]; 8] = [
+        b"\x00",
+        b"a",
+        b"b",
+        b"b\x00",
+        b"z",
+        b"\xEF\xBF\xBF",
+        b"\xF0\x9F\x98\x80",
+        b"\xFF",
+    ];
+
+    fn filled() -> (TempDir, Arc<Db>) {
+        let dir = TempDir::new("iter");
+        let db = Db::open(&dir.0, &Options::default()).unwrap();
+        // Written in reverse, so the order seen comes from LevelDB, not from insertion.
+        for k in KEYS.iter().rev() {
+            db.put(k, &[b'v', k[0]], false).unwrap();
+        }
+        (dir, db)
+    }
+
+    fn forward(it: &mut Iter<'_>) -> Vec<Vec<u8>> {
+        let mut out = Vec::new();
+        it.seek_to_first();
+        while it.valid() {
+            out.push(it.key().to_vec());
+            it.next();
+        }
+        it.status().unwrap();
+        out
+    }
+
+    fn backward(it: &mut Iter<'_>) -> Vec<Vec<u8>> {
+        let mut out = Vec::new();
+        it.seek_to_last();
+        while it.valid() {
+            out.push(it.key().to_vec());
+            it.prev();
+        }
+        it.status().unwrap();
+        out
+    }
+
+    fn keys(list: &[&[u8]]) -> Vec<Vec<u8>> {
+        list.iter().map(|k| k.to_vec()).collect()
+    }
+
+    #[test]
+    fn full_scan_is_bytewise_both_ways() {
+        let (_dir, db) = filled();
+        let snap = db.snapshot();
+        let mut it = snap.iter(None, None);
+        assert_eq!(forward(&mut it), keys(&KEYS));
+        let mut reversed = keys(&KEYS);
+        reversed.reverse();
+        assert_eq!(backward(&mut it), reversed);
+        it.seek_to_first();
+        assert_eq!(it.value(), b"v\x00");
+    }
+
+    #[test]
+    fn ranges_include_start_and_exclude_end() {
+        let (_dir, db) = filled();
+        let snap = db.snapshot();
+        /// (start, end, keys expected in the range)
+        type Case<'a> = (Option<&'a [u8]>, Option<&'a [u8]>, &'a [&'a [u8]]);
+        let cases: [Case; 7] = [
+            (Some(b"a"), Some(b"z"), &[b"a", b"b", b"b\x00"]),
+            (Some(b"b"), Some(b"b\x00"), &[b"b"]),
+            // Only U+FFFF: the emoji starts with F0, after EF BF BF.
+            (Some(b"\xEF"), Some(b"\xF0"), &[b"\xEF\xBF\xBF"]),
+            (
+                Some(b"\xEF\xBF\xBF"),
+                None,
+                &[b"\xEF\xBF\xBF", b"\xF0\x9F\x98\x80", b"\xFF"],
+            ),
+            (None, Some(b"a"), &[b"\x00"]),
+            (Some(b"c"), Some(b"d"), &[]),
+            (Some(b"\xFF\x00"), None, &[]),
+        ];
+        for (start, end, want) in cases {
+            let mut it = snap.iter(start, end);
+            assert_eq!(forward(&mut it), keys(want), "forward {start:?}..{end:?}");
+            let mut rev = keys(want);
+            rev.reverse();
+            assert_eq!(backward(&mut it), rev, "backward {start:?}..{end:?}");
+        }
+    }
+
+    #[test]
+    fn seek_lands_on_the_first_key_at_or_after() {
+        let (_dir, db) = filled();
+        let snap = db.snapshot();
+        let mut it = snap.iter(Some(b"a"), Some(b"\xF0"));
+        it.seek(b"b\x00");
+        assert_eq!(it.key(), b"b\x00");
+        it.seek(b"c");
+        assert_eq!(it.key(), b"z");
+        // Before the range: clamped to its start.
+        it.seek(b"\x00");
+        assert_eq!(it.key(), b"a");
+        // Past the range: invalid.
+        it.seek(b"\xF0");
+        assert!(!it.valid());
+        // next then prev returns to the same key.
+        it.seek(b"b");
+        it.next();
+        it.prev();
+        assert_eq!(it.key(), b"b");
+    }
+
+    #[test]
+    fn snapshot_does_not_see_later_writes() {
+        let (_dir, db) = filled();
+        let snap = db.snapshot();
+        db.put(b"new", b"1", false).unwrap();
+        db.put(b"a", b"changed", false).unwrap();
+        db.delete(b"z", false).unwrap();
+        let mut batch = WriteBatch::new();
+        batch.put(b"m", b"1").delete(b"b");
+        db.write(&batch, true).unwrap();
+
+        assert_eq!(snap.get(b"new").unwrap(), None);
+        assert_eq!(snap.get(b"a").unwrap().as_deref(), Some(&b"va"[..]));
+        assert_eq!(snap.get(b"z").unwrap().as_deref(), Some(&b"vz"[..]));
+        assert_eq!(forward(&mut snap.iter(None, None)), keys(&KEYS));
+
+        // A new snapshot sees them.
+        let now = db.snapshot();
+        assert_eq!(now.get(b"a").unwrap().as_deref(), Some(&b"changed"[..]));
+        let seen = forward(&mut now.iter(Some(b"a"), Some(b"\xEF")));
+        assert_eq!(seen, keys(&[b"a", b"b\x00", b"m", b"new"]));
+    }
+
+    #[test]
+    fn a_snapshot_keeps_the_database_open() {
+        let dir = TempDir::new("snap-arc");
+        let db = Db::open(&dir.0, &Options::default()).unwrap();
+        db.put(b"k", b"v", false).unwrap();
+        let snap = db.snapshot();
+        drop(db);
+        // The handle lives on inside the snapshot: still readable, folder still locked.
+        assert_eq!(snap.get(b"k").unwrap().as_deref(), Some(&b"v"[..]));
+        assert!(
+            Db::open(&dir.0, &Options::default())
+                .unwrap_err()
+                .is_lock_conflict()
+        );
+        drop(snap);
+        Db::open(&dir.0, &Options::default()).expect("closed with the last snapshot");
     }
 }

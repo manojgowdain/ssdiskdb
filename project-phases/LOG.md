@@ -11,6 +11,23 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 4.5: Iterators and snapshots · home
+- **Changed:** `engine/crates/ssdb-storage/src/leveldb.rs`: `Snapshot`
+  (`Db::snapshot(&Arc<Db>)`, holds the `Arc<Db>`, `get`, `iter`; `Send +
+  Sync`) and `Iter<'s>` (borrows its snapshot; `seek_to_first`,
+  `seek_to_last`, `seek`, `next`, `prev`, `valid`, `key`, `value`, `status`;
+  range = start included, end excluded; `Send`, not `Sync`). `Db::get` and
+  `Snapshot::get` share `get_with`. The 4.4 atomicity test now uses the safe
+  `Snapshot`.
+- **Check:** `cargo test -p ssdb-storage` → 15 passed. New: full scan is
+  bytewise both ways over `00`, `a`, `b`, `b 00`, `z`, `EF BF BF`,
+  `F0 9F 98 80`, `FF`; seven ranges forward and backward (incl.
+  `EF..F0` → only `EF BF BF`, empty ranges); `seek` clamps to the range;
+  a snapshot does not see later puts, deletes or batches; a snapshot keeps
+  the database open (folder stays locked until it drops). Clippy clean.
+- **Notes for next session:** `next`/`prev`/`key`/`value` assert on an
+  invalid iterator (a programming error, not a LevelDB error).
+
 ## 2026-12-16 · Step 4.4: Write batches · home
 - **Changed:** `engine/crates/ssdb-storage/src/leveldb.rs`: `WriteBatch`
   (`put`, `delete`, `clear`, `len`, `is_empty`; `Send`, freed in `Drop`) and
