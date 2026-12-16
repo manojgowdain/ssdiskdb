@@ -19,7 +19,7 @@
   `Drop` closes.
   **Check:** tests for open, missing folder, the LOCK conflict on a second
   open, and get/put/delete.
-- [ ] **4.4 Write batches.** `WriteBatch` put/delete/clear and
+- [x] **4.4 Write batches.** `WriteBatch` put/delete/clear and
   `Db::write(&batch, sync: bool)`.
   **Check:** a test shows a batch is all-or-nothing, plus a sync write test.
 - [ ] **4.5 Iterators and snapshots.** `Snapshot` (holds `Arc<Db>`) and

@@ -11,6 +11,18 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 4.4: Write batches · home
+- **Changed:** `engine/crates/ssdb-storage/src/leveldb.rs`: `WriteBatch`
+  (`put`, `delete`, `clear`, `len`, `is_empty`; `Send`, freed in `Drop`) and
+  `Db::write(&batch, sync)`.
+- **Check:** `cargo test -p ssdb-storage` → 10 passed. New: a batch applies
+  in order and only when written (later ops win, a cleared batch writes
+  nothing); **all-or-nothing**: while a thread writes 2,000 batches setting
+  `a` and `b` together, readers on a snapshot never see them differ; sync
+  batch/put/delete survive a reopen. Clippy clean.
+- **Notes for next session:** the atomicity test uses a raw snapshot through
+  `ssdb-leveldb-sys`; switch it to the safe `Snapshot` in 4.5.
+
 ## 2026-12-16 · Step 4.3: Safe `Db` handle · home
 - **Changed:** `engine/crates/ssdb-storage/src/leveldb.rs` (new: `Db`,
   `Options` with the `level` defaults — create-if-missing, snappy, 8 MiB
