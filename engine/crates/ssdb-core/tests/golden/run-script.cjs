@@ -7,13 +7,14 @@
 // Results are JSON.stringify(toWire(result)), or {error: "<Error name>: <message>"}.
 // Records are every record of the folder afterwards, as key-hex TAB value-hex lines.
 "use strict";
+const { dist } = require("./sdk-dir.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const root = path.resolve(__dirname, "../../../../..");
-const { connect } = require(path.join(root, "sdk/dist/cjs/core/index.js"));
-const { toWire, fromWire } = require(path.join(root, "sdk/dist/cjs/core/wire-json.js"));
+const { connect } = require(dist("core/index.js"));
+const { toWire, fromWire } = require(dist("core/wire-json.js"));
 
 exports.T0 = 1700000000000;
 

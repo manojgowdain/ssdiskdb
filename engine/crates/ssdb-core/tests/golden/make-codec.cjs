@@ -6,10 +6,11 @@
 //
 // Each entry: { corpus, key (hex), expiresAt (number or null), payload (hex), version, legacy }.
 "use strict";
+const { dist } = require("./sdk-dir.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const root = path.resolve(__dirname, "../../../../..");
-const codec = require(path.join(root, "sdk/dist/cjs/core/codec.js"));
+const codec = require(dist("core/codec.js"));
 
 const out = [];
 for (const corpus of ["v0.5-basic", "v0.5-full"]) {
