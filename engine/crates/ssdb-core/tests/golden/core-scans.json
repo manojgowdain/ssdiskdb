@@ -1,0 +1,2108 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "scan",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "op": "getAllKeys",
+   "args": []
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "user:1",
+    "v-user:1"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "user:2",
+    "v-user:2"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "user:3",
+    "v-user:3"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "user:10",
+    "v-user:10"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "users",
+    "v-users"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "u",
+    "v-u"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "app:x",
+    "v-app:x"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "😀",
+    "v-😀"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "￿",
+    "v-￿"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "zeta",
+    "v-zeta"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "client:srv:a",
+    "v-client:srv:a"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "client:srv:b",
+    "v-client:srv:b"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "client:%3A%3A1:c",
+    "v-client:%3A%3A1:c"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "user:temp",
+    "t",
+    {
+     "ttl": 1000
+    }
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "user:bytes",
+    {
+     "$ssdb": "buffer",
+     "base64": "AAE="
+    }
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:000",
+    0
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:001",
+    1
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:002",
+    2
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:003",
+    3
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:004",
+    4
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:005",
+    5
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:006",
+    6
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:007",
+    7
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:008",
+    8
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:009",
+    9
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:010",
+    10
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:011",
+    11
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:012",
+    12
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:013",
+    13
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:014",
+    14
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:015",
+    15
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:016",
+    16
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:017",
+    17
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:018",
+    18
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:019",
+    19
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:020",
+    20
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:021",
+    21
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:022",
+    22
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:023",
+    23
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:024",
+    24
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:025",
+    25
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:026",
+    26
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:027",
+    27
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:028",
+    28
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:029",
+    29
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:030",
+    30
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:031",
+    31
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:032",
+    32
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:033",
+    33
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:034",
+    34
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:035",
+    35
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:036",
+    36
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:037",
+    37
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:038",
+    38
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:039",
+    39
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:040",
+    40
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:041",
+    41
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:042",
+    42
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:043",
+    43
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:044",
+    44
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:045",
+    45
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:046",
+    46
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:047",
+    47
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:048",
+    48
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:049",
+    49
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:050",
+    50
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:051",
+    51
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:052",
+    52
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:053",
+    53
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:054",
+    54
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:055",
+    55
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:056",
+    56
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:057",
+    57
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:058",
+    58
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:059",
+    59
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:060",
+    60
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:061",
+    61
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:062",
+    62
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:063",
+    63
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:064",
+    64
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:065",
+    65
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:066",
+    66
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:067",
+    67
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:068",
+    68
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:069",
+    69
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:070",
+    70
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:071",
+    71
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:072",
+    72
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:073",
+    73
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:074",
+    74
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:075",
+    75
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:076",
+    76
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:077",
+    77
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:078",
+    78
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:079",
+    79
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:080",
+    80
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:081",
+    81
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:082",
+    82
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:083",
+    83
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:084",
+    84
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:085",
+    85
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:086",
+    86
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:087",
+    87
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:088",
+    88
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:089",
+    89
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:090",
+    90
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:091",
+    91
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:092",
+    92
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:093",
+    93
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:094",
+    94
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:095",
+    95
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:096",
+    96
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:097",
+    97
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:098",
+    98
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:099",
+    99
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:100",
+    100
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:101",
+    101
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:102",
+    102
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:103",
+    103
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:104",
+    104
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:105",
+    105
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:106",
+    106
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:107",
+    107
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:108",
+    108
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:109",
+    109
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:110",
+    110
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:111",
+    111
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:112",
+    112
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:113",
+    113
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:114",
+    114
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:115",
+    115
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:116",
+    116
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:117",
+    117
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:118",
+    118
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:119",
+    119
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:120",
+    120
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:121",
+    121
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:122",
+    122
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:123",
+    123
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:124",
+    124
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:125",
+    125
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:126",
+    126
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:127",
+    127
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:128",
+    128
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:129",
+    129
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:130",
+    130
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:131",
+    131
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:132",
+    132
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:133",
+    133
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:134",
+    134
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:135",
+    135
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:136",
+    136
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:137",
+    137
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:138",
+    138
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:139",
+    139
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:140",
+    140
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:141",
+    141
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:142",
+    142
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:143",
+    143
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:144",
+    144
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:145",
+    145
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:146",
+    146
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:147",
+    147
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:148",
+    148
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "bulk:149",
+    149
+   ]
+  },
+  {
+   "op": "scan",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "op": "scan",
+   "args": [
+    {
+     "prefix": "user:"
+    }
+   ]
+  },
+  {
+   "op": "scan",
+   "args": [
+    {
+     "prefix": "user:",
+     "limit": 2
+    }
+   ]
+  },
+  {
+   "op": "scan",
+   "args": [
+    {
+     "prefix": "user:",
+     "limit": 2,
+     "cursor": "s:user:10"
+    }
+   ]
+  },
+  {
+   "op": "scan",
+   "args": [
+    {
+     "prefix": "user:",
+     "limit": 2,
+     "cursor": "s:user:3"
+    }
+   ]
+  },
+  {
+   "op": "scan",
+   "args": [
+    {
+     "prefix": "user:",
+     "cursor": ""
+    }
+   ]
+  },
+  {
+   "op": "scan",
+   "args": [
+    {
+     "prefix": "nothing"
+    }
+   ]
+  },
+  {
+   "op": "scan",
+   "args": [
+    {
+     "prefix": "user:",
+     "cursor": "a"
+    }
+   ]
+  },
+  {
+   "op": "scan",
+   "args": [
+    {
+     "limit": 0
+    }
+   ]
+  },
+  {
+   "op": "scan",
+   "args": [
+    {
+     "limit": 5001
+    }
+   ]
+  },
+  {
+   "op": "scan",
+   "args": [
+    {
+     "limit": 1.5
+    }
+   ]
+  },
+  {
+   "op": "scan",
+   "args": [
+    {
+     "prefix": "bulk:",
+     "limit": 5000
+    }
+   ]
+  },
+  {
+   "op": "streamScan",
+   "args": [
+    {
+     "prefix": "user:",
+     "limit": 2
+    }
+   ]
+  },
+  {
+   "op": "streamScan",
+   "args": [
+    {
+     "prefix": "u"
+    }
+   ]
+  },
+  {
+   "op": "streamScan",
+   "args": [
+    {
+     "prefix": "bulk:1",
+     "limit": 7,
+     "cursor": "s:bulk:140"
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "count": 5
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "count": 5,
+     "cursor": "0:YnVsazowMDQ"
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "match": "user:*"
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "match": "user:*",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "match": "nomatch*",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "match": "nomatch*",
+     "count": 1,
+     "cursor": "0:YnVsazowOTk"
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "type": "string",
+     "count": 3
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "type": "hash"
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "type": "bogus"
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "count": 0
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "count": 10001
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "count": 2.5
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "cursor": "x"
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "cursor": "10:abc"
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "cursor": "1:abc"
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "cursor": null,
+     "count": 2
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "cursor": "0",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "count": 10000
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "limit": 3
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "limit": 3,
+     "cursor": "s:bulk:002"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "search": "USER"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "search": "%3a"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "search": "::1"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "type": "string",
+     "limit": 2
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "type": "hash"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "namespace": "srv"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "namespace": "::1"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "namespace": "all",
+     "limit": 2,
+     "cursor": "s:zeta"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "namespace": "Local",
+     "search": "app"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "limit": 0
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "limit": 501
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "cursor": 5
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "search": 5
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "type": null
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "namespace": true
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "cursor": null,
+     "limit": 1
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "cursor": "",
+     "search": "",
+     "type": "",
+     "namespace": "",
+     "limit": 1
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "limit": 500
+    }
+   ]
+  },
+  {
+   "op": "getAllKeys",
+   "args": []
+  },
+  {
+   "clock": 1700000001000
+  },
+  {
+   "op": "scan",
+   "args": [
+    {
+     "prefix": "user:"
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "match": "user:*"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "search": "temp"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeys",
+   "args": []
+  }
+ ],
+ "results": [
+  null,
+  "{\"cursor\":null,\"entries\":[]}",
+  "{\"cursor\":\"0\",\"keys\":[]}",
+  "[]",
+  "{\"cursor\":null,\"entries\":[]}",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "{\"cursor\":\"s:bulk:098\",\"entries\":[{\"key\":\"app:x\",\"value\":\"v-app:x\"},{\"key\":\"bulk:000\",\"value\":0},{\"key\":\"bulk:001\",\"value\":1},{\"key\":\"bulk:002\",\"value\":2},{\"key\":\"bulk:003\",\"value\":3},{\"key\":\"bulk:004\",\"value\":4},{\"key\":\"bulk:005\",\"value\":5},{\"key\":\"bulk:006\",\"value\":6},{\"key\":\"bulk:007\",\"value\":7},{\"key\":\"bulk:008\",\"value\":8},{\"key\":\"bulk:009\",\"value\":9},{\"key\":\"bulk:010\",\"value\":10},{\"key\":\"bulk:011\",\"value\":11},{\"key\":\"bulk:012\",\"value\":12},{\"key\":\"bulk:013\",\"value\":13},{\"key\":\"bulk:014\",\"value\":14},{\"key\":\"bulk:015\",\"value\":15},{\"key\":\"bulk:016\",\"value\":16},{\"key\":\"bulk:017\",\"value\":17},{\"key\":\"bulk:018\",\"value\":18},{\"key\":\"bulk:019\",\"value\":19},{\"key\":\"bulk:020\",\"value\":20},{\"key\":\"bulk:021\",\"value\":21},{\"key\":\"bulk:022\",\"value\":22},{\"key\":\"bulk:023\",\"value\":23},{\"key\":\"bulk:024\",\"value\":24},{\"key\":\"bulk:025\",\"value\":25},{\"key\":\"bulk:026\",\"value\":26},{\"key\":\"bulk:027\",\"value\":27},{\"key\":\"bulk:028\",\"value\":28},{\"key\":\"bulk:029\",\"value\":29},{\"key\":\"bulk:030\",\"value\":30},{\"key\":\"bulk:031\",\"value\":31},{\"key\":\"bulk:032\",\"value\":32},{\"key\":\"bulk:033\",\"value\":33},{\"key\":\"bulk:034\",\"value\":34},{\"key\":\"bulk:035\",\"value\":35},{\"key\":\"bulk:036\",\"value\":36},{\"key\":\"bulk:037\",\"value\":37},{\"key\":\"bulk:038\",\"value\":38},{\"key\":\"bulk:039\",\"value\":39},{\"key\":\"bulk:040\",\"value\":40},{\"key\":\"bulk:041\",\"value\":41},{\"key\":\"bulk:042\",\"value\":42},{\"key\":\"bulk:043\",\"value\":43},{\"key\":\"bulk:044\",\"value\":44},{\"key\":\"bulk:045\",\"value\":45},{\"key\":\"bulk:046\",\"value\":46},{\"key\":\"bulk:047\",\"value\":47},{\"key\":\"bulk:048\",\"value\":48},{\"key\":\"bulk:049\",\"value\":49},{\"key\":\"bulk:050\",\"value\":50},{\"key\":\"bulk:051\",\"value\":51},{\"key\":\"bulk:052\",\"value\":52},{\"key\":\"bulk:053\",\"value\":53},{\"key\":\"bulk:054\",\"value\":54},{\"key\":\"bulk:055\",\"value\":55},{\"key\":\"bulk:056\",\"value\":56},{\"key\":\"bulk:057\",\"value\":57},{\"key\":\"bulk:058\",\"value\":58},{\"key\":\"bulk:059\",\"value\":59},{\"key\":\"bulk:060\",\"value\":60},{\"key\":\"bulk:061\",\"value\":61},{\"key\":\"bulk:062\",\"value\":62},{\"key\":\"bulk:063\",\"value\":63},{\"key\":\"bulk:064\",\"value\":64},{\"key\":\"bulk:065\",\"value\":65},{\"key\":\"bulk:066\",\"value\":66},{\"key\":\"bulk:067\",\"value\":67},{\"key\":\"bulk:068\",\"value\":68},{\"key\":\"bulk:069\",\"value\":69},{\"key\":\"bulk:070\",\"value\":70},{\"key\":\"bulk:071\",\"value\":71},{\"key\":\"bulk:072\",\"value\":72},{\"key\":\"bulk:073\",\"value\":73},{\"key\":\"bulk:074\",\"value\":74},{\"key\":\"bulk:075\",\"value\":75},{\"key\":\"bulk:076\",\"value\":76},{\"key\":\"bulk:077\",\"value\":77},{\"key\":\"bulk:078\",\"value\":78},{\"key\":\"bulk:079\",\"value\":79},{\"key\":\"bulk:080\",\"value\":80},{\"key\":\"bulk:081\",\"value\":81},{\"key\":\"bulk:082\",\"value\":82},{\"key\":\"bulk:083\",\"value\":83},{\"key\":\"bulk:084\",\"value\":84},{\"key\":\"bulk:085\",\"value\":85},{\"key\":\"bulk:086\",\"value\":86},{\"key\":\"bulk:087\",\"value\":87},{\"key\":\"bulk:088\",\"value\":88},{\"key\":\"bulk:089\",\"value\":89},{\"key\":\"bulk:090\",\"value\":90},{\"key\":\"bulk:091\",\"value\":91},{\"key\":\"bulk:092\",\"value\":92},{\"key\":\"bulk:093\",\"value\":93},{\"key\":\"bulk:094\",\"value\":94},{\"key\":\"bulk:095\",\"value\":95},{\"key\":\"bulk:096\",\"value\":96},{\"key\":\"bulk:097\",\"value\":97},{\"key\":\"bulk:098\",\"value\":98}]}",
+  "{\"cursor\":null,\"entries\":[{\"key\":\"user:1\",\"value\":\"v-user:1\"},{\"key\":\"user:10\",\"value\":\"v-user:10\"},{\"key\":\"user:2\",\"value\":\"v-user:2\"},{\"key\":\"user:3\",\"value\":\"v-user:3\"},{\"key\":\"user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}},{\"key\":\"user:temp\",\"value\":\"t\"}]}",
+  "{\"cursor\":\"s:user:10\",\"entries\":[{\"key\":\"user:1\",\"value\":\"v-user:1\"},{\"key\":\"user:10\",\"value\":\"v-user:10\"}]}",
+  "{\"cursor\":\"s:user:3\",\"entries\":[{\"key\":\"user:2\",\"value\":\"v-user:2\"},{\"key\":\"user:3\",\"value\":\"v-user:3\"}]}",
+  "{\"cursor\":null,\"entries\":[{\"key\":\"user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}},{\"key\":\"user:temp\",\"value\":\"t\"}]}",
+  "{\"cursor\":null,\"entries\":[{\"key\":\"user:1\",\"value\":\"v-user:1\"},{\"key\":\"user:10\",\"value\":\"v-user:10\"},{\"key\":\"user:2\",\"value\":\"v-user:2\"},{\"key\":\"user:3\",\"value\":\"v-user:3\"},{\"key\":\"user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}},{\"key\":\"user:temp\",\"value\":\"t\"}]}",
+  "{\"cursor\":null,\"entries\":[]}",
+  "{\"cursor\":null,\"entries\":[]}",
+  {
+   "error": "RangeError: Scan limit must be an integer from 1 to 5000"
+  },
+  {
+   "error": "RangeError: Scan limit must be an integer from 1 to 5000"
+  },
+  {
+   "error": "RangeError: Scan limit must be an integer from 1 to 5000"
+  },
+  "{\"cursor\":null,\"entries\":[{\"key\":\"bulk:000\",\"value\":0},{\"key\":\"bulk:001\",\"value\":1},{\"key\":\"bulk:002\",\"value\":2},{\"key\":\"bulk:003\",\"value\":3},{\"key\":\"bulk:004\",\"value\":4},{\"key\":\"bulk:005\",\"value\":5},{\"key\":\"bulk:006\",\"value\":6},{\"key\":\"bulk:007\",\"value\":7},{\"key\":\"bulk:008\",\"value\":8},{\"key\":\"bulk:009\",\"value\":9},{\"key\":\"bulk:010\",\"value\":10},{\"key\":\"bulk:011\",\"value\":11},{\"key\":\"bulk:012\",\"value\":12},{\"key\":\"bulk:013\",\"value\":13},{\"key\":\"bulk:014\",\"value\":14},{\"key\":\"bulk:015\",\"value\":15},{\"key\":\"bulk:016\",\"value\":16},{\"key\":\"bulk:017\",\"value\":17},{\"key\":\"bulk:018\",\"value\":18},{\"key\":\"bulk:019\",\"value\":19},{\"key\":\"bulk:020\",\"value\":20},{\"key\":\"bulk:021\",\"value\":21},{\"key\":\"bulk:022\",\"value\":22},{\"key\":\"bulk:023\",\"value\":23},{\"key\":\"bulk:024\",\"value\":24},{\"key\":\"bulk:025\",\"value\":25},{\"key\":\"bulk:026\",\"value\":26},{\"key\":\"bulk:027\",\"value\":27},{\"key\":\"bulk:028\",\"value\":28},{\"key\":\"bulk:029\",\"value\":29},{\"key\":\"bulk:030\",\"value\":30},{\"key\":\"bulk:031\",\"value\":31},{\"key\":\"bulk:032\",\"value\":32},{\"key\":\"bulk:033\",\"value\":33},{\"key\":\"bulk:034\",\"value\":34},{\"key\":\"bulk:035\",\"value\":35},{\"key\":\"bulk:036\",\"value\":36},{\"key\":\"bulk:037\",\"value\":37},{\"key\":\"bulk:038\",\"value\":38},{\"key\":\"bulk:039\",\"value\":39},{\"key\":\"bulk:040\",\"value\":40},{\"key\":\"bulk:041\",\"value\":41},{\"key\":\"bulk:042\",\"value\":42},{\"key\":\"bulk:043\",\"value\":43},{\"key\":\"bulk:044\",\"value\":44},{\"key\":\"bulk:045\",\"value\":45},{\"key\":\"bulk:046\",\"value\":46},{\"key\":\"bulk:047\",\"value\":47},{\"key\":\"bulk:048\",\"value\":48},{\"key\":\"bulk:049\",\"value\":49},{\"key\":\"bulk:050\",\"value\":50},{\"key\":\"bulk:051\",\"value\":51},{\"key\":\"bulk:052\",\"value\":52},{\"key\":\"bulk:053\",\"value\":53},{\"key\":\"bulk:054\",\"value\":54},{\"key\":\"bulk:055\",\"value\":55},{\"key\":\"bulk:056\",\"value\":56},{\"key\":\"bulk:057\",\"value\":57},{\"key\":\"bulk:058\",\"value\":58},{\"key\":\"bulk:059\",\"value\":59},{\"key\":\"bulk:060\",\"value\":60},{\"key\":\"bulk:061\",\"value\":61},{\"key\":\"bulk:062\",\"value\":62},{\"key\":\"bulk:063\",\"value\":63},{\"key\":\"bulk:064\",\"value\":64},{\"key\":\"bulk:065\",\"value\":65},{\"key\":\"bulk:066\",\"value\":66},{\"key\":\"bulk:067\",\"value\":67},{\"key\":\"bulk:068\",\"value\":68},{\"key\":\"bulk:069\",\"value\":69},{\"key\":\"bulk:070\",\"value\":70},{\"key\":\"bulk:071\",\"value\":71},{\"key\":\"bulk:072\",\"value\":72},{\"key\":\"bulk:073\",\"value\":73},{\"key\":\"bulk:074\",\"value\":74},{\"key\":\"bulk:075\",\"value\":75},{\"key\":\"bulk:076\",\"value\":76},{\"key\":\"bulk:077\",\"value\":77},{\"key\":\"bulk:078\",\"value\":78},{\"key\":\"bulk:079\",\"value\":79},{\"key\":\"bulk:080\",\"value\":80},{\"key\":\"bulk:081\",\"value\":81},{\"key\":\"bulk:082\",\"value\":82},{\"key\":\"bulk:083\",\"value\":83},{\"key\":\"bulk:084\",\"value\":84},{\"key\":\"bulk:085\",\"value\":85},{\"key\":\"bulk:086\",\"value\":86},{\"key\":\"bulk:087\",\"value\":87},{\"key\":\"bulk:088\",\"value\":88},{\"key\":\"bulk:089\",\"value\":89},{\"key\":\"bulk:090\",\"value\":90},{\"key\":\"bulk:091\",\"value\":91},{\"key\":\"bulk:092\",\"value\":92},{\"key\":\"bulk:093\",\"value\":93},{\"key\":\"bulk:094\",\"value\":94},{\"key\":\"bulk:095\",\"value\":95},{\"key\":\"bulk:096\",\"value\":96},{\"key\":\"bulk:097\",\"value\":97},{\"key\":\"bulk:098\",\"value\":98},{\"key\":\"bulk:099\",\"value\":99},{\"key\":\"bulk:100\",\"value\":100},{\"key\":\"bulk:101\",\"value\":101},{\"key\":\"bulk:102\",\"value\":102},{\"key\":\"bulk:103\",\"value\":103},{\"key\":\"bulk:104\",\"value\":104},{\"key\":\"bulk:105\",\"value\":105},{\"key\":\"bulk:106\",\"value\":106},{\"key\":\"bulk:107\",\"value\":107},{\"key\":\"bulk:108\",\"value\":108},{\"key\":\"bulk:109\",\"value\":109},{\"key\":\"bulk:110\",\"value\":110},{\"key\":\"bulk:111\",\"value\":111},{\"key\":\"bulk:112\",\"value\":112},{\"key\":\"bulk:113\",\"value\":113},{\"key\":\"bulk:114\",\"value\":114},{\"key\":\"bulk:115\",\"value\":115},{\"key\":\"bulk:116\",\"value\":116},{\"key\":\"bulk:117\",\"value\":117},{\"key\":\"bulk:118\",\"value\":118},{\"key\":\"bulk:119\",\"value\":119},{\"key\":\"bulk:120\",\"value\":120},{\"key\":\"bulk:121\",\"value\":121},{\"key\":\"bulk:122\",\"value\":122},{\"key\":\"bulk:123\",\"value\":123},{\"key\":\"bulk:124\",\"value\":124},{\"key\":\"bulk:125\",\"value\":125},{\"key\":\"bulk:126\",\"value\":126},{\"key\":\"bulk:127\",\"value\":127},{\"key\":\"bulk:128\",\"value\":128},{\"key\":\"bulk:129\",\"value\":129},{\"key\":\"bulk:130\",\"value\":130},{\"key\":\"bulk:131\",\"value\":131},{\"key\":\"bulk:132\",\"value\":132},{\"key\":\"bulk:133\",\"value\":133},{\"key\":\"bulk:134\",\"value\":134},{\"key\":\"bulk:135\",\"value\":135},{\"key\":\"bulk:136\",\"value\":136},{\"key\":\"bulk:137\",\"value\":137},{\"key\":\"bulk:138\",\"value\":138},{\"key\":\"bulk:139\",\"value\":139},{\"key\":\"bulk:140\",\"value\":140},{\"key\":\"bulk:141\",\"value\":141},{\"key\":\"bulk:142\",\"value\":142},{\"key\":\"bulk:143\",\"value\":143},{\"key\":\"bulk:144\",\"value\":144},{\"key\":\"bulk:145\",\"value\":145},{\"key\":\"bulk:146\",\"value\":146},{\"key\":\"bulk:147\",\"value\":147},{\"key\":\"bulk:148\",\"value\":148},{\"key\":\"bulk:149\",\"value\":149}]}",
+  "[{\"key\":\"user:1\",\"value\":\"v-user:1\"},{\"key\":\"user:10\",\"value\":\"v-user:10\"},{\"key\":\"user:2\",\"value\":\"v-user:2\"},{\"key\":\"user:3\",\"value\":\"v-user:3\"},{\"key\":\"user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}},{\"key\":\"user:temp\",\"value\":\"t\"}]",
+  "[{\"key\":\"u\",\"value\":\"v-u\"},{\"key\":\"user:1\",\"value\":\"v-user:1\"},{\"key\":\"user:10\",\"value\":\"v-user:10\"},{\"key\":\"user:2\",\"value\":\"v-user:2\"},{\"key\":\"user:3\",\"value\":\"v-user:3\"},{\"key\":\"user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}},{\"key\":\"user:temp\",\"value\":\"t\"},{\"key\":\"users\",\"value\":\"v-users\"}]",
+  "[{\"key\":\"bulk:141\",\"value\":141},{\"key\":\"bulk:142\",\"value\":142},{\"key\":\"bulk:143\",\"value\":143},{\"key\":\"bulk:144\",\"value\":144},{\"key\":\"bulk:145\",\"value\":145},{\"key\":\"bulk:146\",\"value\":146},{\"key\":\"bulk:147\",\"value\":147},{\"key\":\"bulk:148\",\"value\":148},{\"key\":\"bulk:149\",\"value\":149}]",
+  "{\"cursor\":\"0:YnVsazowMDM\",\"keys\":[\"app:x\",\"bulk:000\",\"bulk:001\",\"bulk:002\",\"bulk:003\"]}",
+  "{\"cursor\":\"0:YnVsazowMDk\",\"keys\":[\"bulk:005\",\"bulk:006\",\"bulk:007\",\"bulk:008\",\"bulk:009\"]}",
+  "{\"cursor\":\"0\",\"keys\":[\"user:1\",\"user:10\",\"user:2\",\"user:3\",\"user:bytes\",\"user:temp\"]}",
+  "{\"cursor\":\"0:dXNlcjoxMA\",\"keys\":[\"user:1\",\"user:10\"]}",
+  "{\"cursor\":\"0:YnVsazowOTg\",\"keys\":[]}",
+  "{\"cursor\":\"0\",\"keys\":[]}",
+  "{\"cursor\":\"0:YnVsazowMDE\",\"keys\":[\"app:x\",\"bulk:000\",\"bulk:001\"]}",
+  "{\"cursor\":\"0\",\"keys\":[]}",
+  {
+   "error": "TypeError: Unknown key type \"bogus\"; expected one of string, hash, zset, list, set, pf, geo, stream, json, ratelimit"
+  },
+  {
+   "error": "RangeError: SCAN count must be an integer from 1 to 10000"
+  },
+  {
+   "error": "RangeError: SCAN count must be an integer from 1 to 10000"
+  },
+  {
+   "error": "RangeError: SCAN count must be an integer from 1 to 10000"
+  },
+  {
+   "error": "RangeError: ERR invalid cursor"
+  },
+  {
+   "error": "RangeError: ERR invalid cursor"
+  },
+  "{\"cursor\":\"0\",\"keys\":[]}",
+  "{\"cursor\":\"0:YnVsazowMDA\",\"keys\":[\"app:x\",\"bulk:000\"]}",
+  "{\"cursor\":\"0:YnVsazowMDA\",\"keys\":[\"app:x\",\"bulk:000\"]}",
+  "{\"cursor\":\"0\",\"keys\":[\"app:x\",\"bulk:000\",\"bulk:001\",\"bulk:002\",\"bulk:003\",\"bulk:004\",\"bulk:005\",\"bulk:006\",\"bulk:007\",\"bulk:008\",\"bulk:009\",\"bulk:010\",\"bulk:011\",\"bulk:012\",\"bulk:013\",\"bulk:014\",\"bulk:015\",\"bulk:016\",\"bulk:017\",\"bulk:018\",\"bulk:019\",\"bulk:020\",\"bulk:021\",\"bulk:022\",\"bulk:023\",\"bulk:024\",\"bulk:025\",\"bulk:026\",\"bulk:027\",\"bulk:028\",\"bulk:029\",\"bulk:030\",\"bulk:031\",\"bulk:032\",\"bulk:033\",\"bulk:034\",\"bulk:035\",\"bulk:036\",\"bulk:037\",\"bulk:038\",\"bulk:039\",\"bulk:040\",\"bulk:041\",\"bulk:042\",\"bulk:043\",\"bulk:044\",\"bulk:045\",\"bulk:046\",\"bulk:047\",\"bulk:048\",\"bulk:049\",\"bulk:050\",\"bulk:051\",\"bulk:052\",\"bulk:053\",\"bulk:054\",\"bulk:055\",\"bulk:056\",\"bulk:057\",\"bulk:058\",\"bulk:059\",\"bulk:060\",\"bulk:061\",\"bulk:062\",\"bulk:063\",\"bulk:064\",\"bulk:065\",\"bulk:066\",\"bulk:067\",\"bulk:068\",\"bulk:069\",\"bulk:070\",\"bulk:071\",\"bulk:072\",\"bulk:073\",\"bulk:074\",\"bulk:075\",\"bulk:076\",\"bulk:077\",\"bulk:078\",\"bulk:079\",\"bulk:080\",\"bulk:081\",\"bulk:082\",\"bulk:083\",\"bulk:084\",\"bulk:085\",\"bulk:086\",\"bulk:087\",\"bulk:088\",\"bulk:089\",\"bulk:090\",\"bulk:091\",\"bulk:092\",\"bulk:093\",\"bulk:094\",\"bulk:095\",\"bulk:096\",\"bulk:097\",\"bulk:098\",\"bulk:099\",\"bulk:100\",\"bulk:101\",\"bulk:102\",\"bulk:103\",\"bulk:104\",\"bulk:105\",\"bulk:106\",\"bulk:107\",\"bulk:108\",\"bulk:109\",\"bulk:110\",\"bulk:111\",\"bulk:112\",\"bulk:113\",\"bulk:114\",\"bulk:115\",\"bulk:116\",\"bulk:117\",\"bulk:118\",\"bulk:119\",\"bulk:120\",\"bulk:121\",\"bulk:122\",\"bulk:123\",\"bulk:124\",\"bulk:125\",\"bulk:126\",\"bulk:127\",\"bulk:128\",\"bulk:129\",\"bulk:130\",\"bulk:131\",\"bulk:132\",\"bulk:133\",\"bulk:134\",\"bulk:135\",\"bulk:136\",\"bulk:137\",\"bulk:138\",\"bulk:139\",\"bulk:140\",\"bulk:141\",\"bulk:142\",\"bulk:143\",\"bulk:144\",\"bulk:145\",\"bulk:146\",\"bulk:147\",\"bulk:148\",\"bulk:149\",\"u\",\"user:1\",\"user:10\",\"user:2\",\"user:3\",\"user:bytes\",\"user:temp\",\"users\",\"zeta\",\"￿\"]}",
+  "{\"cursor\":\"s:bulk:001\",\"entries\":[{\"key\":\"s:app:x\",\"value\":\"v-app:x\"},{\"key\":\"s:bulk:000\",\"value\":0},{\"key\":\"s:bulk:001\",\"value\":1}]}",
+  "{\"cursor\":\"s:bulk:005\",\"entries\":[{\"key\":\"s:bulk:003\",\"value\":3},{\"key\":\"s:bulk:004\",\"value\":4},{\"key\":\"s:bulk:005\",\"value\":5}]}",
+  "{\"cursor\":null,\"entries\":[{\"key\":\"s:user:1\",\"value\":\"v-user:1\"},{\"key\":\"s:user:10\",\"value\":\"v-user:10\"},{\"key\":\"s:user:2\",\"value\":\"v-user:2\"},{\"key\":\"s:user:3\",\"value\":\"v-user:3\"},{\"key\":\"s:user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}},{\"key\":\"s:user:temp\",\"value\":\"t\",\"expiresAt\":1700000001000},{\"key\":\"s:users\",\"value\":\"v-users\"}]}",
+  "{\"cursor\":null,\"entries\":[{\"key\":\"s:client:%3A%3A1:c\",\"value\":\"v-client:%3A%3A1:c\"}]}",
+  "{\"cursor\":null,\"entries\":[]}",
+  "{\"cursor\":\"s:bulk:000\",\"entries\":[{\"key\":\"s:app:x\",\"value\":\"v-app:x\"},{\"key\":\"s:bulk:000\",\"value\":0}]}",
+  "{\"cursor\":null,\"entries\":[]}",
+  "{\"cursor\":null,\"entries\":[{\"key\":\"s:client:srv:a\",\"value\":\"v-client:srv:a\"},{\"key\":\"s:client:srv:b\",\"value\":\"v-client:srv:b\"}]}",
+  "{\"cursor\":null,\"entries\":[{\"key\":\"s:client:%3A%3A1:c\",\"value\":\"v-client:%3A%3A1:c\"}]}",
+  "{\"cursor\":null,\"entries\":[{\"key\":\"s:￿\",\"value\":\"v-￿\"},{\"key\":\"s:😀\",\"value\":\"v-😀\"}]}",
+  "{\"cursor\":null,\"entries\":[{\"key\":\"s:app:x\",\"value\":\"v-app:x\"}]}",
+  {
+   "error": "RangeError: Key page limit must be an integer from 1 to 500"
+  },
+  {
+   "error": "RangeError: Key page limit must be an integer from 1 to 500"
+  },
+  {
+   "error": "TypeError: Key page cursor must be a string"
+  },
+  {
+   "error": "TypeError: Key page search must be a string"
+  },
+  {
+   "error": "TypeError: Key page type must be a string"
+  },
+  {
+   "error": "TypeError: Key page namespace must be a string"
+  },
+  "{\"cursor\":\"s:app:x\",\"entries\":[{\"key\":\"s:app:x\",\"value\":\"v-app:x\"}]}",
+  "{\"cursor\":\"s:app:x\",\"entries\":[{\"key\":\"s:app:x\",\"value\":\"v-app:x\"}]}",
+  "{\"cursor\":null,\"entries\":[{\"key\":\"s:app:x\",\"value\":\"v-app:x\"},{\"key\":\"s:bulk:000\",\"value\":0},{\"key\":\"s:bulk:001\",\"value\":1},{\"key\":\"s:bulk:002\",\"value\":2},{\"key\":\"s:bulk:003\",\"value\":3},{\"key\":\"s:bulk:004\",\"value\":4},{\"key\":\"s:bulk:005\",\"value\":5},{\"key\":\"s:bulk:006\",\"value\":6},{\"key\":\"s:bulk:007\",\"value\":7},{\"key\":\"s:bulk:008\",\"value\":8},{\"key\":\"s:bulk:009\",\"value\":9},{\"key\":\"s:bulk:010\",\"value\":10},{\"key\":\"s:bulk:011\",\"value\":11},{\"key\":\"s:bulk:012\",\"value\":12},{\"key\":\"s:bulk:013\",\"value\":13},{\"key\":\"s:bulk:014\",\"value\":14},{\"key\":\"s:bulk:015\",\"value\":15},{\"key\":\"s:bulk:016\",\"value\":16},{\"key\":\"s:bulk:017\",\"value\":17},{\"key\":\"s:bulk:018\",\"value\":18},{\"key\":\"s:bulk:019\",\"value\":19},{\"key\":\"s:bulk:020\",\"value\":20},{\"key\":\"s:bulk:021\",\"value\":21},{\"key\":\"s:bulk:022\",\"value\":22},{\"key\":\"s:bulk:023\",\"value\":23},{\"key\":\"s:bulk:024\",\"value\":24},{\"key\":\"s:bulk:025\",\"value\":25},{\"key\":\"s:bulk:026\",\"value\":26},{\"key\":\"s:bulk:027\",\"value\":27},{\"key\":\"s:bulk:028\",\"value\":28},{\"key\":\"s:bulk:029\",\"value\":29},{\"key\":\"s:bulk:030\",\"value\":30},{\"key\":\"s:bulk:031\",\"value\":31},{\"key\":\"s:bulk:032\",\"value\":32},{\"key\":\"s:bulk:033\",\"value\":33},{\"key\":\"s:bulk:034\",\"value\":34},{\"key\":\"s:bulk:035\",\"value\":35},{\"key\":\"s:bulk:036\",\"value\":36},{\"key\":\"s:bulk:037\",\"value\":37},{\"key\":\"s:bulk:038\",\"value\":38},{\"key\":\"s:bulk:039\",\"value\":39},{\"key\":\"s:bulk:040\",\"value\":40},{\"key\":\"s:bulk:041\",\"value\":41},{\"key\":\"s:bulk:042\",\"value\":42},{\"key\":\"s:bulk:043\",\"value\":43},{\"key\":\"s:bulk:044\",\"value\":44},{\"key\":\"s:bulk:045\",\"value\":45},{\"key\":\"s:bulk:046\",\"value\":46},{\"key\":\"s:bulk:047\",\"value\":47},{\"key\":\"s:bulk:048\",\"value\":48},{\"key\":\"s:bulk:049\",\"value\":49},{\"key\":\"s:bulk:050\",\"value\":50},{\"key\":\"s:bulk:051\",\"value\":51},{\"key\":\"s:bulk:052\",\"value\":52},{\"key\":\"s:bulk:053\",\"value\":53},{\"key\":\"s:bulk:054\",\"value\":54},{\"key\":\"s:bulk:055\",\"value\":55},{\"key\":\"s:bulk:056\",\"value\":56},{\"key\":\"s:bulk:057\",\"value\":57},{\"key\":\"s:bulk:058\",\"value\":58},{\"key\":\"s:bulk:059\",\"value\":59},{\"key\":\"s:bulk:060\",\"value\":60},{\"key\":\"s:bulk:061\",\"value\":61},{\"key\":\"s:bulk:062\",\"value\":62},{\"key\":\"s:bulk:063\",\"value\":63},{\"key\":\"s:bulk:064\",\"value\":64},{\"key\":\"s:bulk:065\",\"value\":65},{\"key\":\"s:bulk:066\",\"value\":66},{\"key\":\"s:bulk:067\",\"value\":67},{\"key\":\"s:bulk:068\",\"value\":68},{\"key\":\"s:bulk:069\",\"value\":69},{\"key\":\"s:bulk:070\",\"value\":70},{\"key\":\"s:bulk:071\",\"value\":71},{\"key\":\"s:bulk:072\",\"value\":72},{\"key\":\"s:bulk:073\",\"value\":73},{\"key\":\"s:bulk:074\",\"value\":74},{\"key\":\"s:bulk:075\",\"value\":75},{\"key\":\"s:bulk:076\",\"value\":76},{\"key\":\"s:bulk:077\",\"value\":77},{\"key\":\"s:bulk:078\",\"value\":78},{\"key\":\"s:bulk:079\",\"value\":79},{\"key\":\"s:bulk:080\",\"value\":80},{\"key\":\"s:bulk:081\",\"value\":81},{\"key\":\"s:bulk:082\",\"value\":82},{\"key\":\"s:bulk:083\",\"value\":83},{\"key\":\"s:bulk:084\",\"value\":84},{\"key\":\"s:bulk:085\",\"value\":85},{\"key\":\"s:bulk:086\",\"value\":86},{\"key\":\"s:bulk:087\",\"value\":87},{\"key\":\"s:bulk:088\",\"value\":88},{\"key\":\"s:bulk:089\",\"value\":89},{\"key\":\"s:bulk:090\",\"value\":90},{\"key\":\"s:bulk:091\",\"value\":91},{\"key\":\"s:bulk:092\",\"value\":92},{\"key\":\"s:bulk:093\",\"value\":93},{\"key\":\"s:bulk:094\",\"value\":94},{\"key\":\"s:bulk:095\",\"value\":95},{\"key\":\"s:bulk:096\",\"value\":96},{\"key\":\"s:bulk:097\",\"value\":97},{\"key\":\"s:bulk:098\",\"value\":98},{\"key\":\"s:bulk:099\",\"value\":99},{\"key\":\"s:bulk:100\",\"value\":100},{\"key\":\"s:bulk:101\",\"value\":101},{\"key\":\"s:bulk:102\",\"value\":102},{\"key\":\"s:bulk:103\",\"value\":103},{\"key\":\"s:bulk:104\",\"value\":104},{\"key\":\"s:bulk:105\",\"value\":105},{\"key\":\"s:bulk:106\",\"value\":106},{\"key\":\"s:bulk:107\",\"value\":107},{\"key\":\"s:bulk:108\",\"value\":108},{\"key\":\"s:bulk:109\",\"value\":109},{\"key\":\"s:bulk:110\",\"value\":110},{\"key\":\"s:bulk:111\",\"value\":111},{\"key\":\"s:bulk:112\",\"value\":112},{\"key\":\"s:bulk:113\",\"value\":113},{\"key\":\"s:bulk:114\",\"value\":114},{\"key\":\"s:bulk:115\",\"value\":115},{\"key\":\"s:bulk:116\",\"value\":116},{\"key\":\"s:bulk:117\",\"value\":117},{\"key\":\"s:bulk:118\",\"value\":118},{\"key\":\"s:bulk:119\",\"value\":119},{\"key\":\"s:bulk:120\",\"value\":120},{\"key\":\"s:bulk:121\",\"value\":121},{\"key\":\"s:bulk:122\",\"value\":122},{\"key\":\"s:bulk:123\",\"value\":123},{\"key\":\"s:bulk:124\",\"value\":124},{\"key\":\"s:bulk:125\",\"value\":125},{\"key\":\"s:bulk:126\",\"value\":126},{\"key\":\"s:bulk:127\",\"value\":127},{\"key\":\"s:bulk:128\",\"value\":128},{\"key\":\"s:bulk:129\",\"value\":129},{\"key\":\"s:bulk:130\",\"value\":130},{\"key\":\"s:bulk:131\",\"value\":131},{\"key\":\"s:bulk:132\",\"value\":132},{\"key\":\"s:bulk:133\",\"value\":133},{\"key\":\"s:bulk:134\",\"value\":134},{\"key\":\"s:bulk:135\",\"value\":135},{\"key\":\"s:bulk:136\",\"value\":136},{\"key\":\"s:bulk:137\",\"value\":137},{\"key\":\"s:bulk:138\",\"value\":138},{\"key\":\"s:bulk:139\",\"value\":139},{\"key\":\"s:bulk:140\",\"value\":140},{\"key\":\"s:bulk:141\",\"value\":141},{\"key\":\"s:bulk:142\",\"value\":142},{\"key\":\"s:bulk:143\",\"value\":143},{\"key\":\"s:bulk:144\",\"value\":144},{\"key\":\"s:bulk:145\",\"value\":145},{\"key\":\"s:bulk:146\",\"value\":146},{\"key\":\"s:bulk:147\",\"value\":147},{\"key\":\"s:bulk:148\",\"value\":148},{\"key\":\"s:bulk:149\",\"value\":149},{\"key\":\"s:client:%3A%3A1:c\",\"value\":\"v-client:%3A%3A1:c\"},{\"key\":\"s:client:srv:a\",\"value\":\"v-client:srv:a\"},{\"key\":\"s:client:srv:b\",\"value\":\"v-client:srv:b\"},{\"key\":\"s:u\",\"value\":\"v-u\"},{\"key\":\"s:user:1\",\"value\":\"v-user:1\"},{\"key\":\"s:user:10\",\"value\":\"v-user:10\"},{\"key\":\"s:user:2\",\"value\":\"v-user:2\"},{\"key\":\"s:user:3\",\"value\":\"v-user:3\"},{\"key\":\"s:user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}},{\"key\":\"s:user:temp\",\"value\":\"t\",\"expiresAt\":1700000001000},{\"key\":\"s:users\",\"value\":\"v-users\"},{\"key\":\"s:zeta\",\"value\":\"v-zeta\"},{\"key\":\"s:￿\",\"value\":\"v-￿\"},{\"key\":\"s:😀\",\"value\":\"v-😀\"}]}",
+  "[{\"key\":\"s:app:x\",\"value\":\"v-app:x\"},{\"key\":\"s:bulk:000\",\"value\":0},{\"key\":\"s:bulk:001\",\"value\":1},{\"key\":\"s:bulk:002\",\"value\":2},{\"key\":\"s:bulk:003\",\"value\":3},{\"key\":\"s:bulk:004\",\"value\":4},{\"key\":\"s:bulk:005\",\"value\":5},{\"key\":\"s:bulk:006\",\"value\":6},{\"key\":\"s:bulk:007\",\"value\":7},{\"key\":\"s:bulk:008\",\"value\":8},{\"key\":\"s:bulk:009\",\"value\":9},{\"key\":\"s:bulk:010\",\"value\":10},{\"key\":\"s:bulk:011\",\"value\":11},{\"key\":\"s:bulk:012\",\"value\":12},{\"key\":\"s:bulk:013\",\"value\":13},{\"key\":\"s:bulk:014\",\"value\":14},{\"key\":\"s:bulk:015\",\"value\":15},{\"key\":\"s:bulk:016\",\"value\":16},{\"key\":\"s:bulk:017\",\"value\":17},{\"key\":\"s:bulk:018\",\"value\":18},{\"key\":\"s:bulk:019\",\"value\":19},{\"key\":\"s:bulk:020\",\"value\":20},{\"key\":\"s:bulk:021\",\"value\":21},{\"key\":\"s:bulk:022\",\"value\":22},{\"key\":\"s:bulk:023\",\"value\":23},{\"key\":\"s:bulk:024\",\"value\":24},{\"key\":\"s:bulk:025\",\"value\":25},{\"key\":\"s:bulk:026\",\"value\":26},{\"key\":\"s:bulk:027\",\"value\":27},{\"key\":\"s:bulk:028\",\"value\":28},{\"key\":\"s:bulk:029\",\"value\":29},{\"key\":\"s:bulk:030\",\"value\":30},{\"key\":\"s:bulk:031\",\"value\":31},{\"key\":\"s:bulk:032\",\"value\":32},{\"key\":\"s:bulk:033\",\"value\":33},{\"key\":\"s:bulk:034\",\"value\":34},{\"key\":\"s:bulk:035\",\"value\":35},{\"key\":\"s:bulk:036\",\"value\":36},{\"key\":\"s:bulk:037\",\"value\":37},{\"key\":\"s:bulk:038\",\"value\":38},{\"key\":\"s:bulk:039\",\"value\":39},{\"key\":\"s:bulk:040\",\"value\":40},{\"key\":\"s:bulk:041\",\"value\":41},{\"key\":\"s:bulk:042\",\"value\":42},{\"key\":\"s:bulk:043\",\"value\":43},{\"key\":\"s:bulk:044\",\"value\":44},{\"key\":\"s:bulk:045\",\"value\":45},{\"key\":\"s:bulk:046\",\"value\":46},{\"key\":\"s:bulk:047\",\"value\":47},{\"key\":\"s:bulk:048\",\"value\":48},{\"key\":\"s:bulk:049\",\"value\":49},{\"key\":\"s:bulk:050\",\"value\":50},{\"key\":\"s:bulk:051\",\"value\":51},{\"key\":\"s:bulk:052\",\"value\":52},{\"key\":\"s:bulk:053\",\"value\":53},{\"key\":\"s:bulk:054\",\"value\":54},{\"key\":\"s:bulk:055\",\"value\":55},{\"key\":\"s:bulk:056\",\"value\":56},{\"key\":\"s:bulk:057\",\"value\":57},{\"key\":\"s:bulk:058\",\"value\":58},{\"key\":\"s:bulk:059\",\"value\":59},{\"key\":\"s:bulk:060\",\"value\":60},{\"key\":\"s:bulk:061\",\"value\":61},{\"key\":\"s:bulk:062\",\"value\":62},{\"key\":\"s:bulk:063\",\"value\":63},{\"key\":\"s:bulk:064\",\"value\":64},{\"key\":\"s:bulk:065\",\"value\":65},{\"key\":\"s:bulk:066\",\"value\":66},{\"key\":\"s:bulk:067\",\"value\":67},{\"key\":\"s:bulk:068\",\"value\":68},{\"key\":\"s:bulk:069\",\"value\":69},{\"key\":\"s:bulk:070\",\"value\":70},{\"key\":\"s:bulk:071\",\"value\":71},{\"key\":\"s:bulk:072\",\"value\":72},{\"key\":\"s:bulk:073\",\"value\":73},{\"key\":\"s:bulk:074\",\"value\":74},{\"key\":\"s:bulk:075\",\"value\":75},{\"key\":\"s:bulk:076\",\"value\":76},{\"key\":\"s:bulk:077\",\"value\":77},{\"key\":\"s:bulk:078\",\"value\":78},{\"key\":\"s:bulk:079\",\"value\":79},{\"key\":\"s:bulk:080\",\"value\":80},{\"key\":\"s:bulk:081\",\"value\":81},{\"key\":\"s:bulk:082\",\"value\":82},{\"key\":\"s:bulk:083\",\"value\":83},{\"key\":\"s:bulk:084\",\"value\":84},{\"key\":\"s:bulk:085\",\"value\":85},{\"key\":\"s:bulk:086\",\"value\":86},{\"key\":\"s:bulk:087\",\"value\":87},{\"key\":\"s:bulk:088\",\"value\":88},{\"key\":\"s:bulk:089\",\"value\":89},{\"key\":\"s:bulk:090\",\"value\":90},{\"key\":\"s:bulk:091\",\"value\":91},{\"key\":\"s:bulk:092\",\"value\":92},{\"key\":\"s:bulk:093\",\"value\":93},{\"key\":\"s:bulk:094\",\"value\":94},{\"key\":\"s:bulk:095\",\"value\":95},{\"key\":\"s:bulk:096\",\"value\":96},{\"key\":\"s:bulk:097\",\"value\":97},{\"key\":\"s:bulk:098\",\"value\":98},{\"key\":\"s:bulk:099\",\"value\":99},{\"key\":\"s:bulk:100\",\"value\":100},{\"key\":\"s:bulk:101\",\"value\":101},{\"key\":\"s:bulk:102\",\"value\":102},{\"key\":\"s:bulk:103\",\"value\":103},{\"key\":\"s:bulk:104\",\"value\":104},{\"key\":\"s:bulk:105\",\"value\":105},{\"key\":\"s:bulk:106\",\"value\":106},{\"key\":\"s:bulk:107\",\"value\":107},{\"key\":\"s:bulk:108\",\"value\":108},{\"key\":\"s:bulk:109\",\"value\":109},{\"key\":\"s:bulk:110\",\"value\":110},{\"key\":\"s:bulk:111\",\"value\":111},{\"key\":\"s:bulk:112\",\"value\":112},{\"key\":\"s:bulk:113\",\"value\":113},{\"key\":\"s:bulk:114\",\"value\":114},{\"key\":\"s:bulk:115\",\"value\":115},{\"key\":\"s:bulk:116\",\"value\":116},{\"key\":\"s:bulk:117\",\"value\":117},{\"key\":\"s:bulk:118\",\"value\":118},{\"key\":\"s:bulk:119\",\"value\":119},{\"key\":\"s:bulk:120\",\"value\":120},{\"key\":\"s:bulk:121\",\"value\":121},{\"key\":\"s:bulk:122\",\"value\":122},{\"key\":\"s:bulk:123\",\"value\":123},{\"key\":\"s:bulk:124\",\"value\":124},{\"key\":\"s:bulk:125\",\"value\":125},{\"key\":\"s:bulk:126\",\"value\":126},{\"key\":\"s:bulk:127\",\"value\":127},{\"key\":\"s:bulk:128\",\"value\":128},{\"key\":\"s:bulk:129\",\"value\":129},{\"key\":\"s:bulk:130\",\"value\":130},{\"key\":\"s:bulk:131\",\"value\":131},{\"key\":\"s:bulk:132\",\"value\":132},{\"key\":\"s:bulk:133\",\"value\":133},{\"key\":\"s:bulk:134\",\"value\":134},{\"key\":\"s:bulk:135\",\"value\":135},{\"key\":\"s:bulk:136\",\"value\":136},{\"key\":\"s:bulk:137\",\"value\":137},{\"key\":\"s:bulk:138\",\"value\":138},{\"key\":\"s:bulk:139\",\"value\":139},{\"key\":\"s:bulk:140\",\"value\":140},{\"key\":\"s:bulk:141\",\"value\":141},{\"key\":\"s:bulk:142\",\"value\":142},{\"key\":\"s:bulk:143\",\"value\":143},{\"key\":\"s:bulk:144\",\"value\":144},{\"key\":\"s:bulk:145\",\"value\":145},{\"key\":\"s:bulk:146\",\"value\":146},{\"key\":\"s:bulk:147\",\"value\":147},{\"key\":\"s:bulk:148\",\"value\":148},{\"key\":\"s:bulk:149\",\"value\":149},{\"key\":\"s:client:%3A%3A1:c\",\"value\":\"v-client:%3A%3A1:c\"},{\"key\":\"s:client:srv:a\",\"value\":\"v-client:srv:a\"},{\"key\":\"s:client:srv:b\",\"value\":\"v-client:srv:b\"},{\"key\":\"s:u\",\"value\":\"v-u\"},{\"key\":\"s:user:1\",\"value\":\"v-user:1\"},{\"key\":\"s:user:10\",\"value\":\"v-user:10\"},{\"key\":\"s:user:2\",\"value\":\"v-user:2\"},{\"key\":\"s:user:3\",\"value\":\"v-user:3\"},{\"key\":\"s:user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}},{\"key\":\"s:user:temp\",\"value\":\"t\"},{\"key\":\"s:users\",\"value\":\"v-users\"},{\"key\":\"s:zeta\",\"value\":\"v-zeta\"},{\"key\":\"s:￿\",\"value\":\"v-￿\"},{\"key\":\"s:😀\",\"value\":\"v-😀\"}]",
+  null,
+  "{\"cursor\":null,\"entries\":[{\"key\":\"user:1\",\"value\":\"v-user:1\"},{\"key\":\"user:10\",\"value\":\"v-user:10\"},{\"key\":\"user:2\",\"value\":\"v-user:2\"},{\"key\":\"user:3\",\"value\":\"v-user:3\"},{\"key\":\"user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}}]}",
+  "{\"cursor\":\"0\",\"keys\":[\"user:1\",\"user:10\",\"user:2\",\"user:3\",\"user:bytes\"]}",
+  "{\"cursor\":null,\"entries\":[]}",
+  "[{\"key\":\"s:app:x\",\"value\":\"v-app:x\"},{\"key\":\"s:bulk:000\",\"value\":0},{\"key\":\"s:bulk:001\",\"value\":1},{\"key\":\"s:bulk:002\",\"value\":2},{\"key\":\"s:bulk:003\",\"value\":3},{\"key\":\"s:bulk:004\",\"value\":4},{\"key\":\"s:bulk:005\",\"value\":5},{\"key\":\"s:bulk:006\",\"value\":6},{\"key\":\"s:bulk:007\",\"value\":7},{\"key\":\"s:bulk:008\",\"value\":8},{\"key\":\"s:bulk:009\",\"value\":9},{\"key\":\"s:bulk:010\",\"value\":10},{\"key\":\"s:bulk:011\",\"value\":11},{\"key\":\"s:bulk:012\",\"value\":12},{\"key\":\"s:bulk:013\",\"value\":13},{\"key\":\"s:bulk:014\",\"value\":14},{\"key\":\"s:bulk:015\",\"value\":15},{\"key\":\"s:bulk:016\",\"value\":16},{\"key\":\"s:bulk:017\",\"value\":17},{\"key\":\"s:bulk:018\",\"value\":18},{\"key\":\"s:bulk:019\",\"value\":19},{\"key\":\"s:bulk:020\",\"value\":20},{\"key\":\"s:bulk:021\",\"value\":21},{\"key\":\"s:bulk:022\",\"value\":22},{\"key\":\"s:bulk:023\",\"value\":23},{\"key\":\"s:bulk:024\",\"value\":24},{\"key\":\"s:bulk:025\",\"value\":25},{\"key\":\"s:bulk:026\",\"value\":26},{\"key\":\"s:bulk:027\",\"value\":27},{\"key\":\"s:bulk:028\",\"value\":28},{\"key\":\"s:bulk:029\",\"value\":29},{\"key\":\"s:bulk:030\",\"value\":30},{\"key\":\"s:bulk:031\",\"value\":31},{\"key\":\"s:bulk:032\",\"value\":32},{\"key\":\"s:bulk:033\",\"value\":33},{\"key\":\"s:bulk:034\",\"value\":34},{\"key\":\"s:bulk:035\",\"value\":35},{\"key\":\"s:bulk:036\",\"value\":36},{\"key\":\"s:bulk:037\",\"value\":37},{\"key\":\"s:bulk:038\",\"value\":38},{\"key\":\"s:bulk:039\",\"value\":39},{\"key\":\"s:bulk:040\",\"value\":40},{\"key\":\"s:bulk:041\",\"value\":41},{\"key\":\"s:bulk:042\",\"value\":42},{\"key\":\"s:bulk:043\",\"value\":43},{\"key\":\"s:bulk:044\",\"value\":44},{\"key\":\"s:bulk:045\",\"value\":45},{\"key\":\"s:bulk:046\",\"value\":46},{\"key\":\"s:bulk:047\",\"value\":47},{\"key\":\"s:bulk:048\",\"value\":48},{\"key\":\"s:bulk:049\",\"value\":49},{\"key\":\"s:bulk:050\",\"value\":50},{\"key\":\"s:bulk:051\",\"value\":51},{\"key\":\"s:bulk:052\",\"value\":52},{\"key\":\"s:bulk:053\",\"value\":53},{\"key\":\"s:bulk:054\",\"value\":54},{\"key\":\"s:bulk:055\",\"value\":55},{\"key\":\"s:bulk:056\",\"value\":56},{\"key\":\"s:bulk:057\",\"value\":57},{\"key\":\"s:bulk:058\",\"value\":58},{\"key\":\"s:bulk:059\",\"value\":59},{\"key\":\"s:bulk:060\",\"value\":60},{\"key\":\"s:bulk:061\",\"value\":61},{\"key\":\"s:bulk:062\",\"value\":62},{\"key\":\"s:bulk:063\",\"value\":63},{\"key\":\"s:bulk:064\",\"value\":64},{\"key\":\"s:bulk:065\",\"value\":65},{\"key\":\"s:bulk:066\",\"value\":66},{\"key\":\"s:bulk:067\",\"value\":67},{\"key\":\"s:bulk:068\",\"value\":68},{\"key\":\"s:bulk:069\",\"value\":69},{\"key\":\"s:bulk:070\",\"value\":70},{\"key\":\"s:bulk:071\",\"value\":71},{\"key\":\"s:bulk:072\",\"value\":72},{\"key\":\"s:bulk:073\",\"value\":73},{\"key\":\"s:bulk:074\",\"value\":74},{\"key\":\"s:bulk:075\",\"value\":75},{\"key\":\"s:bulk:076\",\"value\":76},{\"key\":\"s:bulk:077\",\"value\":77},{\"key\":\"s:bulk:078\",\"value\":78},{\"key\":\"s:bulk:079\",\"value\":79},{\"key\":\"s:bulk:080\",\"value\":80},{\"key\":\"s:bulk:081\",\"value\":81},{\"key\":\"s:bulk:082\",\"value\":82},{\"key\":\"s:bulk:083\",\"value\":83},{\"key\":\"s:bulk:084\",\"value\":84},{\"key\":\"s:bulk:085\",\"value\":85},{\"key\":\"s:bulk:086\",\"value\":86},{\"key\":\"s:bulk:087\",\"value\":87},{\"key\":\"s:bulk:088\",\"value\":88},{\"key\":\"s:bulk:089\",\"value\":89},{\"key\":\"s:bulk:090\",\"value\":90},{\"key\":\"s:bulk:091\",\"value\":91},{\"key\":\"s:bulk:092\",\"value\":92},{\"key\":\"s:bulk:093\",\"value\":93},{\"key\":\"s:bulk:094\",\"value\":94},{\"key\":\"s:bulk:095\",\"value\":95},{\"key\":\"s:bulk:096\",\"value\":96},{\"key\":\"s:bulk:097\",\"value\":97},{\"key\":\"s:bulk:098\",\"value\":98},{\"key\":\"s:bulk:099\",\"value\":99},{\"key\":\"s:bulk:100\",\"value\":100},{\"key\":\"s:bulk:101\",\"value\":101},{\"key\":\"s:bulk:102\",\"value\":102},{\"key\":\"s:bulk:103\",\"value\":103},{\"key\":\"s:bulk:104\",\"value\":104},{\"key\":\"s:bulk:105\",\"value\":105},{\"key\":\"s:bulk:106\",\"value\":106},{\"key\":\"s:bulk:107\",\"value\":107},{\"key\":\"s:bulk:108\",\"value\":108},{\"key\":\"s:bulk:109\",\"value\":109},{\"key\":\"s:bulk:110\",\"value\":110},{\"key\":\"s:bulk:111\",\"value\":111},{\"key\":\"s:bulk:112\",\"value\":112},{\"key\":\"s:bulk:113\",\"value\":113},{\"key\":\"s:bulk:114\",\"value\":114},{\"key\":\"s:bulk:115\",\"value\":115},{\"key\":\"s:bulk:116\",\"value\":116},{\"key\":\"s:bulk:117\",\"value\":117},{\"key\":\"s:bulk:118\",\"value\":118},{\"key\":\"s:bulk:119\",\"value\":119},{\"key\":\"s:bulk:120\",\"value\":120},{\"key\":\"s:bulk:121\",\"value\":121},{\"key\":\"s:bulk:122\",\"value\":122},{\"key\":\"s:bulk:123\",\"value\":123},{\"key\":\"s:bulk:124\",\"value\":124},{\"key\":\"s:bulk:125\",\"value\":125},{\"key\":\"s:bulk:126\",\"value\":126},{\"key\":\"s:bulk:127\",\"value\":127},{\"key\":\"s:bulk:128\",\"value\":128},{\"key\":\"s:bulk:129\",\"value\":129},{\"key\":\"s:bulk:130\",\"value\":130},{\"key\":\"s:bulk:131\",\"value\":131},{\"key\":\"s:bulk:132\",\"value\":132},{\"key\":\"s:bulk:133\",\"value\":133},{\"key\":\"s:bulk:134\",\"value\":134},{\"key\":\"s:bulk:135\",\"value\":135},{\"key\":\"s:bulk:136\",\"value\":136},{\"key\":\"s:bulk:137\",\"value\":137},{\"key\":\"s:bulk:138\",\"value\":138},{\"key\":\"s:bulk:139\",\"value\":139},{\"key\":\"s:bulk:140\",\"value\":140},{\"key\":\"s:bulk:141\",\"value\":141},{\"key\":\"s:bulk:142\",\"value\":142},{\"key\":\"s:bulk:143\",\"value\":143},{\"key\":\"s:bulk:144\",\"value\":144},{\"key\":\"s:bulk:145\",\"value\":145},{\"key\":\"s:bulk:146\",\"value\":146},{\"key\":\"s:bulk:147\",\"value\":147},{\"key\":\"s:bulk:148\",\"value\":148},{\"key\":\"s:bulk:149\",\"value\":149},{\"key\":\"s:client:%3A%3A1:c\",\"value\":\"v-client:%3A%3A1:c\"},{\"key\":\"s:client:srv:a\",\"value\":\"v-client:srv:a\"},{\"key\":\"s:client:srv:b\",\"value\":\"v-client:srv:b\"},{\"key\":\"s:u\",\"value\":\"v-u\"},{\"key\":\"s:user:1\",\"value\":\"v-user:1\"},{\"key\":\"s:user:10\",\"value\":\"v-user:10\"},{\"key\":\"s:user:2\",\"value\":\"v-user:2\"},{\"key\":\"s:user:3\",\"value\":\"v-user:3\"},{\"key\":\"s:user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}},{\"key\":\"s:users\",\"value\":\"v-users\"},{\"key\":\"s:zeta\",\"value\":\"v-zeta\"},{\"key\":\"s:￿\",\"value\":\"v-￿\"},{\"key\":\"s:😀\",\"value\":\"v-😀\"}]"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "733a6170703a78\t000022762d6170703a7822",
+  "733a62756c6b3a303030\t000030",
+  "733a62756c6b3a303031\t000031",
+  "733a62756c6b3a303032\t000032",
+  "733a62756c6b3a303033\t000033",
+  "733a62756c6b3a303034\t000034",
+  "733a62756c6b3a303035\t000035",
+  "733a62756c6b3a303036\t000036",
+  "733a62756c6b3a303037\t000037",
+  "733a62756c6b3a303038\t000038",
+  "733a62756c6b3a303039\t000039",
+  "733a62756c6b3a303130\t00003130",
+  "733a62756c6b3a303131\t00003131",
+  "733a62756c6b3a303132\t00003132",
+  "733a62756c6b3a303133\t00003133",
+  "733a62756c6b3a303134\t00003134",
+  "733a62756c6b3a303135\t00003135",
+  "733a62756c6b3a303136\t00003136",
+  "733a62756c6b3a303137\t00003137",
+  "733a62756c6b3a303138\t00003138",
+  "733a62756c6b3a303139\t00003139",
+  "733a62756c6b3a303230\t00003230",
+  "733a62756c6b3a303231\t00003231",
+  "733a62756c6b3a303232\t00003232",
+  "733a62756c6b3a303233\t00003233",
+  "733a62756c6b3a303234\t00003234",
+  "733a62756c6b3a303235\t00003235",
+  "733a62756c6b3a303236\t00003236",
+  "733a62756c6b3a303237\t00003237",
+  "733a62756c6b3a303238\t00003238",
+  "733a62756c6b3a303239\t00003239",
+  "733a62756c6b3a303330\t00003330",
+  "733a62756c6b3a303331\t00003331",
+  "733a62756c6b3a303332\t00003332",
+  "733a62756c6b3a303333\t00003333",
+  "733a62756c6b3a303334\t00003334",
+  "733a62756c6b3a303335\t00003335",
+  "733a62756c6b3a303336\t00003336",
+  "733a62756c6b3a303337\t00003337",
+  "733a62756c6b3a303338\t00003338",
+  "733a62756c6b3a303339\t00003339",
+  "733a62756c6b3a303430\t00003430",
+  "733a62756c6b3a303431\t00003431",
+  "733a62756c6b3a303432\t00003432",
+  "733a62756c6b3a303433\t00003433",
+  "733a62756c6b3a303434\t00003434",
+  "733a62756c6b3a303435\t00003435",
+  "733a62756c6b3a303436\t00003436",
+  "733a62756c6b3a303437\t00003437",
+  "733a62756c6b3a303438\t00003438",
+  "733a62756c6b3a303439\t00003439",
+  "733a62756c6b3a303530\t00003530",
+  "733a62756c6b3a303531\t00003531",
+  "733a62756c6b3a303532\t00003532",
+  "733a62756c6b3a303533\t00003533",
+  "733a62756c6b3a303534\t00003534",
+  "733a62756c6b3a303535\t00003535",
+  "733a62756c6b3a303536\t00003536",
+  "733a62756c6b3a303537\t00003537",
+  "733a62756c6b3a303538\t00003538",
+  "733a62756c6b3a303539\t00003539",
+  "733a62756c6b3a303630\t00003630",
+  "733a62756c6b3a303631\t00003631",
+  "733a62756c6b3a303632\t00003632",
+  "733a62756c6b3a303633\t00003633",
+  "733a62756c6b3a303634\t00003634",
+  "733a62756c6b3a303635\t00003635",
+  "733a62756c6b3a303636\t00003636",
+  "733a62756c6b3a303637\t00003637",
+  "733a62756c6b3a303638\t00003638",
+  "733a62756c6b3a303639\t00003639",
+  "733a62756c6b3a303730\t00003730",
+  "733a62756c6b3a303731\t00003731",
+  "733a62756c6b3a303732\t00003732",
+  "733a62756c6b3a303733\t00003733",
+  "733a62756c6b3a303734\t00003734",
+  "733a62756c6b3a303735\t00003735",
+  "733a62756c6b3a303736\t00003736",
+  "733a62756c6b3a303737\t00003737",
+  "733a62756c6b3a303738\t00003738",
+  "733a62756c6b3a303739\t00003739",
+  "733a62756c6b3a303830\t00003830",
+  "733a62756c6b3a303831\t00003831",
+  "733a62756c6b3a303832\t00003832",
+  "733a62756c6b3a303833\t00003833",
+  "733a62756c6b3a303834\t00003834",
+  "733a62756c6b3a303835\t00003835",
+  "733a62756c6b3a303836\t00003836",
+  "733a62756c6b3a303837\t00003837",
+  "733a62756c6b3a303838\t00003838",
+  "733a62756c6b3a303839\t00003839",
+  "733a62756c6b3a303930\t00003930",
+  "733a62756c6b3a303931\t00003931",
+  "733a62756c6b3a303932\t00003932",
+  "733a62756c6b3a303933\t00003933",
+  "733a62756c6b3a303934\t00003934",
+  "733a62756c6b3a303935\t00003935",
+  "733a62756c6b3a303936\t00003936",
+  "733a62756c6b3a303937\t00003937",
+  "733a62756c6b3a303938\t00003938",
+  "733a62756c6b3a303939\t00003939",
+  "733a62756c6b3a313030\t0000313030",
+  "733a62756c6b3a313031\t0000313031",
+  "733a62756c6b3a313032\t0000313032",
+  "733a62756c6b3a313033\t0000313033",
+  "733a62756c6b3a313034\t0000313034",
+  "733a62756c6b3a313035\t0000313035",
+  "733a62756c6b3a313036\t0000313036",
+  "733a62756c6b3a313037\t0000313037",
+  "733a62756c6b3a313038\t0000313038",
+  "733a62756c6b3a313039\t0000313039",
+  "733a62756c6b3a313130\t0000313130",
+  "733a62756c6b3a313131\t0000313131",
+  "733a62756c6b3a313132\t0000313132",
+  "733a62756c6b3a313133\t0000313133",
+  "733a62756c6b3a313134\t0000313134",
+  "733a62756c6b3a313135\t0000313135",
+  "733a62756c6b3a313136\t0000313136",
+  "733a62756c6b3a313137\t0000313137",
+  "733a62756c6b3a313138\t0000313138",
+  "733a62756c6b3a313139\t0000313139",
+  "733a62756c6b3a313230\t0000313230",
+  "733a62756c6b3a313231\t0000313231",
+  "733a62756c6b3a313232\t0000313232",
+  "733a62756c6b3a313233\t0000313233",
+  "733a62756c6b3a313234\t0000313234",
+  "733a62756c6b3a313235\t0000313235",
+  "733a62756c6b3a313236\t0000313236",
+  "733a62756c6b3a313237\t0000313237",
+  "733a62756c6b3a313238\t0000313238",
+  "733a62756c6b3a313239\t0000313239",
+  "733a62756c6b3a313330\t0000313330",
+  "733a62756c6b3a313331\t0000313331",
+  "733a62756c6b3a313332\t0000313332",
+  "733a62756c6b3a313333\t0000313333",
+  "733a62756c6b3a313334\t0000313334",
+  "733a62756c6b3a313335\t0000313335",
+  "733a62756c6b3a313336\t0000313336",
+  "733a62756c6b3a313337\t0000313337",
+  "733a62756c6b3a313338\t0000313338",
+  "733a62756c6b3a313339\t0000313339",
+  "733a62756c6b3a313430\t0000313430",
+  "733a62756c6b3a313431\t0000313431",
+  "733a62756c6b3a313432\t0000313432",
+  "733a62756c6b3a313433\t0000313433",
+  "733a62756c6b3a313434\t0000313434",
+  "733a62756c6b3a313435\t0000313435",
+  "733a62756c6b3a313436\t0000313436",
+  "733a62756c6b3a313437\t0000313437",
+  "733a62756c6b3a313438\t0000313438",
+  "733a62756c6b3a313439\t0000313439",
+  "733a636c69656e743a253341253341313a63\t000022762d636c69656e743a253341253341313a6322",
+  "733a636c69656e743a7372763a61\t000022762d636c69656e743a7372763a6122",
+  "733a636c69656e743a7372763a62\t000022762d636c69656e743a7372763a6222",
+  "733a75\t000022762d7522",
+  "733a757365723a31\t000022762d757365723a3122",
+  "733a757365723a3130\t000022762d757365723a313022",
+  "733a757365723a32\t000022762d757365723a3222",
+  "733a757365723a33\t000022762d757365723a3322",
+  "733a757365723a6279746573\t00010001",
+  "733a757365723a74656d70\t010000018bcfe56be800227422",
+  "733a7573657273\t000022762d757365727322",
+  "733a7a657461\t000022762d7a65746122",
+  "733aefbfbf\t000022762defbfbf22",
+  "733af09f9880\t000022762df09f988022",
+  "74746c2f303030303030313730303030303030313030302f733a757365723a74656d70\t"
+ ]
+}

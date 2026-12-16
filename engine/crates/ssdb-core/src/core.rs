@@ -93,7 +93,7 @@ pub const NOT_AN_INTEGER: &str = "ERR value is not an integer or out of range";
 pub const WRONGTYPE: &str = "WRONGTYPE Operation against a non-string key";
 const MAX_SAFE_INTEGER: f64 = 9_007_199_254_740_991.0;
 
-fn is_safe_integer(n: f64) -> bool {
+pub(crate) fn is_safe_integer(n: f64) -> bool {
     n.is_finite() && n.fract() == 0.0 && n.abs() <= MAX_SAFE_INTEGER
 }
 
@@ -268,7 +268,7 @@ pub struct Record {
 
 /// The data model on a store.
 pub struct Core<S: Storage> {
-    store: AsyncStorage<S>,
+    pub(crate) store: AsyncStorage<S>,
     locks: KeyLocks,
     clock: Clock,
 }
@@ -472,7 +472,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// The kinds a `DelOptions.type` selects: every kind when it is `None`.
-    fn kinds_of_type(r#type: Option<&str>) -> Result<Vec<&'static str>> {
+    pub(crate) fn kinds_of_type(r#type: Option<&str>) -> Result<Vec<&'static str>> {
         let Some(t) = r#type else {
             return Ok(DATA_PREFIXES.to_vec());
         };

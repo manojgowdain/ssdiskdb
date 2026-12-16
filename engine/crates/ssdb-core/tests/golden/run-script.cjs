@@ -33,6 +33,12 @@ exports.runScript = async function runScript(name, steps, ttlOptions = {}) {
       if (step.op === "sweep") value = await db.ttlEngine.runCleanup();
       else if (step.op === "records") { value = []; for await (const k of db.db.keys()) value.push(String(k)); }
       else value = await db[step.op](...step.args.map(fromWire));
+      // streamScan is an async generator: its result is every entry it yields.
+      if (value && typeof value[Symbol.asyncIterator] === "function") {
+        const all = [];
+        for await (const entry of value) all.push(entry);
+        value = all;
+      }
       results.push(JSON.stringify(toWire(value)));
     } catch (e) {
       results.push({ error: `${e.name}: ${e.message}` });

@@ -36,7 +36,7 @@ named in the step.
   `incr`, `decr`, `incrby`, `decrby`, with the same errors for non-numbers.
 - [x] **5.10 Key operations.** `type`, `rename`, `renamenx`, `keys(pattern)`,
   `randomkey`, `dbsize`, `flushall` (keeps `config:`).
-- [ ] **5.11 Scans.** `scan`, `scanKeys`, `getAllKeysPage`, `streamScan`,
+- [x] **5.11 Scans.** `scan`, `scanKeys`, `getAllKeysPage`, `streamScan`,
   `getAllKeys`, with **the same cursor strings** as Node and the `￿`
   bound quirk.
 - [ ] **5.12 Multi-key.** `mget`, `mset`, `msetnx`, `mdelete`, `batch` (one
