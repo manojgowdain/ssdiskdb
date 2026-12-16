@@ -44,7 +44,7 @@ export function dataKey(kind: Kind, name: string, key?: string): string {
 }
 
 /** The storage prefix of every data kind, in the order the dashboard lists them. */
-export const DATA_PREFIXES: readonly string[] = ["s", "h", "z", "l", "st", "pf", "geo", "x", "json"];
+export const DATA_PREFIXES: readonly string[] = ["s", "h", "z", "l", "st", "pf", "geo", "x", "json", "rl"];
 
 /**
  * The logical-key prefix of a remote server's namespace: `client:<id>:`.
@@ -130,7 +130,7 @@ export function splitNamespace(name: string): { server: string; key: string } {
 
 /** The type name type() reports for a storage kind. */
 export const KIND_TYPE_NAMES: Readonly<Record<string, string>> = {
-  s: "string", h: "hash", z: "zset", l: "list", st: "set", pf: "pf", geo: "geo", x: "stream", json: "json"
+  s: "string", h: "hash", z: "zset", l: "list", st: "set", pf: "pf", geo: "geo", x: "stream", json: "json", rl: "ratelimit"
 };
 
 export function clientDataKey(kind: Kind, serverId: string, name: string, key?: string): string {
