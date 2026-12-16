@@ -72,6 +72,14 @@ fn check(err: *mut c_char) -> Result<()> {
     Err(Error::new(message))
 }
 
+/// A folder path as LevelDB takes it: UTF-8, NUL-terminated.
+fn c_path(path: &Path) -> Result<CString> {
+    let name = path
+        .to_str()
+        .ok_or_else(|| Error::new(format!("path is not valid UTF-8: {}", path.display())))?;
+    CString::new(name).map_err(|_| Error::new("path contains a NUL byte"))
+}
+
 /// Open options. The defaults are those of the `level` package that 0.5 uses, so a folder
 /// behaves the same under 1.0.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -139,10 +147,7 @@ impl Db {
     /// Fails when the folder is missing and `create_if_missing` is off, when another handle
     /// (in this process or another one) has it open, or when the files are unreadable.
     pub fn open(path: &Path, options: &Options) -> Result<Arc<Db>> {
-        let name = path
-            .to_str()
-            .ok_or_else(|| Error::new(format!("path is not valid UTF-8: {}", path.display())))?;
-        let name = CString::new(name).map_err(|_| Error::new("path contains a NUL byte"))?;
+        let name = c_path(path)?;
 
         // SAFETY: plain constructors and setters on objects created here; every object is
         // either stored in the returned Db (and freed in Drop) or freed before returning.
@@ -289,6 +294,66 @@ impl Db {
                 &mut err,
             )
         };
+        check(err)
+    }
+
+    /// Compacts the keys in `start..=end` (`None`: from the first / to the last key), so that
+    /// deleted and overwritten data is dropped and the rest is rewritten into sorted tables.
+    pub fn compact_range(&self, start: Option<&[u8]>, end: Option<&[u8]>) {
+        let (sp, sl) = start.map_or((ptr::null(), 0), |k| (k.as_ptr().cast(), k.len()));
+        let (ep, el) = end.map_or((ptr::null(), 0), |k| (k.as_ptr().cast(), k.len()));
+        // SAFETY: null means "no bound" in the C API; slices are valid for the call.
+        unsafe { sys::leveldb_compact_range(self.db.as_ptr(), sp, sl, ep, el) };
+    }
+
+    /// A LevelDB property such as `leveldb.stats`, `leveldb.sstables` or
+    /// `leveldb.num-files-at-level0`, or `None` for an unknown name.
+    pub fn property(&self, name: &str) -> Option<String> {
+        let name = CString::new(name).ok()?;
+        // SAFETY: the name is NUL-terminated; a non-null result is malloc'ed and freed here.
+        unsafe {
+            let v = sys::leveldb_property_value(self.db.as_ptr(), name.as_ptr());
+            if v.is_null() {
+                return None;
+            }
+            let out = CStr::from_ptr(v).to_string_lossy().into_owned();
+            sys::leveldb_free(v.cast());
+            Some(out)
+        }
+    }
+
+    /// Rebuilds the folder's metadata from whatever table and log files can still be read,
+    /// for a database that no longer opens. Some data may be lost; LevelDB keeps what it
+    /// recovers.
+    ///
+    /// **The folder must not be open.** Unlike [`destroy`](Self::destroy), LevelDB 1.23's
+    /// `RepairDB` does not take the `LOCK` file, so it cannot refuse a folder that is in use:
+    /// call it only before opening, as the engine's startup repair does.
+    pub fn repair(path: &Path) -> Result<()> {
+        Self::on_closed_folder(path, |o, name, err| unsafe {
+            sys::leveldb_repair_db(o, name, err)
+        })
+    }
+
+    /// Deletes the database in `path` (its LevelDB files). The folder must not be open.
+    pub fn destroy(path: &Path) -> Result<()> {
+        Self::on_closed_folder(path, |o, name, err| unsafe {
+            sys::leveldb_destroy_db(o, name, err)
+        })
+    }
+
+    fn on_closed_folder(
+        path: &Path,
+        call: impl FnOnce(*const sys::leveldb_options_t, *const c_char, *mut *mut c_char),
+    ) -> Result<()> {
+        let name = c_path(path)?;
+        let mut err: *mut c_char = ptr::null_mut();
+        // SAFETY: default options, freed right after the call.
+        unsafe {
+            let opts = nonnull(sys::leveldb_options_create(), "leveldb_options_create");
+            call(opts.as_ptr(), name.as_ptr(), &mut err);
+            sys::leveldb_options_destroy(opts.as_ptr());
+        }
         check(err)
     }
 
@@ -979,5 +1044,105 @@ pub(crate) mod tests {
         );
         drop(snap);
         Db::open(&dir.0, &Options::default()).expect("closed with the last snapshot");
+    }
+    #[test]
+    fn compact_range_drops_deleted_data_and_keeps_the_rest() {
+        let dir = TempDir::new("compact");
+        let db = Db::open(&dir.0, &Options::default()).unwrap();
+        let value = vec![b'x'; 1000];
+        for i in 0..2000u32 {
+            db.put(format!("k{i:05}").as_bytes(), &value, false)
+                .unwrap();
+        }
+        for i in 0..1000u32 {
+            db.delete(format!("k{i:05}").as_bytes(), false).unwrap();
+        }
+        db.compact_range(None, None);
+        let tables = std::fs::read_dir(&dir.0)
+            .unwrap()
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .path()
+                    .extension()
+                    .is_some_and(|x| x == "ldb")
+            })
+            .count();
+        assert!(tables > 0, "compaction wrote no .ldb table");
+        assert_eq!(db.get(b"k00999").unwrap(), None);
+        assert_eq!(db.get(b"k01000").unwrap().as_deref(), Some(&value[..]));
+        // A bounded range works too.
+        db.compact_range(Some(b"k01500"), Some(b"k01600"));
+        assert_eq!(db.get(b"k01550").unwrap().as_deref(), Some(&value[..]));
+    }
+
+    #[test]
+    fn property_returns_stats_and_none_for_unknown_names() {
+        let dir = TempDir::new("prop");
+        let db = Db::open(&dir.0, &Options::default()).unwrap();
+        db.put(b"k", b"v", false).unwrap();
+        let stats = db.property("leveldb.stats").unwrap();
+        assert!(stats.contains("Compactions"), "{stats}");
+        assert_eq!(
+            db.property("leveldb.num-files-at-level0").as_deref(),
+            Some("0")
+        );
+        assert!(db.property("leveldb.sstables").is_some());
+        assert_eq!(db.property("leveldb.no-such-property"), None);
+        assert_eq!(db.property("bad\0name"), None);
+    }
+
+    #[test]
+    fn repair_recovers_a_folder_that_lost_its_manifest() {
+        let dir = TempDir::new("repair");
+        {
+            let db = Db::open(&dir.0, &Options::default()).unwrap();
+            for i in 0..100u32 {
+                db.put(format!("k{i}").as_bytes(), b"v", false).unwrap();
+            }
+            db.compact_range(None, None);
+            db.put(b"in-log", b"still here", true).unwrap();
+        }
+        // Lose the metadata: CURRENT and every MANIFEST.
+        for entry in std::fs::read_dir(&dir.0).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_string_lossy().into_owned();
+            if name == "CURRENT" || name.starts_with("MANIFEST-") {
+                std::fs::remove_file(path).unwrap();
+            }
+        }
+        let options = Options {
+            create_if_missing: false,
+            ..Options::default()
+        };
+        assert!(Db::open(&dir.0, &options).is_err(), "opens without CURRENT");
+        Db::repair(&dir.0).unwrap();
+        let db = Db::open(&dir.0, &options).unwrap();
+        assert_eq!(db.get(b"k42").unwrap().as_deref(), Some(&b"v"[..]));
+        assert_eq!(
+            db.get(b"in-log").unwrap().as_deref(),
+            Some(&b"still here"[..])
+        );
+    }
+
+    #[test]
+    fn destroy_deletes_the_database() {
+        let dir = TempDir::new("destroy");
+        let db = Db::open(&dir.0, &Options::default()).unwrap();
+        db.put(b"k", b"v", true).unwrap();
+        assert!(
+            Db::destroy(&dir.0).unwrap_err().is_lock_conflict(),
+            "destroy while open"
+        );
+        drop(db);
+        Db::destroy(&dir.0).unwrap();
+        assert!(!dir.0.join("CURRENT").exists());
+        let options = Options {
+            create_if_missing: false,
+            ..Options::default()
+        };
+        assert!(Db::open(&dir.0, &options).unwrap_err().is_not_found());
+        // Destroying a folder that holds no database is not an error.
+        Db::destroy(&dir.0).unwrap();
     }
 }
