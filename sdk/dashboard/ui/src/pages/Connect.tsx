@@ -4,7 +4,7 @@ import { CopyButton, Snippet } from "../components/Feedback";
 import { Notice } from "../components/Notice";
 import { errorText, useLoader, useSession } from "../session";
 import {
-  buildTarget, KEY_PLACEHOLDER, snippetGroups, ssdiskdbUrl,
+  buildTarget, connectionStrings, KEY_PLACEHOLDER, snippetGroups,
   type ConnectionInfo, type ConnectionSettings, type Target
 } from "../snippets";
 
@@ -29,15 +29,32 @@ function AddressRow({ label, value, hint }: { label: string; value: string; hint
 }
 
 function Addresses({ target }: { target: Target }) {
+  const strings = connectionStrings(target);
   return (
-    <dl className="addresses">
-      <AddressRow label="SSDiskDB URL" value={ssdiskdbUrl(target)} hint="For the Node.js, Python and Go clients and the CLI (--uri)." />
-      <AddressRow label="HTTP API" value={`${target.httpBase}/v1`} hint={`Sign in as ${target.serverId} with the API key (Basic auth, or Authorization: Bearer <api-key> with X-Server-Id).`} />
-      {target.redis
-        ? <AddressRow label="Redis URL" value={target.redis.url} hint={target.redis.thisMachineOnly ? "Reachable from this server's own machine only." : "For any Redis library or redis-cli."} />
-        : <div className="address-row"><dt>Redis URL</dt><dd className="muted">The Redis port is off. See the Redis libraries tab to open it.</dd></div>}
-      {target.grpc && <AddressRow label="gRPC" value={target.grpc.target} hint={target.grpc.tls ? "Over TLS." : "Without TLS."} />}
-    </dl>
+    <>
+      <p className="muted small">
+        Each connection string below reaches the same keys with the same server ID and API key, over a different transport.
+        Your app needs <strong>only one</strong>: pick the one your network lets through. HTTPS works almost everywhere, even
+        behind Cloudflare; gRPC and Redis need their own ports open.
+      </p>
+      <dl className="addresses">
+        {strings.map((entry) => (
+          <AddressRow key={entry.id} label={`SSDiskDB URL · ${entry.transport}`} value={entry.value} hint={`${entry.clients}. ${entry.note}`} />
+        ))}
+        {!target.redis && <div className="address-row"><dt>SSDiskDB URL · Redis protocol (RESP)</dt><dd className="muted">The Redis port is off. See the Redis libraries tab to open it.</dd></div>}
+        <AddressRow label="HTTP API base" value={`${target.httpBase}/v1`} hint={`For curl and any HTTP library. Sign in as ${target.serverId} with the API key (Basic auth, or Authorization: Bearer <api-key> with X-Server-Id).`} />
+        {target.grpc && <AddressRow label="gRPC address" value={target.grpc.target} hint={`For gRPC stubs in any language, generated from proto/ssdiskdb.proto. ${target.grpc.tls ? "Over TLS." : "Without TLS."}`} />}
+      </dl>
+      <details className="muted small">
+        <summary>Which one should I use?</summary>
+        <ul>
+          <li><strong>{target.secure ? "HTTPS" : "HTTP"}</strong> (<code>{target.secure ? "ssdiskdb+https://" : "ssdiskdb://"}</code>): the default. Every client (Node.js, Python, Go, CLI) speaks it, and proxies, load balancers and firewalls let it through.</li>
+          <li><strong>gRPC</strong> (<code>ssdiskdb+grpc://</code>): Node.js only, or gRPC stubs in other languages. Use it when the gRPC port is reachable and you want long-lived HTTP/2 connections and server streaming.</li>
+          <li><strong>Redis protocol</strong> (<code>redis://</code> or <code>rediss://</code>): for code that already uses a Redis library. It also carries Pub/Sub, which HTTP and gRPC don't.</li>
+          <li>Python and Go accept only <code>ssdiskdb://</code> and <code>ssdiskdb+https://</code>. Always write the port, such as <code>:443</code>: without one, they use 8971.</li>
+        </ul>
+      </details>
+    </>
   );
 }
 

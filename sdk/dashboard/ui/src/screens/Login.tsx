@@ -44,7 +44,7 @@ export function Login({ onDone }: { onDone: () => void }) {
           </>
         ) : (
           <>
-            <label>Connection URI<input value={uri} onChange={(event) => setUri(event.target.value)} required placeholder="ssdiskdb://<api-key>@host:8971/<server-id>" spellCheck={false} autoComplete="off" /></label>
+            <label>Connection URI<input value={uri} onChange={(event) => setUri(event.target.value)} required placeholder="ssdiskdb+https://<api-key>@host:443/<server-id>, ssdiskdb://… or ssdiskdb+grpc://…" spellCheck={false} autoComplete="off" /></label>
             <p className="muted small">Browse a remote server's data as one of its allowed servers. You only see that server's namespace.</p>
           </>
         )}

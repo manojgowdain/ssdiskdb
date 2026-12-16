@@ -353,16 +353,21 @@ These rules are enforced by the server, not only by hiding buttons. To change th
 
 The Connect page gives you the exact addresses and code for your application, ready to copy. Choose a **Server ID** at the top: an administrator sees its real API key filled into every address and code sample (untick *Fill in the API key* to share code without it); other roles see `<api-key>` in its place. With no app registered yet, add one under [Allowed servers](#servers) or with `ssdiskdb server add my-app`.
 
-The top of the page lists the four addresses with a copy button each:
+The top of the page lists one connection string per transport, each with a copy button. They all reach the same keys with the same server ID and API key: **an app needs only one**, the one its client speaks and its network lets through.
 
-| Address | Example | Used by |
+| Row | Example | Used by |
 | --- | --- | --- |
-| SSDiskDB URL | `ssdiskdb+https://<api-key>@db.example.com:443/my-app` | The Node.js, Python and Go clients, and the CLI with `--uri` |
-| HTTP API | `https://db.example.com/v1` | curl and any HTTP library |
-| Redis URL | `redis://my-app:<api-key>@localhost:6379` | Any Redis library or `redis-cli`; shown only while the Redis port is open |
-| gRPC | `db.example.com:8972` | The Node.js gRPC client |
+| SSDiskDB URL · HTTPS (or · HTTP) | `ssdiskdb+https://<api-key>@db.example.com:443/my-app` | The Node.js, Python and Go clients, and the CLI with `--uri`. Goes through Cloudflare and other HTTPS proxies. The default choice. |
+| SSDiskDB URL · gRPC (or · gRPC (TLS)) | `ssdiskdb+grpc://<api-key>@db.example.com:8972/my-app` | The Node.js client only. Connects to the gRPC port directly, not through an HTTPS proxy. Shown while the gRPC port is open. |
+| SSDiskDB URL · Redis protocol (RESP) | `redis://my-app:<api-key>@localhost:6379` | Any Redis library or `redis-cli`. Shown only while the Redis port is open. |
+| HTTP API base | `https://db.example.com/v1` | curl and any HTTP library |
+| gRPC address | `db.example.com:8972` | gRPC stubs in any language, generated from `proto/ssdiskdb.proto` |
+
+**Which one should I use?**, below the rows, sums up the choice. Python and Go accept only the HTTP and HTTPS strings, and the port is always written (`:443`) because those clients default to 8971 without one. [Connection strings](/guides/connection-strings/) explains each transport in detail.
 
 The ports are the ones the server really opened, so the Redis URL never points at a port that is closed. When the Redis port is off, the Redis tab says so and shows how to open it.
+
+Under **Allowed servers**, an administrator's **Copy HTTPS URI** (or **Copy HTTP URI**) and **Copy gRPC URI** buttons copy the same strings for that server, with its real API key.
 
 ![The Connect page with tabs for Node.js, Python, Go, HTTP, Redis libraries and Command line, and Node.js code that connects with an ssdiskdb:// address](/images/dashboard/connect.webp)
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTarget, redisUrlOf, snippetGroups, ssdiskdbUrl, type ConnectionInfo } from "./snippets";
+import { buildTarget, connectionStrings, redisUrlOf, snippetGroups, ssdiskdbGrpcUrl, ssdiskdbUrl, type ConnectionInfo } from "./snippets";
 
 const page = { protocol: "http:", host: "localhost:8971", hostname: "localhost", port: "8971" };
 
@@ -63,6 +63,33 @@ describe("connection addresses", () => {
     expect(code).toContain("curl -u 'orders:k' https://db.example.com/v1/kv/user:1");
     expect(code).toContain("SSDISKDB_URL=ssdiskdb+https://k@db.example.com:443/orders");
     expect(code).not.toContain("<api-key>");
+  });
+
+  it("offer one connection string per transport, gRPC and Redis included", () => {
+    const target = buildTarget(page, info({ https: "proxy", domain: "db.example.com" }), { serverId: "saas", apiKey: "k" });
+    expect(connectionStrings(target).map(({ id, transport, value }) => ({ id, transport, value }))).toEqual([
+      { id: "http", transport: "HTTPS", value: "ssdiskdb+https://k@db.example.com:443/saas" },
+      { id: "grpc", transport: "gRPC", value: "ssdiskdb+grpc://k@db.example.com:8972/saas" },
+      { id: "redis", transport: "Redis protocol (RESP)", value: "redis://saas:k@localhost:6379" }
+    ]);
+    expect(ssdiskdbGrpcUrl(target)).toBe("ssdiskdb+grpc://k@db.example.com:8972/saas");
+    const env = snippetGroups(target).find((group) => group.id === "env")!.snippets[0].code;
+    expect(env).toContain("SSDISKDB_URL=ssdiskdb+https://k@db.example.com:443/saas");
+    expect(env).toContain("# SSDISKDB_URL=ssdiskdb+grpc://k@db.example.com:8972/saas");
+    const node = snippetGroups(target).find((group) => group.id === "node")!.snippets;
+    expect(node.map((snippet) => snippet.title)).toEqual(["Connect over HTTPS", "Connect over gRPC", "Run inside your app, no server"]);
+    expect(node[1].code).toContain('connect("ssdiskdb+grpc://k@db.example.com:8972/saas")');
+  });
+
+  it("ask for gRPC TLS in the code when the gRPC port serves it, and leave gRPC out when it is off", () => {
+    const tls = buildTarget(page, info({ https: "server", domain: "db.example.com" }, {
+      dashboard: { port: 8971, tls: true }, grpc: { port: 8972, tls: true }
+    }), { serverId: "a", apiKey: "b" });
+    expect(connectionStrings(tls).find((entry) => entry.id === "grpc")?.transport).toBe("gRPC (TLS)");
+    expect(snippetGroups(tls)[0].snippets[1].code).toContain('connect("ssdiskdb+grpc://b@db.example.com:8972/a", { grpcTls: {} })');
+    const off = buildTarget(page, info({ https: "none" }, { dashboard: { port: 8971, tls: false } }), {});
+    expect(connectionStrings(off).map((entry) => entry.id)).toEqual(["http"]);
+    expect(ssdiskdbGrpcUrl(off)).toBeUndefined();
   });
 
   it("keep placeholders without a chosen server", () => {

@@ -1,0 +1,190 @@
+---
+title: "SSDiskDB Connection Strings: HTTPS, HTTP, gRPC and Redis"
+description: "Every SSDiskDB connection string, HTTPS, HTTP, gRPC and Redis: which clients accept each, which ports and proxies it needs, and how to pick one."
+keywords: ["SSDiskDB connection string","ssdiskdb+https","ssdiskdb+grpc","SSDISKDB_URL","SSDiskDB gRPC or HTTP","connect SSDiskDB behind Cloudflare","SSDiskDB Redis URL"]
+slug: /guides/connection-strings/
+sidebar_position: 2
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+One SSDiskDB server can be reached in several ways: **HTTPS** (or plain HTTP), **gRPC** and the **Redis protocol** (RESP). Each has its own connection string, but they all sign in with the same server ID and API key and reach the **same keys**. An app needs **only one**: pick the one your clients speak and your network lets through.
+
+The dashboard's [Connect page](/dashboard/#connect) shows every string this server answers, already filled in with your domain, ports and API key, each with its own copy button.
+
+## The connection strings {#formats}
+
+| Transport | Connection string | Default port | Clients that accept it |
+| --- | --- | --- | --- |
+| HTTPS | `ssdiskdb+https://<api-key>@<host>:<port>/<server-id>` | 443 behind a proxy, else 8971 | Node.js, Python, Go, CLI (`--uri`) |
+| HTTP (not encrypted) | `ssdiskdb://<api-key>@<host>:<port>/<server-id>` | 8971 | Node.js, Python, Go, CLI (`--uri`) |
+| gRPC | `ssdiskdb+grpc://<api-key>@<host>:<port>/<server-id>` | 8972 | Node.js only (other languages: gRPC stubs, see [gRPC API](/grpc/)) |
+| Redis protocol (RESP) | `redis://<server-id>:<api-key>@<host>:<port>` (`rediss://` with TLS) | 6379 | Any Redis library, `redis-cli` |
+| Raw HTTP API | `https://<host>/v1` with Basic auth `<server-id>:<api-key>` | as HTTPS | curl, any HTTP library. See [HTTP API](/rest-api/) |
+
+The parts are the same in every form:
+
+- `<api-key>`: the key created with `ssdiskdb server add <server-id>`, or under **Allowed servers** in the dashboard.
+- `<host>:<port>`: the address apps reach the server on, such as `db.example.com:443`.
+- `<server-id>`: the name the app was registered under, such as `saas`. It is also the namespace: every key the app writes lives under it.
+
+:::warning Always write the port
+Without a port, the Node.js client uses 443 for `ssdiskdb+https://` and 80 for `ssdiskdb://`, but **the Python and Go clients use 8971**. Behind Cloudflare or another HTTPS proxy, write `:443`: `ssdiskdb+https://<api-key>@db.example.com:443/saas`. Then every client goes to the same place.
+:::
+
+:::danger Keep the API key secret
+A connection string contains the API key, which gives full access to its server ID's keys. Put it in an environment variable (`SSDISKDB_URL`) or a secret store, never in Git or in code that runs in a browser. If a key leaks, issue a new one with **New key** under Allowed servers.
+:::
+
+## Which one should I use? {#choose}
+
+| Your situation | Use |
+| --- | --- |
+| Most apps, any language, any network, including behind Cloudflare, NGINX, Caddy or a load balancer | **HTTPS**: `ssdiskdb+https://…:443/…` |
+| Python or Go | **HTTPS** (or HTTP on a private network). These clients don't speak gRPC. |
+| Node.js on a network where port 8972 is reachable, and you want long-lived HTTP/2 connections and streamed scans | **gRPC**: `ssdiskdb+grpc://…:8972/…` |
+| Code that already uses a Redis library, or you need Pub/Sub | **Redis protocol**: `redis://…` or `rediss://…` |
+| Testing on your own machine, or a trusted private network | **HTTP**: `ssdiskdb://…:8971/…` |
+| No SSDiskDB client for your language and no gRPC | The **raw HTTP API** with curl or any HTTP library |
+
+### Only HTTP(S) gets through? {#http-only}
+
+That is the common case on hosted platforms and behind Cloudflare: the proxy forwards HTTPS on port 443 and nothing else. Use the `ssdiskdb+https://` string. Every SSDiskDB operation is available over it, including `atomic()`, `cas()` and `rateLimit()`. You lose only Pub/Sub, which needs the Redis port.
+
+### Only gRPC gets through? {#grpc-only}
+
+Use `ssdiskdb+grpc://` from Node.js, or generate stubs for your language from `proto/ssdiskdb.proto` and call the [gRPC API](/grpc/) with the host and port. Every data operation is available through typed RPCs and the generic `Call` RPC; Pub/Sub is not.
+
+gRPC goes **directly** to the gRPC port. HTTPS proxies such as Cloudflare don't carry it unless you configure gRPC forwarding yourself, so open port 8972 in the firewall, or set a separate **gRPC address** under *Public address* on the Connect page when it goes through a TCP proxy.
+
+### Only the Redis port gets through? {#redis-only}
+
+Use the `redis://` (or `rediss://` with TLS) URL with any Redis library. The username is the server ID and the password is the API key. See [Redis protocol](/resp/).
+
+## Examples {#examples}
+
+The same server, reached over each transport. Replace `<api-key>` with your key, or copy the filled-in code from the dashboard's Connect page.
+
+<Tabs groupId="transport" queryString="transport">
+<TabItem value="https" label="HTTPS">
+
+```js
+// Node.js
+import { connect } from "@manojgowdain/ssdiskdb";
+const db = await connect("ssdiskdb+https://<api-key>@db.example.com:443/saas");
+```
+
+```python
+# Python
+import ssdiskdb
+db = ssdiskdb.connect("ssdiskdb+https://<api-key>@db.example.com:443/saas")
+```
+
+```go
+// Go
+db, err := ssdiskdb.Connect(ctx, "ssdiskdb+https://<api-key>@db.example.com:443/saas")
+```
+
+```bash
+# CLI
+npx ssdiskdb db call get '["user:1"]' --uri 'ssdiskdb+https://<api-key>@db.example.com:443/saas'
+```
+
+</TabItem>
+<TabItem value="http" label="HTTP">
+
+```js
+// Node.js, Python and Go take the same string. Not encrypted: private networks only.
+const db = await connect("ssdiskdb://<api-key>@10.0.0.5:8971/saas");
+```
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```js
+// Node.js only
+import { connect } from "@manojgowdain/ssdiskdb";
+
+// Without TLS (private networks only)
+const db = await connect("ssdiskdb+grpc://<api-key>@db.example.com:8972/saas");
+
+// With TLS: the server was started with a certificate (uploaded in the dashboard, or --tls-key and --tls-cert)
+const secure = await connect("ssdiskdb+grpc://<api-key>@db.example.com:8972/saas", { grpcTls: {} });
+```
+
+The option form is equivalent:
+
+```js
+const db = await connect({ grpcTarget: "db.example.com:8972", apiKey: "<api-key>", serverId: "saas", grpcTls: {} });
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis protocol">
+
+```bash
+redis-cli -u 'rediss://saas:<api-key>@db.example.com:6380' --tls GET user:1
+```
+
+```js
+import { createClient } from "redis";
+const db = createClient({ url: "rediss://saas:<api-key>@db.example.com:6380" });
+```
+
+</TabItem>
+<TabItem value="raw" label="Raw HTTP">
+
+```bash
+curl -u 'saas:<api-key>' https://db.example.com/v1/kv/user:1
+curl -u 'saas:<api-key>' https://db.example.com/v1/incrby -d '["views", 5]'
+```
+
+</TabItem>
+</Tabs>
+
+## One variable, any transport {#env}
+
+Keep one `SSDISKDB_URL` in each app's environment and pass it to `connect()`. To switch transports, change the variable, not the code:
+
+```bash
+# HTTPS: Node.js, Python, Go and the CLI
+SSDISKDB_URL=ssdiskdb+https://<api-key>@db.example.com:443/saas
+# Or, where gRPC is allowed (Node.js only), use this line instead:
+# SSDISKDB_URL=ssdiskdb+grpc://<api-key>@db.example.com:8972/saas
+# Redis libraries
+REDIS_URL=redis://saas:<api-key>@db.example.com:6379
+```
+
+```js
+const db = await connect(process.env.SSDISKDB_URL);
+```
+
+For gRPC over TLS, also pass `{ grpcTls: {} }`. The dashboard's **Deployment** tab writes this block for your server.
+
+## What works over each transport {#features}
+
+| Feature | HTTPS / HTTP | gRPC | Redis protocol |
+| --- | --- | --- | --- |
+| Every data operation (strings, hashes, lists, sets, sorted sets, JSON, streams, geo, bits) | Yes | Yes | Yes, as Redis commands |
+| `atomic()`, `cas()`, `rateLimit()` | Yes | Yes | Use `MULTI`/`EXEC`/`WATCH` transactions |
+| Streamed key scans | Pages | Server streaming (`StreamScan`) | `SCAN` |
+| Pub/Sub | No | No | Yes |
+| Passes through Cloudflare and HTTPS proxies | Yes | No, unless configured for gRPC | No |
+| Python and Go clients | Yes | No | Use redis-py or go-redis |
+
+## Troubleshooting {#troubleshooting}
+
+- **Python or Go says "ssdiskdb+grpc:// URLs are not supported"**: these clients speak HTTP only. Copy the HTTPS string instead.
+- **The Python or Go client times out on port 8971 behind Cloudflare**: the port is missing from the URL. Add `:443`.
+- **gRPC works locally but not from outside**: the gRPC port isn't reachable. Open it in the firewall, or use HTTPS, which goes through the proxy.
+- **`403` or "handshake denied"**: the server ID and API key don't match a registration, or the server ID is blocked. Check them under Allowed servers. A key issued with **New key** replaces the old one at once.
+
+See also [Connection refused](/troubleshooting/connection-refused/).
+
+## Related documentation {#related}
+
+- [How do I connect to SSDiskDB from my app?](/questions/how-to-connect-ssdiskdb/)
+- [How to connect over gRPC](/guides/how-to-connect-ssdiskdb-using-grpc/)
+- [HTTP API](/rest-api/), [gRPC API](/grpc/) and [Redis protocol](/resp/)
+- [Enable TLS and HTTPS](/guides/how-to-enable-tls/)
+- [Dashboard: Connect](/dashboard/#connect)
