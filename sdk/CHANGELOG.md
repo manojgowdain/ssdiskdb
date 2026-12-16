@@ -2,6 +2,19 @@
 
 ## 0.5.1 (unreleased)
 
+### Added
+
+- Rate limiting: `rateLimit(key, { limit, period, burst?, cost? })` counts a request
+  against a GCRA token bucket and answers `{ allowed, limit, remaining, retryAfter,
+  resetAfter }` (milliseconds). One atomic step per key; a refused call writes nothing.
+  Available over HTTP (`POST /v1/rateLimit`), gRPC `Call`, `ssdiskdb db call`, the
+  remote clients, Python (`rate_limit`, 0.2.0) and Go (`RateLimit`, v0.2.0). Keys
+  have the new type `"ratelimit"`. `stats()` adds `rateLimits: { checks, refused }`;
+  the dashboard shows rate-limit keys on Keys and a Rate limits panel on the Overview
+  (most refused keys from `GET /api/ratelimits`, signed-in local sessions only).
+- Remote client (`ssdiskdb://`): `requestTimeoutMs` now bounds every HTTP call, as it
+  already did over gRPC.
+
 ### Fixed
 
 - Remote client (`ssdiskdb://`) behind an HTTPS proxy: a server whose proxy redirects

@@ -307,6 +307,10 @@ func docsExamples(ctx context.Context, db *ssdiskdb.Client) {
 		)
 		_, _ = result, err
 	}
+	{ // rateLimit
+		check, err := db.RateLimit(ctx, "api:user:1", ssdiskdb.RateLimitOptions{Limit: 100, Period: time.Minute})
+		_, _ = check, err
+	}
 	{ // cas
 		swapped, err := db.Cas(ctx, "version", 1, 2)
 		_, _ = swapped, err

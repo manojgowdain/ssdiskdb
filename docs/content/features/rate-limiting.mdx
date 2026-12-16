@@ -1,0 +1,119 @@
+---
+title: "Built-in Rate Limiting (Token Bucket) in SSDiskDB"
+description: "SSDiskDB's rateLimit counts requests per user, IP or API key with a GCRA token bucket: one atomic call over HTTP, gRPC, the CLI and every SDK, shared by all your servers."
+keywords: ["SSDiskDB rate limiting","token bucket rate limiter","GCRA rate limit","distributed rate limiter Node.js","rate limit Python Go","SSDiskDB rateLimit"]
+slug: /features/rate-limiting/
+sidebar_position: 5
+---
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+`rateLimit` limits how often something may happen: requests per user, logins per email address, calls per API key. One call counts the request and answers whether it is allowed, how many are left and how long to wait. Every server and process that uses the same SSDiskDB shares the limit.
+
+## Use it {#use}
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+const check = await db.rateLimit("api:user:1", { limit: 100, period: 60_000 });
+if (!check.allowed) {
+  // send 429 Too Many Requests with Retry-After: Math.ceil(check.retryAfter / 1000)
+}
+// { allowed: true, limit: 100, remaining: 99, retryAfter: 0, resetAfter: 600 }
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python snippet
+check = db.rate_limit("api:user:1", limit=100, period_ms=60_000)
+print(check)
+```
+
+```text output
+RateLimitResult(allowed=True, limit=100, remaining=99, retry_after=0, reset_after=600)
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go snippet
+check, err := db.RateLimit(ctx, "api:user:1", ssdiskdb.RateLimitOptions{Limit: 100, Period: time.Minute})
+if err != nil {
+	return err
+}
+fmt.Println(check.Allowed, check.Remaining, check.ResetAfter)
+```
+
+```text output
+true 99 600ms
+```
+
+</TabItem>
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/rateLimit -d '["api:user:1",{"limit":100,"period":60000}]'
+```
+
+```json title="Answer"
+{"result":{"allowed":true,"limit":100,"remaining":99,"retryAfter":0,"resetAfter":600}}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call rateLimit '["api:user:1",{"limit":100,"period":60000}]'
+```
+
+</TabItem>
+</Tabs>
+
+## Options and answer {#options}
+
+| Option | Meaning |
+| --- | --- |
+| `limit` | Requests allowed per `period` (whole number, at least 1). |
+| `period` | The period in milliseconds (Python: `period_ms`, which also takes a `timedelta`; Go: a `time.Duration`). |
+| `burst` | Most requests allowed at once. Default: `limit`. |
+| `cost` | How many requests this call counts as. Default 1; 0 checks the limit without using it. |
+
+| Answer | Meaning |
+| --- | --- |
+| `allowed` | Whether to let the request through. |
+| `limit` | The `limit` you passed. |
+| `remaining` | Requests that would be allowed right now, after this one. |
+| `retryAfter` | Milliseconds until this request would be allowed: 0 when it was, -1 when `cost` is above `burst` (it never can be). |
+| `resetAfter` | Milliseconds until the bucket is full again. |
+
+Invalid options (a `limit` of 0, a fractional `period`) are an error: HTTP 400, gRPC `INVALID_ARGUMENT`, a `RangeError` in Node.js.
+
+## How it counts {#how}
+
+`rateLimit` is a token bucket, computed with the Generic Cell Rate Algorithm (GCRA). Think of a bucket that holds `burst` tokens and refills one token every `period / limit` milliseconds. Each request takes `cost` tokens; when there are not enough, the request is refused and `retryAfter` says when there will be.
+
+- **Smooth.** With `limit: 100, period: 60_000` a token comes back every 600 ms. There is no window edge where a user can send twice the limit.
+- **One atomic step.** Each key is locked for the check and the write, so parallel requests, from any number of servers, never get more than the limit.
+- **A refused request writes nothing.** Clients that keep retrying are not punished further, and refusals cost no disk writes.
+- **Small and self-cleaning.** Each key stores one small record that expires when its bucket is full again.
+- **Settings travel with the call.** Change `limit`, `period` or `burst` in your code and the next call uses them. If you lower `burst` below what a user has already used, `remaining` is 0 until the bucket drains.
+
+## Keys {#keys}
+
+A rate limit is its own key type: `type()` answers `"ratelimit"`, and `del` resets it, `ttl` says when it is full again, and `scanKeys({ type: "ratelimit" })` lists them. Remote clients each have their own namespace, so the same key name in two apps is two limits. Rate-limit keys are included in backups and exports like any other key.
+
+## In read-only mode {#read-only}
+
+`rateLimit` writes, so it fails while the database is [read-only](/architecture/storage-durability/) or in maintenance. Catch the error and decide what your application should do: let traffic through (fail open) or refuse it (fail closed).
+
+## On the dashboard {#dashboard}
+
+The Keys page shows each rate-limit key as "87 of 100 left · full in 8 s", with its namespace. The Overview has a Rate limits panel once there has been a check: how many checks and refusals there were since the server started, and the keys refused most often. `stats()` includes the totals as `rateLimits: { checks, refused }`; the list of keys is only shown on the dashboard, so one app cannot read another's key names.
+
+## Recipes {#recipes}
+
+- [Rate limiting in Node.js](/how-to/nodejs/rate-limit-requests/), [Python](/how-to/python/rate-limit-requests/) and [Go](/how-to/go/rate-limit-requests/), with a `Retry-After` header
+- [`rateLimit` command reference](/commands/rateLimit/)

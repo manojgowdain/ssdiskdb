@@ -150,7 +150,7 @@ The example sets a TTL of 60,000 milliseconds, or one minute (`ttl: 60_000` in N
 
 ### Does SSDiskDB provide rate limiting? {#faq-2}
 
-No. The example caches data; it does not implement a request-rate limiter.
+Yes. `rateLimit` (Python `rate_limit`, Go `RateLimit`) counts requests per key with a token bucket and says whether each is allowed and when to retry. This caching example does not use it; see [rate limiting](/features/rate-limiting/).
 
 ## Related documentation {#related}
 
