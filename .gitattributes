@@ -3,3 +3,5 @@
 # The embedded dashboard must build to the same bytes on every OS.
 sdk/dashboard/ui/** text eol=lf
 sdk/dashboard/ui-assets.generated.ts text eol=lf
+# The conformance corpus is compared byte for byte (LevelDB CURRENT, dumps, backups): never convert line endings.
+conformance/corpus/** -text
