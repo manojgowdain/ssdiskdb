@@ -3530,11 +3530,13 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
     try {
       const res = await fetch(`${this.remoteUrl}/api/handshake`, {
         method: "GET",
+        redirect: "manual",
         headers: {
           "X-API-Key": this.apiKey,
           "X-Server-Id": this.serverId
         }
       });
+      this.refuseRedirect(res);
       if (res.status === 403) {
         throw new Error(`Forbidden: Invalid API Key or Server ID ("${this.serverId}")`);
       }
@@ -3543,7 +3545,7 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
       }
       this.startHeartbeat();
     } catch (err: any) {
-      if (err.message.includes("Forbidden") || err.message.includes("Handshake")) {
+      if (err.message.includes("Forbidden") || err.message.includes("Handshake") || err.message.includes("redirected")) {
         throw err;
       }
       throw new Error(`Connection check failed: Central server is unreachable at ${this.remoteUrl} (${err.message})`);
@@ -3561,16 +3563,36 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
     }, 10000);
   }
 
+  /**
+   * Redirects are never followed: fetch turns a redirected POST into a GET without its body, so a server behind a
+   * proxy that sends http:// to https:// answered every call with "Not Found" while the GET handshake still passed.
+   * Say what to change instead.
+   */
+  private refuseRedirect(res: Response): void {
+    const redirected = res.type === "opaqueredirect" || (res.status >= 300 && res.status < 400);
+    if (!redirected) return;
+    const to = res.headers.get("location");
+    const https = this.remoteUrl.startsWith("http://") && (!to || to.startsWith("https://"));
+    throw new Error(
+      `The server redirected ${this.remoteUrl}${to ? ` to ${to}` : ""}. ` +
+      (https
+        ? `It is served over HTTPS: connect with ssdiskdb+https://<api-key>@<host>/<server-id> (or remoteUrl: "https://...").`
+        : `Connect to the address it redirects to.`)
+    );
+  }
+
   private async sendHeartbeat(): Promise<void> {
     try {
       const res = await fetch(`${this.remoteUrl}/api/heartbeat`, {
         method: "POST",
+        redirect: "manual",
         headers: {
           "X-API-Key": this.apiKey,
           "Content-Type": "application/json"
         },
         body: JSON.stringify({ serverId: this.serverId })
       });
+      this.refuseRedirect(res);
       if (res.status === 403) {
         console.warn(`[SSDiskDB Client] WARNING: This client server ("${this.serverId}") is not authorized/registered on the central cache server.`);
       } else if (!res.ok) {
@@ -3585,6 +3607,7 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
   private async request(action: string, args: any[]): Promise<any> {
     const res = await fetch(`${this.remoteUrl}/api/rpc`, {
       method: "POST",
+      redirect: "manual",
       headers: {
         "X-API-Key": this.apiKey,
         "X-Server-Id": this.serverId,
@@ -3592,6 +3615,7 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
       },
       body: JSON.stringify({ action, args: toWire(args), wire: 2 })
     });
+    this.refuseRedirect(res);
 
     if (res.status === 403) {
       throw new Error(`Connection Forbidden: This client server ("${this.serverId}") is not authorized/registered on the central cache server.`);

@@ -26,6 +26,16 @@ npx ssdiskdb start --path ./data --port 8971 --grpc-port 8972
 
 If `ssdiskdb start` exits immediately, another process holds the database folder (LevelDB lock), so no listener starts and clients see "connection refused". Stop the other process or point `--path` to a different folder.
 
+## Server behind HTTPS: "Not Found" or "The server redirected" {#https-redirect}
+
+A server published through a reverse proxy (Nginx, Caddy) that sends `http://` to `https://` must be reached over HTTPS. `ssdiskdb://key@host/server-id` always means plain HTTP, so the proxy answers with a redirect. Before 0.5.1 the Node.js client followed it, and `fetch` turns a redirected POST into a GET without its body: `connect()` succeeded, but every call failed with `RPC server error: Not Found` and the log showed `Heartbeat server error: Not Found`. Since 0.5.1 the client never follows a redirect and `connect()` fails with "The server redirected … connect with ssdiskdb+https://".
+
+Use the HTTPS form of the address:
+
+```bash
+SSDISKDB_URL=ssdiskdb+https://<api-key>@db.example.com/<server-id>
+```
+
 ## API key or server ID rejected {#api-key}
 
 A 403 or "Forbidden" after connecting means the API key and server ID do not match a registered server: run `npx ssdiskdb server list --path <folder>` and use the key printed by `server add`.

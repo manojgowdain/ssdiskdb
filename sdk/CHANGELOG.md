@@ -4,6 +4,14 @@
 
 ### Fixed
 
+- Remote client (`ssdiskdb://`) behind an HTTPS proxy: a server whose proxy redirects
+  `http://` to `https://` answered every call with "RPC server error: Not Found" and
+  "Heartbeat server error: Not Found", while `connect()` succeeded. `fetch` follows the
+  redirect but turns the POST (`/api/rpc`, `/api/heartbeat`) into a GET without its body;
+  only the GET handshake got through. The client now never follows redirects
+  (`redirect: "manual"`) and fails at `connect()` with "The server redirected … connect with
+  ssdiskdb+https://…". Test: `tests/remote-redirect.test.js`.
+
 - gRPC from Deno (JSR): `connect("ssdiskdb+grpc://…")` failed with "SSDiskDB
   protobuf schema is missing from this installation", because the schema was
   looked up as a file through `__dirname`, which Deno does not have, and a JSR
