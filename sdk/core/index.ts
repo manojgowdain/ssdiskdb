@@ -3519,11 +3519,20 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
   public serverId: string;
   private heartbeatInterval?: ReturnType<typeof setInterval>;
   private dashboardServer?: DashboardServer;
+  /** Deadline of one RPC call (requestTimeoutMs, as the gRPC client); undefined = wait as long as the server takes. */
+  private readonly timeoutMs?: number;
 
-  constructor(remoteUrl: string, apiKey: string, serverId: string) {
+  constructor(remoteUrl: string, apiKey: string, serverId: string, requestTimeoutMs?: number) {
     this.remoteUrl = remoteUrl.replace(/\/$/, "");
     this.apiKey = apiKey;
     this.serverId = serverId;
+    this.timeoutMs = requestTimeoutMs;
+  }
+
+  /** An abort signal for one call, or none. The handshake and heartbeat get at least 5 s: they are not on a request path. */
+  private deadline(min = 0): AbortSignal | undefined {
+    if (this.timeoutMs === undefined) return undefined;
+    return AbortSignal.timeout(Math.max(this.timeoutMs, min));
   }
 
   async handshake(): Promise<void> {
@@ -3531,6 +3540,7 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
       const res = await fetch(`${this.remoteUrl}/api/handshake`, {
         method: "GET",
         redirect: "manual",
+        signal: this.deadline(5000),
         headers: {
           "X-API-Key": this.apiKey,
           "X-Server-Id": this.serverId
@@ -3586,6 +3596,7 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
       const res = await fetch(`${this.remoteUrl}/api/heartbeat`, {
         method: "POST",
         redirect: "manual",
+        signal: this.deadline(5000),
         headers: {
           "X-API-Key": this.apiKey,
           "Content-Type": "application/json"
@@ -3605,16 +3616,23 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
   }
 
   private async request(action: string, args: any[]): Promise<any> {
-    const res = await fetch(`${this.remoteUrl}/api/rpc`, {
+    let res: Response;
+    try {
+      res = await fetch(`${this.remoteUrl}/api/rpc`, {
       method: "POST",
       redirect: "manual",
+      signal: this.deadline(),
       headers: {
         "X-API-Key": this.apiKey,
         "X-Server-Id": this.serverId,
         "Content-Type": "application/json"
       },
       body: JSON.stringify({ action, args: toWire(args), wire: 2 })
-    });
+      });
+    } catch (err: any) {
+      if (err?.name === "TimeoutError") throw new Error(`SSDiskDB request "${action}" timed out after ${this.timeoutMs} ms`);
+      throw err;
+    }
     this.refuseRedirect(res);
 
     if (res.status === 403) {
@@ -4158,7 +4176,8 @@ export async function connect(
     if (!apiKey) {
       throw new Error("apiKey is required for remote connections");
     }
-    const client = new RemoteSSDiskDBClient(remoteUrl, apiKey, serverId);
+    const client = new RemoteSSDiskDBClient(remoteUrl, apiKey, serverId,
+      pathOrOptions && typeof pathOrOptions === "object" ? pathOrOptions.requestTimeoutMs : options?.requestTimeoutMs);
     await client.handshake();
     if (startDashboard) {
       await client.startDashboard(dashboardPort, dashboardTls);
