@@ -1,9 +1,0 @@
-node read e2e:shared:from-go = {"lang":"go","n":42} | redis(e2e-test) = {"lang":"go","n":42}
-node read e2e:shared:from-python = {"lang":"python","n":42} | redis(e2e-test) = {"lang":"python","n":42}
-node read e2e:shared:from-node = {"lang":"node","n":42} | redis(e2e-test) = {"lang":"node","n":42}
-node read e2e:shared:from-redis = "redis-string" | redis(e2e-test) = redis-string
-ISOLATION e2e:shared:from-go: e2e-other native=undefined e2e-other redis=null main-keyspace redis=null
-ISOLATION e2e:shared:from-python: e2e-other native=undefined e2e-other redis=null main-keyspace redis=null
-ISOLATION e2e:shared:from-node: e2e-other native=undefined e2e-other redis=null main-keyspace redis=null
-ISOLATION e2e:shared:from-redis: e2e-other native=undefined e2e-other redis=null main-keyspace redis=null
-e2e-other keys e2e:shared:* = []

@@ -627,7 +627,6 @@ Other languages can generate gRPC stubs from `proto/ssdiskdb.proto`, or generate
 -   [Documentation audit](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/DOCUMENTATION_AUDIT.md)
 -   [Documentation feature matrix](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/DOCUMENTATION_FEATURE_MATRIX.md)
 -   [Redis parity matrix](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/REDIS_PARITY_MATRIX.md)
--   [Security review notes](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/SECURITY_AUDIT.md)
 -   [Historical benchmark results](https://github.com/manojgowdain/ssdiskdb/blob/main/sdk/benchmark/results.md)
 -   [Production roadmap](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/PRODUCTION_ROADMAP.md)
 -   [Distributed architecture proposal](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/DISTRIBUTED_ARCHITECTURE.md)
