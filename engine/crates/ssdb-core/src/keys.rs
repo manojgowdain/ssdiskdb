@@ -1,4 +1,4 @@
-//! Storage key layout, identical to SSDiskDB 0.5 (`sdk/core/keys.ts`).
+//! Storage key layout, identical to SSDiskDB 0.5 (`node-sdk/core/keys.ts`).
 //!
 //! ```text
 //! One record per key:  <kind>:<name>              kind is s, l, st, pf, geo, x, json or rl

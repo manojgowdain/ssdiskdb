@@ -13,7 +13,7 @@ updates:
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   - package-ecosystem: npm
-    directory: /sdk/dashboard/ui
+    directory: /node-sdk/dashboard/ui
     schedule:
       interval: weekly
     groups:

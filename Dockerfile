@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# SSDiskDB Docker image, built from the sdk/ package in this repository.
+# SSDiskDB Docker image, built from the node-sdk/ package in this repository.
 # Only the generic Node.js base image comes from a registry.
 #
 #   docker compose up -d --build        (or: docker build -t ssdiskdb .)
@@ -12,10 +12,10 @@ WORKDIR /app
 # Build tools for the native addons (LevelDB bindings, better-sqlite3).
 RUN apk add --no-cache python3 make g++
 
-COPY sdk/package*.json ./
+COPY node-sdk/package*.json ./
 RUN npm ci
 
-COPY sdk/ ./
+COPY node-sdk/ ./
 RUN npm run build && npm prune --omit=dev
 
 # Stage 2: minimal runtime.

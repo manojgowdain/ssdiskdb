@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes a corpus folder with the Node 0.5 engine (sdk/dist), for the Rust engine's compatibility gate:
+// Writes a corpus folder with the Node 0.5 engine (node-sdk/dist), for the Rust engine's compatibility gate:
 // the Rust engine must read these folders and dump them byte for byte like dump-corpus.cjs does.
 //
 //   node conformance/corpus/make-corpus.cjs basic [--force]   -> conformance/corpus/v0.5-basic/
@@ -11,15 +11,15 @@
 // Values are fixed and expiries absolute (2100-01-01). A rebuild is still not byte-identical (the
 // config:format:* markers hold the time they were written), so the committed folder and its .dump
 // are the reference: rebuild only on purpose, and commit the folder and the new .dump together.
-// Build the sdk first: cd sdk && npm run build
+// Build the sdk first: cd node-sdk && npm run build
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
 
-const sdk = path.resolve(__dirname, "..", "..", "sdk");
+const sdk = path.resolve(__dirname, "..", "..", "node-sdk");
 const dist = path.join(sdk, "dist", "cjs", "core");
 if (!fs.existsSync(path.join(dist, "index.js"))) {
-  console.error("sdk/dist is missing: run `cd sdk && npm run build` first");
+  console.error("node-sdk/dist is missing: run `cd node-sdk && npm run build` first");
   process.exit(2);
 }
 const { connect } = require(path.join(dist, "index.js"));
@@ -149,7 +149,7 @@ async function binary(db, p) {
 
 /**
  * Legacy records: raw JSON values with no envelope byte, as written before TTL support
- * (see sdk/core/codec.ts). Written with the `level` package directly, after the engine closed.
+ * (see node-sdk/core/codec.ts). Written with the `level` package directly, after the engine closed.
  */
 const LEGACY = [
   ["s:legacy:object", '{"name":"old","n":1}'],

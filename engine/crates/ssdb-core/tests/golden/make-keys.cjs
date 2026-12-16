@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Writes keys.json: what Node 0.5's sdk/core/keys.ts returns for a set of inputs, so the
+// Writes keys.json: what Node 0.5's node-sdk/core/keys.ts returns for a set of inputs, so the
 // Rust port (ssdb-core/src/keys.rs) can be checked against it.
 //
-//   cd sdk && npm run build && cd .. && node engine/crates/ssdb-core/tests/golden/make-keys.cjs
+//   cd node-sdk && npm run build && cd .. && node engine/crates/ssdb-core/tests/golden/make-keys.cjs
 //
 // Each entry is { fn, args, out }: `out` is the return value (null for undefined).
 "use strict";

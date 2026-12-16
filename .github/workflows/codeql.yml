@@ -32,7 +32,7 @@ jobs:
               - "**/node_modules"
               - "**/dist"
               - "docs/build"
-              - "sdk/dashboard/ui-assets.generated.ts"
+              - "node-sdk/dashboard/ui-assets.generated.ts"
       - uses: github/codeql-action/analyze@v3
         with:
           category: /language:${{ matrix.language }}

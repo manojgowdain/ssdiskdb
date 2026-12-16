@@ -12,7 +12,7 @@ the Go dashboard, the Go CLI and remote SDKs. A new session on any machine
 | [../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md](../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md) | Background: the audit (A–E), the restructuring map (F), the architecture (G), risks (H) and **final decisions (J)**. |
 | [../conformance/errors.md](../conformance/errors.md), [../proto/](../proto/), [../api-spec/](../api-spec/) | The frozen contract (Phase 1). |
 
-Branch: **`rust-1.0.0`**. The 0.x Node package in `sdk/` stays the shipping
+Branch: **`rust-1.0.0`**. The 0.x Node package in `node-sdk/` stays the shipping
 product until 1.0.0 is released.
 
 ## How to work on a step (the person)
@@ -46,7 +46,7 @@ Claude Code loads in every session.
    in this order: 0–11, 14, then 12, 13.
 5. Follow the step's file list and the decisions in section J of the plan.
    Do not reopen a decision; if one looks wrong, say so and ask.
-6. Keep `sdk/` working: `cd sdk && npm test` must still pass at the end of
+6. Keep `node-sdk/` working: `cd node-sdk && npm test` must still pass at the end of
    every step that touches it.
 7. Never edit a real data folder or SQLite file in place, never touch
    production, never publish packages, never commit or push (the person

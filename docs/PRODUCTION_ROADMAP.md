@@ -3,7 +3,7 @@
 **Persistent Storage. Intelligent Caching.**
 
 This document has five parts: an audit of what SSDiskDB already does (verified against the
-source in `sdk/` at 0.4.1), a report of what is missing, the proposed architecture, a
+source in `node-sdk/` at 0.4.1), a report of what is missing, the proposed architecture, a
 prioritized implementation plan, and a breaking-change assessment. The design for
 replication and sharding is in [DISTRIBUTED_ARCHITECTURE.md](./DISTRIBUTED_ARCHITECTURE.md).
 

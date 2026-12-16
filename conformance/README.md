@@ -16,7 +16,7 @@ SSDISKDB_URL=ssdiskdb://<api-key>@127.0.0.1:8971/<server-id> \
 SSDISKDB_API_KEY=<api-key> \
 conformance/run.sh
 
-# Against a throwaway Node 0.5 server (sdk/dist, temporary folder, free ports):
+# Against a throwaway Node 0.5 server (node-sdk/dist, temporary folder, free ports):
 conformance/run.sh --local
 ```
 
@@ -44,14 +44,14 @@ changed:
 
 | Suite folder | Local client | How |
 |---|---|---|
-| `test/node` | `sdk/` | `npm install --no-save ../../sdk` |
+| `test/node` | `node-sdk/` | `npm install --no-save ../../sdk` |
 | `test/python` | `python-sdk/` | `.venv` with `pip install -e` |
 | `test/go` | `go-sdk/` | `GOWORK=test/go/tmp/go.work` |
-| `test/bun` | `sdk/` | junction in `node_modules` |
-| `test/deno` | `sdk/mod.ts` | import map in `test/deno/tmp/` |
+| `test/bun` | `node-sdk/` | junction in `node_modules` |
+| `test/deno` | `node-sdk/mod.ts` | import map in `test/deno/tmp/` |
 
-Build the working copy first (`cd sdk && npm run build`): `--local` and
-`CONFORMANCE_CLIENT=local` both use `sdk/dist`. The runner skips embedded
+Build the working copy first (`cd node-sdk && npm run build`): `--local` and
+`CONFORMANCE_CLIENT=local` both use `node-sdk/dist`. The runner skips embedded
 mode (`SSDISKDB_EMBEDDED=0`), because embedded mode does not test the server.
 
 ## Suites

@@ -1,10 +1,10 @@
 # Redis Compatibility Matrix
 
 Compares SSDiskDB 0.5's Redis listener with Redis OSS 7.x. Status comes from the
-code (`sdk/core/resp/commands.ts` and `sdk/core/resp/collections.ts`; the
+code (`node-sdk/core/resp/commands.ts` and `node-sdk/core/resp/collections.ts`; the
 exported `SUPPORTED_COMMANDS`, 170 commands, is the source of truth), the tests
-(`sdk/tests/redis-compat.test.js`, `sdk/tests/resp.test.js`,
-`sdk/tests/redis-client.test.js`) and manual runs against a running server with
+(`node-sdk/tests/redis-compat.test.js`, `node-sdk/tests/resp.test.js`,
+`node-sdk/tests/redis-client.test.js`) and manual runs against a running server with
 real client libraries (December 2026). It is not a differential test against a
 Redis server. The published reference is <https://ssdiskdb.js.org/resp/>.
 

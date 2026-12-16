@@ -11,6 +11,51 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-17 · Paths follow the sdk/ → node-sdk/ rename · home
+- **Why:** the user renamed `sdk/` to `node-sdk/` (commit 04d98bc). Every
+  path that still said `sdk/` broke: CI, Docker, conformance, docs scripts.
+- **Changed:** `sdk/` path segments → `node-sdk/` in `.github/` (ci, release,
+  codeql, dependabot, go-sdk), `Dockerfile`, `.dockerignore`, `.gitattributes`,
+  `CLAUDE.md`, `README.md`, `project-phases/README.md`, `conformance/`
+  (runner, corpus scripts, rollback gate and check, docs), `docs/` (scripts,
+  guides, and the generated API pages together with their generator template),
+  `python-sdk/` (test catalog path, PUBLISHING), `proto/ssdiskdb/v1/admin.proto`
+  comments, engine comments, and the golden generators (`sdk-dir.cjs` finds
+  sdk/ or node-sdk/; `run-script.cjs` dumps records through the open database).
+  `conformance/run.mjs` now relinks a test client whose old link points
+  nowhere (node and bun suites). Left alone: `dashboard/` (the parallel
+  session's), LOG and phase history, the plan document.
+- **Check:** `bash conformance/rollback-gate.sh` → PASS (node + shared suites
+  against Node 0.5 from node-sdk/); bun and deno suites PASS; every golden
+  generator rewrites its file byte for byte; `cargo test --workspace` → 70
+  passed.
+- **Notes for next session:** pushes go to `rust-1.0.0` only, never `main`
+  (user, 2026-12-17). Deno is not on Git Bash's PATH here: use
+  `PATH="$(cygpath -u "$LOCALAPPDATA/Microsoft/WinGet/Packages/DenoLand.Deno_Microsoft.Winget.Source_8wekyb3d8bbwe"):$PATH"`.
+
+## 2026-12-17 · Step 7.2: Store · home (parallel track)
+- **Changed:** `dashboard/internal/store/` (`store.go`: `Open(ctx, dir)`
+  creates the dir 0700, opens `dashboard.sqlite` (0600) with WAL,
+  busy_timeout 5000, foreign keys, synchronous NORMAL, immediate
+  transactions, then migrates to the latest schema; `migrate.go`: embedded
+  `migrations/NNNN_name.{up,down}.sql`, one transaction per migration,
+  recorded in `schema_migrations`, `Migrate(ctx, target)` up or down, a
+  file from a newer build refused with `ErrNewerSchema`;
+  `migrations/0001_initial`: `admin_account`, `subaccounts` (0.5 column
+  shapes and checks), `sessions` (+`created_at`, role check), `settings`
+  (+`updated_at`), `audit_log`), `dashboard/go.mod` + `go.sum`
+  (`modernc.org/sqlite` v1.64.0, which raised the `go` line to 1.26.0).
+- **Check:** `go test ./...` → ok; `TestMigrateUpDownUp`: up → down to 0
+  (only `schema_migrations` left) → up, and the schema is identical. Also:
+  WAL and foreign keys on, file modes 0700/0600 (not on Windows), data
+  survives a reopen, 0.5's constraints hold, a failing migration rolls back
+  whole, malformed migration files are refused. `CGO_ENABLED=0 go build` →
+  OK. `go vet`, gofmt, `golangci-lint` → 0 issues.
+- **Notes for next session:** the user renamed `sdk/` to `node-sdk/`
+  (`04d98bc`); comments here already point at `node-sdk/`. Next: 7.3
+  First-run import from `conformance/corpus/sqlite/v0.5-config.sqlite`
+  (copy it first; never open the source read-write).
+
 ## 2026-12-17 · Step 5.10: Key operations · home
 - **Changed:** `engine/crates/ssdb-core/src/core.rs` (`rename` (every type,
   expiries and `ttl/` / `zs:` rows moved in one batch, destination cleared
