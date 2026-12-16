@@ -1,0 +1,453 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "randomkey",
+   "args": []
+  },
+  {
+   "op": "dbsize",
+   "args": []
+  },
+  {
+   "op": "keys",
+   "args": []
+  },
+  {
+   "op": "type",
+   "args": [
+    "nope"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "user:1",
+    "v-user:1"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "user:2",
+    "v-user:2"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "user:10",
+    "v-user:10"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "abc",
+    "v-abc"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "a.c",
+    "v-a.c"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "[ab]",
+    "v-[ab]"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "a",
+    "v-a"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "😀",
+    "v-😀"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "x😀y",
+    "v-x😀y"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "line\nbreak",
+    "v-line\nbreak"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "z",
+    "v-z"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "client:srv:hidden",
+    "v-client:srv:hidden"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "client:%3A%3A1:k",
+    "v-client:%3A%3A1:k"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "temp",
+    "t",
+    {
+     "ttl": 1000
+    }
+   ]
+  },
+  {
+   "op": "type",
+   "args": [
+    "user:1"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "*"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "user:*"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "user:?"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "*:1"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "?"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "??"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "a*c"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "*😀*"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "a.c"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "[ab]"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "*\n*"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "line*"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "*x"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    ""
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "client:*"
+   ]
+  },
+  {
+   "op": "dbsize",
+   "args": []
+  },
+  {
+   "op": "rename",
+   "args": [
+    "user:1",
+    "user:1"
+   ]
+  },
+  {
+   "op": "rename",
+   "args": [
+    "missing",
+    "other"
+   ]
+  },
+  {
+   "op": "rename",
+   "args": [
+    "temp",
+    "temp2"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "temp2"
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "temp"
+   ]
+  },
+  {
+   "op": "rename",
+   "args": [
+    "user:2",
+    "abc"
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "abc"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "withttl",
+    "w",
+    {
+     "ttl": 5000
+    }
+   ]
+  },
+  {
+   "op": "rename",
+   "args": [
+    "a",
+    "withttl"
+   ]
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "withttl"
+   ]
+  },
+  {
+   "op": "renamenx",
+   "args": [
+    "z",
+    "abc"
+   ]
+  },
+  {
+   "op": "renamenx",
+   "args": [
+    "z",
+    "z"
+   ]
+  },
+  {
+   "op": "renamenx",
+   "args": [
+    "z",
+    "zz"
+   ]
+  },
+  {
+   "op": "renamenx",
+   "args": [
+    "missing",
+    "m2"
+   ]
+  },
+  {
+   "op": "type",
+   "args": [
+    "zz"
+   ]
+  },
+  {
+   "op": "keys",
+   "args": [
+    "*"
+   ]
+  },
+  {
+   "clock": 1700000002000
+  },
+  {
+   "op": "keys",
+   "args": [
+    "temp*"
+   ]
+  },
+  {
+   "op": "rename",
+   "args": [
+    "temp2",
+    "temp3"
+   ]
+  },
+  {
+   "op": "dbsize",
+   "args": []
+  },
+  {
+   "op": "flushall",
+   "args": []
+  },
+  {
+   "op": "keys",
+   "args": []
+  },
+  {
+   "op": "dbsize",
+   "args": []
+  },
+  {
+   "op": "set",
+   "args": [
+    "only",
+    1
+   ]
+  },
+  {
+   "op": "randomkey",
+   "args": []
+  }
+ ],
+ "results": [
+  null,
+  "{\"$ssdb\":\"undefined\"}",
+  "0",
+  "[]",
+  "\"none\"",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "\"string\"",
+  "[\"[ab]\",\"a\",\"a.c\",\"abc\",\"temp\",\"user:1\",\"user:10\",\"user:2\",\"x😀y\",\"z\"]",
+  "[\"user:1\",\"user:10\",\"user:2\"]",
+  "[\"user:1\",\"user:2\"]",
+  "[\"user:1\"]",
+  "[\"a\",\"z\"]",
+  "[]",
+  "[\"a.c\",\"abc\"]",
+  "[\"x😀y\"]",
+  "[\"a.c\"]",
+  "[\"[ab]\"]",
+  "[\"line\\nbreak\"]",
+  "[]",
+  "[]",
+  "[]",
+  "[]",
+  "10",
+  "{\"$ssdb\":\"undefined\"}",
+  {
+   "error": "RangeError: ERR no such key"
+  },
+  "{\"$ssdb\":\"undefined\"}",
+  "1000",
+  "{\"$ssdb\":\"undefined\"}",
+  "{\"$ssdb\":\"undefined\"}",
+  "\"v-user:2\"",
+  "1",
+  "{\"$ssdb\":\"undefined\"}",
+  "-1",
+  "false",
+  "false",
+  "true",
+  {
+   "error": "RangeError: ERR no such key"
+  },
+  "\"string\"",
+  "[\"[ab]\",\"a.c\",\"abc\",\"temp2\",\"user:1\",\"user:10\",\"withttl\",\"x😀y\",\"zz\"]",
+  null,
+  "[]",
+  {
+   "error": "RangeError: ERR no such key"
+  },
+  "8",
+  "{\"$ssdb\":\"undefined\"}",
+  "[]",
+  "0",
+  "1",
+  "\"only\""
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "733a6f6e6c79\t000031"
+ ]
+}

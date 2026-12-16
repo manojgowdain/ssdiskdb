@@ -11,6 +11,30 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-17 · Step 5.10: Key operations · home
+- **Changed:** `engine/crates/ssdb-core/src/core.rs` (`rename` (every type,
+  expiries and `ttl/` / `zs:` rows moved in one batch, destination cleared
+  first, `ERR no such key`), `renamenx`, `list_logical_keys`, `keys_under`,
+  `keys(pattern)` (remote namespaces left out), `randomkey`, `dbsize`,
+  `flushall` (keeps `config:`, batches of 10,000); `glob_matches` = 0.5's
+  `globToRegExp` on UTF-16 units, `*`/`?` never matching line terminators;
+  `type` was `key_type` from 5.6), `tests/common/mod.rs` (new ops),
+  `tests/core_keyops.rs`, `tests/golden/make-core-keyops.cjs` +
+  `core-keyops.json`.
+- **Check:** `cargo test -p ssdb-core` → all pass, including
+  `key_operations_match_node` (61 steps: 15 glob patterns over keys with `.`,
+  `[ab]`, emoji, a newline, namespaced keys; rename with TTL, onto an existing
+  key, of a missing or expired key; renamenx; dbsize; flushall keeping the
+  markers; randomkey on an empty and a one-key database) and
+  `globs_match_like_javascript`. Clippy clean.
+- **Notes for next session:** the U+FFFF bound bug also hides keys whose name
+  starts with a character above U+FFFF from `keys`/`dbsize` (the golden file
+  shows Node leaving out "😀"); kept for parity, as in 5.6. `randomkey`
+  is not uniform-random (clock-based index); 0.5 uses Math.random.
+  Coordination: a second session runs Phase 7 (`dashboard/`) in parallel; my
+  step script now stages and commits only STATUS.md, LOG.md, the phase-05
+  file and engine paths.
+
 ## 2026-12-17 · Step 5.9: String operations · home
 - **Changed:** `engine/crates/ssdb-core/src/core.rs` (`setnx`, `getset`,
   `append`, `strlen`, `incr`, `incrby`, `decr`, `decrby`; `assert_safe_integer`
