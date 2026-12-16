@@ -3,11 +3,11 @@
 > **Agents: update this file every time a step's Check passes** (rules in
 > [README.md](README.md)).
 
-**Last updated:** 2026-12-16 (office)
+**Last updated:** 2026-12-16 (home)
 **Branch:** `rust-1.0.0`
 **Current phase:** Phase 2: Safety net
-**Last step done:** 1.6 admin.proto, part 2
-**Next step:** **2.1 Conformance runner** ([phase-02-safety-net.md](phases/phase-02-safety-net.md))
+**Last step done:** 2.2 More languages in the runner
+**Next step:** **2.3 Corpus, part 1** ([phase-02-safety-net.md](phases/phase-02-safety-net.md))
 
 ## Progress
 
@@ -15,7 +15,7 @@
 |---|---|---|
 | [0 Decisions](phases/phase-00-decisions.md) | 1 / 1 | ✅ Done 2026-12-16 |
 | [1 Contract](phases/phase-01-contract.md) | 6 / 6 | ✅ Done 2026-12-16 |
-| [2 Safety net](phases/phase-02-safety-net.md) | 0 / 7 | ▶ In progress (next: 2.1) |
+| [2 Safety net](phases/phase-02-safety-net.md) | 2 / 7 | ▶ In progress (next: 2.3) |
 | [3 Scaffolding](phases/phase-03-scaffolding.md) | 0 / 2 | ⏳ |
 | [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 0 / 11 | ⏳ |
 | [5 Rust core](phases/phase-05-rust-core.md) | 0 / 42 | ⏳ |
@@ -28,8 +28,8 @@
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 8 | ⏳ (runs before 12 and 13) |
 | [12 New modules](phases/phase-12-new-modules.md) | 0 / 5 | ⏳ after 1.0 |
 | [13 Security](phases/phase-13-security.md) | 0 / 6 | ⏳ after 1.0 |
-| **To 1.0.0** (phases 0–11, 14) | **7 / 138** | |
-| **All** | **7 / 149** | |
+| **To 1.0.0** (phases 0–11, 14) | **9 / 138** | |
+| **All** | **9 / 149** | |
 
 ## Decisions in force (plan section J)
 
@@ -49,9 +49,10 @@ None.
   `C:\Python314\python.exe` and `python` opens the Microsoft Store. Step 2.2
   needs Python ≥ 3.9: reinstall it from python.org, or run the Python suite
   in Docker.
-- **Home PC:** not checked yet. On the first session there, list the tools
-  here (`node`, `go`, `bun`, `deno`, `python`, `docker`, later `cargo`,
-  `cmake`).
+- **Home PC (Windows 10):** Node 20.20, Bun 1.4.3, Python 3.14.6 (`py` and
+  `python`; `python3` is the Store alias), cargo 1.100, Go 1.27.5 and Deno
+  2.9.9 (both installed with winget on 2026-12-16; open a new terminal so
+  PATH has them). **Missing:** Docker, CMake (Phase 4 needs CMake).
 
 ## Reminders
 

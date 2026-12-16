@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/redis/go-redis/v9"
 	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
+	"github.com/redis/go-redis/v9"
 )
 
 type result struct {
@@ -49,21 +49,33 @@ func must[T any](v T, _ error) T { return v }
 
 var env = map[string]string{}
 
+// loadEnv reads ../.env if it exists; variables already set win (conformance/run.mjs sets them).
 func loadEnv() {
-	f, err := os.Open("../.env")
-	if err != nil {
-		panic(err)
+	if f, err := os.Open("../.env"); err == nil {
+		defer f.Close()
+		s := bufio.NewScanner(f)
+		for s.Scan() {
+			if k, v, ok := strings.Cut(s.Text(), "="); ok {
+				env[k] = v
+			}
+		}
 	}
-	defer f.Close()
-	s := bufio.NewScanner(f)
-	for s.Scan() {
-		if k, v, ok := strings.Cut(s.Text(), "="); ok {
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok && v != "" && (strings.HasPrefix(k, "SSDISKDB_") || k == "REDIS_URL") {
 			env[k] = v
 		}
 	}
 }
 
-func url(id, key string) string { return fmt.Sprintf("ssdiskdb://%s@127.0.0.1:8971/%s", key, id) }
+// url is the HTTP connection URI for a server ID and key: SSDISKDB_URL with its key and ID
+// swapped in, or 127.0.0.1:8971 when SSDISKDB_URL is not set.
+func url(id, key string) string {
+	if base := env["SSDISKDB_URL"]; base != "" {
+		return strings.Replace(strings.Replace(base, env["SSDISKDB_API_KEY"]+"@", key+"@", 1),
+			"/"+env["SSDISKDB_SERVER_ID"], "/"+id, 1)
+	}
+	return fmt.Sprintf("ssdiskdb://%s@127.0.0.1:8971/%s", key, id)
+}
 
 func suite(ctx context.Context, db *ssdiskdb.Client, p string) []result {
 	var res []result
@@ -249,7 +261,11 @@ func suite(ctx context.Context, db *ssdiskdb.Client, p string) []result {
 func goRedis(ctx context.Context) []result {
 	var res []result
 	p := "e2e:go-redis:"
-	opt, err := redis.ParseURL(fmt.Sprintf("redis://%s:%s@127.0.0.1:6379", env["SSDISKDB_SERVER_ID"], env["SSDISKDB_API_KEY"]))
+	ru := env["SSDISKDB_REDIS_URL"]
+	if ru == "" {
+		ru = fmt.Sprintf("redis://%s:%s@127.0.0.1:6379", env["SSDISKDB_SERVER_ID"], env["SSDISKDB_API_KEY"])
+	}
+	opt, err := redis.ParseURL(ru)
 	if err != nil {
 		return []result{{"parse url", false, err.Error()}}
 	}
@@ -287,7 +303,10 @@ func goRedis(ctx context.Context) []result {
 		r.HSet(ctx, p+"h", "x", "1", "y", "2")
 		return want(r.HGetAll(ctx, p+"h").Val(), map[string]string{"x": "1", "y": "2"})
 	})
-	t("list", func() error { r.RPush(ctx, p+"l", "a", "b"); return want(r.LRange(ctx, p+"l", 0, -1).Val(), []string{"a", "b"}) })
+	t("list", func() error {
+		r.RPush(ctx, p+"l", "a", "b")
+		return want(r.LRange(ctx, p+"l", 0, -1).Val(), []string{"a", "b"})
+	})
 	t("zset", func() error {
 		r.ZAdd(ctx, p+"z", redis.Z{Score: 1, Member: "a"}, redis.Z{Score: 2, Member: "b"})
 		return want(r.ZRangeWithScores(ctx, p+"z", 0, -1).Val(), []redis.Z{{Score: 1, Member: "a"}, {Score: 2, Member: "b"}})

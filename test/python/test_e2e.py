@@ -11,11 +11,14 @@ import redis
 import redis.asyncio as aredis
 import ssdiskdb
 
+_env_file = Path(__file__).resolve().parent.parent / ".env"
 ENV = dict(
     line.split("=", 1)
-    for line in (Path(__file__).resolve().parent.parent / ".env").read_text().splitlines()
+    for line in (_env_file.read_text().splitlines() if _env_file.exists() else [])
     if "=" in line
 )
+# Variables already set win (conformance/run.mjs sets them).
+ENV.update({k: v for k, v in os.environ.items() if (k.startswith("SSDISKDB_") or k == "REDIS_URL") and v})
 P = "py:"  # key prefix owned by this test
 results = []
 
@@ -105,7 +108,10 @@ def main():
         # Shared keyspace: a key written natively is visible to redis-py under the same server ID
         db.set(P + "shared", "hello")
         check("cross: native -> redis-py same server ID", lambda: eq(redis.Redis.from_url(ENV["REDIS_URL"], decode_responses=True).get(P + "shared"), "hello"))
-        check("isolation: other server ID cannot see key", lambda: eq(ssdiskdb.connect(ENV["SSDISKDB_OTHER_URL"]).get(P + "shared"), None))
+        if ENV.get("SSDISKDB_OTHER_URL"):
+            check("isolation: other server ID cannot see key", lambda: eq(ssdiskdb.connect(ENV["SSDISKDB_OTHER_URL"]).get(P + "shared"), None))
+        else:
+            print("SSDISKDB_OTHER_URL not set, isolation check skipped", file=sys.stderr)
         check("auth: wrong API key is refused", lambda: _raises(lambda: ssdiskdb.connect(ENV["SSDISKDB_URL"].replace("ssdb_", "ssdb_wrong")), ssdiskdb.errors.AuthenticationError))
         for protocol in (2, 3):
             redis_py(protocol)

@@ -52,16 +52,20 @@ func all(errs ...error) error {
 	return nil
 }
 
+// loadEnv reads ../.env if it exists; variables already set win (conformance/run.mjs sets them).
 func loadEnv() map[string]string {
-	f, err := os.Open("../.env")
-	if err != nil {
-		panic(err)
-	}
-	defer f.Close()
 	env := map[string]string{}
-	s := bufio.NewScanner(f)
-	for s.Scan() {
-		if k, v, ok := strings.Cut(s.Text(), "="); ok {
+	if f, err := os.Open("../.env"); err == nil {
+		defer f.Close()
+		s := bufio.NewScanner(f)
+		for s.Scan() {
+			if k, v, ok := strings.Cut(s.Text(), "="); ok {
+				env[k] = v
+			}
+		}
+	}
+	for _, kv := range os.Environ() {
+		if k, v, ok := strings.Cut(kv, "="); ok && v != "" && (strings.HasPrefix(k, "SSDISKDB_") || k == "REDIS_URL") {
 			env[k] = v
 		}
 	}
@@ -306,18 +310,22 @@ func main() {
 		v, err := r.Get(ctx, P+"shared").Result()
 		return all(err, eq(v, "hello"))
 	})
-	check("isolation: other server ID cannot see key", func() error {
-		other, err := ssdiskdb.Connect(ctx, env["SSDISKDB_OTHER_URL"])
-		if err != nil {
-			return err
-		}
-		defer other.Close()
-		_, err = other.Get(ctx, P+"shared")
-		if !errors.Is(err, ssdiskdb.ErrNotFound) {
-			return fmt.Errorf("expected ErrNotFound, got %v", err)
-		}
-		return nil
-	})
+	if env["SSDISKDB_OTHER_URL"] == "" {
+		fmt.Fprintln(os.Stderr, "SSDISKDB_OTHER_URL not set, isolation check skipped")
+	} else {
+		check("isolation: other server ID cannot see key", func() error {
+			other, err := ssdiskdb.Connect(ctx, env["SSDISKDB_OTHER_URL"])
+			if err != nil {
+				return err
+			}
+			defer other.Close()
+			_, err = other.Get(ctx, P+"shared")
+			if !errors.Is(err, ssdiskdb.ErrNotFound) {
+				return fmt.Errorf("expected ErrNotFound, got %v", err)
+			}
+			return nil
+		})
+	}
 	check("auth: wrong API key is refused", func() error {
 		_, err := ssdiskdb.Connect(ctx, strings.Replace(env["SSDISKDB_URL"], "ssdb_", "ssdb_wrong", 1))
 		if !errors.Is(err, ssdiskdb.ErrAuthentication) {

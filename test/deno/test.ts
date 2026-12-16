@@ -13,7 +13,8 @@ for (const [label, url] of [["grpc", env.SSDISKDB_GRPC_URL], ["http", env.SSDISK
   await db.close();
 }
 await remoteChecks(connect, env, r, "remote", "deno:");
-await r.check("embedded: open/set/get/close", async () => {
+// Embedded mode is not a server check: conformance/run.mjs sets SSDISKDB_EMBEDDED=0 to skip it.
+if (env.SSDISKDB_EMBEDDED !== "0") await r.check("embedded: open/set/get/close", async () => {
   const folder = await Deno.makeTempDir({ prefix: "ssdiskdb-deno-" });
   const db = new SSDiskDB(folder);
   await db.set("k", { a: 1 });

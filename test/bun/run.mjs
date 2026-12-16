@@ -1,11 +1,14 @@
-// bun --env-file=../.env run.mjs
+// bun --env-file=../.env run.mjs   (or through conformance/run.mjs, which sets the variables)
 import { connect } from "@manojgowdain/ssdiskdb";
 import { run, cleanup, summarize } from "../shared/suite.mjs";
-const { SSDISKDB_API_KEY: KEY, SSDISKDB_SERVER_ID: SID } = process.env;
+const E = process.env;
+const { SSDISKDB_API_KEY: KEY, SSDISKDB_SERVER_ID: SID } = E;
+const GRPC = E.SSDISKDB_GRPC_URL || `ssdiskdb+grpc://${KEY}@127.0.0.1:8972/${SID}`;
+const HTTP = E.SSDISKDB_URL || `ssdiskdb://${KEY}@127.0.0.1:8971/${SID}`;
 const all = {}; let failures = 0;
 for (const [name, uri] of [
-  ["bun-grpc", `ssdiskdb+grpc://${KEY}@127.0.0.1:8972/${SID}`],
-  ["bun-http", `ssdiskdb://${KEY}@127.0.0.1:8971/${SID}`],
+  ["bun-grpc", GRPC],
+  ["bun-http", HTTP],
 ]) {
   const p = `e2e:${name}:`; let db;
   try {

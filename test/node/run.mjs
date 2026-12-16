@@ -1,4 +1,4 @@
-// node --env-file=../.env run.mjs
+// node --env-file=../.env run.mjs   (or through conformance/run.mjs, which sets the variables)
 import { writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +7,12 @@ import { createClient } from "redis";
 import Redis from "ioredis";
 import { run, cleanup, summarize } from "../shared/suite.mjs";
 
-const { SSDISKDB_API_KEY: KEY, SSDISKDB_SERVER_ID: SID } = process.env;
+const E = process.env;
+const { SSDISKDB_API_KEY: KEY, SSDISKDB_SERVER_ID: SID } = E;
+const GRPC = E.SSDISKDB_GRPC_URL || `ssdiskdb+grpc://${KEY}@127.0.0.1:8972/${SID}`;
+const HTTP = E.SSDISKDB_URL || `ssdiskdb://${KEY}@127.0.0.1:8971/${SID}`;
+const withKey = (uri, key) => uri.replace(KEY, key);
+const withServer = (uri, id) => uri.replace(new RegExp(`/${SID}$`), `/${id}`);
 const all = {};
 let failures = 0;
 
@@ -29,23 +34,26 @@ async function mode(name, open) {
 }
 
 // 1. Embedded, through the 0.5 default export (`new SSDiskDB(path)`), and connect(path)
-const dir = mkdtempSync(join(tmpdir(), "ssdiskdb-e2e-"));
-await mode("node-embedded-class", async () => new SSDiskDB(join(dir, "a")));
-await mode("node-embedded-connect", () => connect(join(dir, "b")));
-rmSync(dir, { recursive: true, force: true });
+//    Not a server check: conformance/run.mjs sets SSDISKDB_EMBEDDED=0 to skip it.
+if (E.SSDISKDB_EMBEDDED !== "0") {
+  const dir = mkdtempSync(join(tmpdir(), "ssdiskdb-e2e-"));
+  await mode("node-embedded-class", async () => new SSDiskDB(join(dir, "a")));
+  await mode("node-embedded-connect", () => connect(join(dir, "b")));
+  rmSync(dir, { recursive: true, force: true });
+}
 
 // 2. gRPC URI and options form
-await mode("node-grpc", () => connect(`ssdiskdb+grpc://${KEY}@127.0.0.1:8972/${SID}`));
+await mode("node-grpc", () => connect(GRPC));
 // 3. legacy HTTP URI
-await mode("node-http", () => connect(`ssdiskdb://${KEY}@127.0.0.1:8971/${SID}`));
+await mode("node-http", () => connect(HTTP));
 
 // 4. Bad credentials must fail
 {
   const results = [];
   for (const [label, uri] of [
-    ["grpc wrong key", `ssdiskdb+grpc://wrongkey@127.0.0.1:8972/${SID}`],
-    ["http wrong key", `ssdiskdb://wrongkey@127.0.0.1:8971/${SID}`],
-    ["grpc unknown server id", `ssdiskdb+grpc://${KEY}@127.0.0.1:8972/not-registered`],
+    ["grpc wrong key", withKey(GRPC, "wrongkey")],
+    ["http wrong key", withKey(HTTP, "wrongkey")],
+    ["grpc unknown server id", withServer(GRPC, "not-registered")],
   ]) {
     let db;
     try {
@@ -61,7 +69,7 @@ await mode("node-http", () => connect(`ssdiskdb://${KEY}@127.0.0.1:8971/${SID}`)
 }
 
 // 5. Redis libraries, signed in as the server ID (shares the namespace)
-const redisUrl = `redis://${SID}:${KEY}@127.0.0.1:6379`;
+const redisUrl = E.SSDISKDB_REDIS_URL || `redis://${SID}:${KEY}@127.0.0.1:6379`;
 
 async function redisSuite(name, cmd) {
   const p = `e2e:${name}:`;
