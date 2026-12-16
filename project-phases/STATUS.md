@@ -6,8 +6,8 @@
 **Last updated:** 2026-12-16 (home)
 **Branch:** `rust-1.0.0`
 **Current phase:** Phase 4: LevelDB binding
-**Last step done:** 3.2 Go modules (Phase 3 complete)
-**Next step:** **4.1 Vendor LevelDB** ([phase-04-leveldb-binding.md](phases/phase-04-leveldb-binding.md))
+**Last step done:** 4.1 Vendor LevelDB
+**Next step:** **4.2 Raw FFI declarations** ([phase-04-leveldb-binding.md](phases/phase-04-leveldb-binding.md))
 
 ## Progress
 
@@ -17,7 +17,7 @@
 | [1 Contract](phases/phase-01-contract.md) | 6 / 6 | ✅ Done 2026-12-16 |
 | [2 Safety net](phases/phase-02-safety-net.md) | 7 / 7 | ✅ Done 2026-12-16 |
 | [3 Scaffolding](phases/phase-03-scaffolding.md) | 2 / 2 | ✅ Done 2026-12-16 |
-| [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 0 / 11 | ▶ Next (4.1) |
+| [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 1 / 11 | ▶ In progress (next: 4.2) |
 | [5 Rust core](phases/phase-05-rust-core.md) | 0 / 42 | ⏳ |
 | [6 Rust server](phases/phase-06-rust-server.md) | 0 / 21 | ⏳ |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 0 / 17 | ⏳ |
@@ -28,8 +28,8 @@
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 8 | ⏳ (runs before 12 and 13) |
 | [12 New modules](phases/phase-12-new-modules.md) | 0 / 5 | ⏳ after 1.0 |
 | [13 Security](phases/phase-13-security.md) | 0 / 6 | ⏳ after 1.0 |
-| **To 1.0.0** (phases 0–11, 14) | **16 / 138** | |
-| **All** | **16 / 149** | |
+| **To 1.0.0** (phases 0–11, 14) | **17 / 138** | |
+| **All** | **17 / 149** | |
 
 ## Decisions in force (plan section J)
 
@@ -52,7 +52,9 @@ None.
 - **Home PC (Windows 10):** Node 20.20, Bun 1.4.3, Python 3.14.6 (`py` and
   `python`; `python3` is the Store alias), cargo 1.100, Go 1.27.5 and Deno
   2.9.9 (both installed with winget on 2026-12-16; open a new terminal so
-  PATH has them). **Missing:** Docker, CMake (Phase 4 needs CMake).
+  PATH has them). CMake 3.20 comes with the Visual Studio 2019 Build Tools
+  (not on PATH; `ssdb-leveldb-sys/build.rs` finds it with vswhere).
+  **Missing:** Docker.
 
 ## Reminders
 

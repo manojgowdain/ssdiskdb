@@ -11,6 +11,29 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 4.1: Vendor LevelDB · home
+- **Changed:** `.gitmodules` + submodules `engine/crates/ssdb-leveldb-sys/leveldb`
+  (google/leveldb tag `1.23`, `99b3c03`) and `.../snappy` (google/snappy tag
+  `1.2.2`, `6af9287`); `engine/crates/ssdb-leveldb-sys/build.rs` (cmake crate,
+  Release build of both, `HAVE_SNAPPY=1` forced, `HAVE_CRC32C`/`HAVE_TCMALLOC`
+  forced 0, static link, C++ runtime per target, falls back to Visual Studio's
+  CMake via vswhere), `Cargo.toml` (`links = "leveldb"`, build-dependency
+  `cmake`), `src/lib.rs` (`leveldb_major_version`/`minor_version` + test),
+  `engine/Cargo.lock`, `.gitignore` (`!engine/crates/ssdb-leveldb-sys/leveldb/`:
+  the `*db/` rule hid the submodule), `.github/workflows/ci.yml` (engine job
+  checks out submodules, not recursively).
+- **Check:** `cargo test -p ssdb-leveldb-sys` → `links_leveldb_1_23` ok
+  (1, 23). The generated `port_config.h` has `HAVE_SNAPPY 1`. Workspace:
+  `cargo fmt --check` clean, `clippy -D warnings` clean, `cargo test` 6
+  passed.
+- **Notes for next session:** the submodules are **staged** (`git add`),
+  not committed; commit `.gitmodules`, both submodule entries and
+  `build.rs` together. Other machines need `git submodule update --init`.
+  The CI engine job has not run with the submodules yet: check it after
+  the push (Linux and macOS link `stdc++` / `c++`). Snappy and LevelDB build
+  in separate `OUT_DIR` folders; LevelDB's `leveldbutil` needs Snappy's lib
+  folder on its linker path (`CMAKE_EXE_LINKER_FLAGS`).
+
 ## 2026-12-16 · Step 3.2 ticked: Go modules · home (Phase 3 done)
 - **Changed:** `project-phases/` only (tick, STATUS, this entry). The code is
   commit `e1a9592` (entry below), which also added `!cli/cmd/ssdiskdb/` to
