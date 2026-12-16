@@ -1,6 +1,7 @@
 //! `Core`: the data model on a [`Storage`], the Rust form of 0.5's `DatabaseCore`
 //! (`sdk/core/index.ts`): the record layer, `get`, `set`, `del`, `exists` (5.6) and the TTL
-//! operations (5.7); the other operations come in the next steps of phase 5.
+//! operations (5.7), the TTL sweeper (5.8); the other operations come in the next steps of
+//! phase 5.
 //!
 //! Every record is `codec` envelope + `value` payload under a `keys` storage key. A write
 //! takes the key's lock ([`KeyLocks`]); a TTL write also puts `ttl/<expiresAt>/<key>`, and a
@@ -34,6 +35,56 @@ pub fn system_clock() -> Clock {
 pub const FIELD_KEYS_MARKER: &str = "config:format:field_keys_v2";
 /// Marker of the 0.5 sorted-set score index.
 pub const ZSET_INDEX_MARKER: &str = "config:format:zset_index_v1";
+
+/// How often 0.5's TTL sweeper runs (`DEFAULT_INTERVAL` in `sdk/core/ttl.ts`), in ms.
+pub const DEFAULT_SWEEP_INTERVAL_MS: u64 = 1000;
+/// How many `ttl/` rows one sweep looks at, at most (`DEFAULT_BATCH`).
+pub const DEFAULT_SWEEP_BATCH: usize = 500;
+
+/// What one sweep did.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct SweepStats {
+    /// `ttl/` rows looked at.
+    pub processed: usize,
+    /// Expired records deleted.
+    pub deleted: usize,
+}
+
+/// The background sweeper of [`Core::start_sweeper`]. [`stop`](Self::stop) ends it after the
+/// pass in progress; dropping the handle aborts it (each pass writes whole batches only).
+#[derive(Debug)]
+pub struct SweeperHandle {
+    stop: Arc<tokio::sync::Notify>,
+    task: Option<tokio::task::JoinHandle<()>>,
+}
+
+impl SweeperHandle {
+    /// Stops the sweeper and waits for the pass in progress, if any.
+    pub async fn stop(mut self) {
+        self.stop.notify_one();
+        if let Some(task) = self.task.take() {
+            let _ = task.await;
+        }
+    }
+}
+
+impl Drop for SweeperHandle {
+    fn drop(&mut self) {
+        if let Some(task) = self.task.take() {
+            task.abort();
+        }
+    }
+}
+
+/// Reads `ttl/<expiresAt>/<full key>` (`parseIndexKey` in `sdk/core/ttl.ts`).
+fn parse_ttl_index_key(index_key: &str) -> Option<(u64, &str)> {
+    let rest = index_key.strip_prefix("ttl/")?;
+    let (at, full_key) = rest.split_once('/')?;
+    // parseInt: leading digits count, the rest is ignored.
+    let digits = at.len() - at.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    let at = at[..digits].parse().ok()?;
+    (!full_key.is_empty()).then_some((at, full_key))
+}
 
 /// Options of [`Core::open`].
 #[derive(Clone)]
@@ -559,8 +610,183 @@ impl<S: Storage> Core<S> {
         Ok(self.set_key_expiry(key, None).await? > 0)
     }
 
+    /// One pass of the TTL sweeper (`runCleanup` in `sdk/core/ttl.ts`): looks at up to
+    /// `batch_size` due `ttl/` rows, oldest first. Under the key's lock, a record whose expiry
+    /// is still the row's is deleted with its `zs:` row; the `ttl/` row goes either way (a
+    /// stale row, left by an overwrite or a moved expiry, deletes nothing else). Like 0.5,
+    /// a failure on one row skips it; the next pass retries.
+    pub async fn sweep_expired(&self, batch_size: usize) -> Result<SweepStats> {
+        let now = self.now();
+        let (gte, lte) = keys::ttl_index_range(now);
+        let range = KeyRange {
+            start: std::ops::Bound::Included(gte.into_bytes()),
+            end: std::ops::Bound::Included(lte.into_bytes()),
+        };
+        let rows = self
+            .store
+            .iter(range, Direction::Forward, Some(batch_size.max(1)), None)
+            .await?;
+        let mut stats = SweepStats::default();
+        for (raw_index_key, _) in rows {
+            stats.processed += 1;
+            let index_key = String::from_utf8_lossy(&raw_index_key).into_owned();
+            let Some((at, full_key)) = parse_ttl_index_key(&index_key) else {
+                continue;
+            };
+            if at > now {
+                break;
+            }
+            if let Ok(true) = self.sweep_row(&raw_index_key, at, full_key).await {
+                stats.deleted += 1;
+            }
+        }
+        Ok(stats)
+    }
+
+    async fn sweep_row(&self, index_key: &[u8], at: u64, full_key: &str) -> Result<bool> {
+        let _guard = self.locks.lock(full_key.as_bytes()).await;
+        let record = self.read_record(full_key).await?;
+        let mut batch = Batch::new();
+        let expired = matches!(&record, Some(r) if r.expires_at == Some(at)) && at <= self.now();
+        if expired {
+            batch.delete(full_key);
+            for companion in zset_companion_keys(full_key, &record.expect("checked").payload) {
+                batch.delete(companion);
+            }
+        }
+        batch.delete(index_key.to_vec());
+        self.store.write(batch, false).await?;
+        Ok(expired)
+    }
+
+    /// Starts the background sweeper: a pass of [`sweep_expired`](Self::sweep_expired) every
+    /// `interval_ms` after the previous one ends (0.5: 1000 ms, batches of 500).
+    pub fn start_sweeper(self: &Arc<Self>, interval_ms: u64, batch_size: usize) -> SweeperHandle {
+        let stop = Arc::new(tokio::sync::Notify::new());
+        let (core, signal) = (Arc::clone(self), Arc::clone(&stop));
+        let task = tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    () = tokio::time::sleep(std::time::Duration::from_millis(interval_ms)) => {}
+                    () = signal.notified() => break,
+                }
+                // Best effort, as in 0.5: a failed pass is retried by the next one.
+                let _ = core.sweep_expired(batch_size).await;
+            }
+        });
+        SweeperHandle {
+            stop,
+            task: Some(task),
+        }
+    }
+
     /// `exists`: true if the key exists as any type.
     pub async fn exists(&self, key: &str) -> Result<bool> {
         Ok(self.key_type(key).await? != "none")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ssdb_storage::MemStorage;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    fn fixed_clock(t: &Arc<AtomicU64>) -> CoreOptions {
+        let t = Arc::clone(t);
+        CoreOptions {
+            clock: Arc::new(move || t.load(Ordering::SeqCst)),
+        }
+    }
+
+    #[test]
+    fn ttl_index_keys_parse_like_node() {
+        assert_eq!(
+            parse_ttl_index_key("ttl/0000001700000000000/s:a/b"),
+            Some((1_700_000_000_000, "s:a/b"))
+        );
+        assert_eq!(parse_ttl_index_key("ttl/12x/s:a"), Some((12, "s:a")));
+        assert_eq!(parse_ttl_index_key("ttl/x/s:a"), None);
+        assert_eq!(parse_ttl_index_key("ttl/1/"), None);
+        assert_eq!(parse_ttl_index_key("ttl/1"), None);
+    }
+
+    /// The sweeper deletes an expired sorted-set member together with its `zs:` row.
+    #[tokio::test]
+    async fn sweep_deletes_zset_companion_rows() {
+        let t = Arc::new(AtomicU64::new(1000));
+        let core = Core::open(MemStorage::new(), fixed_clock(&t))
+            .await
+            .unwrap();
+        let member = keys::storage_key("z", "board", Some("ann"));
+        let index = keys::zset_index_key("board", 7.0, "ann");
+        core.write_record(
+            &member,
+            &encode_payload(&Value::Number(7.0)),
+            Some(2000),
+            None,
+        )
+        .await
+        .unwrap();
+        let store = core.storage().inner();
+        assert!(
+            store.get(index.as_bytes()).unwrap().is_some(),
+            "write_record puts the zs: row"
+        );
+        t.store(2000, Ordering::SeqCst);
+        let stats = core.sweep_expired(DEFAULT_SWEEP_BATCH).await.unwrap();
+        assert_eq!(
+            stats,
+            SweepStats {
+                processed: 1,
+                deleted: 1
+            }
+        );
+        assert_eq!(store.get(member.as_bytes()).unwrap(), None);
+        assert_eq!(
+            store.get(index.as_bytes()).unwrap(),
+            None,
+            "zs: row left behind"
+        );
+        assert_eq!(
+            store
+                .get(keys::ttl_index_key(2000, &member).as_bytes())
+                .unwrap(),
+            None
+        );
+    }
+
+    /// The background task sweeps on its own and stops cleanly.
+    #[tokio::test]
+    async fn background_sweeper_runs_and_stops() {
+        let t = Arc::new(AtomicU64::new(1000));
+        let core = Arc::new(
+            Core::open(MemStorage::new(), fixed_clock(&t))
+                .await
+                .unwrap(),
+        );
+        core.set(
+            "k",
+            &Value::String("v".into()),
+            &SetOptions {
+                ttl: Some(10.0),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        let handle = core.start_sweeper(5, DEFAULT_SWEEP_BATCH);
+        t.store(5000, Ordering::SeqCst);
+        let gone = async {
+            while core.storage().inner().get(b"s:k").unwrap().is_some() {
+                tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+            }
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(5), gone)
+            .await
+            .expect("the sweeper never ran");
+        tokio::time::timeout(std::time::Duration::from_secs(5), handle.stop())
+            .await
+            .expect("stop hung");
     }
 }

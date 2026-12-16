@@ -13,8 +13,8 @@ workspace = true
 
 [dependencies]
 ssdb-storage = { path = "../ssdb-storage" }
-# Per-key async locks.
-tokio = { version = "1", features = ["sync"] }
+# Per-key async locks, the TTL sweeper task.
+tokio = { version = "1", features = ["sync", "rt", "time", "macros"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }

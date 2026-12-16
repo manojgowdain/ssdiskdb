@@ -1,0 +1,245 @@
+{
+ "ttlOptions": {
+  "cleanupBatchSize": 3
+ },
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "set",
+   "args": [
+    "k1",
+    "v1",
+    {
+     "ttl": 1000
+    }
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "k2",
+    "v2",
+    {
+     "ttl": 2000
+    }
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "k3",
+    "v3",
+    {
+     "ttl": 3000
+    }
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "k4",
+    "v4",
+    {
+     "ttl": 4000
+    }
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "k5",
+    "v5",
+    {
+     "ttl": 5000
+    }
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "k6",
+    "v6",
+    {
+     "ttl": 6000
+    }
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "k7",
+    "v7",
+    {
+     "ttl": 7000
+    }
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "forever",
+    "no ttl"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "later",
+    "x",
+    {
+     "ttl": 100000
+    }
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "stale",
+    "old",
+    {
+     "ttl": 2500
+    }
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "stale",
+    "new, no ttl"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "moved",
+    "m",
+    {
+     "ttl": 1500
+    }
+   ]
+  },
+  {
+   "op": "expire",
+   "args": [
+    "moved",
+    50000
+   ]
+  },
+  {
+   "op": "sweep",
+   "args": []
+  },
+  {
+   "clock": 1700000003000
+  },
+  {
+   "op": "sweep",
+   "args": []
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "exists",
+   "args": [
+    "k3"
+   ]
+  },
+  {
+   "op": "sweep",
+   "args": []
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "get",
+   "args": [
+    "stale"
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "moved"
+   ]
+  },
+  {
+   "clock": 1700000007000
+  },
+  {
+   "op": "sweep",
+   "args": []
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "sweep",
+   "args": []
+  },
+  {
+   "op": "sweep",
+   "args": []
+  },
+  {
+   "op": "ttl",
+   "args": [
+    "later"
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "forever"
+   ]
+  }
+ ],
+ "results": [
+  null,
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "true",
+  "{\"$ssdb\":\"undefined\"}",
+  null,
+  "{\"$ssdb\":\"undefined\"}",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"s:forever\",\"s:k3\",\"s:k4\",\"s:k5\",\"s:k6\",\"s:k7\",\"s:later\",\"s:moved\",\"s:stale\",\"ttl/0000001700000003000/s:k3\",\"ttl/0000001700000004000/s:k4\",\"ttl/0000001700000005000/s:k5\",\"ttl/0000001700000006000/s:k6\",\"ttl/0000001700000007000/s:k7\",\"ttl/0000001700000050000/s:moved\",\"ttl/0000001700000100000/s:later\"]",
+  "false",
+  "{\"$ssdb\":\"undefined\"}",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"s:forever\",\"s:k4\",\"s:k5\",\"s:k6\",\"s:k7\",\"s:later\",\"s:moved\",\"s:stale\",\"ttl/0000001700000004000/s:k4\",\"ttl/0000001700000005000/s:k5\",\"ttl/0000001700000006000/s:k6\",\"ttl/0000001700000007000/s:k7\",\"ttl/0000001700000050000/s:moved\",\"ttl/0000001700000100000/s:later\"]",
+  "\"new, no ttl\"",
+  "\"m\"",
+  null,
+  "{\"$ssdb\":\"undefined\"}",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"s:forever\",\"s:k7\",\"s:later\",\"s:moved\",\"s:stale\",\"ttl/0000001700000007000/s:k7\",\"ttl/0000001700000050000/s:moved\",\"ttl/0000001700000100000/s:later\"]",
+  "{\"$ssdb\":\"undefined\"}",
+  "{\"$ssdb\":\"undefined\"}",
+  "93000",
+  "\"no ttl\""
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "733a666f7265766572\t0000226e6f2074746c22",
+  "733a6c61746572\t010000018bcfe6eea000227822",
+  "733a6d6f766564\t010000018bcfe62b5000226d22",
+  "733a7374616c65\t0000226e65772c206e6f2074746c22",
+  "74746c2f303030303030313730303030303035303030302f733a6d6f766564\t",
+  "74746c2f303030303030313730303030303130303030302f733a6c61746572\t"
+ ]
+}
