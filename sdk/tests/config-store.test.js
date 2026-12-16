@@ -96,3 +96,45 @@ test("new account usernames are limited to letters, digits and . _ @ -", () => {
   }
   for (const name of ["owner", "ops.admin@example-1", "dev_2"]) assert.equal(validateAccountUsername(name), undefined, name);
 });
+
+// conformance/corpus/sqlite/v0.5-config.sqlite (make-sqlite-corpus.cjs): a 0.5 configuration file
+// at schema v1. Node 0.5 must keep signing in every account in it, including the pre-0.4 SHA-256 one.
+test("every account in the SQLite corpus signs in to the 0.5 dashboard", async (t) => {
+  const corpus = path.join(__dirname, "..", "..", "conformance", "corpus", "sqlite", "v0.5-config.sqlite");
+  const storagePath = tempDir("ssdiskdb-sqlite-corpus-");
+  // Work on a copy: signing in with the SHA-256 account rewrites its hash.
+  fs.copyFileSync(corpus, path.join(storagePath, "ssdiskdb-config.sqlite"));
+  const port = await new Promise((resolve, reject) => {
+    const server = require("node:net").createServer();
+    server.listen(0, "127.0.0.1", () => {
+      const { port } = server.address();
+      server.close((error) => (error ? reject(error) : resolve(port)));
+    });
+  });
+  const { db } = await openDb(t, { storagePath, startDashboard: true, dashboardPort: port });
+  const login = (username, password) => fetch(`http://127.0.0.1:${port}/api/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password })
+  });
+
+  const legacyHash = db.config.getSubaccount("corpus-junior").passwordHash;
+  assert.match(legacyHash, /^[0-9a-f]{64}$/, "the junior account starts with a pre-0.4 SHA-256 hash");
+  for (const [username, password, role] of [
+    ["corpus-admin", "corpus-admin-pass", "admin"],
+    ["corpus-senior", "corpus-senior-pass", "senior"],
+    ["corpus-junior", "corpus-junior-pass", "junior"],
+  ]) {
+    const response = await login(username, password);
+    assert.equal(response.status, 200, `${username} signs in`);
+    assert.equal((await response.json()).role, role);
+    assert.equal((await login(username, "wrong-password")).status, 401, `${username} with a wrong password`);
+  }
+  assert.match(db.config.getSubaccount("corpus-junior").passwordHash, /^scrypt\$/, "the SHA-256 hash is replaced on sign-in");
+
+  assert.deepEqual(db.config.listServers().map((s) => [s.address, s.status]).sort(),
+    [["10.0.0.5", "blocked"], ["::1", "allowed"], ["app-a", "allowed"]]);
+  assert.equal(JSON.parse(db.config.getMeta("connection")).domain, "db.example.com");
+  assert.equal(JSON.parse(db.config.getMeta("backup-manager:settings")).schedule.intervalMinutes, 60);
+  assert.ok(Number(db.config.getMeta("backup-manager:last-run")) > 0);
+});

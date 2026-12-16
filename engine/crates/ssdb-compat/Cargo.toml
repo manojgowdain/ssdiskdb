@@ -1,0 +1,12 @@
+[package]
+name = "ssdb-compat"
+description = "Reads SSDiskDB 0.x folders and backups; the differential test harness."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

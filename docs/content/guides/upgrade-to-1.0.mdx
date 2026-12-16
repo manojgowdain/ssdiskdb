@@ -1,0 +1,144 @@
+---
+title: "Upgrade Guide: SSDiskDB 0.5 to 1.0"
+description: "Move an SSDiskDB 0.5 database to 1.0: back up, stop the server, copy the folder, start 1.0 on the copy, verify it, and roll back to 0.5 if anything is wrong."
+keywords: ["upgrade SSDiskDB","SSDiskDB 1.0 migration","SSDiskDB rollback","ssdiskdb-server","SSDiskDB 0.5 to 1.0"]
+slug: /guides/upgrade-to-1-0/
+sidebar_position: 2
+unlisted: true
+---
+
+:::caution Draft
+This runbook is written ahead of SSDiskDB 1.0 and is not linked yet. Commands
+that belong to 1.0 (`ssdiskdb-server`, `ssdiskdb-dashboard`) can still change
+before the release. The 0.5 commands are the ones you use today.
+:::
+
+SSDiskDB 1.0 reads the same data folder as 0.5. The LevelDB data, the
+`ssdiskdb-config.sqlite` file and the backup format do not change, so the
+upgrade is: **back up, stop, copy, start 1.0 on the copy, verify**. The
+original folder stays untouched until you decide to delete it, and it is your
+way back.
+
+## Before you start {#before}
+
+- **Upgrade from 0.5 only.** 1.0 refuses folders that 0.3 or 0.4 last wrote.
+  Open such a folder once with 0.5 (`ssdiskdb start --path FOLDER`, then stop
+  it), then upgrade from 0.5.
+- **Embedded mode is gone.** In 1.0 the Node.js package is a remote client.
+  Code that opens a folder in the application process
+  (`connect("./data")`, `new SSDiskDB("./data")`) must run
+  `ssdiskdb-server` and connect with a URL such as
+  `ssdiskdb://<api-key>@127.0.0.1:8971/my-app` instead. Change and test that
+  code before you upgrade the data.
+- **Ports.** Applications keep port **8971** (HTTP) and **8972** (gRPC), so
+  connection strings do not change. The dashboard moves to its own port,
+  **8970**, and runs on the same machine as the engine.
+- **Disk space.** The copy needs as much free space as the data folder uses
+  today (`ssdiskdb usage --path FOLDER` shows it), plus room for one backup.
+- Note the folder path, the ports, and the Redis password if you set one
+  (`ssdiskdb service status` prints them for a background service).
+
+## 1. Back up {#back-up}
+
+Take a consistent backup while 0.5 is still running, then check it:
+
+```sh
+export SSDISKDB_BACKUP_PASSPHRASE='a-long-passphrase'   # optional, encrypts the backup
+ssdiskdb backup before-1.0.ssdbak --encrypt --path /srv/ssdiskdb/data
+ssdiskdb verify before-1.0.ssdbak
+```
+
+`verify` must print `OK: … content verified`. Keep the backup off the server
+(an S3 bucket, another disk) until the upgrade is finished. Without
+`--encrypt`, leave `SSDISKDB_BACKUP_PASSPHRASE` unset.
+
+## 2. Stop 0.5 {#stop}
+
+Stop every process that has the folder open, so the files on disk are
+complete:
+
+```sh
+ssdiskdb service stop            # a background service
+# or press Ctrl+C in the terminal that runs `ssdiskdb start`
+```
+
+Stop the applications that use embedded mode as well. Check that nothing
+holds the folder: `ssdiskdb service status` must say `installed but not
+running`. Do not use `ssdiskdb check` for this: while a server has the
+folder open, the CLI forwards maintenance commands to it, so `check` still
+succeeds.
+
+## 3. Copy the folder {#copy}
+
+Copy the whole folder, including `ssdiskdb-config.sqlite`, and keep the
+original as it is:
+
+```sh
+cp -a /srv/ssdiskdb/data /srv/ssdiskdb/data-1.0
+```
+
+```powershell
+Copy-Item -Recurse C:\ssdiskdb\data C:\ssdiskdb\data-1.0
+```
+
+1.0 works on `data-1.0`. Do not point 1.0 at the original folder: if you roll
+back, 0.5 starts from exactly the data it left.
+
+## 4. Start 1.0 on the copy {#start}
+
+```sh
+ssdiskdb-server --path /srv/ssdiskdb/data-1.0      # engine: 8971 HTTP, 8972 gRPC
+ssdiskdb-dashboard                                  # dashboard: http://127.0.0.1:8970
+```
+
+On first start the dashboard copies the accounts from
+`ssdiskdb-config.sqlite` into its own `dashboard.sqlite`. First it saves a
+copy of the original as `ssdiskdb-config.sqlite.pre-1.0.bak`, and it never
+changes the original rows. Sign in with the same username and password as in 0.5. API keys and
+allowed servers stay in `ssdiskdb-config.sqlite`, which the engine keeps
+using.
+
+## 5. Verify {#verify}
+
+Before you send traffic to 1.0:
+
+1. `ssdiskdb check --path /srv/ssdiskdb/data-1.0` reports no errors.
+2. The key count matches 0.5: compare the dashboard's Overview with
+   `ssdiskdb usage` on the original folder.
+3. Read a few known keys of every type you use (a string, a hash, a sorted
+   set, a key with a TTL) with your application or `redis-cli`.
+4. Each application connects with its existing connection string, and a
+   wrong API key is refused.
+5. Sign in to the dashboard with the admin account and with one sub-account.
+
+Then start the applications. Keep the original folder and the backup for at
+least a few days.
+
+## Roll back to 0.5 {#rollback}
+
+The original folder has not been touched, so rolling back is: stop 1.0,
+start 0.5 on the original folder.
+
+```sh
+# stop ssdiskdb-server and ssdiskdb-dashboard
+ssdiskdb service start           # or: ssdiskdb start --path /srv/ssdiskdb/data
+```
+
+Writes made while 1.0 was running are only in `data-1.0`. To keep them, start
+0.5 on `data-1.0` instead: 1.0 writes the same format, and 0.5 opens a folder
+that 1.0 has written. Accounts created in the 1.0 dashboard are not copied
+back to `ssdiskdb-config.sqlite`; create them again with
+`ssdiskdb subaccount create`.
+
+If a folder does not open at all, restore the backup into a new folder with
+0.5:
+
+```sh
+ssdiskdb restore before-1.0.ssdbak --yes --path /srv/ssdiskdb/data-restored
+```
+
+## Clean up {#clean-up}
+
+When 1.0 has run well for long enough, delete the original folder and point
+your service at `data-1.0` (or rename it back to `data` while the server is
+stopped). Keep the last 0.5 backup until your next regular backup exists.
