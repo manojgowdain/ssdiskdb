@@ -11,6 +11,29 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 3.1 ticked; full re-verification of phases 0–3.1 · home
+- **Changed:** `.gitattributes` (`conformance/corpus/** -text`: with
+  `core.autocrlf=true` a Windows checkout would turn the LevelDB `CURRENT`
+  files, the dumps and the JSON Lines export into CRLF, and the corpus would
+  not open or compare). `docs/content/guides/upgrade-to-1.0.mdx`: "is 0.5
+  stopped?" now uses `ssdiskdb service status` (`ssdiskdb check` is forwarded
+  to a running server, so it cannot tell), and the dashboard import backup is
+  named `ssdiskdb-config.sqlite.pre-1.0.bak`.
+- **Check (all re-run locally):** `cd sdk && npm run build && npm test` →
+  287/287; contract scripts (`sync-proto`, `embed-proto`, `export-openapi`
+  `--check`, `check-proto`) → OK (26 + 39 RPCs); `dump-corpus.cjs` twice on
+  basic and full → identical to the committed dumps (146 and 233 records),
+  every prefix present; `ssdiskdb verify` on plain, gzip and encrypted
+  backups → OK, 180 records; `node conformance/run.mjs --local` → 10/10
+  suites pass; `cd docs && npm run build` → OK; `cargo fmt --check`,
+  `clippy -D warnings`, `cargo test --workspace` → clean, 5 passed. A fresh
+  `core.autocrlf=true` clone keeps the corpus bytes. Pushed `eb5b0f6` and
+  `2fe4d9b`; **GitHub CI run 49842190963 → all 14 jobs green**, including
+  `Engine (Rust, ubuntu/macos/windows)` and `Contract` (its first run on
+  GitHub).
+- **Notes for next session:** several Claude sessions ran in this folder at
+  once on 2026-12-16; use one at a time. Next: 3.2 Go modules.
+
 ## 2026-12-16 · Step 3.1: Cargo workspace (not ticked: CI pending) · home
 - **Changed:** `engine/Cargo.toml` (workspace: edition 2024, resolver 3,
   version `1.0.0-dev`, `rust-version` 1.85, workspace lints), `engine/Cargo.lock`,
