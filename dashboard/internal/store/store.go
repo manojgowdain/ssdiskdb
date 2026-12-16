@@ -45,7 +45,7 @@ func Open(ctx context.Context, dir string) (*Store, error) {
 // openFile opens the database without migrating it.
 func openFile(path string) (*Store, error) {
 	// WAL, a 5 s busy timeout and foreign keys, as 0.5 sets them
-	// (sdk/core/config-store.ts). _pragma runs on every new connection.
+	// (node-sdk/core/config-store.ts). _pragma runs on every new connection.
 	q := url.Values{}
 	q.Add("_pragma", "busy_timeout(5000)")
 	q.Add("_pragma", "journal_mode(WAL)")

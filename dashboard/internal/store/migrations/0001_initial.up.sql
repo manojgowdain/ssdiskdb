@@ -1,7 +1,7 @@
--- dashboard.sqlite, schema 1. Accounts and sessions keep the column shapes of
--- the engine's ssdiskdb-config.sqlite (0.5, sdk/core/config-store.ts) so the
--- first-run import (step 7.3) copies rows as they are. Times are Unix
--- milliseconds, as in 0.5.
+-- dashboard.sqlite, schema 1. The account tables keep the column shapes of the
+-- engine's ssdiskdb-config.sqlite (0.5, node-sdk/core/config-store.ts), so the
+-- first-run import (step 7.3) copies rows as they are. Sessions are not
+-- imported (users sign in again once). Times are Unix milliseconds, as in 0.5.
 
 CREATE TABLE admin_account (
   id INTEGER PRIMARY KEY CHECK (id = 1),
