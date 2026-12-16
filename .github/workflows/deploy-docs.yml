@@ -24,7 +24,7 @@ jobs:
       run:
         working-directory: docs
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           # Full history: each page's "Last updated" date and sitemap <lastmod> come
           # from its own last commit. A shallow clone would date every page to the
