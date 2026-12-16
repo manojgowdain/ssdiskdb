@@ -58,6 +58,11 @@ const requestFlow = `API request
   → store it in SSDiskDB
   → return the data`;
 
+const docsStoryFlow = "Before:  editor ──every keystroke──▶ primary database        (thousands of small writes)\n\nAfter:   editor ──every keystroke──▶ SSDiskDB (SSD, atomic)  (fast, durable, cheap)\n                                        │\n                                        └──every 30 s, only changed docs──▶ primary database";
+const docsStorySave = "import { connect } from \"@manojgowdain/ssdiskdb\";\n\nconst db = await connect(process.env.SSDISKDB_URL);\n\n// Called by the editor on every change (debounced to about once a second).\n// baseVersion is the version the editor last loaded or saved.\nexport async function saveDraft(docId, baseVersion, content) {\n  const version = baseVersion + 1;\n  const { ok } = await db.atomic({\n    // Only if nobody else saved this document since we last read it...\n    checks: [{ key: `ver:${docId}`, equals: baseVersion }],\n    // ...write all three together, or none of them.\n    operations: [\n      { type: \"set\", key: `doc:${docId}`, value: { version, content } },\n      { type: \"incr\", key: `ver:${docId}` },\n      { type: \"hset\", key: \"docs:dirty\", field: docId, value: version }\n    ]\n  });\n  return ok ? { saved: true, version } : { saved: false, conflict: true };\n}";
+const docsStorySync = "// A background worker, every 30 seconds.\nasync function syncToDatabase() {\n  const dirty = await db.hgetall(\"docs:dirty\"); // { docId: version, ... }\n  for (const docId of Object.keys(dirty)) {\n    const doc = await db.get(`doc:${docId}`);\n    await sql`UPDATE documents SET content = ${doc.content}, version = ${doc.version}\n              WHERE id = ${docId} AND version < ${doc.version}`;\n    // Clear the flag only if no one saved again while we were writing.\n    await db.atomic({\n      checks: [{ key: \"docs:dirty\", field: docId, equals: doc.version }],\n      operations: [{ type: \"hdel\", key: \"docs:dirty\", field: docId }]\n    });\n  }\n}\nsetInterval(syncToDatabase, 30_000);";
+const docsStoryCas = "// Rename only if the title is still the one this user saw.\nconst renamed = await db.cas(`title:${docId}`, \"Q1 plan\", \"Q1 plan (final)\");";
+
 const quickStarts: Array<{ value: string; label: string; language: string; install: string; code: string }> = [
   {
     value: "node", label: "Node.js", language: "js", install: "npm install @manojgowdain/ssdiskdb",
@@ -242,6 +247,107 @@ export default function Home(): ReactNode {
               — <Link to="/developer/">Manoj Gowda</Link>, creator of SSDiskDB
             </p>
           </div>
+        </section>
+
+        <section id="real-world-example" className={styles.section}>
+          <Heading as="h2">A real-world example: autosave for a Notion-style docs app</Heading>
+          <p>
+            Here is the kind of problem SSDiskDB was built for, told as the questions a team would ask on the way.
+          </p>
+
+          <Heading as="h3" id="story-problem">What is the problem?</Heading>
+          <p>
+            Imagine you are building a document editor like Notion, Google Docs or Confluence. People expect their work to
+            be saved as they type: no Save button, nothing lost if the tab closes. So the editor sends the document to the
+            server every second or two while someone is typing.
+          </p>
+          <p>
+            Every one of those saves is a write. With 1,000 people typing and one save every two seconds, that is 500
+            writes a second, all day, mostly rewriting the same few documents. Most of these writes are overwritten a
+            moment later by the next one.
+          </p>
+
+          <Heading as="h3" id="story-database">Why not write every save to the main database?</Heading>
+          <p>
+            You can, and it works at first. But the primary database (Postgres, MySQL, MongoDB) does the most expensive
+            work for each write: indexes, transaction logs, replication to replicas. Paying that 500 times a second for
+            drafts no one will read in that form overloads the database, and you end up buying a bigger one just to absorb
+            autosaves.
+          </p>
+
+          <Heading as="h3" id="story-redis">Why not put Redis in front?</Heading>
+          <p>
+            A RAM cache takes the load off, but now every open draft has to live in memory, and RAM is the most expensive
+            place to keep data that grows. Documents are large, and people leave hundreds of them open. If the cache
+            restarts before it has written to the database, the latest edits are gone unless you also configure and pay
+            for persistence.
+          </p>
+
+          <Heading as="h3" id="story-ssdiskdb">Where does SSDiskDB go?</Heading>
+          <p>
+            In the middle. The editor writes every save to SSDiskDB, which keeps it on the server&apos;s SSD or NVMe. A
+            write is a fast local disk write instead of a round trip through the main database, and it is already on disk,
+            so a restart does not lose it. Only the drafts being opened right now need to be in RAM, through SSDiskDB&apos;s
+            optional cache. A background worker then copies the changed documents to the main database every 30 seconds.
+          </p>
+          <CodeBlock language="text">{docsStoryFlow}</CodeBlock>
+
+          <Heading as="h3" id="story-conflicts">What stops two tabs from overwriting each other?</Heading>
+          <p>
+            This is where the <Link to="/api/transactions/">Transaction API</Link> comes in. The same person often has the
+            document open in two tabs, or two colleagues edit at once. If the older tab saves last, it silently wipes out
+            the newer text. That is the classic lost update.
+          </p>
+          <p>
+            Each document carries a version number. A save says &quot;I am editing version 7&quot;, and{" "}
+            <Link to="/api/transactions/#atomic"><code>atomic()</code></Link> writes it only if the document is still at
+            version 7. In the same step it stores the new text, bumps the version and marks the document as changed. All
+            three happen together or not at all, in one round trip, with no lock held while your code runs:
+          </p>
+          <CodeBlock language="js" title="save.js">{docsStorySave}</CodeBlock>
+          <p>
+            A tab that is behind gets <code>{"{ saved: false, conflict: true }"}</code>, reloads the latest version and
+            asks the user to merge, instead of overwriting someone&apos;s work. For a single value, such as renaming the
+            document, <Link to="/api/transactions/#cas"><code>cas()</code></Link> (compare-and-set) is enough:
+          </p>
+          <CodeBlock language="js">{docsStoryCas}</CodeBlock>
+
+          <Heading as="h3" id="story-sync">When does the main database get the data?</Heading>
+          <p>
+            The worker reads the list of changed documents, writes each one to the main database once, and clears its flag.
+            The flag is cleared with another <code>atomic()</code> check, so if someone typed again while the worker was
+            busy, the flag stays and the newer text goes out on the next round. Nothing is lost between the two steps:
+          </p>
+          <CodeBlock language="js" title="sync.js">{docsStorySync}</CodeBlock>
+          <p>
+            Thirty seconds of typing, maybe fifteen autosaves, becomes one write to the main database. Documents no one
+            touched are not written at all.
+          </p>
+
+          <Heading as="h3" id="story-savings">What does it save?</Heading>
+          <ul>
+            <li>
+              <strong>Database load.</strong> In the example above, 500 writes a second becomes at most one write per
+              changed document every 30 seconds, about 33 a second even if all 1,000 people keep typing.
+            </li>
+            <li>
+              <strong>RAM.</strong> Drafts live on SSD, which costs a fraction of RAM per gigabyte. Only the hottest
+              documents need memory, and you choose how much with the cache size.
+            </li>
+            <li>
+              <strong>Lost work.</strong> Every save is on disk the moment it is acknowledged, and version checks stop
+              tabs from overwriting each other.
+            </li>
+          </ul>
+
+          <Heading as="h3" id="story-tradeoffs">What should you know before doing this?</Heading>
+          <p>
+            Until the worker has synced it, the newest text exists only in SSDiskDB, so for those 30 seconds SSDiskDB is the
+            source of truth for drafts. Run it on a reliable disk, start it with <code>--durability sync</code> if a power
+            cut must not lose the last writes, and use <Link to="/features/backup-restore/">scheduled backups</Link>.
+            SSDiskDB is a single server today, so every app server should connect to the same one. The full pattern
+            for reads is in the <Link to="/use-cases/caching/">caching guide</Link>.
+          </p>
         </section>
 
         <section id="documentation-directory" className={styles.section}>
