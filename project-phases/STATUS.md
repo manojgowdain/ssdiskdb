@@ -5,7 +5,7 @@
 
 **Last updated:** 2026-12-16 (home)
 **Branch:** `rust-1.0.0`
-**Current phase:** Phase 4: LevelDB binding
+**Current phase:** Phase 5: Rust core
 **Last step done:** 4.11 Crash test and three operating systems
 **Next step:** **5.1 keys.rs** ([phase-05-rust-core.md](phases/phase-05-rust-core.md))
 
@@ -18,7 +18,7 @@
 | [2 Safety net](phases/phase-02-safety-net.md) | 7 / 7 | ✅ Done 2026-12-16 |
 | [3 Scaffolding](phases/phase-03-scaffolding.md) | 2 / 2 | ✅ Done 2026-12-16 |
 | [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 11 / 11 | ✅ Done 2026-12-16 |
-| [5 Rust core](phases/phase-05-rust-core.md) | 0 / 42 | ⏳ |
+| [5 Rust core](phases/phase-05-rust-core.md) | 0 / 42 | 🔄 In progress |
 | [6 Rust server](phases/phase-06-rust-server.md) | 0 / 21 | ⏳ |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 0 / 17 | ⏳ |
 | [8 Frontend](phases/phase-08-frontend.md) | 0 / 2 | ⏳ |
