@@ -29,7 +29,7 @@
 - [x] **4.6 Maintenance calls.** `compact_range`, `property("leveldb.stats")`,
   `repair(path)`, `destroy(path)`.
   **Check:** a test for each.
-- [ ] **4.7 Storage trait.** `ssdb-storage::Storage` (get, multi_get,
+- [x] **4.7 Storage trait.** `ssdb-storage::Storage` (get, multi_get,
   write, iter, snapshot, compact, property) and `LevelStorage`. Blocking
   calls are wrapped for async (`spawn_blocking`).
   **Check:** trait tests pass on `LevelStorage`.

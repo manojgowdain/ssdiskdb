@@ -11,6 +11,29 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 4.7: Storage trait · home
+- **Changed:** `engine/crates/ssdb-storage/src/lib.rs` (`Storage` trait:
+  `get`, `multi_get`, `write(batch, sync)`, `snapshot`, `iter(range,
+  direction, limit, snapshot)`, `compact`, `property`; `StorageSnapshot`
+  trait; storage-neutral `Batch`/`BatchOp`, `KeyRange` with
+  included/excluded/open ends + `prefix`/`between`/`half_open`,
+  `prefix_end`, `Direction`, `Error`/`ErrorKind` (LockConflict, NotFound,
+  Other)), `src/level.rs` (`LevelStorage`, `LevelSnapshot`, `repair` and
+  `destroy` as inherent functions), `src/asyncs.rs` (`AsyncStorage`: every
+  call on `tokio::task::spawn_blocking`), `src/suite.rs` (one generic suite
+  for every implementation), `Cargo.toml` (tokio `rt`; dev: multi-thread +
+  macros), `engine/Cargo.lock`.
+- **Check:** `cargo test -p ssdb-storage --locked` → 23 passed, including
+  `storage_suite_on_leveldb` (get/write, batch order, multi_get, snapshot
+  isolation, bytewise scan order both ways, 10 ranges both ways, paging
+  forward and backward on a snapshot, compaction, unknown property, 4
+  concurrent writers) and `async_storage_on_leveldb` (the same through
+  `AsyncStorage`, 8 concurrent tasks). Clippy clean.
+- **Notes for next session:** scans return owned pages (`limit`); page on with
+  `Bound::Excluded(last_key)` on the same snapshot (a LevelDB iterator cannot
+  cross an `.await`). The trait is synchronous; async code goes through
+  `AsyncStorage`. 4.8 adds `MemStorage` and runs `suite::run_all` on it.
+
 ## 2026-12-16 · Step 4.6: Maintenance calls · home
 - **Changed:** `engine/crates/ssdb-storage/src/leveldb.rs`:
   `Db::compact_range(start, end)`, `Db::property(name) -> Option<String>`,
