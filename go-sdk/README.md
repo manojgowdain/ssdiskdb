@@ -104,6 +104,12 @@ result, err := db.Atomic(ctx,
 
 swapped, err := db.Cas(ctx, "version", 1, 2)                // compare and set
 created, err := db.Cas(ctx, "version", ssdiskdb.Missing, 1) // only if it does not exist
+
+// Rate limiting: 100 requests a minute per user (token bucket)
+check, err := db.RateLimit(ctx, "api:user:1", ssdiskdb.RateLimitOptions{Limit: 100, Period: time.Minute})
+if err == nil && !check.Allowed {
+	fmt.Printf("too many requests, retry in %v\n", check.RetryAfter)
+}
 ```
 
 Things to know:

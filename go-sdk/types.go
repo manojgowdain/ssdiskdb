@@ -268,3 +268,47 @@ type StreamEntry struct {
 	ID     string
 	Fields map[string]any
 }
+
+// RateLimitOptions configures Client.RateLimit: Limit requests per Period,
+// at most Burst at once.
+type RateLimitOptions struct {
+	// Limit is the number of requests allowed per Period (at least 1).
+	Limit int
+	// Period is sent in whole milliseconds (at least 1 ms).
+	Period time.Duration
+	// Burst is the most requests allowed at once; 0 means Limit.
+	Burst int
+	// Cost is how many requests this call counts as; nil means 1, and 0
+	// checks without counting.
+	Cost *int
+}
+
+// rateLimitOptions is RateLimitOptions as the server takes it.
+type rateLimitOptions struct {
+	Limit  int   `json:"limit"`
+	Period int64 `json:"period"`
+	Burst  int   `json:"burst,omitempty"`
+	Cost   *int  `json:"cost,omitempty"`
+}
+
+// RateLimitResult is the answer of Client.RateLimit.
+type RateLimitResult struct {
+	Allowed bool
+	Limit   int
+	// Remaining is how many requests would be allowed right now, after this call.
+	Remaining int
+	// RetryAfter is how long until this call would be allowed: 0 when it was,
+	// and -1 ns when Cost is above Burst, so it never can be.
+	RetryAfter time.Duration
+	// ResetAfter is how long until the bucket is full again.
+	ResetAfter time.Duration
+}
+
+// rateLimitAnswer is the server's rateLimit result; times in milliseconds.
+type rateLimitAnswer struct {
+	Allowed    bool  `json:"allowed"`
+	Limit      int   `json:"limit"`
+	Remaining  int   `json:"remaining"`
+	RetryAfter int64 `json:"retryAfter"`
+	ResetAfter int64 `json:"resetAfter"`
+}
