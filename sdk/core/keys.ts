@@ -25,6 +25,8 @@
  * time yields exactly the expired entries, oldest first.
  */
 
+import { Buffer } from "node:buffer";
+
 export const PREFIX_STRING = "s";
 export const PREFIX_HASH = "h";
 export const PREFIX_ZSET = "z";

@@ -6,6 +6,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { Buffer } from "node:buffer";
 
 /** What `ssdiskdb start` actually opened. */
 export interface Listeners {

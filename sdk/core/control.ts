@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import http from "node:http";
+import { setImmediate } from "node:timers";
 import type { ConfigStore, ControlEndpoint } from "./config-store.ts";
 import { callAdminOperation, callOperation, statusForError, transportTarget } from "./service.ts";
 import { fromWire, toWire } from "./wire-json.ts";

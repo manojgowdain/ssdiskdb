@@ -1,6 +1,6 @@
 {
   "name": "@manojgowdain/ssdiskdb",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "bin": {
     "ssdiskdb": "dist/cjs/cli/index.js"
   },
