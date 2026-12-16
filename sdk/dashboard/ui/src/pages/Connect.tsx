@@ -241,7 +241,7 @@ export function Connect() {
   const [info, setInfo] = useState<ConnectionInfo | null>(null);
   useEffect(() => { if (loaded) setInfo(loaded); }, [loaded]);
   const [serverId, setServerId] = useState<string>("");
-  const [fillKey, setFillKey] = useState(true);
+  const [fillKey, setFillKey] = useState(false); // keys stay off the screen until asked for
   useEffect(() => {
     if (!serverId && servers && servers.length > 0) setServerId(servers[0].address);
   }, [servers, serverId]);

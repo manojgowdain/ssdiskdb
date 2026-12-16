@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.5.1 (unreleased)
+
+### Fixed
+
+- gRPC from Deno (JSR): `connect("ssdiskdb+grpc://…")` failed with "SSDiskDB
+  protobuf schema is missing from this installation", because the schema was
+  looked up as a file through `__dirname`, which Deno does not have, and a JSR
+  package has no files to read. The gRPC client and server now use the schema
+  embedded in `core/grpc/proto-schema.generated.ts` (written by
+  `scripts/embed-proto.cjs`), so no file is read on any runtime. CI now runs a
+  Deno client over gRPC.
+
+### Changed
+
+- `ssdiskdb server list` shortens API keys (`ssdb_…81e2`); `--show-keys` prints
+  them in full. Scripts that read keys from its output need `--show-keys`.
+- Dashboard, Connect page: "Fill in the API key" starts unticked, so the key is
+  not on screen (or in a screen share) until you ask for it.
+- `ssdiskdb --help` says that `scan` prints storage keys with their type prefix.
+
 ## 0.5.0 (2026-12-16)
 
 Persistent Storage. Intelligent Caching.

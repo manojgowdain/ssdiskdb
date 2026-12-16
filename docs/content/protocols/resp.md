@@ -185,7 +185,7 @@ asyncio.run(main())
 
 Tested with redis-py 8.2.1, with `protocol=2` (the default) and `protocol=3`.
 
-### go-redis (not tested yet) {#go-redis}
+### go-redis {#go-redis}
 
 ```go
 package main
@@ -212,7 +212,7 @@ func main() {
 }
 ```
 
-go-redis has not been tested against SSDiskDB yet. Its handshake (`HELLO 3`, `CLIENT SETINFO`) and integer `SCAN` cursors are supported.
+Tested with go-redis v9.24.1 (its default `HELLO 3` handshake and `CLIENT SETINFO` are supported).
 
 ### Java: Jedis and Lettuce (not tested) {#java}
 
@@ -273,7 +273,8 @@ Tested against a running SSDiskDB 0.5 server:
 | connect-redis 9 with express-session | 9.0.0 | Works (with node-redis 6): set, get, touch, length, all, destroy. |
 | BullMQ | 6.7.14 | **Does not work.** Adding a job fails with `ERR unknown command 'eval'`: BullMQ runs Lua scripts. |
 | redis-py `Lock` | 8.2.1 | **Does not work.** It fails with `unknown command 'EVALSHA'`. |
-| go-redis, Jedis, Lettuce, StackExchange.Redis, redis-cli | | Not tested. |
+| go-redis | v9.24.1 | Works: server-ID sign-in, strings with TTLs, hashes, lists, sorted sets with scores, pipelines, `TxPipelined`, `Watch`, Pub/Sub, `SCAN`. |
+| Jedis, Lettuce, StackExchange.Redis, redis-cli | | Not tested. |
 
 Libraries built on Lua scripts (`EVAL`, `EVALSHA`, `FUNCTION`), such as job queues and lock helpers, fail the same way. redis-py's `json()` helpers other than `set`, `get` and `delete` (for example `numincrby`) need `JSON.*` commands that do not exist.
 

@@ -28,6 +28,14 @@ await db.close();`,
       <strong>Use Deno as a client.</strong> Embedded mode, <code>new SSDiskDB("./data")</code>, needs the native
       LevelDB and SQLite modules from npm. Run the server with Node.js (the install script does this for you) and
       connect to it from Deno, as above.
+      <br />
+      <strong>gRPC needs SSDiskDB 0.5.1 or newer and a recent Deno.</strong> In 0.5.0 the gRPC client could not
+      find its schema under JSR; HTTP (<code>ssdiskdb://</code>) works with every Deno 2. Deno 2.4 lacks
+      <code>http2.getDefaultSettings</code>, which the gRPC library calls; CI tests gRPC on the latest Deno 2.
+      <br />
+      <strong>Inside a folder with a package.json</strong>, Deno looks for npm packages in <code>node_modules</code>
+      and stops with "Could not find a matching package". Add a <code>deno.json</code> with{" "}
+      <code>{'{ "nodeModulesDir": "none" }'}</code>, or run with <code>--node-modules-dir=none</code>.
     </>
   ),
   packageLinks: [

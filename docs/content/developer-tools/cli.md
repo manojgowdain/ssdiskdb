@@ -140,7 +140,7 @@ ssdiskdb persist cart:42                        # true if an expiry was removed
 
 - `db methods` lists every operation with its category and whether it reads or writes; operations that can remove data say "requires --yes".
 - `db call <method> <JSON array>` runs one operation. The arguments are one JSON array in the method's order; in `cmd.exe`, adjust the quoting. Every operation is described in the [API reference](/api/).
-- `scan [text] [--type <t>] [--limit <n>] [--cursor <c>]` lists keys that contain the text, page by page; the last line gives the `--cursor` for the next page.
+- `scan [text] [--type <t>] [--limit <n>] [--cursor <c>]` lists keys that contain the text, page by page; the last line gives the `--cursor` for the next page. Each line is the storage key, a tab and the value. Storage keys start with their type (`s:` string, `h:` hash, `z:` sorted set, `l:` list, `st:` set, `json:`, ...), and in hash and sorted-set names `:` is written `%3A`: the hash `user:1` with field `name` shows as `h:user%3A1:name`. The text is matched against the key name as you wrote it.
 - `ttl`, `expire` and `persist` work in milliseconds ([TTL](/features/ttl-expiration/#cli)).
 
 `db call`, `ttl`, `expire` and `persist` also work against a remote server: add `--remote http://host:8971` (HTTP) or `--grpc host:8972`, with `--apiKey <key>` and `--serverId <id>`, or pass an `ssdiskdb://` connection URI.
@@ -152,7 +152,8 @@ ssdiskdb credentials --username admin --password 'a-long-secret'   # create or u
 ssdiskdb server add app-server                  # prints its generated API key
 ssdiskdb server add 10.0.0.5 my-custom-key      # your own key, 8 characters or more
 ssdiskdb server remove app-server
-ssdiskdb server list                            # every allowed server with its API key
+ssdiskdb server list                            # every allowed server, keys shortened
+ssdiskdb server list --show-keys                # with the API keys in full
 ssdiskdb subaccount create --username dev --password 'dev-password' --role junior
 ssdiskdb subaccount remove dev
 ssdiskdb subaccount list
@@ -160,7 +161,7 @@ ssdiskdb subaccount list
 
 - Passwords need at least 8 characters; usernames cannot contain `:`.
 - `subaccount create` and `remove` ask for the admin password, and need an admin account to exist. Roles are `junior` (read-only) and `senior` (can change data); see [roles](/dashboard/#roles).
-- `server list` prints API keys, so keep its output private. Passwords on the command line can end up in your shell history; prefer the dashboard's setup link or Accounts page on shared machines.
+- `server list` shortens API keys (`ssdb_…81e2`); `--show-keys` prints them in full, so keep that output private. Passwords on the command line can end up in your shell history; prefer the dashboard's setup link or Accounts page on shared machines.
 
 These commands use the folder's settings file directly, so they work whether or not the server is running.
 

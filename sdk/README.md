@@ -928,7 +928,7 @@ ssdiskdb start --remote URL --apiKey KEY --serverId ID
 ssdiskdb credentials --username NAME --password PASSWORD [--path PATH]
 ssdiskdb server add ADDRESS [API_KEY] [--path PATH]
 ssdiskdb server remove ADDRESS [--path PATH]
-ssdiskdb server list [--path PATH]
+ssdiskdb server list [--show-keys] [--path PATH]
 ssdiskdb subaccount create --username NAME --password PASSWORD [--role junior|senior] [--path PATH]
 ssdiskdb subaccount remove USERNAME [--path PATH]
 ssdiskdb subaccount list [--path PATH]

@@ -129,6 +129,10 @@ jobs:
       # because @grpc/grpc-js reads GRPC_* settings from the environment when it loads.
       - name: Deno, over HTTP, with network and environment permissions
         run: deno run --node-modules-dir=none --allow-net --allow-env tests/runtimes/client.ts ssdiskdb://ci-runtime-key@localhost:8971/my-app
+      # The gRPC schema is embedded (core/grpc/proto-schema.generated.ts), so no --allow-read:
+      # under JSR there is no .proto file to read.
+      - name: Deno, over gRPC, with network and environment permissions
+        run: deno run --node-modules-dir=none --allow-net --allow-env tests/runtimes/client.ts ssdiskdb+grpc://ci-runtime-key@127.0.0.1:8972/my-app
 
   docs:
     name: Documentation site

@@ -53,6 +53,17 @@ test("CLI help unknown command ttl expire persist and server list", async () => 
     const list = runCli(["server", "list", "--path", storagePath]);
     assert.equal(list.status, 0, list.stderr);
     assert.match(list.stdout, /Allowed Remote Servers/);
+
+    const added = runCli(["server", "add", "app-a", "ssdb_custom_key_abcdef1234", "--path", storagePath]);
+    assert.equal(added.status, 0, added.stderr);
+    const masked = runCli(["server", "list", "--path", storagePath]);
+    assert.equal(masked.status, 0, masked.stderr);
+    assert.match(masked.stdout, /app-a/);
+    assert.doesNotMatch(masked.stdout, /ssdb_custom_key_abcdef1234/, "server list must not print API keys by default");
+    assert.match(masked.stdout, /ssdb_…1234/);
+    const shown = runCli(["server", "list", "--show-keys", "--path", storagePath]);
+    assert.equal(shown.status, 0, shown.stderr);
+    assert.match(shown.stdout, /ssdb_custom_key_abcdef1234/);
   } finally {
     fs.rmSync(storagePath, { recursive: true, force: true });
   }

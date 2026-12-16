@@ -129,6 +129,7 @@ Maintenance (local database at --path; forwarded to a running server):
   export <file.jsonl>             Readable JSON Lines export
   import <file.jsonl> --yes [--replace]
   scan [substring] [--type <t>] [--limit <n>] [--cursor <c>]
+                                  Prints storage keys with their type prefix (s:, h:, z:, l:, ...)
 
 Redis migration (source/target URLs may also come from SSDISKDB_MIGRATE_SOURCE / SSDISKDB_MIGRATE_TARGET):
   migrate commands --source redis://host:6379
@@ -149,7 +150,7 @@ Options for 'credentials':
 Options for 'server':
   add <address> [key]  Add an IP, Domain, or Server ID to allowed list (optionally specify custom API key)
   remove <address>     Remove an IP or Domain from allowed list
-  list                 List all allowed servers and status
+  list [--show-keys]  List all allowed servers and status (API keys shortened unless --show-keys)
   --path <path>        Path to the database folder (default: ./ssdb-local-db)
 
 Options for 'subaccount':
@@ -838,9 +839,16 @@ async function main() {
           console.log(`\nAllowed Remote Servers:`);
           console.log(`------------------------`);
           const servers = config.listServers();
+          // Keys stay off the screen (and out of terminal logs) unless asked for.
+          const showKeys = args.includes("--show-keys");
+          const shown = (key: string) =>
+            showKeys ? key : key.length >= 12 ? `${key.slice(0, 5)}…${key.slice(-4)}` : "********";
           for (const server of servers) {
             const blocked = server.status === "blocked" ? " [blocked]" : "";
-            console.log(`- ${server.address}  (API Key: ${server.apiKey})${blocked}`);
+            console.log(`- ${server.address}  (API Key: ${shown(server.apiKey)})${blocked}`);
+          }
+          if (servers.length > 0 && !showKeys) {
+            console.log(`(Keys are shortened. Add --show-keys to print them in full.)`);
           }
           if (servers.length === 0) {
             console.log(`(No remote servers allowed yet. Access is currently deny-all.)`);
