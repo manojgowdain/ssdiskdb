@@ -24,8 +24,11 @@
 - [ ] **14.6 Packages.** `.deb`, `.rpm` and the Homebrew tap formula.
   **Check:** install each in a container or on a macOS runner.
 - [ ] **14.7 Docs.** Upgrade guide (from 2.7) linked, architecture,
-  CLI reference, install pages and README updated for 1.0.
-  **Check:** `cd docs && npm run build` with no broken links.
+  CLI reference, install pages and README updated for 1.0. In README.md,
+  replace the "About this branch" box and section (added 2026-12-16) with
+  the 1.0 introduction, so the branch notice is not merged into `main`.
+  **Check:** `cd docs && npm run build` with no broken links, and
+  `grep -c "About this branch" README.md` prints 0.
 - [ ] **14.8 Release drill.** On a copy of a real folder (J-6): 0.5 → 1.0
   → 0.5 → 1.0, with conformance after each switch. Then **you** tag
   `v1.0.0`.

@@ -11,6 +11,13 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · README: branch notice · office
+- **Changed:** `README.md`: an "About this branch" box and section at the
+  top (what 1.0.0 is, what stays and what changes, links to STATUS, the
+  phases and the plan). The 0.5 content below is unchanged. Step 14.7 now
+  removes this section before the merge into `main`.
+- **Check:** every link in the new section resolves → OK.
+
 ## 2026-12-16 · Project manager set up · office
 - **Changed:** `project-phases/` (README, STATUS, LOG, one file per phase;
   the step lists moved here from section I of the plan), root `CLAUDE.md`
