@@ -112,6 +112,14 @@ export interface RateLimitResult {
   resetAfter: number;
 }
 
+/** rateLimitActivity(): totals since the process started and the most refused keys. */
+export interface RateLimitActivityReport {
+  checks: number;
+  refused: number;
+  /** Most refused first; namespace is "Local" or the remote server ID. */
+  topRefused: Array<{ namespace: string; key: string; refused: number }>;
+}
+
 /** Stored value of a rate-limit key: the theoretical arrival time and the settings last used. */
 interface RateLimitRecord {
   tat: number;
@@ -2061,7 +2069,7 @@ export class DatabaseCore implements SSDiskDBClient {
     const burst = rateLimitInteger(options, "burst", 1, limit);
     const cost = rateLimitInteger(options, "cost", 0, 1);
     const fullKey = this.getFullKey("rl", key);
-    return this.withKeyLock(fullKey, async () => {
+    const result = await this.withKeyLock(fullKey, async (): Promise<RateLimitResult> => {
       // GCRA: tat is the time the bucket would be full again; each request moves it on by one emission interval.
       const now = Date.now();
       const emission = period / limit;
@@ -2087,6 +2095,24 @@ export class DatabaseCore implements SSDiskDBClient {
       }
       return result;
     });
+    this.metrics.rateLimits.record(key, result.allowed);
+    return result;
+  }
+
+  /**
+   * rateLimit() activity since the process started, with the most refused keys.
+   * Local only (not an operation): key names must not reach other namespaces.
+   */
+  rateLimitActivity(top = 10): RateLimitActivityReport {
+    const activity = this.metrics.rateLimits;
+    return {
+      checks: activity.checks,
+      refused: activity.refused,
+      topRefused: activity.top(top).map(({ key, refused }) => {
+        const { server, key: name } = splitNamespace(key);
+        return { namespace: server, key: name, refused };
+      })
+    };
   }
 
   async decr(key: string, num: number = 1): Promise<number> {
@@ -4323,13 +4349,15 @@ export interface LocalDatabaseAdmin {
   backupNow(): Promise<BackupResult | undefined>;
   exportData(file: string): Promise<ExportResult>;
   importData(file: string, options?: ImportOptions): Promise<ImportResult>;
+  /** rateLimit() activity with the most refused keys (local only: it names keys). */
+  rateLimitActivity(top?: number): RateLimitActivityReport;
 }
 
 const FORWARDED_METHODS = [
   ...new Set([
     ...DATA_OPERATIONS.map((operation) => operation.name),
     "health", "info", "metricsText", "checkIntegrity", "compact", "setReadOnly", "cacheStats", "cacheInvalidate", "cacheWarm",
-    "backup", "restore", "backupNow", "exportData", "importData",
+    "backup", "restore", "backupNow", "exportData", "importData", "rateLimitActivity",
     "multi", "exec", "discard", "watch", "unwatch",
     "publish", "subscribe", "unsubscribe", "psubscribe", "punsubscribe", "pubsubChannels", "pubsubNumsub",
     "startGrpcServer", "startRespServer", "startDashboard", "setCredentials", "getCredentials"
