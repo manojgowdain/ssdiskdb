@@ -1,0 +1,268 @@
+// SSDiskDB engine administration API, version 1.
+//
+// The Go dashboard and the Go CLI manage the engine through this service. It
+// is NOT for applications: applications use ssdiskdb.v1.SSDiskDB (data.proto),
+// REST /v1 or /api/rpc, always inside their own namespace.
+//
+// Listener and authentication (plan G.3, J-8: same machine only):
+//   - a Unix socket (mode 0600, owned by the engine user), or loopback TCP;
+//   - every call carries metadata `authorization: Bearer <admin token>`. The
+//     token is 32 random bytes in `<config dir>/admin.token` (mode 0600);
+//   - callers name the person acting in `x-ssdiskdb-actor: <username>` for
+//     the engine log. The dashboard checks roles before it calls; the engine
+//     trusts the token, not the actor.
+//
+// Errors use the gRPC codes of conformance/errors.md §4. Admin calls do not
+// hide internal messages (the caller is trusted).
+//
+// Values and reports:
+//   - `*_json` fields hold JSON in the `$ssdb` wire format
+//     (sdk/core/wire-json.ts), so Buffers and undefined survive.
+//   - Large reports (info, health, usage, integrity, stats, backup overview)
+//     are JSON documents with exactly the shape the Node 0.5 methods return.
+//     They are frozen by the conformance suite, not by protobuf fields, so the
+//     dashboard UI keeps working unchanged.
+//
+// Dashboard route → RPC (every route of plan section D):
+//   GET  /api/session, /api/setup, /api/login, /api/logout  (dashboard only, no RPC)
+//   GET  /api/overview                 KeysPage (counting pass), Info
+//   GET  /api/stats                    Stats
+//   GET  /api/keys                     KeysPage
+//   POST /api/keys                     CallUnscoped (set, hset, zset, lpush, sadd, jsonset, ...)
+//   DELETE /api/keys                   CallUnscoped (del / hdel / zrem ...)
+//   POST /api/keys/ttl                 CallUnscoped (expire / persist)
+//   POST /api/flush                    Flush
+//   GET  /api/operations               Catalog
+//   POST /api/operations               CallUnscoped (read_only for junior accounts)
+//   GET  /api/pubsub/events            SubscribeEvents (server stream, bridged to SSE)
+//   GET  /api/pubsub/channels          PubSubChannels
+//   POST /api/pubsub/publish           Publish
+//   GET  /api/servers                  ListServers, ClientActivity
+//   POST /api/servers                  UpsertServer
+//   DELETE /api/servers                RemoveServer
+//   POST /api/servers/toggle-block     ToggleServerBlocked
+//   POST /api/servers/reissue-key      ReissueServerKey
+//   GET|POST|DELETE /api/subaccounts   (dashboard only, no RPC)
+//   GET  /api/ratelimits               RateLimitActivity
+//   GET  /api/storage                  Usage, Info, Health
+//   POST /api/maintenance              Compact | CheckIntegrity | SetReadOnly | CacheInvalidate
+//   GET  /api/backups                  ManageBackups(action "list")
+//   POST /api/backups                  ManageBackups(create, upload, fetch, delete, restore, connect, disconnect, schedule)
+//   GET  /api/backups/file             DownloadBackup (server stream)
+//   POST /api/backups/file             UploadBackup (client stream)
+//   GET|PUT /api/connection            GetListeners (+ dashboard settings)
+//   POST|DELETE /api/connection/tls    SetTlsCertificate | ClearTlsCertificate
+//   /health, /metrics                  (served by the engine itself; MetricsText for the CLI)
+//
+// CLI command → RPC (plan E.4):
+//   info, health, usage, check, compact, readonly → Info, Health, Usage, CheckIntegrity, Compact, SetReadOnly
+//   backup, restore, verify, export, import       → BackupToFile, RestoreFromFile, VerifyBackupFile, ExportData, ImportData
+//   backups …                                    → ManageBackups, BackupNow, BackupStatus
+//   server …                                     → ListServers, UpsertServer, RemoveServer, ToggleServerBlocked, ReissueServerKey
+//   db methods / db call                         → Catalog / CallUnscoped
+//   the other maintenance operations (control
+//   channel `admin: true`): cacheStats, cacheWarm → CacheStats, CacheWarm
+//   service stop (Windows)                       → Shutdown
+syntax = "proto3";
+
+package ssdiskdb.admin.v1;
+
+service SSDiskDBAdmin {
+  // ---- Part 1: inspection, maintenance, keys and operations (plan step 1.5) ----
+
+  // info({countKeys}): disk, cache, metrics, LevelDB statistics.
+  rpc Info(InfoRequest) returns (JsonReport);
+  // health(): storage, disk and TTL checks.
+  rpc Health(Empty) returns (JsonReport);
+  // usage(options): sizes by type, namespace and key, expiry, files on disk.
+  rpc Usage(UsageRequest) returns (JsonReport);
+  // stats(): the snapshot the dashboard Overview shows.
+  rpc Stats(Empty) returns (JsonReport);
+  // metricsText(): Prometheus text, as /metrics serves it.
+  rpc MetricsText(Empty) returns (Text);
+  // checkIntegrity({repair}).
+  rpc CheckIntegrity(CheckIntegrityRequest) returns (JsonReport);
+  // compact().
+  rpc Compact(Empty) returns (Empty);
+  // setReadOnly(readOnly, reason).
+  rpc SetReadOnly(SetReadOnlyRequest) returns (Empty);
+  // cacheStats(), cacheInvalidate(prefix), cacheWarm(prefix, limit).
+  rpc CacheStats(Empty) returns (JsonReport);
+  rpc CacheInvalidate(CachePrefixRequest) returns (Count);
+  rpc CacheWarm(CacheWarmRequest) returns (Count);
+
+  // One page of the whole keyspace (every namespace, raw storage keys):
+  // getAllKeysPage() of the local database.
+  rpc KeysPage(KeysPageRequest) returns (KeysPageResponse);
+  // Runs one data operation on the UNSCOPED keyspace (the dashboard's local
+  // view). Same validation as callOperation(): read_only refuses writes,
+  // operations that need confirmation need confirmed = true.
+  rpc CallUnscoped(CallUnscopedRequest) returns (CallResult);
+  // flush(): deletes every data and derived row (not config). Needs confirmed.
+  rpc Flush(ConfirmRequest) returns (Empty);
+  // The operation catalog: 95 data operations and 17 maintenance operations.
+  rpc Catalog(Empty) returns (CatalogResponse);
+
+  // ---- Part 2: backups, servers, activity, pub/sub, listeners (plan step 1.6) ----
+
+  // manageBackups(action, input): list, create, upload, fetch, delete,
+  // restore, connect, disconnect, schedule. Input and result as JSON.
+  rpc ManageBackups(ManageBackupsRequest) returns (JsonReport);
+  // backupNow(), backupStatus().
+  rpc BackupNow(Empty) returns (JsonReport);
+  rpc BackupStatus(Empty) returns (JsonReport);
+  // A backup file from the backup folder, in chunks.
+  rpc DownloadBackup(BackupFileRequest) returns (stream FileChunk);
+  // A backup file into the backup folder. The first message names it.
+  rpc UploadBackup(stream UploadChunk) returns (Empty);
+  // File paths on the engine host (CLI on the same machine, J-8).
+  rpc BackupToFile(FileOperationRequest) returns (JsonReport);    // backup(file, options)
+  rpc RestoreFromFile(FileOperationRequest) returns (JsonReport); // restore(file, options); needs confirmed
+  rpc VerifyBackupFile(FileOperationRequest) returns (JsonReport); // verify(file, passphrase)
+  rpc ExportData(FileOperationRequest) returns (JsonReport);      // exportData(file)
+  rpc ImportData(FileOperationRequest) returns (JsonReport);      // importData(file, options); needs confirmed
+
+  // Allowed servers (API keys). Only the engine writes this table (J-1).
+  rpc ListServers(Empty) returns (ServerList);
+  rpc UpsertServer(UpsertServerRequest) returns (Server);
+  rpc RemoveServer(ServerAddress) returns (Removed);
+  rpc ToggleServerBlocked(ServerAddress) returns (Server);
+  rpc ReissueServerKey(ServerAddress) returns (Server);
+  // Last heartbeat per server ID and IP address (the Servers page).
+  rpc ClientActivity(Empty) returns (ClientActivityResponse);
+
+  // rateLimitActivity(top): totals and the most refused keys.
+  rpc RateLimitActivity(TopRequest) returns (JsonReport);
+
+  // Pub/Sub on the unscoped keyspace.
+  rpc SubscribeEvents(SubscribeRequest) returns (stream PubSubEvent);
+  rpc PubSubChannels(PatternRequest) returns (ChannelList);
+  rpc Publish(PublishRequest) returns (Count);
+
+  // What the engine listens on, for the Connect page.
+  rpc GetListeners(Empty) returns (Listeners);
+  // Certificate for the engine's HTTP and gRPC listeners (PEM); takes effect
+  // on restart, as in 0.5.
+  rpc SetTlsCertificate(TlsCertificate) returns (Empty);
+  rpc ClearTlsCertificate(Empty) returns (Empty);
+
+  // Graceful shutdown (Windows, where the service manager has no SIGTERM).
+  rpc Shutdown(Empty) returns (Empty);
+}
+
+message Empty {}
+
+message JsonReport { string json = 1; }
+message Text { string text = 1; }
+message Count { uint64 count = 1; }
+message Removed { bool removed = 1; }
+message ConfirmRequest { bool confirmed = 1; }
+message TopRequest { uint32 top = 1; }
+message PatternRequest { string pattern = 1; }
+
+message InfoRequest { bool count_keys = 1; }
+// UsageOptions of sdk/core/usage.ts, as JSON (top, limits, fresh).
+message UsageRequest { string options_json = 1; }
+message CheckIntegrityRequest { bool repair = 1; }
+message SetReadOnlyRequest { bool read_only = 1; string reason = 2; }
+message CachePrefixRequest { string key_prefix = 1; }
+message CacheWarmRequest { string key_prefix = 1; uint32 limit = 2; }
+
+// KeyPageOptions of getAllKeysPage() (sdk/core/index.ts).
+message KeysPageRequest {
+  string cursor = 1;       // empty: first page
+  uint32 limit = 2;
+  string search = 3;
+  string type = 4;
+  string namespace = 5;
+}
+message KeyEntry {
+  string key = 1;          // storage key, as getAllKeysPage() returns it
+  string value_json = 2;   // $ssdb wire JSON
+  bool has_expiry = 3;     // expiresAt is present only on records that expire
+  int64 expires_at_ms = 4;
+}
+// KeyPageResult: cursor is null on the last page.
+message KeysPageResponse {
+  repeated KeyEntry entries = 1;
+  string cursor = 2;
+  bool last_page = 3;      // true where KeyPageResult.cursor is null
+}
+
+message CallUnscopedRequest {
+  string method = 1;
+  string args_json = 2;    // JSON array, $ssdb wire format
+  bool read_only = 3;      // refuse operations that write (junior accounts)
+  bool confirmed = 4;      // for operations with requiresConfirmation
+}
+message CallResult { string result_json = 1; }
+
+message Operation {
+  string name = 1;
+  string category = 2;
+  bool read_only = 3;
+  bool requires_confirmation = 4;
+  bool admin_only = 5;
+  bool dashboard_visible = 6;
+  bool maintenance = 7;    // one of the 17 ADMIN_OPERATIONS
+  string example_args_json = 8;
+}
+message CatalogResponse { repeated Operation operations = 1; }
+
+message ManageBackupsRequest {
+  string action = 1;       // list | create | upload | fetch | delete | restore | connect | disconnect | schedule
+  string input_json = 2;
+  bool confirmed = 3;      // required for restore
+}
+message BackupFileRequest { string name = 1; }
+message FileChunk { bytes data = 1; }
+message UploadChunk {
+  string name = 1;         // set in the first message only
+  bytes data = 2;
+}
+message FileOperationRequest {
+  string path = 1;         // a path on the engine host
+  string options_json = 2; // BackupOptions, RestoreOptions, ImportOptions or {passphrase}
+  bool confirmed = 3;
+}
+
+message Server {
+  string address = 1;      // the server ID: an IP address or an ID of letters, digits, '.', '_', '-'
+  string api_key = 2;
+  string status = 3;       // allowed | blocked
+  int64 registered_at_ms = 4;
+}
+message ServerList { repeated Server servers = 1; }
+message ServerAddress { string address = 1; }
+message UpsertServerRequest {
+  string address = 1;
+  string api_key = 2;      // empty: generate ssdb_<32 hex>
+  string status = 3;       // empty: allowed
+}
+message ClientSeen {
+  string identity = 1;     // server ID or IP address
+  int64 last_seen_ms = 2;
+}
+message ClientActivityResponse { repeated ClientSeen clients = 1; }
+
+message SubscribeRequest { repeated string patterns = 1; } // empty: every channel
+message PubSubEvent {
+  string channel = 1;
+  string message = 2;
+  int64 at_ms = 3;
+}
+message ChannelList { repeated string channels = 1; }
+message PublishRequest { string channel = 1; string message = 2; }
+
+message HttpListener { uint32 port = 1; string host = 2; bool tls = 3; }
+message GrpcListener { uint32 port = 1; bool tls = 2; }
+message RespListener { uint32 port = 1; string host = 2; bool tls = 3; bool password = 4; }
+message Listeners {
+  HttpListener http = 1;
+  GrpcListener grpc = 2;
+  RespListener resp = 3;   // unset when RESP is off
+}
+message TlsCertificate {
+  string cert_pem = 1;
+  string key_pem = 2;
+}

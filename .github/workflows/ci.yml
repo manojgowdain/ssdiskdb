@@ -55,6 +55,34 @@ jobs:
       - name: Packed tarball installs and runs
         run: npm run test:package
 
+  contract:
+    # proto/ and api-spec/ are the contract every implementation is tested
+    # against. They are generated from the Node package: fail when the
+    # checked-in copies no longer match what it serves.
+    name: Contract (proto and OpenAPI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: sdk/package-lock.json
+      - run: npm ci
+      - name: sdk/proto is a copy of proto/ssdiskdb/v1/data.proto
+        run: node scripts/sync-proto.cjs --check
+      - name: The embedded gRPC schema matches the proto
+        run: node scripts/embed-proto.cjs --check
+      - run: npm run build
+      - name: api-spec/openapi.json matches what /v1/openapi.json serves
+        run: node scripts/export-openapi.cjs --check
+      - name: data.proto and admin.proto parse and cover every route and maintenance operation
+        run: node scripts/check-proto.cjs
+
   dashboard-ui:
     name: Dashboard UI
     runs-on: ubuntu-latest
