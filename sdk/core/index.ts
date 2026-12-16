@@ -88,6 +88,46 @@ export interface DelOptions {
   type?: string;
 }
 
+/** Options of rateLimit(): `limit` requests per `period` milliseconds, at most `burst` at once. */
+export interface RateLimitOptions {
+  /** Requests allowed per period (integer, at least 1). */
+  limit: number;
+  /** The period in milliseconds (integer, at least 1). */
+  period: number;
+  /** Most requests at once (integer, at least 1). Default: limit. */
+  burst?: number;
+  /** How many requests this call counts as (integer, at least 0). Default 1; 0 checks without counting. */
+  cost?: number;
+}
+
+/** Answer of rateLimit(). Times are whole milliseconds. */
+export interface RateLimitResult {
+  allowed: boolean;
+  limit: number;
+  /** Requests that would be allowed right now, after this call. */
+  remaining: number;
+  /** Milliseconds until this call would be allowed: 0 when allowed, -1 when cost is above burst. */
+  retryAfter: number;
+  /** Milliseconds until the bucket is full again. */
+  resetAfter: number;
+}
+
+/** Stored value of a rate-limit key: the theoretical arrival time and the settings last used. */
+interface RateLimitRecord {
+  tat: number;
+  limit: number;
+  period: number;
+  burst: number;
+}
+
+function rateLimitInteger(options: any, name: string, min: number, fallback?: number): number {
+  const value = options?.[name] ?? fallback;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min) {
+    throw new RangeError(`rateLimit ${name} must be an integer of at least ${min}`);
+  }
+  return value;
+}
+
 export interface SetOptions {
   /** Expire after this many milliseconds. */
   ttl?: number;
@@ -341,6 +381,8 @@ export interface SSDiskDBClient {
 
   atomic(request: AtomicRequest): Promise<AtomicResult>;
   cas(key: string, expected: any, value: any, options?: { ttl?: number }): Promise<boolean>;
+  /** Counts a request against a token-bucket (GCRA) limit; see RateLimitOptions. */
+  rateLimit(key: string, options: RateLimitOptions): Promise<RateLimitResult>;
 
   lpush(name: string, values: any[]): Promise<number>;
   rpush(name: string, values: any[]): Promise<number>;
@@ -2013,6 +2055,40 @@ export class DatabaseCore implements SSDiskDBClient {
     return this.incr(key, assertSafeInteger(num));
   }
 
+  async rateLimit(key: string, options: RateLimitOptions): Promise<RateLimitResult> {
+    const limit = rateLimitInteger(options, "limit", 1);
+    const period = rateLimitInteger(options, "period", 1);
+    const burst = rateLimitInteger(options, "burst", 1, limit);
+    const cost = rateLimitInteger(options, "cost", 0, 1);
+    const fullKey = this.getFullKey("rl", key);
+    return this.withKeyLock(fullKey, async () => {
+      // GCRA: tat is the time the bucket would be full again; each request moves it on by one emission interval.
+      const now = Date.now();
+      const emission = period / limit;
+      const tolerance = emission * burst;
+      const record = await this.readLiveRecord(fullKey);
+      const stored = record ? (this.decodePayload(record.payload) as Partial<RateLimitRecord>) : undefined;
+      const tat = Math.max(typeof stored?.tat === "number" ? stored.tat : now, now);
+      const answer = (allowed: boolean, resultTat: number, retryAfter: number): RateLimitResult => ({
+        allowed,
+        limit,
+        remaining: Math.min(burst, Math.max(0, Math.floor((tolerance - (resultTat - now)) / emission))),
+        retryAfter,
+        resetAfter: Math.max(0, Math.ceil(resultTat - now))
+      });
+      if (cost > burst) return answer(false, tat, -1);
+      const newTat = tat + emission * cost;
+      const allowAt = newTat - tolerance;
+      if (now < allowAt) return answer(false, tat, Math.ceil(allowAt - now));
+      const result = answer(true, newTat, 0);
+      if (cost > 0) {
+        const value: RateLimitRecord = { tat: newTat, limit, period, burst };
+        await this.writeRecord(fullKey, this.encodePayload(value), now + Math.max(1, result.resetAfter));
+      }
+      return result;
+    });
+  }
+
   async decr(key: string, num: number = 1): Promise<number> {
     return this.incr(key, -assertSafeInteger(num));
   }
@@ -3180,7 +3256,8 @@ export class DatabaseCore implements SSDiskDBClient {
         pf: "exact-set",
         geo: "geospatial",
         x: "stream",
-        json: "json"
+        json: "json",
+        rl: "ratelimit"
       } as Record<string, string>)[prefix] ?? "unknown";
       if (options.type && options.type !== keyType) continue;
 
@@ -3908,6 +3985,10 @@ class RemoteSSDiskDBClient implements SSDiskDBClient {
 
   async cas(key: string, expected: any, value: any, options?: { ttl?: number }): Promise<boolean> {
     return this.request("cas", options === undefined ? [key, expected, value] : [key, expected, value, options]);
+  }
+
+  async rateLimit(key: string, options: RateLimitOptions): Promise<RateLimitResult> {
+    return this.request("rateLimit", [key, options]);
   }
 
   async zrank(name: string, key: string): Promise<number | undefined> {

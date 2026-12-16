@@ -77,6 +77,7 @@ export const OPERATION_DOCS: Readonly<Record<string, OperationDoc>> = {
   zremrangebyscore: doc("name, min, max", "Removes members whose score is between min and max.", "The number removed."),
   atomic: doc("request", "Applies several writes as one, only if every check holds. checks: { key, field?, equals } or { key, field?, exists }. operations: set, delete, incr, hset, hdel, hincrby.", "{ ok, results }, or { ok: false, failedCheck, results: [] } with nothing written."),
   cas: doc("key, expected, value, options?", "Writes a string key only if it still holds the expected value.", "true if written, otherwise false."),
+  rateLimit: doc("key, options", "Counts a request against a token-bucket limit and says whether it is allowed. options: { limit, period (ms), burst?, cost? }.", "{ allowed, limit, remaining, retryAfter, resetAfter }; times in ms."),
   lpush: doc("name, values", "Adds items to the front of a list.", "The new length."),
   rpush: doc("name, values", "Adds items to the end of a list.", "The new length."),
   lpop: doc("name", "Takes the first item off a list.", `The item, ${missing}.`),

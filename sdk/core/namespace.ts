@@ -123,6 +123,7 @@ export function scopedClient(client: SSDiskDBClient, serverId: string): SSDiskDB
     zremrangebyscore: (name, min, max) => client.zremrangebyscore(scopeKey(name), min, max),
     atomic: (request: AtomicRequest) => client.atomic(scopeAtomic(request, scopeKey)),
     cas: (key, expected, value, options) => client.cas(scopeKey(key), expected, value, options),
+    rateLimit: (key, options) => client.rateLimit(scopeKey(key), options),
     zrank: (name, key) => client.zrank(scopeKey(name), key),
     zscore: (name, key) => client.zscore(scopeKey(name), key),
     zcard: (name) => client.zcard(scopeKey(name)),

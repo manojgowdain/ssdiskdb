@@ -255,6 +255,7 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   async zremrangebyscore(...args: any[]): Promise<number> { return this.invoke("zremrangebyscore", args); }
   async atomic(...args: any[]): Promise<any> { return this.invoke("atomic", args); }
   async cas(...args: any[]): Promise<boolean> { return this.invoke("cas", args); }
+  async rateLimit(...args: any[]): Promise<any> { return this.invoke("rateLimit", args); }
   async zrank(...args: any[]): Promise<number | undefined> { return this.invoke("zrank", args); }
   async zscore(...args: any[]): Promise<number | undefined> { return this.invoke("zscore", args); }
   async zcard(...args: any[]): Promise<number> { return this.invoke("zcard", args); }

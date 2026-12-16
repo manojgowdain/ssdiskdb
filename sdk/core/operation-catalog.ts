@@ -72,6 +72,7 @@ export const DATA_OPERATIONS: readonly DataOperation[] = [
   { name: "zremrangebyscore", category: "Sorted sets", readOnly: false, requiresConfirmation: true, exampleArgs: ["scores", "-inf", 0] },
   { name: "atomic", category: "Transactions", readOnly: false, exampleArgs: [{ checks: [{ key: "stock", equals: 5 }], operations: [{ type: "incr", key: "stock", by: -1 }, { type: "set", key: "order:1", value: "reserved" }] }] },
   { name: "cas", category: "Transactions", readOnly: false, exampleArgs: ["config:version", 1, 2] },
+  { name: "rateLimit", category: "Rate limiting", readOnly: false, exampleArgs: ["api:user:1", { limit: 100, period: 60000 }] },
   { name: "lpush", category: "Lists", readOnly: false, exampleArgs: ["events", ["created"]] },
   { name: "rpush", category: "Lists", readOnly: false, exampleArgs: ["events", ["created"]] },
   { name: "lpop", category: "Lists", readOnly: false, requiresConfirmation: true, exampleArgs: ["events"] },
