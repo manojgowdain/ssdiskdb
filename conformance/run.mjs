@@ -1,0 +1,269 @@
+#!/usr/bin/env node
+// Conformance runner: runs the client suites in test/ against any SSDiskDB server.
+//
+//   SSDISKDB_URL=ssdiskdb://<key>@host:8971/<server-id> SSDISKDB_API_KEY=<key> node conformance/run.mjs
+//   node conformance/run.mjs --local      # starts a throwaway `ssdiskdb start` (Node 0.5) and runs against it
+//
+// Inputs (environment):
+//   SSDISKDB_URL        required (not with --local): HTTP connection URI of the server under test
+//   SSDISKDB_API_KEY    required (not with --local): the API key of that server ID
+//   SSDISKDB_GRPC_URL   optional: defaults to ssdiskdb+grpc://<key>@<host>:8972/<id>
+//   SSDISKDB_REDIS_URL  optional: defaults to redis://<id>:<key>@<host>:6379
+//   SSDISKDB_OTHER_URL  optional: a second server ID on the same server; enables the isolation checks
+//   SSDISKDB_REDIS_MAIN_URL optional: the RESP main keyspace (listener password); enables one more check
+//   CONFORMANCE_SUITES  optional: comma list of suites to run (default: all), see SUITES below
+//   CONFORMANCE_CLIENT  optional: "local" (default) tests the working-copy clients (sdk/, python-sdk/,
+//                       go-sdk/), without touching any package.json, go.mod or lock file; "npm" tests the
+//                       published packages (npm, PyPI, the Go module in go.mod, JSR)
+//   CONFORMANCE_PYTHON  optional: the Python used to create test/python/.venv (default py on Windows, else python3)
+//
+// conformance/run.sh and conformance/run.ps1 are thin wrappers around this file.
+// Exit code: 0 when every suite passes.
+import { spawn } from "node:child_process";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer, connect as tcpConnect } from "node:net";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { randomBytes } from "node:crypto";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const testDir = join(root, "test");
+const isWin = process.platform === "win32";
+
+const client = process.env.CONFORMANCE_CLIENT || "local";
+if (!["local", "npm"].includes(client)) fail('CONFORMANCE_CLIENT must be "local" or "npm"');
+const python = process.env.CONFORMANCE_PYTHON || (isWin ? "py" : "python3");
+const venvPython = join(testDir, "python", ".venv", isWin ? "Scripts/python.exe" : "bin/python");
+
+/**
+ * Each suite: a name, the folder under test/ it runs in, an install step (returns false on failure)
+ * and the command. The "-shared" suites run the runtime-agnostic feature list (test/shared/suite.mjs
+ * for JS; its Python and Go ports), the others the client's own end-to-end checks.
+ */
+const SUITES = [
+  { name: "node", cwd: "node", install: (cwd) => installNode(cwd), cmd: () => ["node", ["test.mjs"]] },
+  { name: "shared", cwd: "node", install: (cwd) => installNode(cwd), cmd: () => ["node", ["run.mjs"]] },
+  { name: "python", cwd: "python", install: (cwd) => installPython(cwd), cmd: () => [venvPython, ["-I", "test_e2e.py"]] },
+  { name: "python-shared", cwd: "python", install: (cwd) => installPython(cwd), cmd: () => [venvPython, ["-I", "run.py"]] },
+  { name: "go", cwd: "go", install: (cwd) => installGo(cwd), cmd: () => ["go", ["run", "."]] },
+  { name: "go-shared", cwd: "go", install: (cwd) => installGo(cwd), cmd: () => ["go", ["run", "./run"]] },
+  { name: "bun", cwd: "bun", install: (cwd) => installBun(cwd), cmd: () => ["bun", ["test.mjs"]] },
+  { name: "bun-shared", cwd: "bun", install: (cwd) => installBun(cwd), cmd: () => ["bun", ["run.mjs"]] },
+  { name: "deno", cwd: "deno", install: (cwd) => installDeno(cwd), cmd: () => ["deno", denoArgs("test.ts")] },
+  { name: "deno-shared", cwd: "deno", install: (cwd) => installDeno(cwd), cmd: () => ["deno", denoArgs("run.ts")] },
+];
+
+const extraEnv = {}; // set by install steps (GOWORK)
+const installed = new Map(); // folder -> install result, so each folder installs once per run
+const once = (fn) => (cwd) => { if (!installed.has(cwd)) installed.set(cwd, fn(cwd)); return installed.get(cwd); };
+const isLink = (p) => { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } }; // junctions count
+const markerOf = (file) => { try { return readFileSync(file, "utf8").trim(); } catch { return ""; } };
+function needSdkDist() {
+  if (!existsSync(join(root, "sdk", "dist"))) fail("sdk/dist is missing: run `cd sdk && npm run build` first");
+}
+
+/** test/node: npm ci, then the JS client the run asks for (a link to sdk/, or the published package). */
+const installNode = once(async (cwd) => {
+  const pkg = join(cwd, "node_modules", "@manojgowdain", "ssdiskdb");
+  const npmFlags = ["--no-audit", "--no-fund"];
+  if (!existsSync(join(cwd, "node_modules")) || (client === "npm" && isLink(pkg))) {
+    if (await run("npm", ["ci", ...npmFlags], { cwd })) return false;
+  }
+  if (client === "local" && !isLink(pkg)) {
+    needSdkDist();
+    if (await run("npm", ["install", "--no-save", ...npmFlags, "../../sdk"], { cwd })) return false;
+  }
+  return true;
+});
+
+/** test/python: a .venv with redis-py and the client (python-sdk/ editable, or ssdiskdb from PyPI). */
+const installPython = once(async (cwd) => {
+  const marker = join(cwd, ".venv", ".conformance-client");
+  if (!existsSync(venvPython)) {
+    const pyArgs = python === "py" ? ["-3", "-m", "venv", ".venv"] : ["-m", "venv", ".venv"];
+    if (await run(python, pyArgs, { cwd })) return false;
+  }
+  if (markerOf(marker) === client) return true;
+  const pkg = client === "local" ? ["-e", join(root, "python-sdk")] : ["ssdiskdb"];
+  if (await run(venvPython, ["-m", "pip", "install", "--quiet", "--disable-pip-version-check", "redis", ...pkg], { cwd })) return false;
+  writeFileSync(marker, client);
+  return true;
+});
+
+/** test/go: the Go client from go-sdk/ through a go.work in test/go/tmp, or the version in go.mod. */
+const installGo = once(async (cwd) => {
+  if (client === "npm") { extraEnv.GOWORK = "off"; return true; }
+  mkdirSync(join(cwd, "tmp"), { recursive: true });
+  const work = join(cwd, "tmp", "go.work");
+  const goVersion = /^go (\S+)/m.exec(readFileSync(join(cwd, "go.mod"), "utf8"))[1];
+  writeFileSync(work, `go ${goVersion}\n\nuse (\n\t..\n\t../../../go-sdk\n)\n`);
+  extraEnv.GOWORK = work;
+  return true;
+});
+
+/** test/bun: bun install, then a link to sdk/ in place of the published package. */
+const installBun = once(async (cwd) => {
+  const pkg = join(cwd, "node_modules", "@manojgowdain", "ssdiskdb");
+  if (!existsSync(join(cwd, "node_modules")) || (client === "npm" && isLink(pkg))) {
+    rmSync(join(cwd, "node_modules"), { recursive: true, force: true });
+    if (await run("bun", ["install", "--frozen-lockfile"], { cwd })) return false;
+  }
+  if (client === "local" && !isLink(pkg)) {
+    needSdkDist();
+    rmSync(pkg, { recursive: true, force: true });
+    symlinkSync(join(root, "sdk"), pkg, "junction");
+  }
+  return true;
+});
+
+/** test/deno: an import map in test/deno/tmp sends the JSR import to sdk/mod.ts (local client). */
+const installDeno = once(async (cwd) => {
+  if (client === "npm") return true;
+  mkdirSync(join(cwd, "tmp"), { recursive: true });
+  const sdkConfig = JSON.parse(readFileSync(join(root, "sdk", "deno.json"), "utf8"));
+  const map = { imports: { ...sdkConfig.imports } };
+  for (const file of [join(cwd, "test.ts"), join(cwd, "run.ts")]) {
+    for (const [, spec] of readFileSync(file, "utf8").matchAll(/"(jsr:@manojgowdain\/ssdiskdb[^"]*)"/g)) {
+      map.imports[spec] = pathToFileURL(join(root, "sdk", "mod.ts")).href;
+    }
+  }
+  writeFileSync(join(cwd, "tmp", "import_map.json"), JSON.stringify(map, null, 2));
+  return true;
+});
+
+function denoArgs(file) {
+  const map = client === "local" ? ["--no-lock", "--import-map=tmp/import_map.json"] : [];
+  return ["run", "-A", ...map, file];
+}
+
+const args = process.argv.slice(2);
+const local = args.includes("--local");
+let server; // the child process in --local mode
+let serverDir;
+
+function fail(msg) {
+  console.error(`conformance: ${msg}`);
+  process.exit(2);
+}
+
+function run(cmd, argv, opts = {}) {
+  return new Promise((res) => {
+    const child = spawn(cmd, argv, { stdio: "inherit", shell: isWin && cmd === "npm", ...opts });
+    child.on("exit", (code) => res(code ?? 1));
+    child.on("error", (e) => { console.error(`${cmd}: ${e.message}`); res(1); });
+  });
+}
+
+function freePort() {
+  return new Promise((res, rej) => {
+    const s = createServer();
+    s.unref();
+    s.on("error", rej);
+    s.listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => res(port)); });
+  });
+}
+
+function portOpen(port) {
+  return new Promise((res) => {
+    const sock = tcpConnect(port, "127.0.0.1");
+    sock.once("connect", () => { sock.destroy(); res(true); });
+    sock.once("error", () => res(false));
+  });
+}
+
+/** Starts the 0.5 server from sdk/dist in a temporary folder with two registered server IDs. */
+async function startLocal() {
+  const cli = join(root, "sdk", "dist", "cjs", "cli", "index.js");
+  if (!existsSync(cli)) fail("sdk/dist is missing: run `cd sdk && npm run build` first");
+  serverDir = mkdtempSync(join(tmpdir(), "ssdiskdb-conformance-"));
+  const data = join(serverDir, "data");
+  const key = `ssdb_conf${randomBytes(12).toString("hex")}`;
+  const otherKey = `ssdb_conf${randomBytes(12).toString("hex")}`;
+  const quiet = { stdio: ["ignore", "ignore", "inherit"] };
+  for (const [id, k] of [["conformance-main", key], ["conformance-other", otherKey]]) {
+    if (await run("node", [cli, "server", "add", id, k, "--path", data], quiet)) fail(`could not register ${id}`);
+  }
+  const [http, grpc, resp] = [await freePort(), await freePort(), await freePort()];
+  const respPassword = randomBytes(16).toString("hex");
+  server = spawn("node", [cli, "start", "--path", data, "--host", "127.0.0.1", "--port", String(http),
+    "--grpc-port", String(grpc), "--resp-port", String(resp), "--resp-password", respPassword],
+    { stdio: ["ignore", "ignore", "inherit"] });
+  server.on("exit", (code) => { if (server) console.error(`conformance: local server exited (${code})`); });
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    if ((await portOpen(http)) && (await portOpen(grpc)) && (await portOpen(resp))) break;
+    if (Date.now() > deadline) fail("local server did not open its ports within 30 s");
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  console.log(`conformance: local Node 0.5 server on http ${http}, grpc ${grpc}, resp ${resp}`);
+  return {
+    SSDISKDB_URL: `ssdiskdb://${key}@127.0.0.1:${http}/conformance-main`,
+    SSDISKDB_API_KEY: key,
+    SSDISKDB_GRPC_URL: `ssdiskdb+grpc://${key}@127.0.0.1:${grpc}/conformance-main`,
+    SSDISKDB_REDIS_URL: `redis://conformance-main:${key}@127.0.0.1:${resp}`,
+    SSDISKDB_OTHER_URL: `ssdiskdb://${otherKey}@127.0.0.1:${http}/conformance-other`,
+    SSDISKDB_REDIS_MAIN_URL: `redis://:${respPassword}@127.0.0.1:${resp}`,
+  };
+}
+
+function stopLocal() {
+  if (server) { const s = server; server = undefined; s.kill(); }
+  if (serverDir) { try { rmSync(serverDir, { recursive: true, force: true }); } catch {} serverDir = undefined; }
+}
+
+/** Fills every variable the suites read from SSDISKDB_URL and SSDISKDB_API_KEY. */
+function deriveEnv(input) {
+  const url = input.SSDISKDB_URL, key = input.SSDISKDB_API_KEY;
+  if (!url || !key) fail("set SSDISKDB_URL and SSDISKDB_API_KEY, or pass --local");
+  let u;
+  try { u = new URL(url); } catch { fail(`SSDISKDB_URL is not a URL: ${url}`); }
+  const id = decodeURIComponent(u.pathname.replace(/^\//, ""));
+  if (!id) fail("SSDISKDB_URL has no server ID (the path after the host)");
+  const host = u.hostname;
+  // Put the API key in the URI if the caller left it out.
+  const http = u.username ? url : url.replace("://", `://${encodeURIComponent(key)}@`);
+  const out = {
+    SSDISKDB_URL: http,
+    SSDISKDB_API_KEY: key,
+    SSDISKDB_SERVER_ID: id,
+    SSDISKDB_GRPC_URL: input.SSDISKDB_GRPC_URL || `ssdiskdb+grpc://${key}@${host}:8972/${id}`,
+    SSDISKDB_REDIS_URL: input.SSDISKDB_REDIS_URL || `redis://${id}:${key}@${host}:6379`,
+    SSDISKDB_EMBEDDED: "0",
+  };
+  out.REDIS_URL = out.SSDISKDB_REDIS_URL; // the "test" suites read REDIS_URL as the server-ID login
+  if (input.SSDISKDB_REDIS_MAIN_URL) out.SSDISKDB_REDIS_MAIN_URL = input.SSDISKDB_REDIS_MAIN_URL;
+  if (input.SSDISKDB_OTHER_URL) {
+    const o = new URL(input.SSDISKDB_OTHER_URL);
+    out.SSDISKDB_OTHER_URL = input.SSDISKDB_OTHER_URL;
+    out.SSDISKDB_OTHER_SERVER_ID = decodeURIComponent(o.pathname.replace(/^\//, ""));
+    out.SSDISKDB_OTHER_API_KEY = decodeURIComponent(o.username);
+  }
+  return out;
+}
+
+process.on("SIGINT", () => { stopLocal(); process.exit(130); });
+
+const input = local ? await startLocal() : process.env;
+const env = deriveEnv(input);
+const wanted = (process.env.CONFORMANCE_SUITES || "").split(",").map((s) => s.trim()).filter(Boolean);
+const suites = wanted.length ? SUITES.filter((s) => wanted.includes(s.name)) : SUITES;
+if (wanted.length && suites.length !== wanted.length) fail(`unknown suite in CONFORMANCE_SUITES; known: ${SUITES.map((s) => s.name).join(", ")}`);
+
+const results = [];
+try {
+  for (const s of suites) {
+    const cwd = join(testDir, s.cwd);
+    console.log(`\n=== ${s.name} (test/${s.cwd}) ===`);
+    if (!(await s.install(cwd))) { results.push([s.name, false]); continue; }
+    const [cmd, argv] = s.cmd();
+    const code = await run(cmd, argv, { cwd, env: { ...process.env, ...env, ...extraEnv } });
+    results.push([s.name, code === 0]);
+  }
+} finally {
+  stopLocal();
+}
+
+console.log("\n=== conformance summary ===");
+for (const [name, ok] of results) console.log(`${ok ? "PASS" : "FAIL"}  ${name}`);
+process.exit(results.every(([, ok]) => ok) ? 0 : 1);

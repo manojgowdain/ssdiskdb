@@ -6,11 +6,17 @@ import { dirname, join } from "node:path";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
+/** Reads test/.env if it exists; variables already in the environment win (conformance/run.mjs sets them). */
 export function loadEnv() {
   const env = {};
-  for (const line of readFileSync(join(here, "..", ".env"), "utf8").split(/\r?\n/)) {
+  let text = "";
+  try { text = readFileSync(join(here, "..", ".env"), "utf8"); } catch {}
+  for (const line of text.split(/\r?\n/)) {
     const i = line.indexOf("=");
     if (i > 0) env[line.slice(0, i)] = line.slice(i + 1);
+  }
+  for (const [k, v] of Object.entries(process.env)) {
+    if ((k.startsWith("SSDISKDB_") || k === "REDIS_URL") && v) env[k] = v;
   }
   return env;
 }
@@ -146,7 +152,8 @@ export async function dataChecks(db, { check, eq, truthy }, label, P) {
 
 /** Remote-only checks: shared keyspace and isolation between server IDs, bad key refused. */
 export async function remoteChecks(connect, env, { check, eq, truthy }, label, P) {
-  await check(`${label}: other server ID cannot see key`, async () => {
+  if (!env.SSDISKDB_OTHER_URL) console.error(`${label}: SSDISKDB_OTHER_URL not set, isolation check skipped`);
+  else await check(`${label}: other server ID cannot see key`, async () => {
     const a = await connect(env.SSDISKDB_URL);
     const b = await connect(env.SSDISKDB_OTHER_URL);
     try {

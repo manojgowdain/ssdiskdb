@@ -10,25 +10,28 @@ import { loadEnv, createReporter, dataChecks, remoteChecks } from "./suite.mjs";
 const env = loadEnv();
 const r = createReporter(`node ${process.version}`);
 
-// Embedded: a private folder, opened in this process.
-const folder = mkdtempSync(join(tmpdir(), "ssdiskdb-e2e-"));
-const local = new SSDiskDB(folder);
-await dataChecks(local, r, "embedded", "node:");
-await r.check("embedded: pub/sub", async () => {
-  const got = new Promise((resolve) => local.subscribe("news", resolve));
-  await local.publish("news", "hello");
-  r.eq(await Promise.race([got, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3000))]), "hello");
-});
-await r.check("embedded: startRespServer + node-redis", async () => {
-  const address = await local.startRespServer({ host: "127.0.0.1", port: 0 });
-  const redis = createClient({ url: `redis://${address}` });
-  await redis.connect();
-  await redis.set("resp:k", "v");
-  r.eq(await local.get("resp:k"), "v");
-  await redis.quit();
-});
-await local.close();
-rmSync(folder, { recursive: true, force: true });
+// Embedded: a private folder, opened in this process. Not a server check: conformance/run.mjs sets
+// SSDISKDB_EMBEDDED=0 to skip it.
+if (env.SSDISKDB_EMBEDDED !== "0") {
+  const folder = mkdtempSync(join(tmpdir(), "ssdiskdb-e2e-"));
+  const local = new SSDiskDB(folder);
+  await dataChecks(local, r, "embedded", "node:");
+  await r.check("embedded: pub/sub", async () => {
+    const got = new Promise((resolve) => local.subscribe("news", resolve));
+    await local.publish("news", "hello");
+    r.eq(await Promise.race([got, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), 3000))]), "hello");
+  });
+  await r.check("embedded: startRespServer + node-redis", async () => {
+    const address = await local.startRespServer({ host: "127.0.0.1", port: 0 });
+    const redis = createClient({ url: `redis://${address}` });
+    await redis.connect();
+    await redis.set("resp:k", "v");
+    r.eq(await local.get("resp:k"), "v");
+    await redis.quit();
+  });
+  await local.close();
+  rmSync(folder, { recursive: true, force: true });
+}
 
 // Remote over gRPC and HTTP RPC.
 for (const [label, url] of [["grpc", env.SSDISKDB_GRPC_URL], ["http", env.SSDISKDB_URL]]) {

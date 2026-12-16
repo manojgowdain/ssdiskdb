@@ -1,5 +1,6 @@
 """SSDiskDB 0.5.0 e2e for the Python client (sync + asyncio) and redis-py.
-Run: .venv/Scripts/python.exe -I run.py   (reads ../.env)"""
+Run: .venv/Scripts/python.exe -I run.py   (reads ../.env; variables already set win,
+as when conformance/run.mjs runs it)"""
 import asyncio, json, os, re, sys, time
 from datetime import timedelta
 from pathlib import Path
@@ -9,12 +10,17 @@ import ssdiskdb
 from ssdiskdb import AsyncSSDiskDB, MISSING
 
 HERE = Path(__file__).resolve().parent
-for line in (HERE.parent / ".env").read_text().splitlines():
+_env_file = HERE.parent / ".env"
+for line in (_env_file.read_text().splitlines() if _env_file.exists() else []):
     if "=" in line:
         k, v = line.split("=", 1)
         os.environ.setdefault(k, v)
 KEY, SID = os.environ["SSDISKDB_API_KEY"], os.environ["SSDISKDB_SERVER_ID"]
-URL = f"ssdiskdb://{KEY}@127.0.0.1:8971/{SID}"
+URL = os.environ.get("SSDISKDB_URL") or f"ssdiskdb://{KEY}@127.0.0.1:8971/{SID}"
+GRPC_URL = os.environ.get("SSDISKDB_GRPC_URL") or f"ssdiskdb+grpc://{KEY}@127.0.0.1:8972/{SID}"
+REDIS_SID_URL = os.environ.get("SSDISKDB_REDIS_URL") or f"redis://{SID}:{KEY}@127.0.0.1:6379"
+# The main keyspace (the RESP listener password). Without it that check is skipped.
+REDIS_MAIN_URL = os.environ.get("SSDISKDB_REDIS_MAIN_URL")
 ALL, FAILS = {}, 0
 
 
@@ -160,8 +166,8 @@ def suite(db, p):
         e = c.raises("incr non-int", lambda: db.incr(f"{p}str"), ssdiskdb.OperationError)
         if e is not None: c.eq("status 400", e.status, 400)
         c.raises("big int", lambda: db.set(f"{p}big", 2**60), ValueError)
-        c.raises("grpc url refused", lambda: ssdiskdb.SSDiskDB.from_url(f"ssdiskdb+grpc://{KEY}@127.0.0.1:8972/{SID}"), ssdiskdb.ConfigurationError)
-        c.raises("bad key", lambda: ssdiskdb.connect(f"ssdiskdb://wrong@127.0.0.1:8971/{SID}"), ssdiskdb.AuthenticationError)
+        c.raises("grpc url refused", lambda: ssdiskdb.SSDiskDB.from_url(GRPC_URL), ssdiskdb.ConfigurationError)
+        c.raises("bad key", lambda: ssdiskdb.connect(URL.replace(KEY, "wrong")), ssdiskdb.AuthenticationError)
         c.raises("unreachable", lambda: ssdiskdb.connect(f"ssdiskdb://{KEY}@127.0.0.1:1/{SID}", connect_timeout=1), ssdiskdb.SSDiskDBConnectionError)
     t("errors", errors)
     return res
@@ -214,7 +220,7 @@ report("python-async", asyncio.run(amain()))
 res = []
 p = "e2e:redis-py:"
 try:
-    r = redis.Redis.from_url(f"redis://{SID}:{KEY}@127.0.0.1:6379", decode_responses=True)
+    r = redis.Redis.from_url(REDIS_SID_URL, decode_responses=True)
     def rt(name, fn):
         try:
             v = fn(); res.append({"feature": name, "ok": v is True, "detail": "" if v is True else repr(v)})
@@ -233,7 +239,8 @@ try:
         except redis.exceptions.ResponseError as e:
             return True  # documented: Lua not supported -> Lock unavailable
     rt("Lock unsupported (documented)", lock)
-    rt("main keyspace isolated", lambda: redis.Redis.from_url(os.environ["REDIS_URL"], decode_responses=True).get(f"{p}a") is None)
+    if REDIS_MAIN_URL:
+        rt("main keyspace isolated", lambda: redis.Redis.from_url(REDIS_MAIN_URL, decode_responses=True).get(f"{p}a") is None)
     def clean():
         ks = list(r.scan_iter(f"{p}*"))
         if ks: r.delete(*ks)

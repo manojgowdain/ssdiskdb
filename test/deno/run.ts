@@ -1,11 +1,14 @@
 // deno run --allow-net --allow-env --allow-read=.. --allow-write=../results --env-file=../.env run.ts
+//   (or through conformance/run.mjs, which sets the variables)
 import { connect } from "jsr:@manojgowdain/ssdiskdb@0.5.0";
 import { run, cleanup, summarize } from "../shared/suite.mjs";
 const KEY = Deno.env.get("SSDISKDB_API_KEY")!, SID = Deno.env.get("SSDISKDB_SERVER_ID")!;
+const GRPC = Deno.env.get("SSDISKDB_GRPC_URL") || `ssdiskdb+grpc://${KEY}@127.0.0.1:8972/${SID}`;
+const HTTP = Deno.env.get("SSDISKDB_URL") || `ssdiskdb://${KEY}@127.0.0.1:8971/${SID}`;
 const all: Record<string, unknown[]> = {}; let failures = 0;
 for (const [name, uri] of [
-  ["deno-grpc", `ssdiskdb+grpc://${KEY}@127.0.0.1:8972/${SID}`],
-  ["deno-http", `ssdiskdb://${KEY}@127.0.0.1:8971/${SID}`],
+  ["deno-grpc", GRPC],
+  ["deno-http", HTTP],
 ]) {
   const p = `e2e:${name}:`; let db;
   try {

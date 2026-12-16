@@ -13,7 +13,8 @@ for (const [label, url] of [["grpc", env.SSDISKDB_GRPC_URL], ["http", env.SSDISK
   await db.close();
 }
 await remoteChecks(connect, env, r, "remote", "bun:");
-await r.check("embedded: not supported in Bun (documented), fails with a clear error", async () => {
+// Embedded mode is not a server check: conformance/run.mjs sets SSDISKDB_EMBEDDED=0 to skip it.
+if (env.SSDISKDB_EMBEDDED !== "0") await r.check("embedded: not supported in Bun (documented), fails with a clear error", async () => {
   let msg = "";
   try {
     const folder = mkdtempSync(join(tmpdir(), "ssdiskdb-bun-"));

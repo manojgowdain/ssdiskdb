@@ -3,11 +3,11 @@
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 
-- [ ] **2.1 Conformance runner.** `conformance/run.sh` (and `run.ps1`):
+- [x] **2.1 Conformance runner.** `conformance/run.sh` (and `run.ps1`):
   takes `SSDISKDB_URL` and `SSDISKDB_API_KEY`, and runs
   `test/node`, `test/shared` against them.
   **Check:** green against `ssdiskdb start` (Node 0.5).
-- [ ] **2.2 More languages in the runner.** Add `test/python`, `test/go`,
+- [x] **2.2 More languages in the runner.** Add `test/python`, `test/go`,
   Bun and Deno to the runner.
   **Check:** all green against Node 0.5.
 - [ ] **2.3 Corpus, part 1.** `conformance/corpus/make-corpus.cjs` writes a
