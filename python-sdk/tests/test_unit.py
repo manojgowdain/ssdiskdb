@@ -15,6 +15,7 @@ import pytest
 import ssdiskdb
 from ssdiskdb import (
     MISSING,
+    RateLimitResult,
     AsyncSSDiskDB,
     AuthenticationError,
     ConfigurationError,
@@ -258,3 +259,18 @@ def test_operations_match_the_servers_catalog():
     source = (Path(ssdiskdb.__file__).parent / "client.py").read_text(encoding="utf-8")
     actual = {name: kind == "read" for kind, name in re.findall(r'self\._(read|write)\(\s*"(\w+)"', source)}
     assert actual == expected
+
+
+def test_rate_limit_sends_options():
+    answer = {"allowed": True, "limit": 3, "remaining": 2, "retryAfter": 0, "resetAfter": 1000}
+    with StubServer(response(answer), response(answer), response(answer)) as server, SSDiskDB(server.url) as db:
+        result = db.rate_limit("api:1", limit=3, period_ms=3000)
+        assert result == RateLimitResult(allowed=True, limit=3, remaining=2, retry_after=0, reset_after=1000)
+        db.rate_limit("api:1", limit=3, period_ms=timedelta(seconds=3), burst=5, cost=0)
+        db.rate_limit("api:1", limit=3, period_ms=3000, cost=2)
+    assert [request["args"] for request in server.requests] == [
+        ["api:1", {"limit": 3, "period": 3000}],
+        ["api:1", {"limit": 3, "period": 3000, "burst": 5, "cost": 0}],
+        ["api:1", {"limit": 3, "period": 3000, "cost": 2}],
+    ]
+    assert [request["action"] for request in server.requests] == ["rateLimit"] * 3
