@@ -18,7 +18,7 @@ named in the step.
   (ECMAScript number→string, `-0`→`0`, escaping, key order kept). Golden:
   10,000 Node-generated values (`tests/golden/json.jsonl`) match byte for
   byte.
-- [ ] **5.4 `value.rs`.** Payload `0x00`+JSON or `0x01`+bytes, and the
+- [x] **5.4 `value.rs`.** Payload `0x00`+JSON or `0x01`+bytes, and the
   `Value` type matching the `$ssdb` wire tags. Golden: every corpus payload
   round-trips unchanged.
 - [ ] **5.5 `locks.rs`.** Sharded per-key async locks; multi-key locking in

@@ -11,6 +11,27 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 5.4: value.rs · home
+- **Changed:** `engine/crates/ssdb-core/src/value.rs` (new: `Value`
+  (Undefined, Null, Bool, Number, String, Bytes, Array, Object in JS order),
+  `from_js`, `from_wire`/`to_wire` (`$ssdb` tags undefined / buffer /
+  object), `to_storage_js`/`to_storage_json` (JSON.stringify semantics:
+  undefined left out or null, nested Buffer as `{"type":"Buffer","data":[..]}`),
+  `encode_payload`/`decode_payload` (0x00+JSON, 0x01+bytes, legacy raw JSON,
+  `ssdiskdb:bytes:`, invalid JSON → string, invalid UTF-8 → U+FFFD, 0x02 and
+  `gcm:v1:` → `LegacyEncryptedValue`), Node-compatible `base64_encode` /
+  lenient `base64_decode`), `src/lib.rs`, `tests/value.rs`,
+  `tests/golden/make-value.cjs` + `tests/golden/value.json`.
+- **Check:** `cargo test -p ssdb-core value` (2 unit tests) and
+  `cargo test -p ssdb-core --test value` → pass: **all 288 data payloads**
+  of both corpora decode to the same value as Node (compared through the wire
+  form) and encode back to Node's bytes (every non-legacy payload unchanged);
+  17 odd payloads and 19 wire-tag cases match. Clippy clean.
+- **Notes for next session:** golden payloads are read with Node's private
+  `DatabaseCore.prototype.decodePayload` / `encodePayload` (they do not use
+  `this`). Base64 decoding follows Node: both alphabets, junk skipped, the
+  first `=` ends the data.
+
 ## 2026-12-16 · Step 5.3: js_json.rs · home
 - **Changed:** `engine/crates/ssdb-core/src/js_json.rs` (new: `JsValue`,
   `JsObject` with JavaScript key order (array-index keys first, ascending;

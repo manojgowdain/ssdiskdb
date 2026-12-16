@@ -6,8 +6,8 @@
 **Last updated:** 2026-12-16 (home)
 **Branch:** `rust-1.0.0`
 **Current phase:** Phase 5: Rust core
-**Last step done:** 5.3 js_json.rs
-**Next step:** **5.4 value.rs** ([phase-05-rust-core.md](phases/phase-05-rust-core.md))
+**Last step done:** 5.4 value.rs
+**Next step:** **5.5 locks.rs** ([phase-05-rust-core.md](phases/phase-05-rust-core.md))
 
 ## Progress
 
@@ -18,7 +18,7 @@
 | [2 Safety net](phases/phase-02-safety-net.md) | 7 / 7 | ✅ Done 2026-12-16 |
 | [3 Scaffolding](phases/phase-03-scaffolding.md) | 2 / 2 | ✅ Done 2026-12-16 |
 | [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 11 / 11 | ✅ Done 2026-12-16 |
-| [5 Rust core](phases/phase-05-rust-core.md) | 3 / 42 | ▶ In progress (next: 5.4) |
+| [5 Rust core](phases/phase-05-rust-core.md) | 4 / 42 | ▶ In progress (next: 5.5) |
 | [6 Rust server](phases/phase-06-rust-server.md) | 0 / 21 | ⏳ |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 0 / 17 | ⏳ |
 | [8 Frontend](phases/phase-08-frontend.md) | 0 / 2 | ⏳ |
@@ -28,8 +28,8 @@
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 8 | ⏳ (runs before 12 and 13) |
 | [12 New modules](phases/phase-12-new-modules.md) | 0 / 5 | ⏳ after 1.0 |
 | [13 Security](phases/phase-13-security.md) | 0 / 6 | ⏳ after 1.0 |
-| **To 1.0.0** (phases 0–11, 14) | **30 / 138** | |
-| **All** | **30 / 149** | |
+| **To 1.0.0** (phases 0–11, 14) | **31 / 138** | |
+| **All** | **31 / 149** | |
 
 ## Decisions in force (plan section J)
 
