@@ -1,6 +1,9 @@
 //! SSDiskDB's data model: key layout, value codec, data types, TTL, cache, atomic writes, backups and metrics.
 //!
-//! Empty until its phase of the 1.0.0 build (see `project-phases/`).
+//! Ported module by module from `sdk/core/` in phase 5 (see `project-phases/`):
+//! [`keys`] is the storage key layout.
+
+pub mod keys;
 
 /// The version of this crate, the same for every crate of the engine.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
