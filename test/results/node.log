@@ -1,0 +1,99 @@
+
+[node-embedded-class] 13/13 passed
+  PASS strings_ttl
+  PASS counters
+  PASS hashes
+  PASS lists
+  PASS sets
+  PASS sorted_sets
+  PASS json
+  PASS streams
+  PASS geo
+  PASS atomic_cas
+  PASS scan
+  PASS errors
+  PASS cleanup  — {"found":40,"deleted":40,"remaining":0}
+
+[node-embedded-connect] 13/13 passed
+  PASS strings_ttl
+  PASS counters
+  PASS hashes
+  PASS lists
+  PASS sets
+  PASS sorted_sets
+  PASS json
+  PASS streams
+  PASS geo
+  PASS atomic_cas
+  PASS scan
+  PASS errors
+  PASS cleanup  — {"found":40,"deleted":40,"remaining":0}
+
+[node-grpc] 13/13 passed
+  PASS strings_ttl
+  PASS counters
+  PASS hashes
+  PASS lists
+  PASS sets
+  PASS sorted_sets
+  PASS json
+  PASS streams
+  PASS geo
+  PASS atomic_cas
+  PASS scan
+  PASS errors
+  PASS cleanup  — {"found":40,"deleted":40,"remaining":0}
+
+[node-http] 13/13 passed
+  PASS strings_ttl
+  PASS counters
+  PASS hashes
+  PASS lists
+  PASS sets
+  PASS sorted_sets
+  PASS json
+  PASS streams
+  PASS geo
+  PASS atomic_cas
+  PASS scan
+  PASS errors
+  PASS cleanup  — {"found":40,"deleted":40,"remaining":0}
+
+[node-auth] 3/3 passed
+  PASS grpc wrong key  — rejected: Invalid API key or server registration
+  PASS http wrong key  — rejected: Forbidden: Invalid API Key or Server ID ("e2e-test")
+  PASS grpc unknown server id  — rejected: Invalid API key or server registration
+
+[node-redis] 14/14 passed
+  PASS ping
+  PASS set/get
+  PASS ttl seconds
+  PASS pttl ms
+  PASS incr
+  PASS hash
+  PASS list
+  PASS set
+  PASS zset
+  PASS multi/exec
+  PASS scan
+  PASS unknown cmd error
+  PASS types share name (documented)
+  PASS cleanup
+
+[ioredis] 14/14 passed
+  PASS ping
+  PASS set/get
+  PASS ttl seconds
+  PASS pttl ms
+  PASS incr
+  PASS hash
+  PASS list
+  PASS set
+  PASS zset
+  PASS multi/exec
+  PASS scan
+  PASS unknown cmd error
+  PASS types share name (documented)
+  PASS cleanup
+
+node: 0 failing feature(s)
