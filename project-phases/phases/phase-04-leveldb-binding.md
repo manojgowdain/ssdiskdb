@@ -44,7 +44,7 @@
   the corpus, let Rust write 1,000 keys and close, then reopen with Node
   0.5 and run the 2.1 suite.
   **Check:** the script exits 0.
-- [ ] **4.11 Crash test and three operating systems.** A test that kills a
+- [x] **4.11 Crash test and three operating systems.** A test that kills a
   child process in the middle of batches, reopens, and checks every batch
   is all or nothing. CI runs phase 4 tests on all three OSes.
   **Check:** CI is green on Linux, macOS and Windows.

@@ -11,6 +11,23 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 4.11: Crash test and three operating systems · home
+- **Changed:** `engine/crates/ssdb-storage/tests/crash.rs` (new: the test
+  binary re-runs itself as a child (`SSDB_CRASH_CHILD=<folder>`) that writes
+  50-key batches without pause, some synced; the parent kills it 5 times
+  (after 40/150/5/300/90 ms), reopens, and checks every batch is whole, the
+  batches are 0..n with no gap, `last` agrees, and nothing that survived an
+  earlier crash is lost), `.github/workflows/ci.yml` (engine job on Linux
+  also builds sdk and runs `conformance/rollback-gate.sh`). Commit `763ac74`.
+- **Check:** CI run 49862723030 on `763ac74` is **green**: Engine (Rust) on
+  ubuntu-latest, macos-latest and windows-latest (fmt, clippy, 38 tests incl.
+  the corpus gate and crash test), the rollback gate on Linux, and every
+  other job. Locally the crash test kept 173 → 2228 whole batches.
+- **Notes for next session:** Phase 4 is complete. The child signals
+  "started" through a marker file (`<folder>.started`): stdout from a libtest
+  child was never seen by the parent, and the first version hung. Next:
+  Phase 5, step 5.1 `keys.rs`.
+
 ## 2026-12-16 · Step 4.10: Rollback gate · home
 - **Changed:** `conformance/rollback-gate.sh` (new), `conformance/rollback-check.cjs`
   (new), `conformance/run.mjs` (`--local --path <folder>` serves an existing
