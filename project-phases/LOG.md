@@ -11,6 +11,25 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-17 · Step 5.11 Scans · home
+- **Files:** `engine/crates/ssdb-core/src/scan.rs` (new: `scan`, `stream_scan`
+  → `ScanStream`, `scan_keys`, `scan_keys_under`, `get_all_keys`,
+  `get_all_keys_page`, options read from wire objects with 0.5's checks),
+  `src/core.rs` (store, `is_safe_integer`, `kinds_of_type` crate-visible),
+  `src/lib.rs`, `tests/core_scans.rs`, `tests/common/mod.rs` (scan ops),
+  `tests/golden/make-core-scans.cjs` + `core-scans.json` (229 steps),
+  `tests/golden/run-script.cjs` (collects an async generator's entries).
+- **Check:** `cargo test -p ssdb-core` → all pass, `core_scans` matches Node
+  on every step (cursor strings `s:user:10`, `0:YnVsazowMDM`, `"0"`; the
+  `count*100` examined stop; `😀` missed by scanKeys, listed by key pages);
+  `cargo clippy --workspace --all-targets --locked -- -D warnings` clean.
+  The other golden files regenerate byte for byte.
+- **Notes:** walks read one snapshot in chunks of 256 and `seek` is a new
+  range from `h:<name>;`. Hashes cannot be in the golden yet (no hash ops in
+  Rust): unit test `hashes_are_listed_once_and_resumed_past` covers the seek;
+  add hash and zset cases to `make-core-scans.cjs` at 5.13/5.14. A number
+  cursor `0` is invalid (0.5 compares with "0" before making a string).
+
 ## 2026-12-17 · Paths follow the sdk/ → node-sdk/ rename · home
 - **Why:** the user renamed `sdk/` to `node-sdk/` (commit 04d98bc). Every
   path that still said `sdk/` broke: CI, Docker, conformance, docs scripts.

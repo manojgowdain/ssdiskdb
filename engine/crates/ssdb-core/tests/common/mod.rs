@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ssdb_core::core::{Core, CoreError, CoreOptions, DelOptions, SetOptions};
 use ssdb_core::js_json::{self, JsObject, JsValue};
+use ssdb_core::scan::{KeyPageOptions, ScanEntry, ScanKeysOptions, ScanOptions};
 use ssdb_core::value::Value;
 use ssdb_storage::{Direction, KeyRange, MemStorage, Storage};
 
@@ -57,6 +58,12 @@ pub fn ttl_option(o: Option<&JsValue>) -> Option<f64> {
 
 pub fn flag(o: Option<&JsValue>, key: &str) -> bool {
     matches!(o.and_then(|o| get(o, key)), Some(JsValue::Bool(true)))
+}
+
+/// The options object of an operation (its first argument), `{}` when there is none.
+fn opts(args: &[JsValue]) -> Value {
+    args.first()
+        .map_or(Value::Object(Vec::new()), |o| Value::from_wire(o.clone()))
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -160,6 +167,33 @@ pub async fn call<S: Storage>(
                 .map(|(k, _)| Value::String(String::from_utf8_lossy(&k).into_owned()))
                 .collect(),
         ),
+        "scan" => core
+            .scan(&ScanOptions::from_value(&opts(args)))
+            .await?
+            .to_value(),
+        "streamScan" => Value::Array(
+            core.stream_scan(ScanOptions::stream_from_value(&opts(args)))
+                .collect()
+                .await?
+                .iter()
+                .map(ScanEntry::to_value)
+                .collect(),
+        ),
+        "scanKeys" => core
+            .scan_keys(&ScanKeysOptions::from_value(&opts(args))?)
+            .await?
+            .to_value(),
+        "getAllKeys" => Value::Array(
+            core.get_all_keys()
+                .await?
+                .iter()
+                .map(ScanEntry::to_value)
+                .collect(),
+        ),
+        "getAllKeysPage" => core
+            .get_all_keys_page(&KeyPageOptions::from_value(&opts(args))?)
+            .await?
+            .to_value(),
         other => panic!("no such op {other}"),
     })
 }
