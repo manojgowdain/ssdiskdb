@@ -11,6 +11,16 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 3.2 ticked: Go modules · home (Phase 3 done)
+- **Changed:** `project-phases/` only (tick, STATUS, this entry). The code is
+  commit `e1a9592` (entry below), which also added `!cli/cmd/ssdiskdb/` to
+  `.gitignore`: the `*db/` rule for data folders hid the CLI's entry point.
+- **Check:** GitHub CI run 49851532780 on `e1a9592` → all 20 jobs green,
+  including `Go modules (dashboard|cli, ubuntu|macos|windows)` (vet, test,
+  golangci-lint on ubuntu).
+- **Notes for next session:** Phase 4 needs **CMake**, which the home PC
+  does not have (see Machine notes). Work in one session at a time.
+
 ## 2026-12-16 · Step 3.2: Go modules (not ticked: CI pending) · home
 - **Changed:** `dashboard/` (module `github.com/manojgowdain/ssdiskdb/dashboard`,
   `cmd/ssdiskdb-dashboard`, `internal/version`, `.golangci.yml`), `cli/`

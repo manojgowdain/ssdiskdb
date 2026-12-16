@@ -5,9 +5,9 @@
 
 **Last updated:** 2026-12-16 (home)
 **Branch:** `rust-1.0.0`
-**Current phase:** Phase 3: Scaffolding
-**Last step done:** 3.1 Cargo workspace
-**Next step:** **3.2 Go modules** ([phase-03-scaffolding.md](phases/phase-03-scaffolding.md))
+**Current phase:** Phase 4: LevelDB binding
+**Last step done:** 3.2 Go modules (Phase 3 complete)
+**Next step:** **4.1 Vendor LevelDB** ([phase-04-leveldb-binding.md](phases/phase-04-leveldb-binding.md))
 
 ## Progress
 
@@ -16,8 +16,8 @@
 | [0 Decisions](phases/phase-00-decisions.md) | 1 / 1 | ✅ Done 2026-12-16 |
 | [1 Contract](phases/phase-01-contract.md) | 6 / 6 | ✅ Done 2026-12-16 |
 | [2 Safety net](phases/phase-02-safety-net.md) | 7 / 7 | ✅ Done 2026-12-16 |
-| [3 Scaffolding](phases/phase-03-scaffolding.md) | 1 / 2 | ▶ In progress (next: 3.2) |
-| [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 0 / 11 | ⏳ |
+| [3 Scaffolding](phases/phase-03-scaffolding.md) | 2 / 2 | ✅ Done 2026-12-16 |
+| [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 0 / 11 | ▶ Next (4.1) |
 | [5 Rust core](phases/phase-05-rust-core.md) | 0 / 42 | ⏳ |
 | [6 Rust server](phases/phase-06-rust-server.md) | 0 / 21 | ⏳ |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 0 / 17 | ⏳ |
@@ -28,8 +28,8 @@
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 8 | ⏳ (runs before 12 and 13) |
 | [12 New modules](phases/phase-12-new-modules.md) | 0 / 5 | ⏳ after 1.0 |
 | [13 Security](phases/phase-13-security.md) | 0 / 6 | ⏳ after 1.0 |
-| **To 1.0.0** (phases 0–11, 14) | **15 / 138** | |
-| **All** | **15 / 149** | |
+| **To 1.0.0** (phases 0–11, 14) | **16 / 138** | |
+| **All** | **16 / 149** | |
 
 ## Decisions in force (plan section J)
 
@@ -40,14 +40,7 @@ Linux, macOS and Windows · dashboard and engine on the same machine.
 
 ## Blockers
 
-- **3.2 Go modules: waiting for a push and CI.** `dashboard/` and `cli/` are
-  written and the local Check passes in both (`go vet`, `go test ./...`,
-  `golangci-lint run` → 0 issues, gofmt clean). The new `go-modules` CI job
-  (Linux, macOS, Windows × dashboard, cli) runs after the push. If those 6
-  jobs are green, tick 3.2: Phase 3 is then done, and Phase 4 is next.
-  `.gitignore` now has `!cli/cmd/ssdiskdb/`: the `*db/` rule was hiding
-  the CLI's `main.go` (as it once hid `proto/ssdiskdb/`), so without it the
-  commit would miss the entry point and CI would fail.
+None.
 
 ## Machine notes
 
@@ -63,7 +56,9 @@ Linux, macOS and Windows · dashboard and engine on the same machine.
 
 ## Reminders
 
-- Phases 0–2 and step 3.1 are committed and pushed (`eb5b0f6`, `2fe4d9b`);
-  CI is green on `rust-1.0.0` (all 14 jobs).
+- Phases 0–3 are committed and pushed (last: `e1a9592`); CI is green on
+  `rust-1.0.0` (all 20 jobs).
+- **Work in one Claude session at a time**, without subagents (several
+  sessions committed here at once on 2026-12-16).
 - A stray line `no` sits under heading E (line 309) of the plan document;
   delete it when you next commit.
