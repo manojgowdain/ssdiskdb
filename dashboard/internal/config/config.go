@@ -30,6 +30,7 @@ const (
 	EnvDataDir         = "SSDISKDB_DASHBOARD_DATA_DIR"
 	EnvEngineAdminAddr = "SSDISKDB_ENGINE_ADMIN_ADDR"
 	EnvEngineTokenFile = "SSDISKDB_ENGINE_ADMIN_TOKEN_FILE"
+	EnvEngineConfigDB  = "SSDISKDB_ENGINE_CONFIG_DB"
 )
 
 // Config is everything the dashboard needs to start.
@@ -45,6 +46,9 @@ type Config struct {
 	// itself is never a flag or an environment variable, so it does not
 	// show up in process lists.
 	EngineTokenFile string
+	// EngineConfigDB is the engine's ssdiskdb-config.sqlite. The first start
+	// imports accounts from it (read-only) when dashboard.sqlite is missing.
+	EngineConfigDB string
 	// ShutdownTimeout bounds how long in-flight requests may take after a
 	// stop signal.
 	ShutdownTimeout time.Duration
@@ -67,6 +71,16 @@ func DefaultDataDir() string {
 	return filepath.Join(home, ".ssdiskdb", "dashboard")
 }
 
+// DefaultEngineConfigDB is the engine's SQLite file in its default data
+// folder, ~/.ssdiskdb/data (step 9.2).
+func DefaultEngineConfigDB() string {
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return filepath.Join(".ssdiskdb", "data", "ssdiskdb-config.sqlite")
+	}
+	return filepath.Join(home, ".ssdiskdb", "data", "ssdiskdb-config.sqlite")
+}
+
 // Load parses args (without the program name). getenv is os.Getenv in
 // main and a map lookup in tests. Help and errors go to stderr.
 func Load(args []string, getenv func(string) string, stderr io.Writer) (Config, error) {
@@ -75,6 +89,7 @@ func Load(args []string, getenv func(string) string, stderr io.Writer) (Config, 
 		Port:            DefaultPort,
 		DataDir:         DefaultDataDir(),
 		EngineAdminAddr: DefaultEngineAdminAddr,
+		EngineConfigDB:  DefaultEngineConfigDB(),
 		ShutdownTimeout: DefaultShutdownTimeout,
 	}
 	if v := getenv(EnvHost); v != "" {
@@ -96,6 +111,9 @@ func Load(args []string, getenv func(string) string, stderr io.Writer) (Config, 
 	if v := getenv(EnvEngineTokenFile); v != "" {
 		cfg.EngineTokenFile = v
 	}
+	if v := getenv(EnvEngineConfigDB); v != "" {
+		cfg.EngineConfigDB = v
+	}
 
 	fs := flag.NewFlagSet("ssdiskdb-dashboard", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -104,6 +122,7 @@ func Load(args []string, getenv func(string) string, stderr io.Writer) (Config, 
 	fs.StringVar(&cfg.DataDir, "data-dir", cfg.DataDir, "folder for dashboard.sqlite (or "+EnvDataDir+")")
 	fs.StringVar(&cfg.EngineAdminAddr, "engine-admin", cfg.EngineAdminAddr, "engine admin API, host:port (or "+EnvEngineAdminAddr+")")
 	fs.StringVar(&cfg.EngineTokenFile, "engine-token-file", cfg.EngineTokenFile, "file with the engine admin token (or "+EnvEngineTokenFile+")")
+	fs.StringVar(&cfg.EngineConfigDB, "engine-config-db", cfg.EngineConfigDB, "the engine's ssdiskdb-config.sqlite, imported read-only on first start (or "+EnvEngineConfigDB+")")
 	fs.DurationVar(&cfg.ShutdownTimeout, "shutdown-timeout", cfg.ShutdownTimeout, "how long requests may finish after a stop signal")
 	fs.BoolVar(&cfg.ShowVersion, "version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {

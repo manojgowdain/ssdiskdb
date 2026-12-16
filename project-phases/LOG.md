@@ -11,6 +11,35 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-17 · Step 7.3: First-run import · home (parallel track)
+- **Changed:** `dashboard/internal/store/import.go` (`OpenOrImport(ctx, dir,
+  engineDB)`: when `dashboard.sqlite` is missing and the engine file exists,
+  open the source with `mode=ro`, require `user_version` 1, `VACUUM INTO`
+  `dir/ssdiskdb-config.sqlite.pre-1.0.bak`, build `dashboard.sqlite.import-tmp`
+  from that snapshot (admin, sub-accounts as stored, `meta.connection` →
+  `settings.connection`, an `import.v0.5` audit row) in one transaction,
+  checkpoint, rename into place; sessions and `backup-manager:*` are not
+  copied), `import_test.go`; `internal/config` (`--engine-config-db`, env
+  `SSDISKDB_ENGINE_CONFIG_DB`, default `~/.ssdiskdb/data/ssdiskdb-config.sqlite`);
+  `cmd/ssdiskdb-dashboard` opens the store through `OpenOrImport` and logs
+  the import.
+- **Check:** `go test ./...` → ok. `TestImportCorpus` on a copy of
+  `conformance/corpus/sqlite/v0.5-config.sqlite`: the copy's SHA-256 and its
+  folder listing are unchanged (no `-wal`/`-shm` appear), the committed
+  corpus is unchanged, the admin and both sub-accounts arrive with their
+  hashes (the legacy SHA-256 one too), `connection` arrives, the backup is a
+  readable copy. Also: a second start does not import again, no engine file
+  → empty store and no backup, schema ≠ 1 refused with no file created, a
+  bad row leaves no `dashboard.sqlite` (retry next start). Real binary twice
+  on a corpus copy: import logged once, source hash `5a0470b3…` unchanged.
+  `go vet`, gofmt, `golangci-lint` → 0 issues.
+- **Notes for next session:** the backup goes in the **dashboard's** data
+  dir, not next to the source (the plan names the file but not the folder;
+  this way the dashboard never writes into the engine's folder). The
+  upgrade guide's step 4 matches. Next: 7.4 Passwords (scrypt
+  `scrypt$N$r$p$salt$hash`, legacy SHA-256, rehash on sign-in): the corpus
+  passwords are in `conformance/corpus/README.md`.
+
 ## 2026-12-17 · Step 5.11 Scans · home
 - **Files:** `engine/crates/ssdb-core/src/scan.rs` (new: `scan`, `stream_scan`
   → `ScanStream`, `scan_keys`, `scan_keys_under`, `get_all_keys`,
