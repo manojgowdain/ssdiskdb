@@ -16,6 +16,7 @@ import (
 
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/config"
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/server"
+	"github.com/manojgowdain/ssdiskdb/dashboard/internal/store"
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/version"
 )
 
@@ -45,6 +46,16 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	}
 
 	log := slog.New(slog.NewTextHandler(stderr, nil))
+	st, imported, err := store.OpenOrImport(ctx, cfg.DataDir, cfg.EngineConfigDB)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = st.Close() }()
+	if imported.Imported {
+		log.Info("imported accounts from SSDiskDB 0.5", "source", imported.Source, "backup", imported.Backup,
+			"admin", imported.Admin, "subaccounts", imported.Subaccounts, "connection", imported.Connection)
+	}
+
 	ln, err := net.Listen("tcp", cfg.Addr())
 	if err != nil {
 		return err

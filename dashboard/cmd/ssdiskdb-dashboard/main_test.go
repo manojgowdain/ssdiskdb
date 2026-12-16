@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -25,11 +27,12 @@ func TestVersionFlag(t *testing.T) {
 // /healthz, then cancels the context as a stop signal would.
 func TestStartHealthStop(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
+	dataDir := t.TempDir()
 	ready := make(chan string, 1)
 	done := make(chan error, 1)
 	var logs bytes.Buffer
 	go func() {
-		done <- run(ctx, []string{"--port", "0", "--data-dir", t.TempDir()}, noEnv, &bytes.Buffer{}, &logs, ready)
+		done <- run(ctx, []string{"--port", "0", "--data-dir", dataDir, "--engine-config-db", filepath.Join(t.TempDir(), "none.sqlite")}, noEnv, &bytes.Buffer{}, &logs, ready)
 	}()
 
 	var addr string
@@ -66,6 +69,9 @@ func TestStartHealthStop(t *testing.T) {
 	}
 	if _, err := http.Get("http://" + addr + "/healthz"); err == nil {
 		t.Fatal("still serving after stop")
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "dashboard.sqlite")); err != nil {
+		t.Fatalf("dashboard.sqlite not created: %v", err)
 	}
 }
 

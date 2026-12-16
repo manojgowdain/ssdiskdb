@@ -26,6 +26,9 @@ func TestDefaults(t *testing.T) {
 	if !strings.HasSuffix(cfg.DataDir, filepath.Join(".ssdiskdb", "dashboard")) {
 		t.Errorf("DataDir = %q, want …/.ssdiskdb/dashboard", cfg.DataDir)
 	}
+	if !strings.HasSuffix(cfg.EngineConfigDB, filepath.Join(".ssdiskdb", "data", "ssdiskdb-config.sqlite")) {
+		t.Errorf("EngineConfigDB = %q", cfg.EngineConfigDB)
+	}
 	if cfg.EngineTokenFile != "" || cfg.ShutdownTimeout != 10*time.Second || cfg.ShowVersion {
 		t.Errorf("unexpected defaults: %+v", cfg)
 	}
@@ -38,13 +41,15 @@ func TestEnvironmentThenFlags(t *testing.T) {
 		EnvDataDir:         "/var/lib/dash",
 		EnvEngineAdminAddr: "10.0.0.2:8972",
 		EnvEngineTokenFile: "/etc/ssdiskdb/admin.token",
+		EnvEngineConfigDB:  "/srv/ssdiskdb/data/ssdiskdb-config.sqlite",
 	})
 	cfg, err := Load(nil, e, &bytes.Buffer{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if cfg.Addr() != "0.0.0.0:9000" || cfg.DataDir != "/var/lib/dash" ||
-		cfg.EngineAdminAddr != "10.0.0.2:8972" || cfg.EngineTokenFile != "/etc/ssdiskdb/admin.token" {
+		cfg.EngineAdminAddr != "10.0.0.2:8972" || cfg.EngineTokenFile != "/etc/ssdiskdb/admin.token" ||
+		cfg.EngineConfigDB != "/srv/ssdiskdb/data/ssdiskdb-config.sqlite" {
 		t.Fatalf("environment not applied: %+v", cfg)
 	}
 

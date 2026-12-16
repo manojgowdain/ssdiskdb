@@ -10,7 +10,7 @@
   `schema_migrations`, tables `admin_account`, `subaccounts`, `sessions`,
   `settings`, `audit_log`.
   **Check:** migration up, down and up again in a test.
-- [ ] **7.3 First-run import.** If `dashboard.sqlite` is missing: back up the
+- [x] **7.3 First-run import.** If `dashboard.sqlite` is missing: back up the
   engine's file to `.pre-1.0.bak`, copy admin, sub-accounts and the
   `connection` setting. Never write the source.
   **Check:** a test on the corpus shows the source file is byte-identical
