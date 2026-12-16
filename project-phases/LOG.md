@@ -11,6 +11,27 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 5.1: keys.rs · home
+- **Changed:** `engine/crates/ssdb-core/src/keys.rs` (new: all of
+  `sdk/core/keys.ts`: prefixes, `DATA_PREFIXES`, `DERIVED_PREFIXES`, escaping,
+  `storage_key`/`storage_prefix`, `parse_storage_key`, `readable_storage_key`,
+  `server_namespace_prefix`/`decode_server_id`/`split_namespace`,
+  `kind_type_name`, `config_key`, `ttl_index_key` (19 digits) and
+  `ttl_index_range`, `encode_score`/`decode_score` (ordered 16 hex), zset
+  index key/prefix/end/parse, `is_derived_key`, and the unused 0.x helpers
+  `data_key`, `client_data_key`, `parse_kind` kept for parity),
+  `src/lib.rs`, `Cargo.toml` (dev: serde_json), `tests/keys.rs`,
+  `tests/golden/make-keys.cjs` + `tests/golden/keys.json` (7,156 cases),
+  `engine/Cargo.lock`.
+- **Check:** `cargo test -p ssdb-core keys` → the 5 unit tests plus
+  `keys_match_node_golden_values` (all 7,156 Node cases equal) pass. Clippy
+  clean.
+- **Notes for next session:** regenerate the golden values with
+  `node engine/crates/ssdb-core/tests/golden/make-keys.cjs` (needs
+  `sdk/dist`). Scores travel as JS `String(number)` text in golden files; the
+  test has a `js_number` helper (5.3 `js_json.rs` will make it general).
+  `decode_score` returns `None` on bad hex where Node would throw.
+
 ## 2026-12-16 · Step 4.11: Crash test and three operating systems · home
 - **Changed:** `engine/crates/ssdb-storage/tests/crash.rs` (new: the test
   binary re-runs itself as a child (`SSDB_CRASH_CHILD=<folder>`) that writes
