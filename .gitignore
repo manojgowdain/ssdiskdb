@@ -33,3 +33,6 @@ test/.env
 test/**/node_modules/
 test/**/.venv/
 test/**/tmp/
+
+# Dashboard recordings can show API keys and typed passwords
+test/results/*.gif
