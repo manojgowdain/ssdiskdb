@@ -2071,26 +2071,30 @@ export class DatabaseCore implements SSDiskDBClient {
     const fullKey = this.getFullKey("rl", key);
     const result = await this.withKeyLock(fullKey, async (): Promise<RateLimitResult> => {
       // GCRA: tat is the time the bucket would be full again; each request moves it on by one emission interval.
+      // Integer arithmetic in units of 1/limit ms, where the emission interval is exactly `period` units:
+      // period / limit in floating point, added to an epoch-ms time, refused the last request of a full burst.
       const now = Date.now();
-      const emission = period / limit;
-      const tolerance = emission * burst;
+      const units = BigInt(limit);
+      const nowUnits = BigInt(now) * units;
+      const emission = BigInt(period);
+      const tolerance = emission * BigInt(burst);
       const record = await this.readLiveRecord(fullKey);
       const stored = record ? (this.decodePayload(record.payload) as Partial<RateLimitRecord>) : undefined;
-      const tat = Math.max(typeof stored?.tat === "number" ? stored.tat : now, now);
-      const answer = (allowed: boolean, resultTat: number, retryAfter: number): RateLimitResult => ({
-        allowed,
-        limit,
-        remaining: Math.min(burst, Math.max(0, Math.floor((tolerance - (resultTat - now)) / emission))),
-        retryAfter,
-        resetAfter: Math.max(0, Math.ceil(resultTat - now))
-      });
+      const storedUnits = typeof stored?.tat === "number" && Number.isFinite(stored.tat) ? BigInt(Math.round(stored.tat * limit)) : nowUnits;
+      const tat = storedUnits > nowUnits ? storedUnits : nowUnits;
+      /** Whole milliseconds from a span of units: rounded up, since waiting less than this is too early. */
+      const ms = (span: bigint): number => (span <= 0n ? 0 : Number((span + units - 1n) / units));
+      const answer = (allowed: boolean, resultTat: bigint, retryAfter: number): RateLimitResult => {
+        const left = tolerance - (resultTat - nowUnits);
+        return { allowed, limit, remaining: left <= 0n ? 0 : Math.min(burst, Number(left / emission)), retryAfter, resetAfter: ms(resultTat - nowUnits) };
+      };
       if (cost > burst) return answer(false, tat, -1);
-      const newTat = tat + emission * cost;
+      const newTat = tat + emission * BigInt(cost);
       const allowAt = newTat - tolerance;
-      if (now < allowAt) return answer(false, tat, Math.ceil(allowAt - now));
+      if (nowUnits < allowAt) return answer(false, tat, ms(allowAt - nowUnits));
       const result = answer(true, newTat, 0);
       if (cost > 0) {
-        const value: RateLimitRecord = { tat: newTat, limit, period, burst };
+        const value: RateLimitRecord = { tat: Number(newTat) / limit, limit, period, burst };
         await this.writeRecord(fullKey, this.encodePayload(value), now + Math.max(1, result.resetAfter));
       }
       return result;

@@ -300,3 +300,34 @@ test("GET /api/ratelimits needs sign-in", async (t) => {
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { checks: 2, refused: 1, topRefused: [{ namespace: "Local", key: "api:lin", refused: 1 }] });
 });
+
+// Review fix: at a real epoch-ms "now", period / limit that is not a whole number left float
+// noise that refused the last request of a full burst and under-counted remaining.
+test("fractional emission intervals allow exactly the burst at a real clock time", async (t) => {
+  freezeClock(t, 1_765_000_000_123);
+  const { db } = await openDb(t);
+  for (const [limit, period] of [[7, 1000], [6, 1000], [13, 7], [3, 1000]]) {
+    const key = `frac:${limit}:${period}`;
+    const results = [];
+    for (let i = 0; i <= limit; i++) results.push(await db.rateLimit(key, { limit, period }));
+    assert.deepEqual(results.map((r) => r.allowed), [...Array(limit).fill(true), false], `${limit}/${period} allowed`);
+    assert.deepEqual(results.slice(0, limit).map((r) => r.remaining), Array.from({ length: limit }, (_, i) => limit - 1 - i), `${limit}/${period} remaining`);
+    assert.equal(results[limit].retryAfter, Math.ceil(period / limit), `${limit}/${period} retryAfter`);
+  }
+});
+
+// Review fix: the dashboard's key list left out the type of rate-limit keys.
+test("the dashboard key list shows rate limits as their own type, with namespace and logical name", async (t) => {
+  const { db, apiKey, grpcAddress, port } = await servers(t);
+  const remote = await connect(`ssdiskdb+grpc://${apiKey}@${grpcAddress}/ns-a`);
+  t.after(() => remote.close());
+  await remote.rateLimit("api:asha", PER_MINUTE);
+  await db.rateLimit("login:a@b.c", PER_MINUTE);
+  db.config.setAdmin("owner", crypto.createHash("sha256").update("owner-password").digest("hex"));
+  const login = await fetch(`http://127.0.0.1:${port}/api/login`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "owner", password: "owner-password" })
+  });
+  const page = await (await fetch(`http://127.0.0.1:${port}/api/keys?type=ratelimit&page=1&limit=10`, { headers: { Cookie: login.headers.get("set-cookie").split(";")[0] } })).json();
+  const rows = page.entries.map(({ type, server, key }) => ({ type, server, key })).sort((a, b) => a.key.localeCompare(b.key));
+  assert.deepEqual(rows, [{ type: "ratelimit", server: "ns-a", key: "api:asha" }, { type: "ratelimit", server: "Local", key: "login:a@b.c" }]);
+});

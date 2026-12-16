@@ -189,7 +189,8 @@ function parseKey(rawKey: string): { type: string; server: string; key: string; 
     pf: "exact-set",
     geo: "geospatial",
     x: "stream",
-    json: "json"
+    json: "json",
+    rl: "ratelimit"
   };
   const parsed = parseStorageKey(rawKey);
   if (!parsed) return { type: "unknown", server: "Local", key: rawKey };
