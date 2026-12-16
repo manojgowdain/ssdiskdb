@@ -26,7 +26,7 @@
   `Iter` with seek, next, prev and a range; it borrows its snapshot.
   **Check:** range tests over bytewise order (including `EF BF BF` and
   `F0…` keys), and a snapshot that does not see later writes.
-- [ ] **4.6 Maintenance calls.** `compact_range`, `property("leveldb.stats")`,
+- [x] **4.6 Maintenance calls.** `compact_range`, `property("leveldb.stats")`,
   `repair(path)`, `destroy(path)`.
   **Check:** a test for each.
 - [ ] **4.7 Storage trait.** `ssdb-storage::Storage` (get, multi_get,

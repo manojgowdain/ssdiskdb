@@ -11,6 +11,23 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 4.6: Maintenance calls · home
+- **Changed:** `engine/crates/ssdb-storage/src/leveldb.rs`:
+  `Db::compact_range(start, end)`, `Db::property(name) -> Option<String>`,
+  `Db::repair(path)`, `Db::destroy(path)` (shared `on_closed_folder`,
+  `c_path` helper).
+- **Check:** `cargo test -p ssdb-storage` → 19 passed. New: compact_range
+  writes `.ldb` tables, drops deleted keys, keeps the rest (also a bounded
+  range); `leveldb.stats` / `num-files-at-level0` / `sstables` return
+  values, unknown names `None`; repair rebuilds a folder whose `CURRENT` and
+  `MANIFEST` files were deleted (table data and the last log write come
+  back); destroy refuses an open folder (LOCK), deletes a closed one, and
+  is a no-op on an empty folder. Clippy clean.
+- **Notes for next session:** **LevelDB 1.23 `RepairDB` does not take the
+  LOCK file**, so it cannot refuse an open folder (the test found it;
+  `DestroyDB` does lock). The doc comment says so; the engine must only
+  repair before opening (Phase 5 startup repair, the CLI `repair` command).
+
 ## 2026-12-16 · Step 4.5: Iterators and snapshots · home
 - **Changed:** `engine/crates/ssdb-storage/src/leveldb.rs`: `Snapshot`
   (`Db::snapshot(&Arc<Db>)`, holds the `Arc<Db>`, `get`, `iter`; `Send +
