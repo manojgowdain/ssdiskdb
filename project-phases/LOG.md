@@ -11,6 +11,22 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 5.2: codec.rs · home
+- **Changed:** `engine/crates/ssdb-core/src/codec.rs` (new: `encode_record`,
+  `decode_record` → `DecodedRecord { payload: &[u8], expires_at: Option<u64>,
+  version }`, `is_legacy_record`, flag constants), `src/lib.rs`,
+  `tests/codec.rs`, `tests/golden/make-codec.cjs` + `tests/golden/codec.json`.
+- **Check:** `cargo test -p ssdb-core codec` (2 unit tests) and
+  `cargo test -p ssdb-core --test codec` → all pass: **all 379 records** of
+  both 0.5 corpora (read from the `.dump` files) decode to the same expiry,
+  payload, version and legacy flag as Node (43 with a TTL, 17 legacy), plus
+  11 odd records (empty, truncated TTL headers, legacy JSON) and 7 encodings
+  byte for byte. Clippy clean.
+- **Notes for next session:** expiry is `u64` in Rust (Node turns it into a
+  Number, exact up to 2^53). A truncated TTL record reads as all payload, as
+  in 0.5. Filter tip: `cargo test -p ssdb-core codec` matches unit tests only;
+  add `--test codec` for the golden file.
+
 ## 2026-12-16 · Step 5.1: keys.rs · home
 - **Changed:** `engine/crates/ssdb-core/src/keys.rs` (new: all of
   `sdk/core/keys.ts`: prefixes, `DATA_PREFIXES`, `DERIVED_PREFIXES`, escaping,
