@@ -12,7 +12,7 @@
   "bugs": {
     "url": "https://github.com/manojgowdain/ssdiskdb/issues"
   },
-  "homepage": "https://manojgowda.in/",
+  "homepage": "https://ssdiskdb.js.org/",
   "main": "./dist/cjs/core/index.js",
   "module": "./dist/esm/core/index.js",
   "types": "./dist/esm/core/index.d.ts",

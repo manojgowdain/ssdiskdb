@@ -100,3 +100,19 @@
   line-height: 1.5;
   border-radius: 6px;
 }
+
+/* The developer's own note: set apart from the product copy around it. */
+.note {
+  padding: 1.25rem 1.5rem;
+  border-left: 4px solid var(--ifm-color-primary);
+  border-radius: var(--ifm-card-border-radius);
+  background: var(--ssdb-soft);
+}
+
+.note > :last-child {
+  margin-bottom: 0;
+}
+
+.signature {
+  font-style: italic;
+}
