@@ -13,3 +13,8 @@ workspace = true
 
 [dependencies]
 ssdb-leveldb-sys = { path = "../ssdb-leveldb-sys" }
+# spawn_blocking for AsyncStorage.
+tokio = { version = "1", features = ["rt"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
