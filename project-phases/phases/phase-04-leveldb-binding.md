@@ -40,7 +40,7 @@
   same format as `dump-corpus.cjs`.
   **Check:** `diff <(ssdb-compat dump corpus/v0.5-full) corpus/v0.5-full.dump`
   is empty. **This proves snappy works.**
-- [ ] **4.10 Rollback gate.** Script `conformance/rollback-gate.sh`: copy
+- [x] **4.10 Rollback gate.** Script `conformance/rollback-gate.sh`: copy
   the corpus, let Rust write 1,000 keys and close, then reopen with Node
   0.5 and run the 2.1 suite.
   **Check:** the script exits 0.

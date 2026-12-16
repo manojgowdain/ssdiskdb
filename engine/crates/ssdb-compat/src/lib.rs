@@ -60,6 +60,40 @@ pub fn dump_folder(folder: &Path) -> Result<String, DumpError> {
     Ok(out)
 }
 
+/// The key of the `i`-th record written by [`write_rollback_keys`].
+pub fn rollback_key(i: usize) -> String {
+    format!("s:rollback:{i:04}")
+}
+
+/// The JSON string the `i`-th rollback record holds.
+pub fn rollback_value(i: usize) -> String {
+    format!("value-{i}")
+}
+
+/// Writes `count` string records into an existing 0.5 folder, in 0.5's on-disk format, in one
+/// synced batch, then closes the folder: the Rust half of the rollback gate (step 4.10). Node
+/// 0.5 must then read them, and every record that was already there must be unchanged.
+///
+/// Format of each record (`sdk/core/codec.ts`, `encodePayloadValue`): key `s:<name>`, value
+/// `00` (no TTL) + `00` (JSON payload) + the JSON text, e.g. `"value-7"`.
+pub fn write_rollback_keys(folder: &Path, count: usize) -> Result<(), DumpError> {
+    let options = Options {
+        create_if_missing: false,
+        ..Options::default()
+    };
+    let storage = LevelStorage::open(folder, &options).map_err(|e| DumpError(e.to_string()))?;
+    let mut batch = ssdb_storage::Batch::new();
+    for i in 0..count {
+        let mut value = vec![0u8, 0u8];
+        value.extend_from_slice(format!("\"{}\"", rollback_value(i)).as_bytes());
+        batch.put(rollback_key(i), value);
+    }
+    storage
+        .write(&batch, true)
+        .map_err(|e| DumpError(e.to_string()))?;
+    Ok(())
+}
+
 fn hex(out: &mut String, bytes: &[u8]) {
     for b in bytes {
         let _ = write!(out, "{b:02x}");
@@ -153,5 +187,21 @@ mod tests {
     fn a_folder_without_a_database_is_refused() {
         let err = dump_folder(Path::new(env!("CARGO_MANIFEST_DIR"))).unwrap_err();
         assert!(err.0.contains("CURRENT"), "{err}");
+    }
+    #[test]
+    fn rollback_keys_use_the_0_5_record_format() {
+        let src = corpus("v0.5-basic");
+        let copy = TempCopy::of(&src).unwrap();
+        write_rollback_keys(&copy.0, 3).unwrap();
+        let dump = dump_folder(&copy.0).unwrap();
+        // "s:rollback:0001" -> 00 00 "value-1"
+        let mut want = String::new();
+        hex(&mut want, b"s:rollback:0001");
+        want.push('\t');
+        hex(&mut want, b"\x00\x00\"value-1\"");
+        assert!(dump.lines().any(|l| l == want), "{want} not in dump");
+        assert_eq!(dump.lines().count(), 146 + 3);
+        // A missing folder is not created.
+        assert!(write_rollback_keys(&copy.0.join("nope"), 1).is_err());
     }
 }
