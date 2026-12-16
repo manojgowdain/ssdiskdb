@@ -1,0 +1,12 @@
+[package]
+name = "ssdb-core"
+description = "SSDiskDB's data model: keys, codec, data types, TTL, cache, atomic writes, backups."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

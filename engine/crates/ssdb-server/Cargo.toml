@@ -1,0 +1,16 @@
+[package]
+name = "ssdb-server"
+description = "The SSDiskDB server: HTTP, gRPC, the Redis protocol, the admin API and auth."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "ssdiskdb-server"
+path = "src/main.rs"

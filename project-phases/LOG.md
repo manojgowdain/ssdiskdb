@@ -11,6 +11,107 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 3.1: Cargo workspace (not ticked: CI pending) · home
+- **Changed:** `engine/Cargo.toml` (workspace: edition 2024, resolver 3,
+  version `1.0.0-dev`, `rust-version` 1.85, workspace lints), `engine/Cargo.lock`,
+  `engine/crates/{ssdb-leveldb-sys,ssdb-storage,ssdb-core,ssdb-server,ssdb-compat}/`
+  (empty library crates with a `VERSION` constant and one test; `ssdb-server`
+  also has the `ssdiskdb-server` binary, which prints its version);
+  `.github/workflows/ci.yml` (new `engine` job: fmt, clippy `-D warnings`, test,
+  on ubuntu, macos and windows; CI now also runs on pushes to `rust-1.0.0`);
+  `.gitignore` (`engine/target/`).
+- **Check:** `cd engine && cargo test --workspace` → 5 passed; `cargo fmt
+  --all --check` → OK; `cargo clippy --workspace --all-targets -- -D warnings`
+  → 0 warnings; `cargo run -p ssdb-server` → `ssdiskdb-server 1.0.0-dev`.
+  **CI not run yet** (needs a push), so the step is not ticked.
+- **Notes for next session:** the crates have no dependencies on each other
+  yet: Cargo 1.100 warns about unused path dependencies, so each phase adds
+  the ones it uses (the graph is in the comment at the top of
+  `engine/Cargo.toml`). Until this push, CI never ran on `rust-1.0.0` (it
+  only ran on `main` and pull requests), so the Phase 1 `contract` job
+  has not run on GitHub yet either.
+
+## 2026-12-16 · Step 2.7: Upgrade runbook · home (Phase 2 done)
+- **Changed:** `docs/content/guides/upgrade-to-1.0.mdx` (new, `unlisted:
+  true`, draft notice): before you start (0.5 only, embedded mode gone,
+  ports, disk space), back up + verify, stop, copy the folder, start 1.0 on
+  the copy, verify, roll back (original folder, or `data-1.0` with 0.5, or
+  restore the backup), clean up.
+- **Check:** `cd docs && npm run build` → exit 0 (docusaurus build,
+  check-site, seo-audit --strict: 258 pages, 0 errors, 3 warnings as
+  before). The page is built at `/guides/upgrade-to-1-0/` with `noindex`,
+  and is absent from the sidebar and the sitemap.
+- **Notes for next session:** link the page (remove `unlisted`) in Phase 14,
+  and replace the 1.0 commands (`ssdiskdb-server --path`,
+  `ssdiskdb-dashboard`) with their final flags once Phases 6, 7 and 9 exist.
+  The rollback paragraph promises that 0.5 opens a folder 1.0 wrote; the
+  rollback gate in Phase 5 must prove it. **Phase 2 is complete; next is
+  3.1 Cargo workspace.**
+
+## 2026-12-16 · Step 2.6: SQLite corpus · home
+- **Changed:** `conformance/corpus/make-sqlite-corpus.cjs`,
+  `conformance/corpus/sqlite/v0.5-config.sqlite`,
+  `conformance/corpus/README.md` (accounts and passwords),
+  `sdk/tests/config-store.test.js` (new test: "every account in the SQLite
+  corpus signs in to the 0.5 dashboard").
+- **Check:** `node --test tests/config-store.test.js` → 7/7. Admin, senior
+  (scrypt) and junior (pre-0.4 SHA-256) sign in through `/api/login` with
+  the right role; a wrong password → 401; the SHA-256 hash becomes scrypt.
+  Servers and meta keys read back. `cd sdk && npm test` → 287/287. The corpus
+  file's SHA-256 is unchanged after the run (the test uses a copy).
+- **Notes for next session:** the file is written in journal mode `delete`
+  and vacuumed, so it is a single file. 0.5 switches it back to WAL when it
+  opens. Times are fixed (2026-12-16T12:00Z) except `admin_account.updated_at`,
+  which `setAdmin` stamps itself. For step 7.x (Go dashboard import), this is
+  the file to import from.
+
+## 2026-12-16 · Step 2.5: Backup corpus · home
+- **Changed:** `conformance/corpus/make-backups.cjs`,
+  `conformance/corpus/backups/` (`v0.5-full.plain.ssdbak`,
+  `v0.5-full.gzip.ssdbak`, `v0.5-full.encrypted.ssdbak`, `v0.5-full.jsonl`),
+  `conformance/corpus/README.md` (file list, passphrase
+  `ssdiskdb-corpus-passphrase-v1`).
+- **Check:** `ssdiskdb verify` on plain, gzip and encrypted (with
+  `SSDISKDB_BACKUP_PASSPHRASE`) → all three "OK: 180 records, content
+  verified", exit 0. A wrong passphrase → FAILED, exit 1. `v0.5-full` still
+  dumps identical to `v0.5-full.dump` (the CLI ran on a temp copy).
+- **Notes for next session:** 180 records = 233 in the dump minus the
+  derived `ttl/` (24) and `zs:` (27) rows and the 2 `config:` markers, which
+  backups do not store. The JSON Lines export has 180 lines.
+
+## 2026-12-16 · Step 2.4: Corpus, part 2 · home
+- **Changed:** `conformance/corpus/make-corpus.cjs` (kind `full`: lists,
+  sets, streams, JSON, geo, pf, rate limits, bitmaps, names above U+FFFF,
+  binary values, 9 legacy raw-JSON records written with `level` after the
+  engine closes), `conformance/corpus/README.md`,
+  `conformance/corpus/v0.5-full/`, `conformance/corpus/v0.5-full.dump` (233
+  records).
+- **Check:** every prefix in `DATA_PREFIXES` (`s h z l st pf geo x json rl`)
+  plus `ttl/` and `zs:` appears in `v0.5-full.dump` → OK; dump twice →
+  identical. Node 0.5 reopens a copy and reads the legacy, binary, stream,
+  astral, JSON and pf values.
+- **Notes for next session:** streams use explicit IDs and rate limits a
+  10-year period, so nothing in the corpus expires before 2100. The
+  rate-limit state still stores the time it was written, like the format
+  markers, so rebuilds differ from the committed dump.
+
+## 2026-12-16 · Step 2.3: Corpus, part 1 · home
+- **Changed:** `conformance/corpus/make-corpus.cjs` (kind `basic`),
+  `conformance/corpus/dump-corpus.cjs`, `conformance/corpus/README.md`,
+  `conformance/corpus/v0.5-basic/` (LevelDB folder + its
+  `ssdiskdb-config.sqlite`), `conformance/corpus/v0.5-basic.dump` (146
+  records: `s`, `h`, `z`, `zs`, `ttl`, `config` prefixes; root namespace plus
+  `client:app-a:` and `client:%3A%3A1:`).
+- **Check:** both files exist; `dump-corpus.cjs v0.5-basic` run twice →
+  `cmp` identical. Node 0.5 reopens a copy and reads strings, hashes, zset
+  order, the `::1` namespace and the TTL.
+- **Notes for next session:** make-corpus compacts the folder into a snappy
+  `.ldb` table (plan risk R1) and drops `LOCK`/`LOG`. A rebuild is **not**
+  byte-identical (the `config:format:*` markers store write time; one TTL
+  index key moved by 1 ms between builds), so the committed folder + dump
+  are the reference. TTL keys expire 2100-01-01 via `expireat`. The dump
+  reads a temp copy, so the corpus is never opened in place.
+
 ## 2026-12-16 · Step 2.2: More languages in the runner · home
 - **Changed:** `conformance/run.mjs` (suites `python`, `python-shared`, `go`,
   `go-shared`, `bun`, `bun-shared`, `deno`, `deno-shared`; each installs its

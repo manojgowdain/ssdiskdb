@@ -1,0 +1,25 @@
+# SSDiskDB 1.0.0 engine: one Cargo workspace (plan section G).
+#
+#   ssdb-server ── ssdb-core ── ssdb-storage ── ssdb-leveldb-sys ── LevelDB folder
+#   ssdb-compat ── ssdb-core, ssdb-storage   (reads 0.x folders and backups)
+#
+# Phase 3 creates the crates empty, with no dependencies between them yet: each phase
+# adds the ones it uses (Cargo warns about unused ones). Phase 4 fills ssdb-leveldb-sys
+# and ssdb-storage, Phase 5 ssdb-core, Phase 6 ssdb-server.
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "1.0.0-dev"
+edition = "2024"
+rust-version = "1.85"
+license = "Apache-2.0"
+repository = "https://github.com/manojgowdain/ssdiskdb"
+publish = false
+
+[workspace.lints.rust]
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
