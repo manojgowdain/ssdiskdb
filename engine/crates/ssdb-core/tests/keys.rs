@@ -1,5 +1,5 @@
 //! `keys.rs` against Node 0.5: every case of `tests/golden/keys.json` (written by
-//! `tests/golden/make-keys.cjs` from `sdk/core/keys.ts`) gives the same result in Rust.
+//! `tests/golden/make-keys.cjs` from `node-sdk/core/keys.ts`) gives the same result in Rust.
 
 use serde_json::{Value, json};
 use ssdb_core::keys::{self, Kind, RawKind};

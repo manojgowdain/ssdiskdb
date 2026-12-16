@@ -11,7 +11,6 @@ const { dist } = require("./sdk-dir.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { execFileSync } = require("node:child_process");
 const root = path.resolve(__dirname, "../../../../..");
 const { connect } = require(dist("core/index.js"));
 const { toWire, fromWire } = require(dist("core/wire-json.js"));
@@ -39,11 +38,15 @@ exports.runScript = async function runScript(name, steps, ttlOptions = {}) {
       results.push({ error: `${e.name}: ${e.message}` });
     }
   }
+  // Every record, as key-hex TAB value-hex in LevelDB (bytewise) order, the format of
+  // conformance/corpus/dump-corpus.cjs, read through the open database.
+  const records = [];
+  for await (const [k, v] of db.db.iterator({ keyEncoding: "buffer", valueEncoding: "buffer" })) {
+    records.push(`${Buffer.from(k).toString("hex")}\t${Buffer.from(v).toString("hex")}`);
+  }
   await db.close();
   Date.now = realNow;
-  const dump = execFileSync(process.execPath, [path.join(root, "conformance/corpus/dump-corpus.cjs"), folder], { encoding: "utf8" });
   fs.rmSync(dir, { recursive: true, force: true });
-  const records = dump.split("\n").filter(Boolean);
   fs.writeFileSync(path.join(__dirname, `${name}.json`), JSON.stringify({ ttlOptions, steps, results, records }, null, 1) + "\n");
   console.log(`${name}: ${steps.length} steps, ${records.length} records`);
 };

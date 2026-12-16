@@ -1,5 +1,5 @@
 //! `codec.rs` against Node 0.5: every record of the 0.5 corpus decodes to the same expiry,
-//! payload and version as `sdk/core/codec.ts` gives (`tests/golden/codec.json`, written by
+//! payload and version as `node-sdk/core/codec.ts` gives (`tests/golden/codec.json`, written by
 //! `tests/golden/make-codec.cjs`), and encoding gives the same bytes.
 
 use serde_json::Value;

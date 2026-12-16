@@ -17,7 +17,7 @@
 //
 // Values and reports:
 //   - `*_json` fields hold JSON in the `$ssdb` wire format
-//     (sdk/core/wire-json.ts), so Buffers and undefined survive.
+//     (node-sdk/core/wire-json.ts), so Buffers and undefined survive.
 //   - Large reports (info, health, usage, integrity, stats, backup overview)
 //     are JSON documents with exactly the shape the Node 0.5 methods return.
 //     They are frozen by the conformance suite, not by protobuf fields, so the
@@ -161,14 +161,14 @@ message TopRequest { uint32 top = 1; }
 message PatternRequest { string pattern = 1; }
 
 message InfoRequest { bool count_keys = 1; }
-// UsageOptions of sdk/core/usage.ts, as JSON (top, limits, fresh).
+// UsageOptions of node-sdk/core/usage.ts, as JSON (top, limits, fresh).
 message UsageRequest { string options_json = 1; }
 message CheckIntegrityRequest { bool repair = 1; }
 message SetReadOnlyRequest { bool read_only = 1; string reason = 2; }
 message CachePrefixRequest { string key_prefix = 1; }
 message CacheWarmRequest { string key_prefix = 1; uint32 limit = 2; }
 
-// KeyPageOptions of getAllKeysPage() (sdk/core/index.ts).
+// KeyPageOptions of getAllKeysPage() (node-sdk/core/index.ts).
 message KeysPageRequest {
   string cursor = 1;       // empty: first page
   uint32 limit = 2;

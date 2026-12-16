@@ -53,9 +53,9 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: sdk/package-lock.json
+          cache-dependency-path: node-sdk/package-lock.json
       - name: Build and start the server
-        working-directory: sdk
+        working-directory: node-sdk
         run: |
           set -euo pipefail
           npm ci

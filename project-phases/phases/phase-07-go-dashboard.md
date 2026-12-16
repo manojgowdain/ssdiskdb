@@ -6,7 +6,7 @@
 - [x] **7.1 HTTP skeleton.** Config (port 8970, data dir, engine admin
   address and token), `net/http` server, `/healthz`, graceful shutdown.
   **Check:** `go test ./...` and `curl /healthz`.
-- [ ] **7.2 Store.** `modernc.org/sqlite`, `dashboard.sqlite`, WAL,
+- [x] **7.2 Store.** `modernc.org/sqlite`, `dashboard.sqlite`, WAL,
   `schema_migrations`, tables `admin_account`, `subaccounts`, `sessions`,
   `settings`, `audit_log`.
   **Check:** migration up, down and up again in a test.

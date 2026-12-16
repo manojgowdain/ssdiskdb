@@ -74,7 +74,7 @@ pub fn rollback_value(i: usize) -> String {
 /// synced batch, then closes the folder: the Rust half of the rollback gate (step 4.10). Node
 /// 0.5 must then read them, and every record that was already there must be unchanged.
 ///
-/// Format of each record (`sdk/core/codec.ts`, `encodePayloadValue`): key `s:<name>`, value
+/// Format of each record (`node-sdk/core/codec.ts`, `encodePayloadValue`): key `s:<name>`, value
 /// `00` (no TTL) + `00` (JSON payload) + the JSON text, e.g. `"value-7"`.
 pub fn write_rollback_keys(folder: &Path, count: usize) -> Result<(), DumpError> {
     let options = Options {

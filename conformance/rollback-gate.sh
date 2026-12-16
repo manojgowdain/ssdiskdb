@@ -10,7 +10,7 @@
 #    in 0.5's format, and Node 0.5 opens the folder and reads them.
 # 4. The 2.1 conformance suites (node, shared) run against a Node 0.5 server on that folder.
 #
-# Needs: cargo (and CMake, for the LevelDB build), Node, and a built sdk (cd sdk && npm run build).
+# Needs: cargo (and CMake, for the LevelDB build), Node, and a built sdk (cd node-sdk && npm run build).
 # Exit code 0 when every part passes.
 set -euo pipefail
 
@@ -18,8 +18,8 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 count=1000
 corpus="$root/conformance/corpus/v0.5-full"
 
-if [ ! -f "$root/sdk/dist/cjs/core/index.js" ]; then
-  echo "rollback-gate: sdk/dist is missing: run 'cd sdk && npm run build' first" >&2
+if [ ! -f "$root/node-sdk/dist/cjs/core/index.js" ]; then
+  echo "rollback-gate: node-sdk/dist is missing: run 'cd node-sdk && npm run build' first" >&2
   exit 2
 fi
 

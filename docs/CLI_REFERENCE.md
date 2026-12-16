@@ -119,7 +119,7 @@ server over a loopback channel. A second `start` on the same folder exits with
 
 ## Background service
 
-`ssdiskdb service` (sdk/cli/service.ts) runs `ssdiskdb start` in the background:
+`ssdiskdb service` (node-sdk/cli/service.ts) runs `ssdiskdb start` in the background:
 a systemd unit on Linux (user unit, or system unit as root), a launchd agent or
 daemon on macOS, a hidden launcher in the HKCU Run key on Windows with a
 supervisor that restarts the server, and a detached supervised process where
@@ -155,7 +155,7 @@ records by time left. The dashboard Storage page shows the same report.
 
 ## Managed backups
 
-`ssdiskdb backups` (sdk/cli/backups.ts, sdk/core/backup-manager.ts) works on the
+`ssdiskdb backups` (node-sdk/cli/backups.ts, node-sdk/core/backup-manager.ts) works on the
 server's backups folder (`<database>/backups`, or the `--backup-dir` folder)
 and the same settings as the dashboard Backups page:
 

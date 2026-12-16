@@ -7,7 +7,7 @@ rollback guarantee). See section G.5 ("Compatibility gate") of the plan.
 
 | File | What |
 |---|---|
-| `make-corpus.cjs` | Writes a corpus folder with the working-copy engine (`sdk/dist`). |
+| `make-corpus.cjs` | Writes a corpus folder with the working-copy engine (`node-sdk/dist`). |
 | `dump-corpus.cjs` | Prints every LevelDB record as `key-hex<TAB>value-hex`, sorted. Copies the folder first, so it never changes the corpus. |
 | `v0.5-basic/`, `v0.5-basic.dump` | Strings (every JSON type), hashes, sorted sets, TTL keys (expiring 2100-01-01), and two server namespaces (`app-a`, `::1`). Compacted into a snappy `.ldb` table. |
 | `v0.5-full/`, `v0.5-full.dump` | Everything in basic, plus lists, sets, streams, JSON, geo, HyperLogLog, rate limits, bitmaps, names and values above U+FFFF, binary values, and legacy raw-JSON records (no envelope byte, written with `level` directly). Covers every prefix in `DATA_PREFIXES` plus `ttl/` and `zs:`. |
@@ -17,10 +17,10 @@ rollback guarantee). See section G.5 ("Compatibility gate") of the plan.
 | `backups/v0.5-full.encrypted.ssdbak` | `SSDBBAK1` backup, gzip + AES-256-GCM (`--encrypt`). Passphrase below. |
 | `backups/v0.5-full.jsonl` | JSON Lines export (`ssdiskdb export`). |
 | `make-sqlite-corpus.cjs` | Writes `sqlite/v0.5-config.sqlite` with the 0.5 `ConfigStore`. |
-| `sqlite/v0.5-config.sqlite` | An `ssdiskdb-config.sqlite` at schema v1 (journal mode `delete`, one file): accounts, servers and meta keys below. `sdk/tests/config-store.test.js` signs in with each account. |
+| `sqlite/v0.5-config.sqlite` | An `ssdiskdb-config.sqlite` at schema v1 (journal mode `delete`, one file): accounts, servers and meta keys below. `node-sdk/tests/config-store.test.js` signs in with each account. |
 
 ```sh
-cd sdk && npm run build && cd ..
+cd node-sdk && npm run build && cd ..
 for kind in basic full; do
   node conformance/corpus/make-corpus.cjs $kind --force
   node conformance/corpus/dump-corpus.cjs conformance/corpus/v0.5-$kind > conformance/corpus/v0.5-$kind.dump
@@ -32,9 +32,9 @@ node conformance/corpus/make-sqlite-corpus.cjs --force
 **Backup passphrase** (test data, not a secret): `ssdiskdb-corpus-passphrase-v1`
 
 ```sh
-node sdk/dist/cjs/cli/index.js verify conformance/corpus/backups/v0.5-full.gzip.ssdbak
+node node-sdk/dist/cjs/cli/index.js verify conformance/corpus/backups/v0.5-full.gzip.ssdbak
 SSDISKDB_BACKUP_PASSPHRASE=ssdiskdb-corpus-passphrase-v1 \
-  node sdk/dist/cjs/cli/index.js verify conformance/corpus/backups/v0.5-full.encrypted.ssdbak
+  node node-sdk/dist/cjs/cli/index.js verify conformance/corpus/backups/v0.5-full.encrypted.ssdbak
 ```
 
 The committed folders and dumps are the reference. A rebuild is not

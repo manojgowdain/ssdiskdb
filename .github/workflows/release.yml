@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag such as v0.4.0 (matching sdk/package.json) to publish:
+# Push a tag such as v0.4.0 (matching node-sdk/package.json) to publish:
 #   npm  @manojgowdain/ssdiskdb  (with provenance; needs the NPM_TOKEN secret)
 #   JSR  @manojgowdain/ssdiskdb  (OIDC; link the JSR package to this repository first)
 #   GHCR ghcr.io/<owner>/ssdiskdb:<version> and :latest
@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: sdk/package-lock.json
+          cache-dependency-path: node-sdk/package-lock.json
       - id: version
         name: Tag matches package.json, jsr.json and deno.json
         run: |
@@ -40,7 +40,7 @@ jobs:
           for file in package.json jsr.json deno.json; do
             actual="$(node -p "require('./$file').version")"
             if [ "$actual" != "$version" ]; then
-              echo "::error file=sdk/$file::version $actual does not match tag $GITHUB_REF_NAME"
+              echo "::error file=node-sdk/$file::version $actual does not match tag $GITHUB_REF_NAME"
               exit 1
             fi
           done
@@ -67,7 +67,7 @@ jobs:
           node-version: "22"
           registry-url: https://registry.npmjs.org
           cache: npm
-          cache-dependency-path: sdk/package-lock.json
+          cache-dependency-path: node-sdk/package-lock.json
       - run: npm ci
       - run: npm run build
       - run: npm publish --provenance --access public
