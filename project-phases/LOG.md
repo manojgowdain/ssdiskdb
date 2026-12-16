@@ -11,6 +11,23 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-16 · Step 4.10: Rollback gate · home
+- **Changed:** `conformance/rollback-gate.sh` (new), `conformance/rollback-check.cjs`
+  (new), `conformance/run.mjs` (`--local --path <folder>` serves an existing
+  folder in place), `engine/crates/ssdb-compat/src/{lib.rs,main.rs}`
+  (`write_rollback_keys` / `ssdb-compat write-rollback-keys <folder> <count>`:
+  0.5 string records `s:rollback:NNNN` = `00 00 "value-N"`, one synced batch).
+- **Check:** `bash conformance/rollback-gate.sh` → exit 0, `rollback-gate: PASS`.
+  It copies v0.5-full to a temp folder, Rust writes 1,000 records and closes,
+  `rollback-check.cjs` confirms all 233 original records are byte-identical
+  and the 1,000 new ones are in 0.5 format, Node 0.5 opens the folder and
+  reads them (plus user:1, legacy:object, board), then the 2.1 suites run
+  against a Node 0.5 server on that folder: node + shared PASS, 0 failing.
+  `cargo test -p ssdb-compat` → 5 passed (new:
+  rollback_keys_use_the_0_5_record_format). Clippy clean.
+- **Notes for next session:** the gate needs a built `sdk/dist` and bash (Git
+  Bash on Windows). It is not in CI yet; 4.11 adds the crash test and CI.
+
 ## 2026-12-16 · Step 4.9: Corpus read gate · home
 - **Changed:** `engine/crates/ssdb-compat/src/lib.rs` (`dump_folder`: copies
   the folder to a temp dir without `LOCK`, opens the copy with

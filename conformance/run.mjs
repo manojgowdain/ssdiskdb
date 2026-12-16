@@ -3,6 +3,7 @@
 //
 //   SSDISKDB_URL=ssdiskdb://<key>@host:8971/<server-id> SSDISKDB_API_KEY=<key> node conformance/run.mjs
 //   node conformance/run.mjs --local      # starts a throwaway `ssdiskdb start` (Node 0.5) and runs against it
+//   node conformance/run.mjs --local --path <folder>   # the same, serving an existing folder in place
 //
 // Inputs (environment):
 //   SSDISKDB_URL        required (not with --local): HTTP connection URI of the server under test
@@ -139,6 +140,9 @@ function denoArgs(file) {
 
 const args = process.argv.slice(2);
 const local = args.includes("--local");
+const pathAt = args.indexOf("--path");
+const localPath = pathAt >= 0 ? args[pathAt + 1] : undefined;
+if (pathAt >= 0 && (!local || !localPath)) fail("--path <folder> needs --local");
 let server; // the child process in --local mode
 let serverDir;
 
@@ -177,7 +181,9 @@ async function startLocal() {
   const cli = join(root, "sdk", "dist", "cjs", "cli", "index.js");
   if (!existsSync(cli)) fail("sdk/dist is missing: run `cd sdk && npm run build` first");
   serverDir = mkdtempSync(join(tmpdir(), "ssdiskdb-conformance-"));
-  const data = join(serverDir, "data");
+  // --path: serve an existing folder in place (the rollback gate passes its own temporary copy).
+  const data = localPath ? resolve(localPath) : join(serverDir, "data");
+  if (localPath && !existsSync(join(data, "CURRENT"))) fail(`--path ${localPath} holds no database`);
   const key = `ssdb_conf${randomBytes(12).toString("hex")}`;
   const otherKey = `ssdb_conf${randomBytes(12).toString("hex")}`;
   const quiet = { stdio: ["ignore", "ignore", "inherit"] };
