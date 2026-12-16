@@ -185,6 +185,17 @@ export async function run(db, p, { skip = [] } = {}) {
     c.eq("ver", await db.get(`${p}ver`), 2);
   });
 
+  await t("rate_limit", async (c) => {
+    const key = `${p}rl`;
+    const results = [];
+    for (let i = 0; i < 4; i++) results.push(await db.rateLimit(key, { limit: 3, period: 60_000 }));
+    c.eq("allowed", results.map((r) => r.allowed), [true, true, true, false]);
+    c.eq("remaining", results.map((r) => r.remaining), [2, 1, 0, 0]);
+    c.ok("retryAfter", results[3].retryAfter > 0 && results[3].retryAfter <= 20_000, results[3].retryAfter);
+    c.eq("type", await db.type(key), "ratelimit");
+    await c.throws("limit 0", () => db.rateLimit(key, { limit: 0, period: 1000 }));
+  });
+
   await t("scan", async (c) => {
     for (let i = 0; i < 25; i++) await db.set(`${p}scan:${String(i).padStart(2, "0")}`, i);
     const seen = new Set();

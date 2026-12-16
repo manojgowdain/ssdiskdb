@@ -1,0 +1,121 @@
+---
+title: "Rate Limit API: rateLimit with a token bucket"
+description: "Limit requests per user, IP address or API key with SSDiskDB's built-in rateLimit (GCRA token bucket). Real requests and responses over HTTP, gRPC and every SDK."
+keywords: ["SSDiskDB rateLimit","Rate limiting API","rate limiting over HTTP"]
+slug: /api/rate-limiting/
+sidebar_label: "Rate limiting"
+sidebar_position: 10
+---
+
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
+
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
+One call counts a request and says whether it is allowed, how many are left and when to retry. The bucket refills smoothly, so there are no bursts at window edges. For when and why to use them, read the [guide](/features/rate-limiting/).
+
+Every answer on this page came from a running server. How to connect and sign in is on the [API overview](/api/).
+
+## rateLimit {#rateLimit}
+
+`rateLimit(key, options)`
+
+Counts a request against a token-bucket limit and says whether it is allowed. options: \{ limit, period (ms), burst?, cost? \}.
+
+**Answers:** \{ allowed, limit, remaining, retryAfter, resetAfter \}; times in ms.
+
+[`rateLimit` on its own page](/commands/rateLimit/), with related operations.
+
+When `allowed` is false, wait `retryAfter` milliseconds; a refused call changes nothing. `burst` (default `limit`) caps requests at once, and `cost: 0` checks without counting.
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="http" label="HTTP">
+
+```bash
+curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/rateLimit -d '["api:user:1",{"limit":100,"period":60000}]'
+```
+
+```json title="Answer"
+{"result":{"allowed":true,"limit":100,"remaining":99,"retryAfter":0,"resetAfter":600}}
+```
+
+</TabItem>
+<TabItem value="node" label="Node.js">
+
+```js
+await db.rateLimit("api:user:1", { limit: 100, period: 60000 });
+```
+
+```js title="Answer"
+{ allowed: true, limit: 100, remaining: 99, retryAfter: 0, resetAfter: 600 }
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+db.rate_limit("api:user:1", limit=100, period_ms=60_000)
+```
+
+```python title="Answer"
+RateLimitResult(allowed=True, limit=100, remaining=99, retry_after=0, reset_after=600)
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+check, err := db.RateLimit(ctx, "api:user:1", ssdiskdb.RateLimitOptions{Limit: 100, Period: time.Minute})
+```
+
+</TabItem>
+<TabItem value="redis" label="Redis">
+
+A Redis client would run a Lua script for this.
+
+</TabItem>
+<TabItem value="grpc" label="gRPC">
+
+```bash
+grpcurl -plaintext -proto ssdiskdb.proto \
+  -H "authorization: Bearer $API_KEY" -H "x-ssdiskdb-server-id: $SERVER_ID" \
+  -d '{"method":"rateLimit","args_json":"[\"api:user:1\",{\"limit\":100,\"period\":60000}]"}' \
+  localhost:8972 ssdiskdb.v1.SSDiskDB/Call
+```
+
+```json title="result_json"
+{"allowed":true,"limit":100,"remaining":99,"retryAfter":0,"resetAfter":600}
+```
+
+</TabItem>
+<TabItem value="rpc" label="HTTP RPC">
+
+```bash
+curl http://localhost:8971/api/rpc \
+  -H "X-API-Key: $API_KEY" -H "X-Server-Id: $SERVER_ID" -H "Content-Type: application/json" \
+  -d '{"action":"rateLimit","args":["api:user:1",{"limit":100,"period":60000}]}'
+```
+
+```json title="Answer"
+{"result":{"allowed":true,"limit":100,"remaining":99,"retryAfter":0,"resetAfter":600}}
+```
+
+</TabItem>
+<TabItem value="cli" label="CLI">
+
+```bash
+ssdiskdb db call rateLimit '["api:user:1",{"limit":100,"period":60000}]'
+```
+
+```text title="Answer"
+{
+  "allowed": true,
+  "limit": 100,
+  "remaining": 99,
+  "retryAfter": 0,
+  "resetAfter": 600
+}
+```
+
+</TabItem>
+</Tabs>

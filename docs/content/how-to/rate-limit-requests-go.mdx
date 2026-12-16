@@ -1,12 +1,12 @@
 ---
 title: "Rate Limiting in Go with SSDiskDB"
-description: "Limit each user to N requests a minute in Go with an SSDiskDB counter per user and minute that deletes itself. A complete program, its output and variations."
-keywords: ["rate limiting Go", "rate limiter Go", "SSDiskDB Go", "fixed window rate limit", "request throttling"]
+description: "Limit each user to N requests a minute in Go with SSDiskDB's built-in RateLimit, a token bucket shared by every server. A complete program, its output, and a Retry-After header."
+keywords: ["rate limiting Go", "rate limiter Go", "SSDiskDB Go", "token bucket Go", "request throttling"]
 slug: /how-to/go/rate-limit-requests/
 sidebar_label: "Rate limiting (Go)"
 ---
 
-A fixed-window rate limiter allows each user a number of requests per minute. It needs one counter per user and minute that every server can see and that cleans itself up, which is an `incr` and an expiry in SSDiskDB. The counters are on disk, so a restart does not hand everyone a fresh allowance.
+A rate limiter allows each user a number of requests per period. SSDiskDB has one built in: `RateLimit` counts a request against a token bucket and answers whether it is allowed, how many are left and how long to wait. Every server that uses the database shares the limit, and the bucket is on disk, so a restart does not hand everyone a fresh allowance.
 
 ## Before you start {#before}
 
@@ -26,23 +26,6 @@ import (
 	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
 )
 
-const limit = 3 // requests per user per minute
-
-func allow(ctx context.Context, db *ssdiskdb.Client, user string) (bool, error) {
-	key := fmt.Sprintf("rate:%s:%d", user, time.Now().Unix()/60)
-	count, err := db.Incr(ctx, key)
-	if err != nil {
-		return false, err
-	}
-	if count == 1 {
-		// The counter deletes itself when the minute is over.
-		if _, err := db.Expire(ctx, key, time.Minute); err != nil {
-			return false, err
-		}
-	}
-	return count <= limit, nil
-}
-
 func main() {
 	ctx := context.Background()
 	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
@@ -51,45 +34,67 @@ func main() {
 	}
 	defer db.Close()
 
+	// 3 requests a minute for this user
+	limit := ssdiskdb.RateLimitOptions{Limit: 3, Period: time.Minute}
 	for request := 1; request <= 5; request++ {
-		ok, err := allow(ctx, db, "asha")
+		check, err := db.RateLimit(ctx, "api:asha", limit)
 		if err != nil {
 			log.Fatal(err)
 		}
-		verdict := "rejected"
-		if ok {
-			verdict = "allowed"
+		if check.Allowed {
+			fmt.Printf("request %d: allowed, %d left\n", request, check.Remaining)
+		} else {
+			fmt.Printf("request %d: rejected, retry in %d s\n", request, (check.RetryAfter+time.Second-1)/time.Second)
 		}
-		fmt.Printf("request %d: %s\n", request, verdict)
 	}
 }
 ```
 
 ```text output
-request 1: allowed
-request 2: allowed
-request 3: allowed
-request 4: rejected
-request 5: rejected
+request 1: allowed, 2 left
+request 2: allowed, 1 left
+request 3: allowed, 0 left
+request 4: rejected, retry in 20 s
+request 5: rejected, retry in 20 s
 ```
 
 ## How it works {#how-it-works}
 
-1. The key names the user and the current minute, so each minute starts a new counter.
-2. `Incr` adds 1 and returns the new count as an `int64` in one atomic step: two goroutines or servers cannot both read 2 and write 3.
-3. The first request of the minute sets an expiry with `Expire(ctx, key, time.Minute)`, so old counters disappear without a cleanup job.
-4. A request is allowed while the count is at most the limit; `allow` returns any error so the caller decides whether to fail open or closed.
+1. The key names what is limited, here one user. Use an IP address, an API key or `login:<email>` the same way.
+2. `Limit: 3, Period: time.Minute` refills one request every 20 seconds, up to 3 saved up. That is why the fourth request may retry in 20 seconds, not at the start of the next minute.
+3. The check and the count are one atomic step: two goroutines or servers cannot both get the last request.
+4. A refused request changes nothing, so a client that keeps retrying is not punished further. The key deletes itself once the bucket is full again.
+5. On an error, decide whether to let traffic through (fail open) or refuse it (fail closed).
+
+## In an HTTP server {#http}
+
+Answer `429 Too Many Requests` with a `Retry-After` header (in seconds):
+
+```go
+func limited(db *ssdiskdb.Client, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host, _, _ := net.SplitHostPort(r.RemoteAddr)
+		check, err := db.RateLimit(r.Context(), "ip:"+host, ssdiskdb.RateLimitOptions{Limit: 100, Period: time.Minute})
+		if err == nil && !check.Allowed {
+			w.Header().Set("Retry-After", strconv.Itoa(int((check.RetryAfter+time.Second-1)/time.Second)))
+			http.Error(w, "Too many requests", http.StatusTooManyRequests)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+```
 
 ## Variations {#variations}
 
-- A fixed window lets a user send the limit at the end of one minute and again at the start of the next. For a smoother limit, keep a sorted set of request times per user and count the members of the last 60 seconds.
-- Return the time left with `ttl` on the key to fill a `Retry-After` header.
+- `Burst` lets a user save up more than `Limit` requests, for example `{Limit: 60, Period: time.Minute, Burst: 10}`: one a second on average, at most 10 at once.
+- `Cost` counts an expensive request as several; a `Cost` pointing at 0 checks the limit without using it.
+- A fixed window also works with plain commands: `Incr` a counter named after the user and the current minute, and `Expire` it after a minute. It is simpler to reason about, but lets a user send twice the limit across the edge of two minutes.
 
 ## Related {#related}
 
 - The same in [Node.js](/how-to/nodejs/rate-limit-requests/)
 - The same in [Python](/how-to/python/rate-limit-requests/)
-- [Counters](/features/strings/?lang=go)
-- [Expiry (TTL)](/features/ttl-expiration/?lang=go)
-- Commands: [`incr`](/commands/incr/?lang=go), [`expire`](/commands/expire/?lang=go), [`ttl`](/commands/ttl/?lang=go)
+- [Rate limiting guide](/features/rate-limiting/?lang=go)
+- Command: [`rateLimit`](/commands/rateLimit/?lang=go)
 - [Everything for Go](/go/)

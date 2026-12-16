@@ -1,12 +1,12 @@
 ---
 title: "Rate Limiting in Python with SSDiskDB"
-description: "Limit each user to N requests a minute in Python with SSDiskDB: incr a counter per user and minute, let it expire. A complete program and its real output."
-keywords: ["rate limiting Python", "rate limiter Python", "SSDiskDB Python", "fixed window rate limit", "request throttling"]
+description: "Limit each user to N requests a minute in Python with SSDiskDB's built-in rate_limit, a token bucket shared by every worker. A complete program, its output, and a Retry-After header."
+keywords: ["rate limiting Python", "rate limiter Python", "SSDiskDB Python", "token bucket Python", "request throttling"]
 slug: /how-to/python/rate-limit-requests/
 sidebar_label: "Rate limiting (Python)"
 ---
 
-A fixed-window rate limiter allows each user a number of requests per minute. It needs one counter per user and minute that every server can see and that cleans itself up, which is an `incr` and an expiry in SSDiskDB. The counters are on disk, so a restart does not hand everyone a fresh allowance.
+A rate limiter allows each user a number of requests per period. SSDiskDB has one built in: `rate_limit` counts a request against a token bucket and answers whether it is allowed, how many are left and how long to wait. Every worker that uses the server shares the limit, and the bucket is on disk, so a restart does not hand everyone a fresh allowance.
 
 ## Before you start {#before}
 
@@ -15,51 +15,57 @@ Install the client with `pip install ssdiskdb`, start a server (`curl -fsSL http
 ## The program {#program}
 
 ```python runnable
-import time
+import math
 
 import ssdiskdb
 
-LIMIT = 3  # requests per user per minute
-
-
-def allow(db, user):
-    key = f"rate:{user}:{int(time.time() // 60)}"
-    count = db.incr(key)
-    if count == 1:
-        db.expire(key, 60_000)  # the counter deletes itself
-    return count <= LIMIT
-
-
 with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
     for request in range(1, 6):
-        print(f"request {request}:", "allowed" if allow(db, "asha") else "rejected")
+        # 3 requests a minute for this user
+        check = db.rate_limit("api:asha", limit=3, period_ms=60_000)
+        if check.allowed:
+            print(f"request {request}: allowed, {check.remaining} left")
+        else:
+            print(f"request {request}: rejected, retry in {math.ceil(check.retry_after / 1000)} s")
 ```
 
 ```text output
-request 1: allowed
-request 2: allowed
-request 3: allowed
-request 4: rejected
-request 5: rejected
+request 1: allowed, 2 left
+request 2: allowed, 1 left
+request 3: allowed, 0 left
+request 4: rejected, retry in 20 s
+request 5: rejected, retry in 20 s
 ```
 
 ## How it works {#how-it-works}
 
-1. The key names the user and the current minute, so each minute starts a new counter.
-2. `db.incr` adds 1 and returns the new count in one atomic step: two workers handling requests at once cannot both read 2 and write 3.
-3. The first request of the minute sets a 60-second expiry with `db.expire`, which takes milliseconds, so old counters disappear without a cleanup job.
-4. A request is allowed while the count is at most the limit.
+1. The key names what is limited, here one user. Use an IP address, an API key or `login:<email>` the same way.
+2. `limit=3, period_ms=60_000` refills one request every 20 seconds, up to 3 saved up. That is why the fourth request may retry in 20 seconds, not at the start of the next minute. `period_ms` also takes a `timedelta`.
+3. The check and the count are one atomic step: two workers handling requests at once cannot both get the last request.
+4. A refused request changes nothing, so a client that keeps retrying is not punished further. The key deletes itself once the bucket is full again.
+
+## In a web application {#http}
+
+Answer `429 Too Many Requests` with a `Retry-After` header (in seconds). With Flask:
+
+```python
+@app.before_request
+def limit():
+    check = db.rate_limit(f"ip:{request.remote_addr}", limit=100, period_ms=60_000)
+    if not check.allowed:
+        return "Too many requests", 429, {"Retry-After": str(math.ceil(check.retry_after / 1000))}
+```
 
 ## Variations {#variations}
 
-- A fixed window lets a user send the limit at the end of one minute and again at the start of the next. For a smoother limit, keep a sorted set of request times per user and count the members of the last 60 seconds.
-- Return the time left with `ttl` on the key to fill a `Retry-After` header.
+- `burst` lets a user save up more than `limit` requests, for example `limit=60, period_ms=60_000, burst=10`: one a second on average, at most 10 at once.
+- `cost` counts an expensive request as several; `cost=0` checks the limit without using it.
+- A fixed window also works with plain commands: `incr` a counter named after the user and the current minute, and `expire` it after 60 seconds. It is simpler to reason about, but lets a user send twice the limit across the edge of two minutes.
 
 ## Related {#related}
 
 - The same in [Node.js](/how-to/nodejs/rate-limit-requests/)
 - The same in [Go](/how-to/go/rate-limit-requests/)
-- [Counters](/features/strings/?lang=python)
-- [Expiry (TTL)](/features/ttl-expiration/?lang=python)
-- Commands: [`incr`](/commands/incr/?lang=python), [`expire`](/commands/expire/?lang=python), [`ttl`](/commands/ttl/?lang=python)
+- [Rate limiting guide](/features/rate-limiting/?lang=python)
+- Command: [`rateLimit`](/commands/rateLimit/?lang=python)
 - [Everything for Python](/python/)

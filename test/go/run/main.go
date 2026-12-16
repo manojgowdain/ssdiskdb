@@ -179,6 +179,22 @@ func suite(ctx context.Context, db *ssdiskdb.Client, p string) []result {
 		c.eq("cas 1->2", must(db.Cas(ctx, p+"version", 1, 2)), true)
 		c.eq("cas stale", must(db.Cas(ctx, p+"version", 1, 3)), false)
 	})
+	t("rate_limit", func(c *chk) {
+		var allowed []bool
+		var remaining []int
+		var last ssdiskdb.RateLimitResult
+		for i := 0; i < 4; i++ {
+			r, err := db.RateLimit(ctx, p+"rl", ssdiskdb.RateLimitOptions{Limit: 3, Period: time.Minute})
+			c.noerr("rateLimit", err)
+			allowed, remaining, last = append(allowed, r.Allowed), append(remaining, r.Remaining), r
+		}
+		c.eq("allowed", allowed, []bool{true, true, true, false})
+		c.eq("remaining", remaining, []int{2, 1, 0, 0})
+		c.ok("retryAfter", last.RetryAfter > 0 && last.RetryAfter <= 20*time.Second, last.RetryAfter)
+		c.eq("type", must(db.Type(ctx, p+"rl")), "ratelimit")
+		_, err := db.RateLimit(ctx, p+"rl", ssdiskdb.RateLimitOptions{Limit: 0, Period: time.Second})
+		c.ok("limit 0 refused", err != nil, err)
+	})
 	t("scan", func(c *chk) {
 		for i := 0; i < 25; i++ {
 			_, _ = db.Set(ctx, fmt.Sprintf("%sscan:%02d", p, i), i)

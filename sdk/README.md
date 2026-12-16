@@ -79,6 +79,7 @@ expanded guide after a new package release.
 | Native API | `new SSDiskDB(path?, options?)` default export (opens lazily); `connect()` unchanged | [Node.js API](https://ssdiskdb.js.org/sdks/nodejs/) |
 | Sorted sets | Score index; `zrevrange`, `zrangebyscore`, `zrevrangebyscore`, `zrevrank`, `zcount`, `zincrby`, `zremrangebyscore`, `withScores` | [Sorted sets](https://ssdiskdb.js.org/features/sorted-sets/) |
 | Transactions | `atomic({ checks, operations })` all-or-nothing batches, `cas()` | [Transactions](https://ssdiskdb.js.org/features/transactions/) |
+| Rate limiting | `rateLimit(key, { limit, period, burst?, cost? })` token bucket (GCRA), shared by every server | [Rate limiting](https://ssdiskdb.js.org/features/rate-limiting/) |
 | Hashes | Atomic `hmset`, single-read `hmget` | [Hashes](https://ssdiskdb.js.org/features/hashes/) |
 | Cache | LFU, byte bound, negative caching, second-hit admission, `cacheWarm`, `cacheInvalidate`, `cacheStats` | [Cache](https://ssdiskdb.js.org/features/in-memory-cache/) |
 | Backups | `backup`, `restore`, `exportData`, `importData`, scheduled backups with retention, gzip + AES-256-GCM | [Backup and restore](https://ssdiskdb.js.org/features/backup-restore/) |

@@ -139,6 +139,15 @@ def suite(db, p):
         c.eq("cas stale", db.cas(f"{p}version", 1, 3), False)
     t("atomic_cas", atomic_cas)
 
+    def rate_limit(c):
+        r = [db.rate_limit(f"{p}rl", limit=3, period_ms=60_000) for _ in range(4)]
+        c.eq("allowed", [x.allowed for x in r], [True, True, True, False])
+        c.eq("remaining", [x.remaining for x in r], [2, 1, 0, 0])
+        c.ok("retry_after", 0 < r[3].retry_after <= 20_000, r[3].retry_after)
+        c.eq("type", db.type(f"{p}rl"), "ratelimit")
+        c.raises("limit 0", lambda: db.rate_limit(f"{p}rl", limit=0, period_ms=1000))
+    t("rate_limit", rate_limit)
+
     def scan(c):
         for i in range(25): db.set(f"{p}scan:{i:02}", i)
         c.eq("scan_iter", len(set(db.scan_iter(match=f"{p}scan:*", count=10))), 25)

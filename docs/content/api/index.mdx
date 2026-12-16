@@ -348,6 +348,12 @@ A missing key is not an error: `get` answers `null`.
 | [`atomic`](/api/transactions/#atomic) | Applies several writes as one, only if every check holds. |
 | [`cas`](/api/transactions/#cas) | Writes a string key only if it still holds the expected value. |
 
+### [Rate limiting](/api/rate-limiting/) {#rate-limiting}
+
+| Operation | What it does |
+| --- | --- |
+| [`rateLimit`](/api/rate-limiting/#rateLimit) | Counts a request against a token-bucket limit and says whether it is allowed. |
+
 ### [JSON documents](/api/json/) {#json}
 
 | Operation | What it does |

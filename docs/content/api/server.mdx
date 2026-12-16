@@ -4,7 +4,7 @@ description: "Read SSDiskDB server counters, check health, scrape Prometheus met
 keywords: ["SSDiskDB stats","SSDiskDB flush","SSDiskDB flushall","Server API","server over HTTP"]
 slug: /api/server/
 sidebar_label: "Server"
-sidebar_position: 15
+sidebar_position: 16
 ---
 
 {/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or sdk/core/operation-docs.ts instead. */}
@@ -28,7 +28,7 @@ Reads the server's counters since it started.
 
 The counters cover the work of the whole server, not only yours.
 
-The answer is an object with these counters: `reads`, `writes`, `deletes`, `expiredKeys`, `cacheHits`, `cacheMisses`, `operationsPerSecond`, `activeConnections`, `bytesRead`, `bytesWritten`, `ttlCleanupRuns`, `ttlCleanupKeysDeleted`, `errors`, `readLatency`, `writeLatency`, `operations`, `uptimeMs`, `unsupportedCommands`.
+The answer is an object with these counters: `reads`, `writes`, `deletes`, `expiredKeys`, `cacheHits`, `cacheMisses`, `operationsPerSecond`, `activeConnections`, `bytesRead`, `bytesWritten`, `ttlCleanupRuns`, `ttlCleanupKeysDeleted`, `errors`, `readLatency`, `writeLatency`, `operations`, `uptimeMs`, `unsupportedCommands`, `rateLimits`.
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="http" label="HTTP">
