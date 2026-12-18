@@ -41,7 +41,7 @@ named in the step.
   bound quirk.
 - [x] **5.12 Multi-key.** `mget`, `mset`, `msetnx`, `mdelete`, `batch` (one
   WriteBatch, sorted locks).
-- [ ] **5.13 Hashes.** All 11 hash operations, one record per field.
+- [x] **5.13 Hashes.** All 11 hash operations, one record per field.
 - [ ] **5.14 Sorted sets, part 1.** `zset`, `zget`, `zdel`, `zrem`,
   `zscore`, `zcard`, with the score index rows.
 - [ ] **5.15 Sorted sets, part 2.** `zrange`, `zrevrange`, `zrangebyscore`,

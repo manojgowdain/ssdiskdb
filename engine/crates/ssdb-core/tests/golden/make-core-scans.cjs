@@ -80,4 +80,25 @@ add("scanKeys", { match: "user:*" });
 add("getAllKeysPage", { search: "temp" });
 add("getAllKeys");
 
+// hashes (step 5.13): one key per hash however many fields, cursors taken on a hash
+for (const f of ["f1", "f2", "f3", "f4", "f5"]) add("hset", "hs:a", f, f);
+add("hset", "hs:b", "x", 1);
+add("hset", "hs:b", "y", 2);
+add("hset", "hs:a;z", "x", 1);
+add("hset", "hs:c", "gone", 1, { ttl: 500 });
+add("set", "hs:a", "string too");
+add("scanKeys", { match: "hs:*" });
+add("scanKeys", { match: "hs:*", count: 1 });
+add("scanKeys", { type: "hash", count: 1 });
+add("getAllKeysPage", { search: "hs:" });
+add("getAllKeysPage", { type: "hash", limit: 1 });
+add("scan", { prefix: "hs:" });
+add("scanKeys", { type: "hash", count: 1, cursor: "0:aHM6YQ" });
+add("scanKeys", { type: "hash", count: 2, cursor: "0:aHM6YQ" });
+add("getAllKeysPage", { type: "hash", limit: 2, cursor: "h:hs%3Aa:f1" });
+steps.push({ clock: T0 + 1500 });
+add("scanKeys", { type: "hash" });
+add("getAllKeysPage", { type: "hash" });
+add("getAllKeys");
+
 runScript("core-scans", steps);

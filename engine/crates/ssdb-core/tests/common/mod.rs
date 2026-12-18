@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use ssdb_core::core::{Core, CoreError, CoreOptions, DelOptions, SetOptions};
+use ssdb_core::hash::{hmget_fields_from_value, hmset_values_from_value};
 use ssdb_core::js_json::{self, JsObject, JsValue};
 use ssdb_core::multi::{MSetEntry, WriteOp};
 use ssdb_core::scan::{KeyPageOptions, ScanEntry, ScanKeysOptions, ScanOptions};
@@ -55,6 +56,11 @@ pub fn any_num(v: &JsValue) -> f64 {
 /// The `ttl` of an options argument.
 pub fn ttl_option(o: Option<&JsValue>) -> Option<f64> {
     o.and_then(|o| get(o, "ttl")).map(num)
+}
+
+/// The `ttl` of an options argument as 0.5 checks it: a TTL that is not a number fails.
+pub fn any_ttl(o: Option<&JsValue>) -> Option<f64> {
+    o.and_then(|o| get(o, "ttl")).map(any_num)
 }
 
 pub fn flag(o: Option<&JsValue>, key: &str) -> bool {
@@ -225,6 +231,45 @@ pub async fn call<S: Storage>(
                 args[0].clone(),
             ))?)
             .await?),
+        "hset" => n(core
+            .hset(
+                key(),
+                s(&args[1]),
+                &Value::from_wire(args[2].clone()),
+                any_ttl(args.get(3)),
+            )
+            .await?),
+        "hget" => core
+            .hget(key(), s(&args[1]))
+            .await?
+            .unwrap_or(Value::Undefined),
+        "hdel" => n(core.hdel(key(), s(&args[1])).await?),
+        "hgetall" => Value::Object(core.hgetall(key()).await?),
+        "hmget" => Value::Array(
+            core.hmget(
+                key(),
+                &hmget_fields_from_value(&Value::from_wire(args[1].clone()))?,
+            )
+            .await?
+            .into_iter()
+            .map(|v| v.unwrap_or(Value::Undefined))
+            .collect(),
+        ),
+        "hmset" => {
+            let values = hmset_values_from_value(&Value::from_wire(args[1].clone()))?;
+            n(core.hmset(key(), &values, any_ttl(args.get(2))).await?)
+        }
+        "hexists" => Value::Bool(core.hexists(key(), s(&args[1])).await?),
+        "hlen" => n(core.hlen(key()).await? as f64),
+        "hkeys" => Value::Array(
+            core.hkeys(key())
+                .await?
+                .into_iter()
+                .map(Value::String)
+                .collect(),
+        ),
+        "hvals" => Value::Array(core.hvals(key()).await?),
+        "hincrby" => n(core.hincrby(key(), s(&args[1]), any_num(&args[2])).await?),
         other => panic!("no such op {other}"),
     })
 }
