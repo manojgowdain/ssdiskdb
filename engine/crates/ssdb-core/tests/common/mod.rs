@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ssdb_core::core::{Core, CoreError, CoreOptions, DelOptions, SetOptions};
 use ssdb_core::js_json::{self, JsObject, JsValue};
+use ssdb_core::multi::{MSetEntry, WriteOp};
 use ssdb_core::scan::{KeyPageOptions, ScanEntry, ScanKeysOptions, ScanOptions};
 use ssdb_core::value::Value;
 use ssdb_storage::{Direction, KeyRange, MemStorage, Storage};
@@ -64,6 +65,11 @@ pub fn flag(o: Option<&JsValue>, key: &str) -> bool {
 fn opts(args: &[JsValue]) -> Value {
     args.first()
         .map_or(Value::Object(Vec::new()), |o| Value::from_wire(o.clone()))
+}
+
+/// An array of string arguments.
+fn strings(v: &JsValue) -> Vec<String> {
+    arr(Some(v)).iter().map(|k| s(k).to_string()).collect()
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -194,6 +200,31 @@ pub async fn call<S: Storage>(
             .get_all_keys_page(&KeyPageOptions::from_value(&opts(args))?)
             .await?
             .to_value(),
+        "mget" => Value::Array(
+            core.mget(&strings(&args[0]))
+                .await?
+                .into_iter()
+                .map(|v| v.unwrap_or(Value::Undefined))
+                .collect(),
+        ),
+        "mset" => n(core
+            .mset(&MSetEntry::list_from_value(
+                &Value::from_wire(args[0].clone()),
+                false,
+            )?)
+            .await?),
+        "msetnx" => n(core
+            .msetnx(&MSetEntry::list_from_value(
+                &Value::from_wire(args[0].clone()),
+                true,
+            )?)
+            .await?),
+        "mdelete" => n(core.mdelete(&strings(&args[0])).await?),
+        "batch" => n(core
+            .batch(&WriteOp::list_from_value(&Value::from_wire(
+                args[0].clone(),
+            ))?)
+            .await?),
         other => panic!("no such op {other}"),
     })
 }

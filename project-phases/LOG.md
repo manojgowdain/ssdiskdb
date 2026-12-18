@@ -11,6 +11,27 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-18 · Step 5.12 Multi-key · office
+- **Changed:** `engine/crates/ssdb-core/tests/core_multi.rs` (new: runs
+  `golden/core-multi.json`), `tests/common/mod.rs` (`mget`, `mset`,
+  `msetnx`, `mdelete`, `batch` ops), `src/multi.rs` (rustfmt only). The
+  implementation (`src/multi.rs`, `make-core-multi.cjs`, `core-multi.json`)
+  was already in commit 45852be ("fix"), without its test or a log entry.
+- **Check:** `cargo test -p ssdb-core` → all pass; `core_multi` matches Node
+  on all 47 operations and the final records (stale TTL rows left by bulk
+  writes, `mdelete`/`batch` counting absent keys, the last entry of a key
+  winning at its first position, `msetnx` type error before TTL error,
+  `batch` checking the TTL of each key's last op only).
+  `cargo clippy --workspace --all-targets --locked -- -D warnings` clean,
+  `cargo fmt --check` clean. All seven `make-core-*.cjs` generators rewrite
+  their files unchanged (line endings aside).
+- **Notes for next session:** this office PC needed `git submodule update
+  --init --recursive`, `npm ci` and `npm run build` in node-sdk/ (for the
+  golden generators), and the CMAKE / CMAKE_GENERATOR variables in the STATUS
+  machine notes. A possible fix in `build.rs`: look through every vswhere
+  instance (not `-latest`) and set the generator to match the CMake found.
+  Next: 5.13 Hashes; add hash cases to `make-core-scans.cjs` too (5.11 notes).
+
 ## 2026-12-17 · Step 7.3: First-run import · home (parallel track)
 - **Changed:** `dashboard/internal/store/import.go` (`OpenOrImport(ctx, dir,
   engineDB)`: when `dashboard.sqlite` is missing and the engine file exists,

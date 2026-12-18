@@ -269,11 +269,10 @@ impl<S: Storage> Core<S> {
             .multi_get(keys.iter().map(|k| k.as_bytes().to_vec()).collect())
             .await?;
         let now = self.now();
-        let any_live = existing.iter().flatten().any(|raw| {
-            decode_record(raw)
-                .expires_at
-                .is_none_or(|at| at > now)
-        });
+        let any_live = existing
+            .iter()
+            .flatten()
+            .any(|raw| decode_record(raw).expires_at.is_none_or(|at| at > now));
         if any_live {
             return Ok(0);
         }
