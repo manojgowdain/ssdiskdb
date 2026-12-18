@@ -297,13 +297,75 @@ mod tests {
         assert_eq!(encode("a+b/ c"), "a%2Bb%2F%20c");
     }
     #[test]
+    fn object_storage_loopback() {
+        use std::io::{BufRead, BufReader, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let c = client(&format!("http://{}", listener.local_addr().unwrap()));
+        let worker = std::thread::spawn(move || {
+            let first = "<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>a+b/=</NextContinuationToken></ListBucketResult>";
+            let last = "<ListBucketResult><Contents><Key>file</Key><Size>3</Size><LastModified>2026-12-18T00:00:00Z</LastModified></Contents></ListBucketResult>";
+            for (request, reply, length) in [
+                ("PUT /demo/file", "", 0),
+                ("GET /demo?delimiter=%2F&list-type=2", first, first.len()),
+                (
+                    "GET /demo?continuation-token=a%2Bb%2F%3D&delimiter=%2F&list-type=2",
+                    last,
+                    last.len(),
+                ),
+                ("GET /demo/file", "abc", 3),
+                ("GET /demo/file", "x", 3),
+                ("DELETE /demo/file", "", 0),
+            ] {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut input = BufReader::new(&stream);
+                let mut headers = String::new();
+                while !headers.ends_with("\r\n\r\n") {
+                    assert!(input.read_line(&mut headers).unwrap() > 0);
+                }
+                assert!(headers.starts_with(&format!("{request} HTTP/1.1\r\n")));
+                assert!(
+                    headers
+                        .to_lowercase()
+                        .contains("authorization: aws4-hmac-sha256")
+                );
+                if request.starts_with("PUT") {
+                    let mut body = [0; 3];
+                    input.read_exact(&mut body).unwrap();
+                    assert_eq!(&body, b"abc");
+                }
+                write!(stream,"HTTP/1.1 200 OK\r\nContent-Length: {length}\r\nConnection: close\r\n\r\n{reply}").unwrap();
+            }
+        });
+        let dir = tempfile::tempdir().unwrap();
+        let src = dir.path().join("src");
+        let dst = dir.path().join("dst");
+        std::fs::write(&src, b"abc").unwrap();
+        c.upload(&src, "file").unwrap();
+        let objects = c.list().unwrap();
+        assert_eq!(objects[0].name, "file");
+        assert_eq!(objects[0].bytes, 3);
+        assert_eq!(c.download("file", &dst).unwrap(), 3);
+        assert!(c.download("file", &dst).is_err());
+        assert_eq!(std::fs::read(dst).unwrap(), b"abc");
+        c.remove("file").unwrap();
+        worker.join().unwrap();
+    }
+    #[test]
     #[ignore = "requires a fresh local MinIO instance"]
     fn object_storage_minio() {
         let port = std::env::var("SSDB_MINIO_PORT")
             .unwrap()
             .parse::<u16>()
             .unwrap();
-        let c=ObjectStorage::new(&json!({"endpoint":format!("http://127.0.0.1:{port}"),"region":"us-east-1","bucket":format!("ssdb-test-{}",std::process::id()),"prefix":"test/backups","accessKeyId":"ssdb-test","secretAccessKey":"local-fixture-only"})).unwrap();
+        let config = json!({
+            "endpoint":format!("http://127.0.0.1:{port}"),
+            "region":"us-east-1",
+            "bucket":format!("ssdb-test-{}",std::process::id()),
+            "prefix":"test/backups",
+            "accessKeyId":"ssdb-test",
+            "secretAccessKey":"local-fixture-only"
+        });
+        let c = ObjectStorage::new(&config).unwrap();
         c.send(Method::PUT, None, "", None).unwrap();
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("backup");
@@ -318,6 +380,41 @@ mod tests {
         assert_eq!(std::fs::read(output).unwrap(), b"backup bytes");
         c.remove(name).unwrap();
         assert!(c.list().unwrap().is_empty());
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap();
+        rt.block_on(async {
+            use crate::backup_manager::{Manager, Schedule};
+            use crate::core::Core;
+            use std::sync::Arc;
+            let core = Core::open(ssdb_storage::MemStorage::new(), Default::default())
+                .await
+                .unwrap();
+            let manager = Manager::new(
+                Arc::new(core),
+                rusqlite::Connection::open_in_memory().unwrap(),
+                dir.path().to_owned(),
+                false,
+            )
+            .unwrap();
+            manager.connect_storage(config).await.unwrap();
+            manager
+                .set_schedule(Schedule {
+                    enabled: true,
+                    upload: true,
+                    keep: 1,
+                    ..Default::default()
+                })
+                .unwrap();
+            assert!(manager.run_due().await.unwrap());
+            manager.disconnect_storage().await.unwrap();
+            assert!(!manager.status().unwrap().0.upload);
+        });
+        let scheduled = c.list().unwrap();
+        assert_eq!(scheduled.len(), 1);
+        assert!(scheduled[0].name.starts_with("auto-"));
+        c.remove(&scheduled[0].name).unwrap();
         c.send(Method::DELETE, None, "", None).unwrap();
     }
 }

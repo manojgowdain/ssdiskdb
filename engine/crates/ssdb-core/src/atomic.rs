@@ -312,7 +312,7 @@ impl<S: Storage> Core<S> {
                 None => {}
             }
         }
-        self.commit_batch(batch).await?;
+        self.commit_counted(batch, false, false).await?;
         Ok(outcome(None, results))
     }
 

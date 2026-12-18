@@ -109,12 +109,17 @@ pub async fn call<S: Storage>(
             core.set(key(), &Value::from_wire(args[1].clone()), &options)
                 .await?
         }
-        "del" => {
+        "del" | "unlink" => {
             let r#type = args
                 .get(1)
                 .and_then(|o| get(o, "type"))
                 .map(|t| s(t).to_string());
-            n(core.del(key(), &DelOptions { r#type }).await?)
+            let options = DelOptions { r#type };
+            n(if op == "unlink" {
+                core.unlink(key(), &options).await?
+            } else {
+                core.del(key(), &options).await?
+            })
         }
         "ttl" => n(core.ttl(key()).await? as f64),
         "pttl" => n(core.pttl(key()).await? as f64),
@@ -163,6 +168,11 @@ pub async fn call<S: Storage>(
             .await?
             .map_or(Value::Undefined, Value::String),
         "dbsize" => n(core.dbsize().await? as f64),
+        "stats" => core.stats().await?,
+        "flush" => {
+            core.flush().await?;
+            Value::Undefined
+        }
         "flushall" => {
             core.flushall().await?;
             Value::Undefined

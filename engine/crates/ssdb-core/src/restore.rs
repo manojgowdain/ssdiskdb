@@ -88,6 +88,7 @@ impl<S: Storage> Core<S> {
                 derived(&mut b, k, raw, true);
             }
             self.commit_batch(b).await?;
+            self.metrics.lock().unwrap().writes += keys.len() as u64;
         }
         Ok(Restored {
             restored,

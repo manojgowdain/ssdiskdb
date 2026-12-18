@@ -41,7 +41,10 @@ impl<S: Storage> Core<S> {
         let full = keys::storage_key("z", name, Some(member));
         let _guard = self.locks.lock(full.as_bytes()).await;
         match self.read_live_record(&full).await? {
-            Some(r) => Ok(Some(decode_payload(&r.payload)?)),
+            Some(r) => {
+                self.record_read(r.payload.len());
+                Ok(Some(decode_payload(&r.payload)?))
+            }
             None => Ok(None),
         }
     }
@@ -409,7 +412,7 @@ impl<S: Storage> Core<S> {
             }
             removed += 1;
         }
-        self.commit_batch(batch).await?;
+        self.commit_counted(batch, false, false).await?;
         Ok(removed)
     }
 }

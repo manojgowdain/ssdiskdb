@@ -1,5 +1,7 @@
 # Phase 5: Rust core, parity with DatabaseCore (42 steps)
 
+> Done 2026-12-18.
+
 > **Performance (plan G.9).** Keep the 0.5 record layout. In 5.29–5.30 expose operation, histogram and cache counters. In 5.32 verify Bloom filters and batching with existing folders and sync writes.
 
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
@@ -98,16 +100,16 @@ named in the step.
   Check: round-trip with Node in both directions.
 - [x] **5.38 Backup manager.** Schedule, retention, last-run, and the
   settings in `meta` `backup-manager:settings` (the same JSON).
-- [ ] **5.39 Object storage.** S3/R2 upload, list, download and delete with
+- [x] **5.39 Object storage.** S3/R2 upload, list, download and delete with
   SigV4 (`sdk/core/object-storage.ts`). Check: tests against a local MinIO
   container.
-- [ ] **5.40 Differential harness, Node side.** `ssdb-compat/node-driver.cjs`
+- [x] **5.40 Differential harness, Node side.** `ssdb-compat/node-driver.cjs`
   reads operations as JSON lines on stdin, runs them on a Node core, and
   prints results.
-- [ ] **5.41 Differential harness, Rust side.** A random operation
+- [x] **5.41 Differential harness, Rust side.** A random operation
   generator (every catalog operation, seeded) runs the same sequence in Rust
   and in Node and compares results and final dumps. Check: 10,000 operations
   with zero differences.
-- [ ] **5.42 Differential at scale.** Run 1,000,000 operations over 10 seeds
+- [x] **5.42 Differential at scale.** Run 1,000,000 operations over 10 seeds
   and fix every difference (repeat this step until clean). Check: zero
   differences.

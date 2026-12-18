@@ -37,9 +37,22 @@ fn haversine((lon1, lat1): (f64, f64), (lon2, lat2): (f64, f64)) -> f64 {
     let radians = |v: f64| v * std::f64::consts::PI / 180.0;
     let dlat = radians(lat2 - lat1);
     let dlon = radians(lon2 - lon1);
-    let h = (dlat / 2.0).sin().powi(2)
-        + radians(lat1).cos() * radians(lat2).cos() * (dlon / 2.0).sin().powi(2);
-    6371000.0 * 2.0 * h.sqrt().atan2((1.0 - h).sqrt())
+    // Use the same fdlibm family as V8 instead of the platform C runtime.
+    let h = libm::sin(dlat / 2.0).powi(2)
+        + libm::cos(radians(lat1)) * libm::cos(radians(lat2)) * libm::sin(dlon / 2.0).powi(2);
+    6371000.0 * 2.0 * libm::atan2(h.sqrt(), (1.0 - h).sqrt())
+}
+
+#[test]
+fn geodist_matches_node_at_rounding_boundaries() {
+    // Seed 1 of the differential workload exposed platform trig differences.
+    for (from, to, expected_km) in [
+        ((0.0, 0.0), (3.0, 0.0), 333.58477993367615),
+        ((0.0, 0.0), (15.0, 2.0), 1682.3472231157066),
+        ((0.0, 1.0), (19.0, 2.0), 2114.8712257671345),
+    ] {
+        assert_eq!(haversine(from, to) / unit_scale("km"), expected_km);
+    }
 }
 
 fn unit_scale(unit: &str) -> f64 {
