@@ -128,6 +128,58 @@ impl<S: Storage> Manager<S> {
     pub fn last_error(&self) -> Option<String> {
         self.last_error.lock().unwrap().clone()
     }
+    /// Persist a destination only after a temporary probe can be written, listed and removed.
+    pub async fn connect_storage(&self, mut storage: Json) -> Result<()> {
+        let _busy = self.busy.lock().await;
+        if !storage.is_object() {
+            return Err(error("Expected object storage settings"));
+        }
+        let previous = settings(&self.db.lock().unwrap())?;
+        let old = &previous["storage"];
+        if storage["secretAccessKey"].as_str().unwrap_or("").is_empty()
+            && storage["accessKeyId"] == old["accessKeyId"]
+            && storage["endpoint"]
+                .as_str()
+                .map(|s| s.trim_end_matches('/'))
+                == old["endpoint"].as_str().map(|s| s.trim_end_matches('/'))
+        {
+            storage["secretAccessKey"] = old["secretAccessKey"].clone();
+        }
+        let checked = tokio::task::spawn_blocking(move || -> Result<Json> {
+            let client = crate::object_storage::ObjectStorage::new(&storage)?;
+            let probe = tempfile::NamedTempFile::new().map_err(error)?;
+            std::fs::write(probe.path(), b"SSDiskDB connection test. Safe to delete.\n")
+                .map_err(error)?;
+            let name = format!("ssdb-probe-{:016x}", getrandom::u64().map_err(error)?);
+            client.upload(probe.path(), &name)?;
+            let listing = client.list();
+            client.remove(&name)?;
+            if !listing?.iter().any(|o| o.name == name) {
+                return Err(error("Object store did not list the probe"));
+            }
+            Ok(storage)
+        })
+        .await
+        .map_err(error)??;
+        let db = self.db.lock().unwrap();
+        let mut data = settings(&db)?;
+        let object = data
+            .as_object_mut()
+            .ok_or_else(|| error("Invalid backup settings"))?;
+        object.insert("storage".into(), checked);
+        put(&db, SETTINGS, &data.to_string())
+    }
+    /// Remove credentials without deleting remote backups.
+    pub async fn disconnect_storage(&self) -> Result<()> {
+        let _busy = self.busy.lock().await;
+        let db = self.db.lock().unwrap();
+        let (schedule, _, _) = config(&db)?;
+        let data = json!({"schedule":{
+            "enabled":schedule.enabled,"intervalMinutes":schedule.interval_minutes,
+            "keep":schedule.keep,"upload":false
+        }});
+        put(&db, SETTINGS, &data.to_string())
+    }
     /// Persist a schedule and wake the worker.
     pub fn set_schedule(&self, s: Schedule) -> Result<()> {
         if self.fixed {

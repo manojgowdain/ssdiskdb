@@ -196,7 +196,7 @@ impl<S: Storage> Core<S> {
             }
             batch.put(key, encode_record(&payload, expires_at));
         }
-        self.commit_batch(batch).await?;
+        self.commit_counted(batch, false, false).await?;
         Ok(count)
     }
 
@@ -249,11 +249,13 @@ impl<S: Storage> Core<S> {
         }
         if !expired.is_empty() {
             let mut batch = Batch::new();
+            let expired_count = expired.len();
             for (key, at) in expired {
                 batch.delete(key.as_str());
                 batch.delete(keys::ttl_index_key(at as i64, key));
             }
             self.commit_batch(batch).await?;
+            self.metrics.lock().unwrap().expired_keys += expired_count as u64;
         }
         Ok(values)
     }

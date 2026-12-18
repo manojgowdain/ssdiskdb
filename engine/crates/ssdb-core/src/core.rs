@@ -509,7 +509,7 @@ impl<S: Storage> Core<S> {
         for companion in zset_companion_keys(full_key, payload) {
             batch.put(companion, encode_record(&[], expires_at));
         }
-        self.commit_batch(batch).await?;
+        self.commit_counted(batch, true, false).await?;
         Ok(())
     }
 
@@ -526,7 +526,7 @@ impl<S: Storage> Core<S> {
         for companion in zset_companion_keys(full_key, &record.payload) {
             batch.delete(companion);
         }
-        self.commit_batch(batch).await?;
+        self.commit_counted(batch, true, false).await?;
         Ok(1)
     }
 
@@ -666,6 +666,12 @@ impl<S: Storage> Core<S> {
             removed += self.remove_live_record(full).await?;
         }
         Ok(u32::from(removed > 0))
+    }
+
+    /// Alias for del with its own operation counters.
+    #[ssdb_macros::operation(("unlink",false))]
+    pub async fn unlink(&self, key: &str, options: &DelOptions) -> Result<u32> {
+        self.del(key, options).await
     }
 
     /// `type`: the type name of the key (`string`, `hash`, ...), or `none`.
@@ -1037,7 +1043,7 @@ impl<S: Storage> Core<S> {
                 batch.put(companion, encode_record(&[], record.expires_at));
             }
         }
-        self.commit_batch(batch).await?;
+        self.commit_counted(batch, true, true).await?;
         Ok(())
     }
 
@@ -1109,12 +1115,22 @@ impl<S: Storage> Core<S> {
     /// `randomkey`: one of [`keys`](Self::keys), or `None` when there is none.
     #[ssdb_macros::operation(("randomkey", true))]
     pub async fn randomkey(&self) -> Result<Option<String>> {
+        let sample = getrandom::u64().map_err(crate::stats::error)?;
+        self.randomkey_with((sample >> 11) as f64 / 9007199254740992.)
+            .await
+    }
+
+    /// Select with a supplied uniform sample in [0,1), for repeatable workloads.
+    #[ssdb_macros::operation(("randomkey",true))]
+    pub async fn randomkey_with(&self, sample: f64) -> Result<Option<String>> {
+        if !(0.0..1.0).contains(&sample) {
+            return Err(CoreError::Range("Invalid sample".into()));
+        }
         let mut all = self.keys("*").await?;
         if all.is_empty() {
             return Ok(None);
         }
-        let i = (self.now() as usize ^ std::process::id() as usize ^ all.len().rotate_left(17))
-            % all.len();
+        let i = (sample * all.len() as f64) as usize;
         Ok(Some(all.swap_remove(i)))
     }
 
@@ -1122,6 +1138,12 @@ impl<S: Storage> Core<S> {
     #[ssdb_macros::operation(("dbsize", true))]
     pub async fn dbsize(&self) -> Result<usize> {
         Ok(self.keys("*").await?.len())
+    }
+
+    /// Clear data and derived rows, retaining configuration.
+    #[ssdb_macros::operation(("flush",false))]
+    pub async fn flush(&self) -> Result<()> {
+        self.clear_data().await
     }
 
     /// `flush` / `flushall`: deletes every record except `config:` ones (configuration and

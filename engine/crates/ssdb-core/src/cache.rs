@@ -187,6 +187,24 @@ impl<S: Storage> Core<S> {
                 key.starts_with(b"s:").then(|| key.clone())
             })
             .collect();
+        self.store.write(batch, self.sync).await?;
+        let mut cache = self.cache.lock().unwrap();
+        for key in touched {
+            if let Ok(k) = std::str::from_utf8(&key) {
+                cache.seen.remove(k);
+                cache.remove(k);
+            }
+        }
+        Ok(())
+    }
+    // Node counts logical mutations only. Index cleanup and administrative
+    // flushes do not contribute to operation rates or deletion counters.
+    pub(crate) async fn commit_counted(
+        &self,
+        batch: Batch,
+        single: bool,
+        rename: bool,
+    ) -> Result<()> {
         let (mut writes, mut bytes, mut deletes) = (0, 0, 0);
         for op in batch.ops() {
             let key = match op {
@@ -203,17 +221,17 @@ impl<S: Storage> Core<S> {
                 BatchOp::Delete(_) => deletes += 1,
             }
         }
-        self.store.write(batch, self.sync).await?;
-        self.metrics
-            .lock()
-            .unwrap()
-            .written(self.now(), writes, deletes, bytes);
-        let mut cache = self.cache.lock().unwrap();
-        for key in touched {
-            if let Ok(k) = std::str::from_utf8(&key) {
-                cache.seen.remove(k);
-                cache.remove(k);
-            }
+        self.commit_batch(batch).await?;
+        if rename {
+            deletes = 0;
+        }
+        let mut m = self.metrics.lock().unwrap();
+        if single {
+            m.written(self.now(), writes, deletes, bytes)
+        } else {
+            m.writes += writes;
+            m.deletes += deletes;
+            m.bytes_written += bytes;
         }
         Ok(())
     }

@@ -514,6 +514,7 @@ impl<S: Storage> Core<S> {
                     return Ok(Walk::Stop);
                 }
             }
+            self.record_read(record.payload.len());
             last_key = Some(key.into_owned());
             Ok(Walk::Next)
         })

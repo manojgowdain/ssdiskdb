@@ -11,6 +11,38 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-18 · Step 5.42 Differential at scale · home
+- **Changed:** ssdb-compat README, Cargo.toml and differential runner,
+  ssdb-core src/{geo,lib}.rs, Phase 5 checklist and tracker totals.
+- **Check:** `differential.exe 100000 1 <seed>` for seeds 1 through 10
+  (debug for seed 1, release for 2–10), Node 20 and two fresh LevelDB
+  folders per seed. All 95 operations per seed, 1,000,000 operations total,
+  zero differences. All ten raw dumps matched, including derived rows.
+  Latency values were checked independently for valid distributions.
+  `cargo test --workspace --no-fail-fast --quiet -j 2` passed 116 tests
+  with the MinIO test run separately in 5.39. The additional geodist
+  rounding regression passed. Workspace formatting and strict Clippy for
+  ssdb-core and ssdb-compat passed.
+- **Notes for next session:** Phase 5 complete. Continue 6.1 Server skeleton.
+  Use G.9 for real performance measurements. Differential parity is a
+  correctness check. Large encrypted backups and imports currently use
+  memory proportional to input size.
+
+## 2026-12-18 · Step 5.41 Differential harness, Rust side · home
+- **Changed:** ssdb-compat src/differential.rs and Cargo.toml, ssdb-core operation aliases, random sampling, metrics accounting, geo.rs, tests/common/mod.rs, Cargo files.
+- **Check:** `differential.exe 10000 1` with Node 20 passed. All 95 operations, 27 final rows, zero differences. Replaced platform trig functions with libm after four last-place geodist differences.
+- **Notes for next session:** 5.42 next. Compare latency counts and validate percentile order independently of wall-clock timings.
+
+## 2026-12-18 · Step 5.40 Differential harness, Node side · home
+- **Changed:** ssdb-compat/node-driver.cjs and node-driver.test.cjs.
+- **Check:** `node node-driver.test.cjs` passed using Node 20. Eight responses, 95 data operations, TTL, binary values, admin rejection and raw dump.
+- **Notes for next session:** Continue 5.41 using the fixed clock and the $catalog and $dump controls.
+
+## 2026-12-18 · Step 5.39 Object storage · home
+- **Changed:** ssdb-core src/{object_storage,backup_manager}.rs, tests/minio.ps1, Cargo files.
+- **Check:** `cargo test -p ssdb-core --lib object_storage_minio -- --ignored` passed in a disposable local Linux container (QEMU, MinIO RELEASE.2025-09-07T16-13-09Z). Also passed Node SigV4 and loopback tests.
+- **Notes for next session:** 5.40 next. Home lacks Docker. The office can rerun with tests/minio.ps1.
+
 ## 2026-12-18 · Step 5.38 Backup manager · home
 - **Changed:** ssdb-core src/{backup_manager,lib}.rs.
 - **Check:** `cargo test -p ssdb-core --lib backup_manager` passed. Confirmed due checks, restart state, validation, retention and preservation of storage settings.

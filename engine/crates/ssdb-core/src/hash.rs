@@ -100,7 +100,10 @@ impl<S: Storage> Core<S> {
         let full = keys::storage_key("h", name, Some(field));
         let _guard = self.locks.lock(full.as_bytes()).await;
         match self.read_live_record(&full).await? {
-            Some(r) => Ok(Some(decode_payload(&r.payload)?)),
+            Some(r) => {
+                self.record_read(r.payload.len());
+                Ok(Some(decode_payload(&r.payload)?))
+            }
             None => Ok(None),
         }
     }
@@ -146,6 +149,7 @@ impl<S: Storage> Core<S> {
                     if record.expires_at.is_some_and(|at| at <= now) {
                         Ok(None)
                     } else {
+                        self.record_read(record.payload.len());
                         Ok(Some(decode_payload(record.payload)?))
                     }
                 }
