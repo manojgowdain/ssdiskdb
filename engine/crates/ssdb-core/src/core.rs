@@ -157,17 +157,35 @@ pub fn glob_matches(pattern: &str, name: &str) -> bool {
     p[pi..].iter().all(|&c| c == u16::from(b'*'))
 }
 
-/// Options of [`Core::open`].
+/// Resource limits accepted by the Node-compatible core.
+#[derive(Debug, Clone, Copy)]
+pub struct DatabaseLimits {
+    /// Exclusive upper bound for bit offsets, from 1 to 2^32.
+    pub max_bit_offset: f64,
+}
+
+impl Default for DatabaseLimits {
+    fn default() -> Self {
+        Self {
+            max_bit_offset: 67_108_864.0,
+        } // 8 MiB of bitmap data
+    }
+}
+
+/// Options of [Core::open].
 #[derive(Clone)]
 pub struct CoreOptions {
     /// The time source.
     pub clock: Clock,
+    /// Limits validated before the store is initialized.
+    pub limits: DatabaseLimits,
 }
 
 impl Default for CoreOptions {
     fn default() -> Self {
         Self {
             clock: system_clock(),
+            limits: DatabaseLimits::default(),
         }
     }
 }
@@ -271,6 +289,7 @@ pub struct Core<S: Storage> {
     pub(crate) store: AsyncStorage<S>,
     pub(crate) locks: KeyLocks,
     clock: Clock,
+    pub(crate) max_bit_offset: u64,
 }
 
 impl<S: Storage> std::fmt::Debug for Core<S> {
@@ -316,7 +335,14 @@ impl<S: Storage> Core<S> {
     /// Opens the data model on `storage`. A store with no record at all is a new 0.5
     /// database and gets the two format markers, as 0.5 writes them on first open.
     pub async fn open(storage: S, options: CoreOptions) -> Result<Self> {
+        let max = options.limits.max_bit_offset;
+        if !is_safe_integer(max) || !(1.0..=4_294_967_296.0).contains(&max) {
+            return Err(CoreError::Range(
+                "limits.maxBitOffset must be an integer from 1 to 2^32".into(),
+            ));
+        }
         let core = Self {
+            max_bit_offset: max as u64,
             store: AsyncStorage::new(storage),
             locks: KeyLocks::default(),
             clock: options.clock,
@@ -1044,6 +1070,7 @@ mod tests {
         let t = Arc::clone(t);
         CoreOptions {
             clock: Arc::new(move || t.load(Ordering::SeqCst)),
+            ..CoreOptions::default()
         }
     }
 

@@ -1,0 +1,737 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "getbit",
+   "args": [
+    "missing",
+    0
+   ]
+  },
+  {
+   "op": "bitcount",
+   "args": [
+    "missing"
+   ]
+  },
+  {
+   "op": "getbit",
+   "args": [
+    "a",
+    -1
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    -1,
+    1
+   ]
+  },
+  {
+   "op": "getbit",
+   "args": [
+    "a",
+    0.5
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    0.5,
+    1
+   ]
+  },
+  {
+   "op": "getbit",
+   "args": [
+    "a",
+    "5"
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    "5",
+    1
+   ]
+  },
+  {
+   "op": "getbit",
+   "args": [
+    "a",
+    67108864
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    67108864,
+    1
+   ]
+  },
+  {
+   "op": "getbit",
+   "args": [
+    "a",
+    4294967296
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    4294967296,
+    1
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    0,
+    -1
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    0,
+    2
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    0,
+    true
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    0,
+    "1"
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    0,
+    1
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    7,
+    1
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    8,
+    1
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    30,
+    1
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    8,
+    1
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    7,
+    0
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "a",
+    39,
+    0
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "bitcount",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "text",
+    "é😀"
+   ]
+  },
+  {
+   "op": "getbit",
+   "args": [
+    "text",
+    0
+   ]
+  },
+  {
+   "op": "bitcount",
+   "args": [
+    "text"
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "text",
+    0,
+    0
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "text"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "obj",
+    {
+     "x": 1
+    }
+   ]
+  },
+  {
+   "op": "bitcount",
+   "args": [
+    "obj"
+   ]
+  },
+  {
+   "op": "getbit",
+   "args": [
+    "obj",
+    1
+   ]
+  },
+  {
+   "op": "setbit",
+   "args": [
+    "obj",
+    1,
+    1
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "obj"
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "b",
+    {
+     "$ssdb": "buffer",
+     "base64": "/w8="
+    }
+   ]
+  },
+  {
+   "op": "bitop",
+   "args": [
+    "AND",
+    "AND",
+    [
+     "a",
+     "b",
+     "obj"
+    ]
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "AND"
+   ]
+  },
+  {
+   "op": "bitop",
+   "args": [
+    "AND",
+    "missing-AND",
+    [
+     "missing",
+     "a"
+    ]
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "missing-AND"
+   ]
+  },
+  {
+   "op": "bitop",
+   "args": [
+    "OR",
+    "OR",
+    [
+     "a",
+     "b",
+     "obj"
+    ]
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "OR"
+   ]
+  },
+  {
+   "op": "bitop",
+   "args": [
+    "OR",
+    "missing-OR",
+    [
+     "missing",
+     "a"
+    ]
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "missing-OR"
+   ]
+  },
+  {
+   "op": "bitop",
+   "args": [
+    "XOR",
+    "XOR",
+    [
+     "a",
+     "b",
+     "obj"
+    ]
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "XOR"
+   ]
+  },
+  {
+   "op": "bitop",
+   "args": [
+    "XOR",
+    "missing-XOR",
+    [
+     "missing",
+     "a"
+    ]
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "missing-XOR"
+   ]
+  },
+  {
+   "op": "bitop",
+   "args": [
+    "NOT",
+    "a",
+    [
+     "b"
+    ]
+   ]
+  },
+  {
+   "op": "bitop",
+   "args": [
+    "OR",
+    "a",
+    []
+   ]
+  },
+  {
+   "op": "pexpire",
+   "args": [
+    "b",
+    20
+   ]
+  },
+  {
+   "op": "bitop",
+   "args": [
+    "XOR",
+    "b",
+    [
+     "b",
+     "b"
+    ]
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "b"
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "b"
+   ]
+  },
+  {
+   "op": "bitfield",
+   "args": [
+    "a",
+    []
+   ]
+  },
+  {
+   "op": "bitfield",
+   "args": [
+    "untouched",
+    [
+     {
+      "operation": "SET",
+      "offset": 0,
+      "value": 1
+     },
+     {
+      "operation": "GET",
+      "offset": -1
+     }
+    ]
+   ]
+  },
+  {
+   "op": "exists",
+   "args": [
+    "untouched"
+   ]
+  },
+  {
+   "op": "bitfield",
+   "args": [
+    "untouched",
+    [
+     {
+      "operation": "SET",
+      "offset": 0,
+      "value": 1
+     },
+     {
+      "operation": "SET",
+      "offset": 67108864,
+      "value": 1
+     }
+    ]
+   ]
+  },
+  {
+   "op": "exists",
+   "args": [
+    "untouched"
+   ]
+  },
+  {
+   "op": "bitfield",
+   "args": [
+    "untouched",
+    [
+     {
+      "operation": "SET",
+      "offset": 0,
+      "value": 1
+     },
+     {
+      "operation": "BAD",
+      "offset": 0
+     }
+    ]
+   ]
+  },
+  {
+   "op": "exists",
+   "args": [
+    "untouched"
+   ]
+  },
+  {
+   "op": "pexpire",
+   "args": [
+    "a",
+    10
+   ]
+  },
+  {
+   "op": "bitfield",
+   "args": [
+    "a",
+    [
+     {
+      "operation": "GET",
+      "offset": 0
+     },
+     {
+      "operation": "INCRBY",
+      "offset": 0
+     },
+     {
+      "operation": "INCRBY",
+      "offset": 0,
+      "value": -1
+     },
+     {
+      "operation": "GET",
+      "offset": 0
+     },
+     {
+      "operation": "SET",
+      "offset": 8
+     },
+     {
+      "operation": "SET",
+      "offset": 15,
+      "value": 7
+     },
+     {
+      "operation": "INCRBY",
+      "offset": 15,
+      "value": -3
+     },
+     {
+      "operation": "GET",
+      "offset": 15
+     }
+    ]
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "clock": 1700000000010
+  },
+  {
+   "op": "getbit",
+   "args": [
+    "a",
+    15
+   ]
+  },
+  {
+   "op": "bitcount",
+   "args": [
+    "a"
+   ]
+  },
+  {
+   "op": "bitfield",
+   "args": [
+    "a",
+    [
+     {
+      "operation": "INCRBY",
+      "offset": 11
+     },
+     {
+      "operation": "SET",
+      "offset": 8,
+      "value": 1
+     },
+     {
+      "operation": "GET",
+      "offset": 8
+     }
+    ]
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "a"
+   ]
+  }
+ ],
+ "results": [
+  null,
+  "0",
+  "0",
+  {
+   "error": "RangeError: ERR bit offset is not an integer or out of range"
+  },
+  {
+   "error": "RangeError: ERR bit offset is not an integer or out of range"
+  },
+  {
+   "error": "RangeError: ERR bit offset is not an integer or out of range"
+  },
+  {
+   "error": "RangeError: ERR bit offset is not an integer or out of range"
+  },
+  {
+   "error": "RangeError: ERR bit offset is not an integer or out of range"
+  },
+  {
+   "error": "RangeError: ERR bit offset is not an integer or out of range"
+  },
+  {
+   "error": "RangeError: ERR bit offset is not an integer or out of range"
+  },
+  {
+   "error": "RangeError: ERR bit offset is not an integer or out of range"
+  },
+  {
+   "error": "RangeError: ERR bit offset is not an integer or out of range"
+  },
+  {
+   "error": "RangeError: ERR bit offset is not an integer or out of range"
+  },
+  {
+   "error": "RangeError: BIT value must be 0 or 1"
+  },
+  {
+   "error": "RangeError: BIT value must be 0 or 1"
+  },
+  {
+   "error": "RangeError: BIT value must be 0 or 1"
+  },
+  {
+   "error": "RangeError: BIT value must be 0 or 1"
+  },
+  "0",
+  "0",
+  "0",
+  "0",
+  "1",
+  "1",
+  "0",
+  "{\"$ssdb\":\"buffer\",\"base64\":\"gIAAAgA=\"}",
+  "3",
+  "1",
+  "1",
+  "22",
+  "1",
+  "{\"$ssdb\":\"buffer\",\"base64\":\"Q6nwn5iA\"}",
+  "1",
+  "0",
+  "0",
+  "0",
+  "{\"$ssdb\":\"buffer\",\"base64\":\"QA==\"}",
+  "1",
+  "1",
+  "{\"$ssdb\":\"buffer\",\"base64\":\"AA==\"}",
+  "0",
+  "{\"$ssdb\":\"buffer\",\"base64\":\"\"}",
+  "5",
+  "{\"$ssdb\":\"buffer\",\"base64\":\"/48AAgA=\"}",
+  "5",
+  "{\"$ssdb\":\"buffer\",\"base64\":\"gIAAAgA=\"}",
+  "5",
+  "{\"$ssdb\":\"buffer\",\"base64\":\"P48AAgA=\"}",
+  "5",
+  "{\"$ssdb\":\"buffer\",\"base64\":\"gIAAAgA=\"}",
+  {
+   "error": "RangeError: Unsupported BITOP operation"
+  },
+  {
+   "error": "RangeError: BITOP requires at least one source key"
+  },
+  "true",
+  "2",
+  "-1",
+  "{\"$ssdb\":\"buffer\",\"base64\":\"AAA=\"}",
+  "[]",
+  {
+   "error": "RangeError: ERR bit offset is not an integer or out of range"
+  },
+  "false",
+  {
+   "error": "RangeError: ERR bit offset is not an integer or out of range"
+  },
+  "false",
+  {
+   "error": "RangeError: Unsupported BITFIELD operation"
+  },
+  "false",
+  "true",
+  "[1,2,0,0,1,0,-2,1]",
+  "{\"$ssdb\":\"buffer\",\"base64\":\"AAEAAgA=\"}",
+  "10",
+  null,
+  "0",
+  "0",
+  "[1,0,1]",
+  "{\"$ssdb\":\"buffer\",\"base64\":\"AJA=\"}"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "733a414e44\t000100",
+  "733a4f52\t0001ff8f000200",
+  "733a584f52\t00013f8f000200",
+  "733a61\t00010090",
+  "733a62\t00010000",
+  "733a6d697373696e672d414e44\t0001",
+  "733a6d697373696e672d4f52\t00018080000200",
+  "733a6d697373696e672d584f52\t00018080000200",
+  "733a6f626a\t000140",
+  "733a74657874\t000143a9f09f9880",
+  "74746c2f303030303030313730303030303030303032302f733a62\t"
+ ]
+}

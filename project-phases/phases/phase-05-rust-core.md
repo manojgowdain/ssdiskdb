@@ -47,10 +47,10 @@ named in the step.
 - [x] **5.15 Sorted sets, part 2.** `zrange`, `zrevrange`, `zrangebyscore`,
   `zrevrangebyscore` (with `withScores`, limit, `(`/`-inf`/`+inf` bounds),
   `zrank`, `zrevrank`, `zcount`, `zincrby`, `zremrangebyscore`.
-- [ ] **5.16 Lists.** `lpush`, `rpush`, `lpop`, `rpop`, `lrange`, `llen`,
+- [x] **5.16 Lists.** `lpush`, `rpush`, `lpop`, `rpop`, `lrange`, `llen`,
   `lindex` (one record per key).
-- [ ] **5.17 Sets.** `sadd`, `srem`, `smembers`, `sismember`, `scard`.
-- [ ] **5.18 Bits.** `setbit`, `getbit`, `bitcount`, `bitop`, `bitfield`,
+- [x] **5.17 Sets.** `sadd`, `srem`, `smembers`, `sismember`, `scard`.
+- [x] **5.18 Bits.** `setbit`, `getbit`, `bitcount`, `bitop`, `bitfield`,
   with the limit from `DatabaseLimits`.
 - [ ] **5.19 HyperLogLog.** `pfadd`, `pfcount`, `pfmerge`: same hash, same
   registers and same stored bytes as Node.
