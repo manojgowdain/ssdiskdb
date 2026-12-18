@@ -27,12 +27,12 @@ session that edits only `dashboard/` and `phases/phase-07-*.md`. Last done
 | [8 Frontend](phases/phase-08-frontend.md) | 0 / 2 | ⏳ |
 | [9 Go CLI](phases/phase-09-go-cli.md) | 0 / 14 | ⏳ |
 | [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 0 / 3 | ⏳ |
-| [11 Other SDKs](phases/phase-11-other-sdks.md) | 0 / 4 | ⏳ |
+| [11 Other SDKs](phases/phase-11-other-sdks.md) | 0 / 7 | ⏳ |
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 8 | ⏳ (runs before 12 and 13) |
 | [12 New modules](phases/phase-12-new-modules.md) | 0 / 5 | ⏳ after 1.0 |
 | [13 Security](phases/phase-13-security.md) | 0 / 6 | ⏳ after 1.0 |
-| **To 1.0.0** (phases 0–11, 14) | **53 / 138** | |
-| **All** | **53 / 149** | |
+| **To 1.0.0** (phases 0–11, 14) | **53 / 141** | |
+| **All** | **53 / 152** | |
 
 ## Decisions in force (plan section J)
 
@@ -40,6 +40,12 @@ Split SQLite (engine keeps `ssdiskdb-config.sqlite`, dashboard gets
 `dashboard.sqlite`) · engine on port 8971, dashboard on 8970 · embedded
 Node mode **dropped** · Redis protocol in 1.0 · opens 0.5 folders only ·
 Linux, macOS and Windows · dashboard and engine on the same machine.
+
+**Application transport (user, 2026-12-18):** one canonical
+`ssdiskdb://<api-key>@<host>/<server-id>` URI for backend SDKs (gRPC by
+default, public TLS ingress on 443). Browser/HTTP clients use REST
+and standard Redis clients use the separate RESP listener. Preserve
+existing HTTP routes and explicit compatibility options. See G.3 of the plan.
 
 ## Blockers
 

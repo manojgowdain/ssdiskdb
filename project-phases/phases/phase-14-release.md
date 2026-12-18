@@ -24,7 +24,11 @@
 - [ ] **14.6 Packages.** `.deb`, `.rpm` and the Homebrew tap formula.
   **Check:** install each in a container or on a macOS runner.
 - [ ] **14.7 Docs.** Upgrade guide (from 2.7) linked, architecture,
-  CLI reference, install pages and README updated for 1.0. In README.md,
+  CLI reference, install pages and README updated for 1.0. Include client
+  installation, connection examples and API references for Node, Python,
+  Go, Rust and Java. Document the simple canonical SDK URI, the default
+  backend gRPC transport, browser REST, standard Redis clients and TLS
+  ingress configuration. In README.md,
   replace the "About this branch" box and section (added 2026-12-16) with
   the 1.0 introduction, so the branch notice is not merged into `main`.
   **Check:** `cd docs && npm run build` with no broken links, and
@@ -32,4 +36,8 @@
 - [ ] **14.8 Release drill.** On a copy of a real folder (J-6): 0.5 → 1.0
   → 0.5 → 1.0, with conformance after each switch. Then **you** tag
   `v1.0.0`.
-  **Check:** the drill log shows green at every switch.
+  **Check:** the drill log shows green at every switch. Before tagging,
+  verify package builds and gRPC conformance for all five remote SDKs,
+  existing HTTP compatibility, public REST and standard Redis clients.
+  Test the canonical URI against a TLS ingress and confirm REST, gRPC and
+  Redis access the same authenticated namespace.

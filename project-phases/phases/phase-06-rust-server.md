@@ -25,8 +25,11 @@
 - [ ] **6.6 HTTP RPC.** `/api/handshake`, `/api/heartbeat`, `/api/rpc`.
   **Check:** `python-sdk` integration tests pass against Rust.
 - [ ] **6.7 REST `/v1`.** `POST /v1/<op>`, `GET` read routes, `/v1/kv/<key>`,
-  `/v1/openapi.json` (served from `api-spec/`).
-  **Check:** `test/cli/http.sh` passes against Rust.
+  `/v1/openapi.json` (served from `api-spec/`). REST is the public HTTP
+  interface for browser and other HTTP clients. Provide configurable CORS
+  for permitted browser origins and preserve API-key and server-ID scoping.
+  **Check:** `test/cli/http.sh` passes against Rust; test browser
+  preflight, permitted origins and namespace authentication.
 - [ ] **6.8 Errors.** The status and `error` mapping from
   `conformance/errors.md`.
   **Check:** an error-table test that runs against both Node and Rust.
@@ -37,8 +40,13 @@
   **Check:** Node gRPC client tests (`sdk/tests/grpc.test.js`, remote part)
   pass against Rust.
 - [ ] **6.11 gRPC `Call` and `StreamScan`.** Generic call, streaming scan,
-  TLS, API key metadata.
-  **Check:** Bun and Deno gRPC runtime tests pass.
+  TLS, API key metadata. gRPC is the default backend SDK transport.
+  Support a TLS HTTP/2 ingress for the canonical
+  `ssdiskdb://<api-key>@<host>/<server-id>` URI without a public port
+  suffix (REST and gRPC on HTTPS port 443, routed to engine ports 8971
+  and 8972). Keep direct local listeners and HTTP compatibility routes.
+  **Check:** Bun and Deno gRPC runtime tests pass; REST and gRPC work
+  through a test TLS ingress at the same hostname.
 - [ ] **6.12 Admin listener, part 1.** Unix socket (or loopback +
   `admin.token`, mode 0600). Info, Usage, Health, Check, Compact,
   SetReadOnly, KeysPage/Get/Put/Delete/Ttl, Flush, Catalog, CallUnscoped.
@@ -58,9 +66,11 @@
   hashes (`sdk/core/resp/commands.ts`).
   **Check:** the matching part of `sdk/tests/redis-compat.test.js` passes.
 - [ ] **6.17 RESP, part 3.** Collections (`resp/collections.ts`), SCAN
-  family, per-connection MULTI/EXEC, TLS and mTLS.
+  family, per-connection MULTI/EXEC, TLS and mTLS. Standard Redis clients
+  connect to the separate RESP TCP listener using server ID and API key.
   **Check:** the whole `redis-compat` and `redis-client` tests pass, and
-  Bun RedisClient works.
+  Bun RedisClient works. Verify the same namespace can read and write
+  values through REST, gRPC and RESP, and other namespaces cannot access them.
 - [ ] **6.18 Conformance: Node suites.** Run `conformance/run.sh` against
   Rust and fix failures.
   **Check:** test/node and test/shared are all green.

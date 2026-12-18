@@ -11,6 +11,31 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-18 · Connection and transport plan update · office
+- **Changed:** architecture plan G.2/G.3, STATUS.md and phases 6, 10, 11
+  and 14. All backend SDKs default to gRPC behind one canonical SSDiskDB
+  URI; public REST serves browser/HTTP clients, and standard Redis libraries
+  connect to the separate RESP listener. The new Rust and Java libraries
+  implement gRPC; existing HTTP compatibility remains for Node, Python and Go.
+- **Check:** Reviewed the existing protocol contracts, URI parser, and
+  phase dependencies. Planned TLS on public ingress port 443 so the canonical
+  URI needs no port suffix, preserving internal listener ports. Added checks
+  for cross-protocol namespace access, auth, browser REST and SDK packaging.
+- **Notes for next session:** Continue 5.24 rateLimit. Do not include real
+  credentials in examples or diagnostics. Transport work remains in its
+  scheduled phases.
+
+## 2026-12-18 · SDK roadmap update · office
+- **Changed:** Phase 10 client packaging, Phase 11 SDK checklist, Phase 14
+  release checks, status totals, architecture plan and repository maps.
+- **Check:** Verified the phase checklist and progress counts. Phase 11
+  now has seven steps. Rust and Java are standalone remote HTTP and gRPC
+  libraries with conformance and package checks. Java uses a Maven library
+  targeting Java 17 or later; package coordinates are verified during implementation.
+- **Notes for next session:** Continue 5.24 rateLimit. The SDK additions are
+  scheduled for Phase 11. Node SDK 1.0 packaging explicitly excludes the
+  engine, server, dashboard and CLI.
+
 ## 2026-12-18 · Step 5.23 Atomic and CAS · office
 - **Changed:** ssdb-core src/atomic.rs, src/lib.rs, tests/common/mod.rs,
   tests/core_atomic.rs and tests/golden/{make-core-atomic.cjs,core-atomic.json}.
