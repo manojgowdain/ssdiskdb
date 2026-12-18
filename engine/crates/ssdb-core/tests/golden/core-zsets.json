@@ -1,0 +1,338 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "zcard",
+   "args": [
+    "a:%b"
+   ]
+  },
+  {
+   "op": "zget",
+   "args": [
+    "a:%b",
+    "missing"
+   ]
+  },
+  {
+   "op": "zscore",
+   "args": [
+    "a:%b",
+    "missing"
+   ]
+  },
+  {
+   "op": "zdel",
+   "args": [
+    "a:%b",
+    "missing"
+   ]
+  },
+  {
+   "op": "zrem",
+   "args": [
+    "a:%b",
+    "missing"
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%b",
+    "a:1",
+    -2.5,
+    {
+     "ttl": 10
+    }
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%b",
+    "😀",
+    -2.5
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%b",
+    "zero",
+    0
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%bx",
+    "zero",
+    7
+   ]
+  },
+  {
+   "op": "zcard",
+   "args": [
+    "a:%b"
+   ]
+  },
+  {
+   "op": "zget",
+   "args": [
+    "a:%b",
+    "a:1"
+   ]
+  },
+  {
+   "op": "zscore",
+   "args": [
+    "a:%b",
+    "zero"
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%b",
+    "a:1",
+    3.25,
+    {
+     "ttl": 20
+    }
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%b",
+    "a:1",
+    3.25
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%b",
+    "a:1",
+    null,
+    {
+     "ttl": -1
+    }
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%b",
+    "a:1",
+    null,
+    {
+     "ttl": -1
+    }
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%b",
+    "a:1",
+    "2",
+    {
+     "ttl": -1
+    }
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%b",
+    "a:1",
+    4,
+    {
+     "ttl": "1"
+    }
+   ]
+  },
+  {
+   "op": "zscore",
+   "args": [
+    "a:%b",
+    "a:1"
+   ]
+  },
+  {
+   "op": "zcard",
+   "args": [
+    "a:%b"
+   ]
+  },
+  {
+   "op": "zdel",
+   "args": [
+    "a:%b",
+    "😀"
+   ]
+  },
+  {
+   "op": "zrem",
+   "args": [
+    "a:%b",
+    "zero"
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%b",
+    "temp",
+    2,
+    {
+     "ttl": 5
+    }
+   ]
+  },
+  {
+   "op": "zrem",
+   "args": [
+    "a:%b",
+    "temp"
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%b",
+    "read",
+    5,
+    {
+     "ttl": 10
+    }
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%b",
+    "delete",
+    5,
+    {
+     "ttl": 10
+    }
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "a:%b",
+    "sweep",
+    5,
+    {
+     "ttl": 10
+    }
+   ]
+  },
+  {
+   "clock": 1700000000010
+  },
+  {
+   "op": "zcard",
+   "args": [
+    "a:%b"
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "zget",
+   "args": [
+    "a:%b",
+    "read"
+   ]
+  },
+  {
+   "op": "zdel",
+   "args": [
+    "a:%b",
+    "delete"
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "sweep",
+   "args": []
+  },
+  {
+   "op": "zcard",
+   "args": [
+    "a:%b"
+   ]
+  }
+ ],
+ "results": [
+  null,
+  "0",
+  "{\"$ssdb\":\"undefined\"}",
+  "{\"$ssdb\":\"undefined\"}",
+  "0",
+  "0",
+  "1",
+  "1",
+  "1",
+  "1",
+  "3",
+  "-2.5",
+  "0",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"ttl/0000001700000000010/z:a%3A%25b:a:1\",\"z:a%3A%25b:a:1\",\"z:a%3A%25b:zero\",\"z:a%3A%25b:😀\",\"z:a%3A%25bx:zero\",\"zs:a%3A%25b:3ffbffffffffffff:a:1\",\"zs:a%3A%25b:3ffbffffffffffff:😀\",\"zs:a%3A%25b:8000000000000000:zero\",\"zs:a%3A%25bx:c01c000000000000:zero\"]",
+  "1",
+  "1",
+  {
+   "error": "TypeError: ERR value is not a valid float"
+  },
+  {
+   "error": "TypeError: ERR value is not a valid float"
+  },
+  {
+   "error": "TypeError: ERR value is not a valid float"
+  },
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  "3.25",
+  "3",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  null,
+  "1",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"ttl/0000001700000000010/z:a%3A%25b:delete\",\"ttl/0000001700000000010/z:a%3A%25b:read\",\"ttl/0000001700000000010/z:a%3A%25b:sweep\",\"z:a%3A%25b:a:1\",\"z:a%3A%25b:delete\",\"z:a%3A%25b:read\",\"z:a%3A%25b:sweep\",\"z:a%3A%25bx:zero\",\"zs:a%3A%25b:c00a000000000000:a:1\",\"zs:a%3A%25b:c014000000000000:delete\",\"zs:a%3A%25b:c014000000000000:read\",\"zs:a%3A%25b:c014000000000000:sweep\",\"zs:a%3A%25bx:c01c000000000000:zero\"]",
+  "{\"$ssdb\":\"undefined\"}",
+  "0",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"ttl/0000001700000000010/z:a%3A%25b:sweep\",\"z:a%3A%25b:a:1\",\"z:a%3A%25b:sweep\",\"z:a%3A%25bx:zero\",\"zs:a%3A%25b:c00a000000000000:a:1\",\"zs:a%3A%25b:c014000000000000:sweep\",\"zs:a%3A%25bx:c01c000000000000:zero\"]",
+  "{\"$ssdb\":\"undefined\"}",
+  "1"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "7a3a61253341253235623a613a31\t0000332e3235",
+  "7a3a6125334125323562783a7a65726f\t000037",
+  "7a733a61253341253235623a633030613030303030303030303030303a613a31\t00",
+  "7a733a6125334125323562783a633031633030303030303030303030303a7a65726f\t00"
+ ]
+}

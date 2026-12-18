@@ -4,7 +4,7 @@
 //! [`keys`] is the storage key layout, [`codec`] the record envelope, [`js_json`] JSON as
 //! JavaScript reads and writes it, [`value`] stored values and their wire form, [`locks`]
 //! per-key async locks, [`core`] the data model (`Core`), [`multi`] its multi-key writes,
-//! [`hash`] its hashes, and [`scan`] its scans and key pages.
+//! [`hash`] its hashes, [`zset`] its sorted sets, and [`scan`] its scans and key pages.
 
 pub mod codec;
 pub mod core;
@@ -15,6 +15,7 @@ pub mod locks;
 pub mod multi;
 pub mod scan;
 pub mod value;
+pub mod zset;
 
 /// The version of this crate, the same for every crate of the engine.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
