@@ -39,7 +39,7 @@ named in the step.
 - [x] **5.11 Scans.** `scan`, `scanKeys`, `getAllKeysPage`, `streamScan`,
   `getAllKeys`, with **the same cursor strings** as Node and the `￿`
   bound quirk.
-- [ ] **5.12 Multi-key.** `mget`, `mset`, `msetnx`, `mdelete`, `batch` (one
+- [x] **5.12 Multi-key.** `mget`, `mset`, `msetnx`, `mdelete`, `batch` (one
   WriteBatch, sorted locks).
 - [ ] **5.13 Hashes.** All 11 hash operations, one record per field.
 - [ ] **5.14 Sorted sets, part 1.** `zset`, `zget`, `zdel`, `zrem`,
