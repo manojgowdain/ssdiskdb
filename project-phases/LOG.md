@@ -11,6 +11,92 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-18 · Step 5.38 Backup manager · home
+- **Changed:** ssdb-core src/{backup_manager,lib}.rs.
+- **Check:** `cargo test -p ssdb-core --lib backup_manager` passed. Confirmed due checks, restart state, validation, retention and preservation of storage settings.
+- **Notes for next session:** Continue 5.39 Object storage.
+
+## 2026-12-18 · Step 5.37 Export and import · home
+- **Changed:** ssdb-core src/{exchange,lib}.rs.
+- **Check:** `cargo test -p ssdb-core --lib exchange_node` passed. With SSDB_TEST_NODE20, Node to Rust to Node JSON Lines matched exactly. Invalid replace left data intact.
+- **Notes for next session:** Continue 5.38 Backup manager.
+
+## 2026-12-18 · Step 5.36 Restore · home
+- **Changed:** ssdb-core src/{restore,core,metrics,lib}.rs and tests/golden/{make-restore-omitted.cjs,restore-omitted.json}.
+- **Check:** `cargo test -p ssdb-core --lib restore_corpus` passed. All three backups matched all 227 rows of a Node restore. The original 233-row dump has six obsolete rate-limit TTL rows that neither engine rebuilds. Tested expiry and preflight failure.
+- **Notes for next session:** Continue 5.37 Export and import.
+
+## 2026-12-18 · Step 5.35 Backup encryption · home
+- **Changed:** ssdb-core src/backup.rs and Cargo files.
+- **Check:** `cargo test -p ssdb-core --lib backup_encryption` passed. Node 22 decrypted a Rust file. Rust matched encrypted and plain Node records and rejected a wrong raw key. Encrypted bodies currently buffer in memory.
+- **Notes for next session:** Continue 5.36 Restore.
+
+## 2026-12-18 · Step 5.34 Backup writer · home
+- **Changed:** ssdb-core src/{backup,lib}.rs and Cargo files.
+- **Check:** `cargo test -p ssdb-core --lib backup_writer` passed. SSDB_TEST_NODE set to Node 22. Node verifyBackup accepted gzip and plain Rust files.
+- **Notes for next session:** Continue 5.35 Backup encryption.
+
+## 2026-12-18 · Step 5.33 Old folders · home
+- **Changed:** ssdb-core src/{format,core,lib}.rs, ssdb-storage directory access and Cargo files.
+- **Check:** `cargo test -p ssdb-core --lib format_gate` passed. Checked a copied 0.5 corpus and missing LevelDB and SQLite markers.
+- **Notes for next session:** Continue 5.34 Backup writer.
+
+## 2026-12-18 · Step 5.32 Storage modes · home
+- **Changed:** ssdb-core src/{modes,core,lib,cache,transaction,metrics,stats,integrity}.rs and LevelDB FFI/wrapper.
+- **Check:** `cargo test -p ssdb-core --lib modes` passed. Sync writes, read-only queue rejection, low-space health and reopen with Bloom off/on/off passed.
+- **Notes for next session:** Continue 5.33 Old folders.
+
+## 2026-12-18 · Step 5.31 Integrity · home
+- **Changed:** ssdb-core src/{integrity,lib,stats}.rs.
+- **Check:** `cargo test -p ssdb-core --lib integrity` passed. Verified four repairs, preservation of primary bytes and corrupt record reporting.
+- **Notes for next session:** Continue 5.32 Storage modes.
+
+## 2026-12-18 · Step 5.30 Stats and info · home
+- **Changed:** ssdb-core src/{stats,core,rate_limit,lib}.rs, Cargo.toml and lockfile.
+- **Check:** `cargo test -p ssdb-core --lib stats` passed. Checked live counters, health, TTL, namespace usage and truncation.
+- **Notes for next session:** Continue 5.31 Integrity.
+
+## 2026-12-18 · Step 5.29 Metrics · home
+- **Changed:** ssdb-core src/metrics.rs, catalog methods, ssdb-macros, Cargo files and tests/golden/{metrics.txt,make-metrics.cjs}.
+- **Check:** `cargo test -p ssdb-core --lib metrics` passed. Matched Node exposition and checked nested calls and errors.
+- **Notes for next session:** Continue 5.30 Stats and info.
+
+## 2026-12-18 · Step 5.28 Pub/Sub · home
+- **Changed:** ssdb-core src/{pubsub,core,lib}.rs.
+- **Check:** `cargo test -p ssdb-core --lib pubsub` passed. Verified direct and pattern deliveries, duplicate listeners, ordering and removal.
+- **Notes for next session:** Continue 5.29 Metrics.
+
+## 2026-12-18 · Step 5.27 Cache, part 2 · home
+- **Changed:** ssdb-core src/cache.rs.
+- **Check:** `cargo test -p ssdb-core --lib cache` passed. Four tests including 32 concurrent readers, negative expiry and warm-up.
+- **Notes for next session:** Continue 5.28 Pub/Sub.
+
+## 2026-12-18 · Performance roadmap · home
+- **Changed:** Plan G.9, STATUS and phases 5–8, 10, 11 and 14.
+- **Check:** Mapped dashboard metrics, real-load checks and compatibility
+  requirements to existing steps. No step count changes.
+- **Notes for next session:** Continue 5.27. Keep per-element storage post-1.0.
+
+## 2026-12-18 · Step 5.26 Cache, part 1 · home
+- **Changed:** ssdb-core src/{cache,lib,core,atomic,list,multi,set,zset}.rs.
+- **Check:** `cargo test -p ssdb-core --lib cache` passed. LRU, LFU, byte and entry bounds, expiry and invalidation passed.
+- **Notes for next session:** Continue 5.27 Cache, part 2.
+
+## 2026-12-18 · Step 5.25 MULTI/EXEC · home
+- **Changed:** ssdb-core src/{transaction,core,lib}.rs.
+- **Check:** `cargo test -p ssdb-core --lib transaction` passed. Covered WATCH aborts, immediate reads, discard, queue order and partial failure.
+- **Notes for next session:** Continue 5.26 Cache, part 1.
+
+## 2026-12-18 · Step 5.24 rateLimit · home
+- **Changed:** ssdb-core src/{core,lib,rate_limit}.rs, tests/common/mod.rs,
+  tests/core_rate_limit.rs and tests/golden/{make-core-rate-limit.cjs,core-rate-limit.json}.
+  Added locked GCRA updates, TTL records and local activity reporting.
+- **Check:** `cargo test -p ssdb-core --lib --test core_rate_limit rate_limit`
+  passed all three tests. Matched 60 Node steps and 31 raw records, admitted
+  7 of 64 concurrent requests and verified refusal history eviction.
+- **Notes for next session:** Continue 5.25 MULTI/EXEC. Generated fixtures
+  with Node 20.20.2 from nvm on Windows 10.
+
 ## 2026-12-18 · Connection and transport plan update · office
 - **Changed:** architecture plan G.2/G.3, STATUS.md and phases 6, 10, 11
   and 14. All backend SDKs default to gRPC behind one canonical SSDiskDB

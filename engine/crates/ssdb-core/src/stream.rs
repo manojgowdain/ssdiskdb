@@ -104,6 +104,7 @@ fn limit(entries: &mut Vec<Value>, count: Option<f64>) {
 
 impl<S: Storage> Core<S> {
     /// Append an entry using an automatic, partial, or explicit stream ID.
+    #[ssdb_macros::operation(("xadd", false))]
     pub async fn xadd(&self, key: &str, fields: &Value, id: &Value) -> Result<String> {
         let full = keys::storage_key("x", key, None);
         let _guard = self.locks.lock(full.as_bytes()).await;
@@ -178,6 +179,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Read an inclusive range, using parenthesized bounds for exclusive endpoints.
+    #[ssdb_macros::operation(("xrange", true))]
     pub async fn xrange(
         &self,
         key: &str,
@@ -197,6 +199,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Return entries strictly after each requested ID, in stream request order.
+    #[ssdb_macros::operation(("xread", true))]
     pub async fn xread(
         &self,
         streams: &[(String, Value)],

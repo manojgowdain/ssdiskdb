@@ -3,11 +3,11 @@
 > **Agents: update this file every time a step's Check passes** (rules in
 > [README.md](README.md)).
 
-**Last updated:** 2026-12-18 (office)
+**Last updated:** 2026-12-18 (home)
 **Branch:** `rust-1.0.0`
 **Current phase:** Phase 5: Rust core
-**Last step done:** 5.23 Atomic and CAS
-**Next step:** **5.24 rateLimit** ([phase-05-rust-core.md](phases/phase-05-rust-core.md))
+**Last step done:** 5.38 Backup manager
+**Next step:** **5.39 Object storage** ([phase-05-rust-core.md](phases/phase-05-rust-core.md))
 **Parallel track (user, 2026-12-17):** Phase 7 Go dashboard, in a second
 session that edits only `dashboard/` and `phases/phase-07-*.md`. Last done
 7.3 First-run import; next **7.4 Passwords**. Steps 7.1–7.6 do not need the engine.
@@ -21,7 +21,7 @@ session that edits only `dashboard/` and `phases/phase-07-*.md`. Last done
 | [2 Safety net](phases/phase-02-safety-net.md) | 7 / 7 | ✅ Done 2026-12-16 |
 | [3 Scaffolding](phases/phase-03-scaffolding.md) | 2 / 2 | ✅ Done 2026-12-16 |
 | [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 11 / 11 | ✅ Done 2026-12-16 |
-| [5 Rust core](phases/phase-05-rust-core.md) | 23 / 42 | ▶ In progress (next: 5.24) |
+| [5 Rust core](phases/phase-05-rust-core.md) | 38 / 42 | ▶ In progress (next: 5.39) |
 | [6 Rust server](phases/phase-06-rust-server.md) | 0 / 21 | ⏳ |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 3 / 17 | ▶ Parallel track (next: 7.4) |
 | [8 Frontend](phases/phase-08-frontend.md) | 0 / 2 | ⏳ |
@@ -32,7 +32,7 @@ session that edits only `dashboard/` and `phases/phase-07-*.md`. Last done
 | [12 New modules](phases/phase-12-new-modules.md) | 0 / 5 | ⏳ after 1.0 |
 | [13 Security](phases/phase-13-security.md) | 0 / 6 | ⏳ after 1.0 |
 | **To 1.0.0** (phases 0–11, 14) | **53 / 141** | |
-| **All** | **53 / 152** | |
+| **All** | **68 / 152** | |
 
 ## Decisions in force (plan section J)
 
@@ -46,6 +46,11 @@ Linux, macOS and Windows · dashboard and engine on the same machine.
 default, public TLS ingress on 443). Browser/HTTP clients use REST
 and standard Redis clients use the separate RESP listener. Preserve
 existing HTTP routes and explicit compatibility options. See G.3 of the plan.
+
+**Performance (2026-12-18):** See plan G.9. Preserve 0.5 records for 1.0.
+Prioritize caching, Bloom filters, batching and persistent gRPC. Measure
+throughput, latency percentiles, cache hit rate, CPU, RAM and disk I/O in
+the dashboard and benchmarks. Revisit per-element storage after 1.0.
 
 ## Blockers
 
@@ -68,6 +73,7 @@ None.
   2.9.9 (both installed with winget on 2026-12-16; open a new terminal so
   PATH has them). CMake 3.20 comes with the Visual Studio 2019 Build Tools
   (not on PATH; `ssdb-leveldb-sys/build.rs` finds it with vswhere).
+  Use Node 20.20.2 for golden scripts to match the installed better-sqlite3 binary.
   **Missing:** Docker.
 
 ## Reminders

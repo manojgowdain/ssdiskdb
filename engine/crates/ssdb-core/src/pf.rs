@@ -41,6 +41,7 @@ impl Union {
 
 impl<S: Storage> Core<S> {
     /// Add JSON identities. Returns one if there was any new identity.
+    #[ssdb_macros::operation(("pfadd", false))]
     pub async fn pfadd(&self, key: &str, values: &[Value]) -> Result<u8> {
         let full = keys::storage_key("pf", key, None);
         let _guard = self.locks.lock(full.as_bytes()).await;
@@ -66,6 +67,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Count distinct JSON identities across live arrays, skipping non-array records.
+    #[ssdb_macros::operation(("pfcount", true))]
     pub async fn pfcount(&self, keys_in: &[String]) -> Result<usize> {
         let mut seen = HashSet::new();
         for key in keys_in {
@@ -82,6 +84,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Merge destination and sources in order, keeping the destination's expiry.
+    #[ssdb_macros::operation(("pfmerge", false))]
     pub async fn pfmerge(&self, destination: &str, sources: &[String]) -> Result<usize> {
         let full = keys::storage_key("pf", destination, None);
         let _guard = self.locks.lock(full.as_bytes()).await;

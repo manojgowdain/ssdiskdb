@@ -10,6 +10,7 @@ use crate::{Batch, BatchOp, Direction, Entry, KeyRange, Result, Storage, Storage
 /// or wrap it in [`crate::AsyncStorage`].
 #[derive(Debug)]
 pub struct LevelStorage {
+    path: std::path::PathBuf,
     db: Arc<Db>,
 }
 
@@ -17,6 +18,7 @@ impl LevelStorage {
     /// Opens (or creates, per `options`) the LevelDB folder at `path`.
     pub fn open(path: &Path, options: &Options) -> Result<Self> {
         Ok(Self {
+            path: path.into(),
             db: Db::open(path, options)?,
         })
     }
@@ -73,6 +75,9 @@ impl StorageSnapshot for LevelSnapshot {
 }
 
 impl Storage for LevelStorage {
+    fn directory(&self) -> Option<&Path> {
+        Some(&self.path)
+    }
     type Snapshot = LevelSnapshot;
 
     fn get(&self, key: &[u8]) -> Result<Option<Vec<u8>>> {

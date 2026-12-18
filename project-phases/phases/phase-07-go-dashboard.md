@@ -1,5 +1,7 @@
 # Phase 7: Go dashboard backend (17 steps)
 
+> **Performance (plan G.9).** In 7.7–7.8 collect timestamped engine samples for the overview. Test interval rates, histogram deltas, idle intervals, counter resets and unavailable system counters.
+
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 

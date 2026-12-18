@@ -77,6 +77,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `hset`: writes one field, with an optional TTL in ms; always 1.
+    #[ssdb_macros::operation(("hset", false))]
     pub async fn hset(
         &self,
         name: &str,
@@ -94,6 +95,7 @@ impl<S: Storage> Core<S> {
 
     /// `hget`: the value of one field, `None` if it is missing or expired (an expired field
     /// is deleted).
+    #[ssdb_macros::operation(("hget", true))]
     pub async fn hget(&self, name: &str, field: &str) -> Result<Option<Value>> {
         let full = keys::storage_key("h", name, Some(field));
         let _guard = self.locks.lock(full.as_bytes()).await;
@@ -104,6 +106,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `hdel`: deletes one field; 1 if it was there and live, otherwise 0.
+    #[ssdb_macros::operation(("hdel", false))]
     pub async fn hdel(&self, name: &str, field: &str) -> Result<u32> {
         let full = keys::storage_key("h", name, Some(field));
         let _guard = self.locks.lock(full.as_bytes()).await;
@@ -111,6 +114,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `hgetall`: every live field and its value, in the order of the object 0.5 returns.
+    #[ssdb_macros::operation(("hgetall", true))]
     pub async fn hgetall(&self, name: &str) -> Result<Vec<(String, Value)>> {
         let mut out = Vec::new();
         for (field, raw) in self.hash_records(name).await? {
@@ -120,6 +124,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `hmget`: the value of each field in one read, `None` where it is missing or expired.
+    #[ssdb_macros::operation(("hmget", true))]
     pub async fn hmget(&self, name: &str, fields: &[String]) -> Result<Vec<Option<Value>>> {
         if fields.is_empty() {
             return Ok(Vec::new());
@@ -151,6 +156,7 @@ impl<S: Storage> Core<S> {
 
     /// `hmset`: writes several fields in one atomic batch, `ttl` applying to each; the
     /// number of fields written. A field given twice keeps its last value.
+    #[ssdb_macros::operation(("hmset", false))]
     pub async fn hmset(
         &self,
         name: &str,
@@ -176,17 +182,20 @@ impl<S: Storage> Core<S> {
     }
 
     /// `hexists`: true if the field is there and live.
+    #[ssdb_macros::operation(("hexists", true))]
     pub async fn hexists(&self, name: &str, field: &str) -> Result<bool> {
         self.has_live_record(&keys::storage_key("h", name, Some(field)))
             .await
     }
 
     /// `hlen`: the number of live fields.
+    #[ssdb_macros::operation(("hlen", true))]
     pub async fn hlen(&self, name: &str) -> Result<usize> {
         Ok(self.hash_records(name).await?.len())
     }
 
     /// `hkeys`: the live field names, in storage order.
+    #[ssdb_macros::operation(("hkeys", true))]
     pub async fn hkeys(&self, name: &str) -> Result<Vec<String>> {
         Ok(self
             .hash_records(name)
@@ -197,6 +206,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `hvals`: the values of [`hgetall`](Self::hgetall), in its order.
+    #[ssdb_macros::operation(("hvals", true))]
     pub async fn hvals(&self, name: &str) -> Result<Vec<Value>> {
         Ok(self
             .hgetall(name)
@@ -208,6 +218,7 @@ impl<S: Storage> Core<S> {
 
     /// `hincrby`: adds `amount` to an integer field (missing counts as 0), keeping its
     /// expiry; the new value.
+    #[ssdb_macros::operation(("hincrby", false))]
     pub async fn hincrby(&self, name: &str, field: &str, amount: f64) -> Result<f64> {
         assert_safe_integer(amount)?;
         let full = keys::storage_key("h", name, Some(field));

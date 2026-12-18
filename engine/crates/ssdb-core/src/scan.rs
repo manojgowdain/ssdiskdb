@@ -477,6 +477,7 @@ impl<S: Storage> Core<S> {
 
     /// `scan`: a page of string keys under `prefix`, with their values, in storage order.
     /// Expired keys are skipped. The cursor is the last storage key listed.
+    #[ssdb_macros::operation(("scan", true))]
     pub async fn scan(&self, options: &ScanOptions) -> Result<ScanResult> {
         check_scan_limit(options.limit)?;
         let limit = options.limit as usize;
@@ -537,6 +538,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `scanKeys`: a page of the local keyspace's names (remote namespaces left out).
+    #[ssdb_macros::operation(("scanKeys", true))]
     pub async fn scan_keys(&self, options: &ScanKeysOptions) -> Result<ScanKeysResult> {
         let mut result = self.scan_keys_under("", options).await?;
         result
@@ -631,6 +633,7 @@ impl<S: Storage> Core<S> {
     /// `getAllKeys`: every live data record of the store (no `config:` or index rows), with
     /// its storage key and value. Loads the whole keyspace: use [`get_all_keys_page`]
     /// (Self::get_all_keys_page) for anything large.
+    #[ssdb_macros::operation(("getAllKeys", true))]
     pub async fn get_all_keys(&self) -> Result<Vec<ScanEntry>> {
         let mut list = Vec::new();
         let mut failure = None;
@@ -666,6 +669,7 @@ impl<S: Storage> Core<S> {
     /// `getAllKeysPage`: a page of live data records in storage order, filtered by a
     /// case-insensitive `search` (of the storage key or its readable form), a `type` and a
     /// `namespace` (`all` for every one). The cursor is the last storage key listed.
+    #[ssdb_macros::operation(("getAllKeysPage", true))]
     pub async fn get_all_keys_page(&self, options: &KeyPageOptions) -> Result<KeyPageResult> {
         check_page_limit(options.limit)?;
         let limit = options.limit.unwrap_or(100.0) as usize;

@@ -36,6 +36,7 @@ macro_rules! opaque {
 opaque!(
     leveldb_t,
     leveldb_cache_t,
+    leveldb_filterpolicy_t,
     leveldb_iterator_t,
     leveldb_options_t,
     leveldb_readoptions_t,
@@ -186,6 +187,15 @@ unsafe extern "C" {
     pub fn leveldb_options_set_write_buffer_size(options: *mut leveldb_options_t, size: usize);
     /// How many files LevelDB may keep open.
     pub fn leveldb_options_set_max_open_files(options: *mut leveldb_options_t, n: c_int);
+    /// Creates the built-in Bloom filter policy.
+    pub fn leveldb_filterpolicy_create_bloom(bits_per_key: c_int) -> *mut leveldb_filterpolicy_t;
+    /// Releases the policy after closing its database.
+    pub fn leveldb_filterpolicy_destroy(policy: *mut leveldb_filterpolicy_t);
+    /// Borrow a filter policy for the database lifetime.
+    pub fn leveldb_options_set_filter_policy(
+        options: *mut leveldb_options_t,
+        policy: *mut leveldb_filterpolicy_t,
+    );
     /// The block cache (owned by the caller; it must outlive the database).
     pub fn leveldb_options_set_cache(options: *mut leveldb_options_t, cache: *mut leveldb_cache_t);
     /// Uncompressed size of a table block.

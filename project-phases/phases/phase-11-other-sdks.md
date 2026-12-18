@@ -1,5 +1,7 @@
 # Phase 11: Other SDKs (7 steps)
 
+> **Performance (plan G.9).** For each backend SDK verify persistent gRPC channel reuse, reconnect and close under concurrent load. Never automatically replay ambiguous writes.
+
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 

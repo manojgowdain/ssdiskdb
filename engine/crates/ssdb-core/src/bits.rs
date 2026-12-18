@@ -37,6 +37,7 @@ impl<S: Storage> Core<S> {
 
     /// Set a bit, extending the buffer with zeros and preserving its expiry.
     /// Returns the previous bit.
+    #[ssdb_macros::operation(("setbit", false))]
     pub async fn setbit(&self, key: &str, offset: f64, value: f64) -> Result<u8> {
         let (index, mask) = self.bit_position(offset)?;
         if value != 0.0 && value != 1.0 {
@@ -71,6 +72,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Read a bit, returning zero past the stored length.
+    #[ssdb_macros::operation(("getbit", true))]
     pub async fn getbit(&self, key: &str, offset: f64) -> Result<u8> {
         let (index, mask) = self.bit_position(offset)?;
         Ok(u8::from(
@@ -81,6 +83,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Count set bits in a buffer or the UTF-8 bytes of a string.
+    #[ssdb_macros::operation(("bitcount", true))]
     pub async fn bitcount(&self, key: &str) -> Result<u64> {
         Ok(bytes(self.get(key).await?)
             .iter()
@@ -90,6 +93,7 @@ impl<S: Storage> Core<S> {
 
     /// Store the combined bytes, returning their length. AND stops at the shortest
     /// input, while OR and XOR implicitly zero-pad shorter inputs.
+    #[ssdb_macros::operation(("bitop", false))]
     pub async fn bitop(
         &self,
         operation: &str,
@@ -127,6 +131,7 @@ impl<S: Storage> Core<S> {
 
     /// Validate every operation before writing. Node's INCRBY returns the arithmetic
     /// result but stores only whether that result is nonzero.
+    #[ssdb_macros::operation(("bitfield", false))]
     pub async fn bitfield(&self, key: &str, operations: &[BitFieldOp<'_>]) -> Result<Vec<f64>> {
         for op in operations {
             if !matches!(op.operation, "GET" | "SET" | "INCRBY") {
