@@ -54,4 +54,4 @@ in STATUS.md and in LOG.md. The full rules are in
 | `project-phases/` | build status, log and step checklists |
 
 Coming in later phases: `engine/` (Rust workspace), `dashboard/` (Go),
-`cli/` (Go), `rust-sdk/`.
+`cli/` (Go), `rust-sdk/` and `java-sdk/` (standalone remote client libraries).
