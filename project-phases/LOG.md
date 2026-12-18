@@ -11,6 +11,39 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-18 · Step 5.18 Bits · office
+- **Changed:** `engine/crates/ssdb-core/src/{bits,core,lib}.rs`,
+  `tests/common/mod.rs`, `tests/core_bits.rs`, and
+  `tests/golden/{make-core-bits.cjs,core-bits.json}`. Added five bitmap operations
+  and DatabaseLimits.max_bit_offset with the Node default and validation.
+- **Check:** `cargo test -p ssdb-core --test core_bits` passed, including all
+  71 Node comparison steps and final raw records, the default and custom
+  offset boundaries, and prevalidation of BITFIELD. `cargo test --workspace`,
+  `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`
+  passed. Node SDK `npm test` passed 287/287.
+- **Notes for next session:** 5.19 HyperLogLog. List, set and bitmap operations
+  all passed the full workspace recheck. Node's BITOP AND uses the shortest
+  input and BITFIELD returns the arithmetic INCRBY result while storing one bit.
+
+## 2026-12-18 · Step 5.17 Sets · office
+- **Changed:** `engine/crates/ssdb-core/src/{lib,set}.rs`, `tests/common/mod.rs`,
+  `tests/core_sets.rs`, `tests/golden/{make-core-sets.cjs,core-sets.json}`.
+- **Check:** `cargo test -p ssdb-core --test core_lists --test core_sets` passed.
+  All 45 set steps and final records matched Node, including JSON identities,
+  insertion order, stale TTL cleanup and duplicates. List tests passed again.
+- **Notes for next session:** 5.18 Bits.
+
+## 2026-12-18 · Step 5.16 Lists · office
+- **Changed:** `engine/crates/ssdb-core/src/{list,lib}.rs`, `tests/common/mod.rs`,
+  `tests/core_lists.rs`, `tests/golden/{make-core-lists.cjs,core-lists.json}`.
+  Added lpush, rpush, lpop, rpop, lrange, llen and lindex.
+- **Check:** `cargo test -p ssdb-core list`, `cargo test --workspace`,
+  `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings`
+  passed. All 55 Node steps and final records matched. All seven operations
+  rejected a non-array payload without changing the stored bytes.
+- **Notes for next session:** 5.17 Sets. As in Node, pushing zero items can
+  create an empty list. Popping the last item leaves the TTL row for cleanup.
+
 ## 2026-12-18 · Step 5.15 Sorted sets, part 2 · office
 - **Changed:** `engine/crates/ssdb-core/src/zset.rs`, `tests/common/mod.rs`,
   `tests/core_zsets.rs`, `tests/golden/{make-core-zranges.cjs,core-zranges.json}`.

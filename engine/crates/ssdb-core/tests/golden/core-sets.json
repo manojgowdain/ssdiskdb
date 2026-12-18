@@ -1,0 +1,425 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "scard",
+   "args": [
+    "st:%😀"
+   ]
+  },
+  {
+   "op": "smembers",
+   "args": [
+    "st:%😀"
+   ]
+  },
+  {
+   "op": "sismember",
+   "args": [
+    "st:%😀",
+    "missing"
+   ]
+  },
+  {
+   "op": "srem",
+   "args": [
+    "st:%😀",
+    [
+     "missing"
+    ]
+   ]
+  },
+  {
+   "op": "sadd",
+   "args": [
+    "st:%😀",
+    []
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "srem",
+   "args": [
+    "st:%😀",
+    []
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "sadd",
+   "args": [
+    "st:%😀",
+    [
+     1,
+     "1",
+     1,
+     "true",
+     true,
+     null,
+     "null",
+     {
+      "a": 1,
+      "b": 2
+     },
+     {
+      "b": 2,
+      "a": 1
+     },
+     {
+      "a": 1,
+      "b": 2
+     },
+     [
+      1
+     ],
+     "[1]",
+     {
+      "$ssdb": "buffer",
+      "base64": "AP8="
+     },
+     "__proto__"
+    ]
+   ]
+  },
+  {
+   "op": "smembers",
+   "args": [
+    "st:%😀"
+   ]
+  },
+  {
+   "op": "scard",
+   "args": [
+    "st:%😀"
+   ]
+  },
+  {
+   "op": "sismember",
+   "args": [
+    "st:%😀",
+    "1"
+   ]
+  },
+  {
+   "op": "sismember",
+   "args": [
+    "st:%😀",
+    true
+   ]
+  },
+  {
+   "op": "sismember",
+   "args": [
+    "st:%😀",
+    null
+   ]
+  },
+  {
+   "op": "sismember",
+   "args": [
+    "st:%😀",
+    {
+     "a": 1,
+     "b": 2
+    }
+   ]
+  },
+  {
+   "op": "sismember",
+   "args": [
+    "st:%😀",
+    "{\"b\":2,\"a\":1}"
+   ]
+  },
+  {
+   "op": "sismember",
+   "args": [
+    "st:%😀",
+    [
+     1
+    ]
+   ]
+  },
+  {
+   "op": "sismember",
+   "args": [
+    "st:%😀",
+    {
+     "$ssdb": "buffer",
+     "base64": "AP8="
+    }
+   ]
+  },
+  {
+   "op": "sismember",
+   "args": [
+    "st:%😀",
+    "absent"
+   ]
+  },
+  {
+   "op": "sadd",
+   "args": [
+    "st:%😀",
+    [
+     {
+      "$ssdb": "buffer",
+      "base64": "AP8="
+     },
+     {
+      "b": 2,
+      "a": 1
+     },
+     "1"
+    ]
+   ]
+  },
+  {
+   "op": "srem",
+   "args": [
+    "st:%😀",
+    [
+     "1",
+     "1",
+     true,
+     "{\"a\":1,\"b\":2}",
+     "missing"
+    ]
+   ]
+  },
+  {
+   "op": "sadd",
+   "args": [
+    "st:%😀",
+    [
+     "1",
+     1
+    ]
+   ]
+  },
+  {
+   "op": "smembers",
+   "args": [
+    "st:%😀"
+   ]
+  },
+  {
+   "op": "pexpire",
+   "args": [
+    "st:%😀",
+    20
+   ]
+  },
+  {
+   "op": "srem",
+   "args": [
+    "st:%😀",
+    [
+     {
+      "b": 2,
+      "a": 1
+     }
+    ]
+   ]
+  },
+  {
+   "op": "sadd",
+   "args": [
+    "st:%😀",
+    [
+     "new"
+    ]
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "st:%😀"
+   ]
+  },
+  {
+   "clock": 1700000000020
+  },
+  {
+   "op": "smembers",
+   "args": [
+    "st:%😀"
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "sadd",
+   "args": [
+    "st:%😀",
+    [
+     "last"
+    ]
+   ]
+  },
+  {
+   "op": "pexpire",
+   "args": [
+    "st:%😀",
+    10
+   ]
+  },
+  {
+   "op": "srem",
+   "args": [
+    "st:%😀",
+    [
+     "last"
+    ]
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "sadd",
+   "args": [
+    "st:%😀",
+    [
+     {
+      "$ssdb": "undefined"
+     },
+     "undefined",
+     null,
+     0,
+     false,
+     {
+      "a": 1,
+      "b": 2
+     },
+     {
+      "$ssdb": "buffer",
+      "base64": "AP8="
+     }
+    ]
+   ]
+  },
+  {
+   "op": "smembers",
+   "args": [
+    "st:%😀"
+   ]
+  },
+  {
+   "op": "sadd",
+   "args": [
+    "st:%😀",
+    [
+     null,
+     {
+      "b": 2,
+      "a": 1
+     }
+    ]
+   ]
+  },
+  {
+   "op": "smembers",
+   "args": [
+    "st:%😀"
+   ]
+  },
+  {
+   "op": "scard",
+   "args": [
+    "st:%😀"
+   ]
+  },
+  {
+   "op": "pexpire",
+   "args": [
+    "st:%😀",
+    100
+   ]
+  },
+  {
+   "clock": 1700000000030
+  },
+  {
+   "op": "sweep",
+   "args": []
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "st:%😀"
+   ]
+  },
+  {
+   "op": "smembers",
+   "args": [
+    "st:%😀"
+   ]
+  }
+ ],
+ "results": [
+  null,
+  "0",
+  "[]",
+  "false",
+  "0",
+  "0",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"st:st:%😀\"]",
+  "0",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\"]",
+  "8",
+  "[1,\"true\",null,{\"a\":1,\"b\":2},{\"b\":2,\"a\":1},[1],{\"type\":\"Buffer\",\"data\":[0,255]},\"__proto__\"]",
+  "8",
+  "true",
+  "true",
+  "true",
+  "true",
+  "true",
+  "true",
+  "true",
+  "false",
+  "0",
+  "3",
+  "1",
+  "[null,{\"b\":2,\"a\":1},[1],{\"type\":\"Buffer\",\"data\":[0,255]},\"__proto__\",\"1\"]",
+  "true",
+  "1",
+  "1",
+  "20",
+  null,
+  "[]",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\"]",
+  "1",
+  "true",
+  "1",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"ttl/0000001700000000030/st:st:%😀\"]",
+  "7",
+  "[null,\"undefined\",null,0,false,{\"a\":1,\"b\":2},{\"type\":\"Buffer\",\"data\":[0,255]}]",
+  "1",
+  "[null,\"undefined\",0,false,{\"a\":1,\"b\":2},{\"type\":\"Buffer\",\"data\":[0,255]},{\"b\":2,\"a\":1}]",
+  "7",
+  "true",
+  null,
+  "{\"$ssdb\":\"undefined\"}",
+  "90",
+  "[null,\"undefined\",0,false,{\"a\":1,\"b\":2},{\"type\":\"Buffer\",\"data\":[0,255]},{\"b\":2,\"a\":1}]"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "73743a73743a25f09f9880\t010000018bcfe56878005b6e756c6c2c22756e646566696e6564222c302c66616c73652c7b2261223a312c2262223a327d2c7b2274797065223a22427566666572222c2264617461223a5b302c3235355d7d2c7b2262223a322c2261223a317d5d",
+  "74746c2f303030303030313730303030303030303132302f73743a73743a25f09f9880\t"
+ ]
+}

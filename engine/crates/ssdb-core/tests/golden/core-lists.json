@@ -1,0 +1,469 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "llen",
+   "args": [
+    "jobs:%😀"
+   ]
+  },
+  {
+   "op": "lpop",
+   "args": [
+    "jobs:%😀"
+   ]
+  },
+  {
+   "op": "rpop",
+   "args": [
+    "jobs:%😀"
+   ]
+  },
+  {
+   "op": "lindex",
+   "args": [
+    "jobs:%😀",
+    -1
+   ]
+  },
+  {
+   "op": "lrange",
+   "args": [
+    "jobs:%😀",
+    0,
+    -1
+   ]
+  },
+  {
+   "op": "lrange",
+   "args": [
+    "jobs:%😀",
+    0.5,
+    1
+   ]
+  },
+  {
+   "op": "lindex",
+   "args": [
+    "jobs:%😀",
+    "1"
+   ]
+  },
+  {
+   "op": "lpush",
+   "args": [
+    "jobs:%😀",
+    []
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "lpop",
+   "args": [
+    "jobs:%😀"
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "rpush",
+   "args": [
+    "jobs:%😀",
+    [
+     "a",
+     null,
+     0,
+     false
+    ]
+   ]
+  },
+  {
+   "op": "lpush",
+   "args": [
+    "jobs:%😀",
+    [
+     "b",
+     "c"
+    ]
+   ]
+  },
+  {
+   "op": "llen",
+   "args": [
+    "jobs:%😀"
+   ]
+  },
+  {
+   "op": "lrange",
+   "args": [
+    "jobs:%😀",
+    0,
+    -1
+   ]
+  },
+  {
+   "op": "lrange",
+   "args": [
+    "jobs:%😀",
+    -3,
+    -1
+   ]
+  },
+  {
+   "op": "lrange",
+   "args": [
+    "jobs:%😀",
+    -8,
+    1
+   ]
+  },
+  {
+   "op": "lrange",
+   "args": [
+    "jobs:%😀",
+    1,
+    99
+   ]
+  },
+  {
+   "op": "lrange",
+   "args": [
+    "jobs:%😀",
+    0,
+    -7
+   ]
+  },
+  {
+   "op": "lrange",
+   "args": [
+    "jobs:%😀",
+    6,
+    8
+   ]
+  },
+  {
+   "op": "lrange",
+   "args": [
+    "jobs:%😀",
+    3,
+    1
+   ]
+  },
+  {
+   "op": "lrange",
+   "args": [
+    "jobs:%😀",
+    2,
+    2
+   ]
+  },
+  {
+   "op": "lrange",
+   "args": [
+    "jobs:%😀",
+    1,
+    2.5
+   ]
+  },
+  {
+   "op": "lindex",
+   "args": [
+    "jobs:%😀",
+    -7
+   ]
+  },
+  {
+   "op": "lindex",
+   "args": [
+    "jobs:%😀",
+    -6
+   ]
+  },
+  {
+   "op": "lindex",
+   "args": [
+    "jobs:%😀",
+    -1
+   ]
+  },
+  {
+   "op": "lindex",
+   "args": [
+    "jobs:%😀",
+    0
+   ]
+  },
+  {
+   "op": "lindex",
+   "args": [
+    "jobs:%😀",
+    3
+   ]
+  },
+  {
+   "op": "lindex",
+   "args": [
+    "jobs:%😀",
+    6
+   ]
+  },
+  {
+   "op": "lindex",
+   "args": [
+    "jobs:%😀",
+    1.5
+   ]
+  },
+  {
+   "op": "pexpire",
+   "args": [
+    "jobs:%😀",
+    50
+   ]
+  },
+  {
+   "op": "lpop",
+   "args": [
+    "jobs:%😀"
+   ]
+  },
+  {
+   "op": "rpop",
+   "args": [
+    "jobs:%😀"
+   ]
+  },
+  {
+   "op": "lpush",
+   "args": [
+    "jobs:%😀",
+    [
+     "new"
+    ]
+   ]
+  },
+  {
+   "op": "rpush",
+   "args": [
+    "jobs:%😀",
+    [
+     42
+    ]
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "jobs:%😀"
+   ]
+  },
+  {
+   "clock": 1700000000050
+  },
+  {
+   "op": "llen",
+   "args": [
+    "jobs:%😀"
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "rpush",
+   "args": [
+    "jobs:%😀",
+    [
+     null
+    ]
+   ]
+  },
+  {
+   "op": "pexpire",
+   "args": [
+    "jobs:%😀",
+    100
+   ]
+  },
+  {
+   "op": "rpop",
+   "args": [
+    "jobs:%😀"
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "lpush",
+   "args": [
+    "jobs:%😀",
+    [
+     "last"
+    ]
+   ]
+  },
+  {
+   "op": "lpop",
+   "args": [
+    "jobs:%😀"
+   ]
+  },
+  {
+   "op": "lpop",
+   "args": [
+    "jobs:%😀"
+   ]
+  },
+  {
+   "op": "rpush",
+   "args": [
+    "jobs:%😀",
+    [
+     {
+      "nested": [
+       1,
+       "two"
+      ]
+     },
+     {
+      "$ssdb": "buffer",
+      "base64": "AAEC"
+     }
+    ]
+   ]
+  },
+  {
+   "op": "lpush",
+   "args": [
+    "jobs:%😀",
+    [
+     true,
+     "😀"
+    ]
+   ]
+  },
+  {
+   "op": "lrange",
+   "args": [
+    "jobs:%😀",
+    0,
+    -1
+   ]
+  },
+  {
+   "op": "pexpire",
+   "args": [
+    "jobs:%😀",
+    300
+   ]
+  },
+  {
+   "op": "rpush",
+   "args": [
+    "jobs:%😀",
+    []
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "jobs:%😀"
+   ]
+  },
+  {
+   "op": "rpush",
+   "args": [
+    "empty",
+    []
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  }
+ ],
+ "results": [
+  null,
+  "0",
+  "{\"$ssdb\":\"undefined\"}",
+  "{\"$ssdb\":\"undefined\"}",
+  "{\"$ssdb\":\"undefined\"}",
+  "[]",
+  {
+   "error": "RangeError: LRANGE offsets must be integers"
+  },
+  {
+   "error": "RangeError: LINDEX index must be an integer"
+  },
+  "0",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"l:jobs:%😀\"]",
+  "{\"$ssdb\":\"undefined\"}",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\"]",
+  "4",
+  "6",
+  "6",
+  "[\"c\",\"b\",\"a\",null,0,false]",
+  "[null,0,false]",
+  "[\"c\",\"b\"]",
+  "[\"b\",\"a\",null,0,false]",
+  "[]",
+  "[]",
+  "[]",
+  "[\"a\"]",
+  {
+   "error": "RangeError: LRANGE offsets must be integers"
+  },
+  "{\"$ssdb\":\"undefined\"}",
+  "\"c\"",
+  "false",
+  "\"c\"",
+  "null",
+  "{\"$ssdb\":\"undefined\"}",
+  {
+   "error": "RangeError: LINDEX index must be an integer"
+  },
+  "true",
+  "\"c\"",
+  "false",
+  "5",
+  "6",
+  "50",
+  null,
+  "0",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\"]",
+  "1",
+  "true",
+  "null",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"ttl/0000001700000000150/l:jobs:%😀\"]",
+  "1",
+  "\"last\"",
+  "{\"$ssdb\":\"undefined\"}",
+  "2",
+  "4",
+  "[\"😀\",true,{\"nested\":[1,\"two\"]},{\"type\":\"Buffer\",\"data\":[0,1,2]}]",
+  "true",
+  "4",
+  "300",
+  "0",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"l:empty\",\"l:jobs:%😀\",\"ttl/0000001700000000150/l:jobs:%😀\",\"ttl/0000001700000000350/l:jobs:%😀\"]"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "6c3a656d707479\t00005b5d",
+  "6c3a6a6f62733a25f09f9880\t010000018bcfe5695e005b22f09f9880222c747275652c7b226e6573746564223a5b312c2274776f225d7d2c7b2274797065223a22427566666572222c2264617461223a5b302c312c325d7d5d",
+  "74746c2f303030303030313730303030303030303135302f6c3a6a6f62733a25f09f9880\t",
+  "74746c2f303030303030313730303030303030303335302f6c3a6a6f62733a25f09f9880\t"
+ ]
+}

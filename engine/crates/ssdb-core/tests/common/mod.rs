@@ -269,6 +269,70 @@ pub async fn call<S: Storage>(
                 _ => Value::Array(core.zrevrangebyscore(key(), &a, &b, options).await?),
             }
         }
+        "lpush" | "rpush" => {
+            let Value::Array(values) = Value::from_wire(args[1].clone()) else {
+                panic!("expected list arguments")
+            };
+            let len = if op == "lpush" {
+                core.lpush(key(), &values).await?
+            } else {
+                core.rpush(key(), &values).await?
+            };
+            n(len as f64)
+        }
+        "lpop" => core.lpop(key()).await?.unwrap_or(Value::Undefined),
+        "rpop" => core.rpop(key()).await?.unwrap_or(Value::Undefined),
+        "llen" => n(core.llen(key()).await? as f64),
+        "lindex" => core
+            .lindex(key(), any_num(&args[1]))
+            .await?
+            .unwrap_or(Value::Undefined),
+        "lrange" => Value::Array(
+            core.lrange(key(), any_num(&args[1]), any_num(&args[2]))
+                .await?,
+        ),
+        "sadd" | "srem" => {
+            let Value::Array(values) = Value::from_wire(args[1].clone()) else {
+                panic!("expected set arguments")
+            };
+            let count = if op == "sadd" {
+                core.sadd(key(), &values).await?
+            } else {
+                core.srem(key(), &values).await?
+            };
+            n(count as f64)
+        }
+        "smembers" => Value::Array(core.smembers(key()).await?),
+        "sismember" => Value::Bool(
+            core.sismember(key(), &Value::from_wire(args[1].clone()))
+                .await?,
+        ),
+        "scard" => n(core.scard(key()).await? as f64),
+        "setbit" => n(core
+            .setbit(key(), any_num(&args[1]), any_num(&args[2]))
+            .await?),
+        "getbit" => n(core.getbit(key(), any_num(&args[1])).await?),
+        "bitcount" => n(core.bitcount(key()).await? as f64),
+        "bitop" => n(core.bitop(key(), s(&args[1]), &strings(&args[2])).await? as f64),
+        "bitfield" => {
+            let operations: Vec<_> = arr(args.get(1))
+                .iter()
+                .map(|item| ssdb_core::bits::BitFieldOp {
+                    operation: s(get(item, "operation").unwrap()),
+                    offset: any_num(get(item, "offset").unwrap()),
+                    value: get(item, "value")
+                        .filter(|v| !matches!(v, JsValue::Null))
+                        .map(any_num),
+                })
+                .collect();
+            Value::Array(
+                core.bitfield(key(), &operations)
+                    .await?
+                    .into_iter()
+                    .map(n)
+                    .collect(),
+            )
+        }
         "zset" => n(core
             .zset(key(), s(&args[1]), any_num(&args[2]), any_ttl(args.get(3)))
             .await?),
@@ -345,6 +409,7 @@ pub async fn run_golden(text: &str) {
         MemStorage::new(),
         CoreOptions {
             clock: Arc::new(move || c.load(Ordering::SeqCst)),
+            ..CoreOptions::default()
         },
     )
     .await
