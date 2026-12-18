@@ -414,6 +414,16 @@ pub async fn call<S: Storage>(
                     .map_or(Value::Undefined, |v| Value::from_wire(v.clone())),
             )
             .await?),
+        "atomic" => core.atomic(&Value::from_wire(args[0].clone())).await?,
+        "cas" => Value::Bool(
+            core.cas(
+                key(),
+                &Value::from_wire(args[1].clone()),
+                &Value::from_wire(args[2].clone()),
+                any_ttl(args.get(3)),
+            )
+            .await?,
+        ),
         "zset" => n(core
             .zset(key(), s(&args[1]), any_num(&args[2]), any_ttl(args.get(3)))
             .await?),

@@ -7,6 +7,7 @@
 //! [`hash`] its hashes, [`zset`] its sorted sets, [`list`] its lists,
 //! [`set`] its sets, [`bits`] its bit operations, and [`scan`] its scans and key pages.
 
+pub mod atomic;
 pub mod bits;
 pub mod codec;
 pub mod core;
