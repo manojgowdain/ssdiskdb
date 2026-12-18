@@ -232,6 +232,7 @@ fn delete_path(document: &mut Value, path: &[&str]) -> Result<bool> {
 
 impl<S: Storage> Core<S> {
     /// Set the entire document (clears TTL) or update a dotted path (keeps TTL).
+    #[ssdb_macros::operation(("jsonset", false))]
     pub async fn jsonset(&self, key: &str, value: &Value, path: &Value) -> Result<bool> {
         let segments = parse_path(path)?;
         let full = keys::storage_key("json", key, None);
@@ -254,6 +255,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Get the entire document or its own value at a dotted path.
+    #[ssdb_macros::operation(("jsonget", true))]
     pub async fn jsonget(&self, key: &str, path: &Value) -> Result<Option<Value>> {
         let segments = parse_path(path)?;
         let full = keys::storage_key("json", key, None);
@@ -265,6 +267,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Delete the whole document or one path. Numeric array paths splice the array.
+    #[ssdb_macros::operation(("jsondel", false))]
     pub async fn jsondel(&self, key: &str, path: &Value) -> Result<u32> {
         let segments = parse_path(path)?;
         let full = keys::storage_key("json", key, None);

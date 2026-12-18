@@ -1,5 +1,7 @@
 # Phase 10: Node SDK 1.0, remote client (3 steps)
 
+> **Performance (plan G.9).** Reuse a persistent gRPC channel per backend client. Verify channel reuse, reconnect, explicit close and no duplicate writes after an interrupted response.
+
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 

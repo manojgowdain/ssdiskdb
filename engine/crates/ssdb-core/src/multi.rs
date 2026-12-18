@@ -196,7 +196,7 @@ impl<S: Storage> Core<S> {
             }
             batch.put(key, encode_record(&payload, expires_at));
         }
-        self.store.write(batch, false).await?;
+        self.commit_batch(batch).await?;
         Ok(count)
     }
 
@@ -216,6 +216,7 @@ impl<S: Storage> Core<S> {
 
     /// `mget`: the value of each string key, `None` where it is missing or expired. Expired
     /// records it meets are deleted with their TTL rows.
+    #[ssdb_macros::operation(("mget", true))]
     pub async fn mget(&self, keys_in: &[String]) -> Result<Vec<Option<Value>>> {
         let full: Vec<String> = keys_in
             .iter()
@@ -240,7 +241,10 @@ impl<S: Storage> Core<S> {
                     expired.push((key, at));
                     values.push(None);
                 }
-                _ => values.push(Some(decode_payload(record.payload)?)),
+                _ => {
+                    self.record_read(record.payload.len());
+                    values.push(Some(decode_payload(record.payload)?))
+                }
             }
         }
         if !expired.is_empty() {
@@ -249,12 +253,13 @@ impl<S: Storage> Core<S> {
                 batch.delete(key.as_str());
                 batch.delete(keys::ttl_index_key(at as i64, key));
             }
-            self.store.write(batch, false).await?;
+            self.commit_batch(batch).await?;
         }
         Ok(values)
     }
 
     /// `mset`: writes every entry in one batch; the number of distinct keys written.
+    #[ssdb_macros::operation(("mset", false))]
     pub async fn mset(&self, entries: &[MSetEntry]) -> Result<u32> {
         let records = self.mset_records(entries)?;
         let keys: Vec<&str> = records.iter().map(|(k, _, _)| k.as_str()).collect();
@@ -264,6 +269,7 @@ impl<S: Storage> Core<S> {
 
     /// `msetnx`: like [`mset`](Self::mset), but writes nothing and returns 0 if any of the
     /// keys holds a live value.
+    #[ssdb_macros::operation(("msetnx", false))]
     pub async fn msetnx(&self, entries: &[MSetEntry]) -> Result<u32> {
         let records = self.mset_records(entries)?;
         let keys: Vec<&str> = records.iter().map(|(k, _, _)| k.as_str()).collect();
@@ -285,6 +291,7 @@ impl<S: Storage> Core<S> {
 
     /// `mdelete`: deletes the string keys in one batch; the number of distinct keys given,
     /// present or not (as 0.5 counts).
+    #[ssdb_macros::operation(("mdelete", false))]
     pub async fn mdelete(&self, keys_in: &[String]) -> Result<u32> {
         let mut seen = std::collections::HashSet::new();
         let full: Vec<String> = keys_in
@@ -298,6 +305,7 @@ impl<S: Storage> Core<S> {
 
     /// `batch`: sets and deletes of string keys in one atomic batch. The last operation on
     /// a key wins; the result is the number of distinct keys.
+    #[ssdb_macros::operation(("batch", false))]
     pub async fn batch(&self, operations: &[WriteOp]) -> Result<u32> {
         let ops = last_per_key(
             operations

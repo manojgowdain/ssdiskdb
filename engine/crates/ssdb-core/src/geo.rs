@@ -56,6 +56,7 @@ fn wrong_type() -> CoreError {
 
 impl<S: Storage> Core<S> {
     /// Add or update members, preserving property order and destination expiry.
+    #[ssdb_macros::operation(("geoadd", false))]
     pub async fn geoadd(&self, key: &str, entries: &Value) -> Result<usize> {
         let Value::Array(entries) = entries else {
             return Err(CoreError::Type("GEOADD entries must be an array".into()));
@@ -132,6 +133,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Return the distance between two existing members in meters, km or miles.
+    #[ssdb_macros::operation(("geodist", true))]
     pub async fn geodist(
         &self,
         key: &str,
@@ -154,6 +156,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Return matching members in storage order, within the converted radius.
+    #[ssdb_macros::operation(("geosearch", true))]
     pub async fn geosearch(
         &self,
         key: &str,

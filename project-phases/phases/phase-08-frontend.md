@@ -1,5 +1,7 @@
 # Phase 8: Frontend move (2 steps)
 
+> **Performance (plan G.9).** In 8.2 also chart live operations/s, p50/p95/p99 latency, cache hit rate, CPU, resident RAM and disk read/write rates on the overview. Verify units, idle and disconnected states and compare with engine samples under load.
+
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 

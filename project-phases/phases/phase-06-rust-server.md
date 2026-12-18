@@ -1,5 +1,7 @@
 # Phase 6: Rust server (21 steps)
 
+> **Performance (plan G.9).** Expose engine samples through authenticated admin RPCs. In 6.20 compare cache, Bloom filter, batch and persistent gRPC settings under real load. Save measurements and correctness checks in benchmarks/results.md.
+
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 

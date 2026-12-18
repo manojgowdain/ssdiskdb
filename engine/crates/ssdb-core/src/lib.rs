@@ -8,21 +8,35 @@
 //! [`set`] its sets, [`bits`] its bit operations, and [`scan`] its scans and key pages.
 
 pub mod atomic;
+pub mod backup;
+pub mod backup_manager;
 pub mod bits;
+pub mod cache;
 pub mod codec;
 pub mod core;
+mod format;
+pub mod exchange;
 pub mod geo;
 pub mod hash;
+pub mod integrity;
 pub mod js_json;
 pub mod json_doc;
 pub mod keys;
 pub mod list;
 pub mod locks;
+pub mod metrics;
+pub mod modes;
 pub mod multi;
+pub mod object_storage;
 pub mod pf;
+pub mod pubsub;
+pub mod rate_limit;
+pub mod restore;
 pub mod scan;
 pub mod set;
+pub mod stats;
 pub mod stream;
+pub mod transaction;
 pub mod value;
 pub mod zset;
 

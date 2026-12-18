@@ -175,6 +175,16 @@ impl Default for DatabaseLimits {
 /// Options of [Core::open].
 #[derive(Clone)]
 pub struct CoreOptions {
+    /// Reject client writes from startup.
+    pub read_only: bool,
+    /// Wait for WAL synchronization on every batch.
+    pub sync: bool,
+    /// Folder for disk reporting when using a persistent store.
+    pub storage_path: Option<std::path::PathBuf>,
+    /// Free space threshold in bytes.
+    pub min_free_bytes: u64,
+    /// Opt in to string record caching.
+    pub cache: Option<crate::cache::CacheOptions>,
     /// The time source.
     pub clock: Clock,
     /// Limits validated before the store is initialized.
@@ -184,6 +194,11 @@ pub struct CoreOptions {
 impl Default for CoreOptions {
     fn default() -> Self {
         Self {
+            storage_path: None,
+            min_free_bytes: 256 << 20,
+            read_only: false,
+            sync: false,
+            cache: None,
             clock: system_clock(),
             limits: DatabaseLimits::default(),
         }
@@ -199,6 +214,10 @@ impl std::fmt::Debug for CoreOptions {
 /// An error of a `Core` operation, named like the JavaScript error 0.5 throws.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CoreError {
+    /// Client write refused by the engine.
+    ReadOnly(String),
+    /// Local transaction failure.
+    Transaction(&'static str),
     /// `TypeError` in 0.5: a bad argument or a wrong type (`ERR syntax error`, `WRONGTYPE ...`).
     Type(String),
     /// `RangeError` in 0.5: a number out of range.
@@ -219,13 +238,16 @@ impl CoreError {
             Self::Range(_) => "RangeError",
             Self::Syntax(_) => "SyntaxError",
             Self::LegacyEncrypted => "LegacyEncryptedValueError",
-            Self::Storage(_) => "Error",
+            Self::ReadOnly(_) => "ReadOnlyError",
+            Self::Transaction(_) | Self::Storage(_) => "Error",
         }
     }
 
     /// The message.
     pub fn message(&self) -> String {
         match self {
+            Self::ReadOnly(reason) => format!("READONLY Write rejected: {reason}"),
+            Self::Transaction(m) => m.to_string(),
             Self::Type(m) | Self::Range(m) | Self::Syntax(m) => m.clone(),
             Self::LegacyEncrypted => LegacyEncryptedValue.to_string(),
             Self::Storage(e) => e.message().to_string(),
@@ -293,6 +315,16 @@ pub struct Core<S: Storage> {
     pub(crate) locks: KeyLocks,
     clock: Clock,
     pub(crate) max_bit_offset: u64,
+    pub(crate) cache: std::sync::Mutex<crate::cache::Cache>,
+    pub(crate) storage_path: Option<std::path::PathBuf>,
+    pub(crate) maintenance: tokio::sync::RwLock<()>,
+    pub(crate) sync: bool,
+    pub(crate) read_only: std::sync::RwLock<Option<String>>,
+    pub(crate) min_free_bytes: u64,
+    pub(crate) sweepers: std::sync::atomic::AtomicUsize,
+    pub(crate) metrics: std::sync::Mutex<crate::metrics::Metrics>,
+    pub(crate) broker: crate::pubsub::Broker,
+    pub(crate) rate_limits: std::sync::Mutex<crate::rate_limit::Activity>,
 }
 
 impl<S: Storage> std::fmt::Debug for Core<S> {
@@ -346,6 +378,23 @@ impl<S: Storage> Core<S> {
         }
         let core = Self {
             max_bit_offset: max as u64,
+            cache: std::sync::Mutex::new(crate::cache::Cache::new(options.cache)),
+            storage_path: storage
+                .directory()
+                .map(std::path::Path::to_owned)
+                .or(options.storage_path),
+            maintenance: Default::default(),
+            sync: options.sync,
+            read_only: std::sync::RwLock::new(
+                options
+                    .read_only
+                    .then(|| "the database was opened read-only".into()),
+            ),
+            min_free_bytes: options.min_free_bytes,
+            sweepers: Default::default(),
+            metrics: std::sync::Mutex::new(crate::metrics::Metrics::new((options.clock)())),
+            broker: Default::default(),
+            rate_limits: Default::default(),
             store: AsyncStorage::new(storage),
             locks: KeyLocks::default(),
             clock: options.clock,
@@ -354,13 +403,14 @@ impl<S: Storage> Core<S> {
             .store
             .iter(KeyRange::all(), Direction::Forward, Some(1), None)
             .await?;
+        core.check_format(!any.is_empty()).await?;
         if any.is_empty() {
             let now = (core.clock)().to_string();
             let mut batch = Batch::new();
             batch
                 .put(FIELD_KEYS_MARKER, now.as_bytes())
                 .put(ZSET_INDEX_MARKER, now.as_bytes());
-            core.store.write(batch, false).await?;
+            core.store.write(batch, core.sync).await?;
         }
         Ok(core)
     }
@@ -407,7 +457,8 @@ impl<S: Storage> Core<S> {
                 for companion in zset_companion_keys(full_key, &record.payload) {
                     batch.delete(companion);
                 }
-                self.store.write(batch, false).await?;
+                self.commit_batch(batch).await?;
+                self.metrics.lock().unwrap().expired_keys += 1;
                 Ok(None)
             }
             _ => Ok(Some(record)),
@@ -458,7 +509,7 @@ impl<S: Storage> Core<S> {
         for companion in zset_companion_keys(full_key, payload) {
             batch.put(companion, encode_record(&[], expires_at));
         }
-        self.store.write(batch, false).await?;
+        self.commit_batch(batch).await?;
         Ok(())
     }
 
@@ -475,7 +526,7 @@ impl<S: Storage> Core<S> {
         for companion in zset_companion_keys(full_key, &record.payload) {
             batch.delete(companion);
         }
-        self.store.write(batch, false).await?;
+        self.commit_batch(batch).await?;
         Ok(1)
     }
 
@@ -542,7 +593,11 @@ impl<S: Storage> Core<S> {
     // --- operations ---------------------------------------------------------------------
 
     /// `get`: the string value of `key`, or `None`.
+    #[ssdb_macros::operation(("get", true))]
     pub async fn get(&self, key: &str) -> Result<Option<Value>> {
+        if self.cache.lock().unwrap().enabled {
+            return self.cached_get(key).await;
+        }
         let full = keys::storage_key("s", key, None);
         let Some(record) = self.read_record(&full).await? else {
             return Ok(None);
@@ -554,11 +609,13 @@ impl<S: Storage> Core<S> {
                 None => Ok(None),
             };
         }
+        self.record_read(record.payload.len());
         Ok(Some(decode_payload(&record.payload)?))
     }
 
     /// `set`: writes a string key. 1, or 0 when `nx` / `xx` stopped the write; with `get`,
     /// the previous value (`Undefined` if none) either way.
+    #[ssdb_macros::operation(("set", false))]
     pub async fn set(&self, key: &str, value: &Value, options: &SetOptions) -> Result<Value> {
         let SetOptions {
             ttl,
@@ -599,6 +656,7 @@ impl<S: Storage> Core<S> {
 
     /// `del`: deletes the logical key whatever its type (or only `options.type`); 1 if
     /// anything live was removed.
+    #[ssdb_macros::operation(("del", false))]
     pub async fn del(&self, key: &str, options: &DelOptions) -> Result<u32> {
         let kinds = Self::kinds_of_type(options.r#type.as_deref())?;
         let full_keys = self.storage_keys_of(key, &kinds).await?;
@@ -611,6 +669,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `type`: the type name of the key (`string`, `hash`, ...), or `none`.
+    #[ssdb_macros::operation(("type", true))]
     pub async fn key_type(&self, key: &str) -> Result<&'static str> {
         let now = self.now();
         for kind in DATA_PREFIXES {
@@ -633,6 +692,7 @@ impl<S: Storage> Core<S> {
 
     /// `ttl` / `pttl`: milliseconds until the key is gone (until its last record expires);
     /// -1 if any part never expires, -2 if the key does not exist.
+    #[ssdb_macros::operation(("ttl", true))]
     pub async fn ttl(&self, key: &str) -> Result<i64> {
         let now = self.now();
         let full_keys = self.storage_keys_of(key, &DATA_PREFIXES).await?;
@@ -652,6 +712,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `pttl`: the same as [`ttl`](Self::ttl) (both are in milliseconds in 0.5).
+    #[ssdb_macros::operation(("pttl", true))]
     pub async fn pttl(&self, key: &str) -> Result<i64> {
         self.ttl(key).await
     }
@@ -678,17 +739,20 @@ impl<S: Storage> Core<S> {
 
     /// `expire` / `pexpire`: expires the whole key, of any type, after `ttl` ms. False if it
     /// does not exist.
+    #[ssdb_macros::operation(("expire", false))]
     pub async fn expire(&self, key: &str, ttl: f64) -> Result<bool> {
         let at = self.validate_ttl(ttl)?;
         Ok(self.set_key_expiry(key, Some(at)).await? > 0)
     }
 
     /// `pexpire`: the same as [`expire`](Self::expire).
+    #[ssdb_macros::operation(("pexpire", false))]
     pub async fn pexpire(&self, key: &str, ttl: f64) -> Result<bool> {
         self.expire(key, ttl).await
     }
 
     /// `expireat`: expires the key at `timestamp_ms`; a time already past deletes it.
+    #[ssdb_macros::operation(("expireat", false))]
     pub async fn expireat(&self, key: &str, timestamp_ms: f64) -> Result<bool> {
         if !timestamp_ms.is_finite()
             || timestamp_ms.fract() != 0.0
@@ -706,6 +770,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `persist`: removes the expiry of every part of the key. True if any part had one.
+    #[ssdb_macros::operation(("persist", false))]
     pub async fn persist(&self, key: &str) -> Result<bool> {
         Ok(self.set_key_expiry(key, None).await? > 0)
     }
@@ -740,6 +805,7 @@ impl<S: Storage> Core<S> {
                 stats.deleted += 1;
             }
         }
+        self.metrics.lock().unwrap().cleanup(stats.deleted as u64);
         Ok(stats)
     }
 
@@ -755,7 +821,7 @@ impl<S: Storage> Core<S> {
             }
         }
         batch.delete(index_key.to_vec());
-        self.store.write(batch, false).await?;
+        self.commit_batch(batch).await?;
         Ok(expired)
     }
 
@@ -764,7 +830,16 @@ impl<S: Storage> Core<S> {
     pub fn start_sweeper(self: &Arc<Self>, interval_ms: u64, batch_size: usize) -> SweeperHandle {
         let stop = Arc::new(tokio::sync::Notify::new());
         let (core, signal) = (Arc::clone(self), Arc::clone(&stop));
+        struct Running<'a>(&'a std::sync::atomic::AtomicUsize);
+        impl Drop for Running<'_> {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+            }
+        }
+        self.sweepers
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let task = tokio::spawn(async move {
+            let _running = Running(&core.sweepers);
             loop {
                 tokio::select! {
                     () = tokio::time::sleep(std::time::Duration::from_millis(interval_ms)) => {}
@@ -781,6 +856,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `setnx`: writes the string key only if it does not exist; 1 if written.
+    #[ssdb_macros::operation(("setnx", false))]
     pub async fn setnx(&self, key: &str, value: &Value, ttl: Option<f64>) -> Result<u32> {
         let full = keys::storage_key("s", key, None);
         let _guard = self.locks.lock(full.as_bytes()).await;
@@ -795,6 +871,7 @@ impl<S: Storage> Core<S> {
 
     /// `getset`: writes the string key and returns its previous value (`Undefined` if none).
     /// The expiry becomes `ttl` (none when `None`).
+    #[ssdb_macros::operation(("getset", false))]
     pub async fn getset(&self, key: &str, value: &Value, ttl: Option<f64>) -> Result<Value> {
         let full = keys::storage_key("s", key, None);
         let _guard = self.locks.lock(full.as_bytes()).await;
@@ -816,6 +893,7 @@ impl<S: Storage> Core<S> {
 
     /// `append`: appends a string to the string key (missing counts as ""), keeping its expiry.
     /// Returns the new length in UTF-8 bytes.
+    #[ssdb_macros::operation(("append", false))]
     pub async fn append(&self, key: &str, value: &Value) -> Result<usize> {
         let Value::String(suffix) = value else {
             return Err(CoreError::Type("APPEND value must be a string".into()));
@@ -843,6 +921,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `strlen`: the length of the string value in UTF-8 bytes; 0 if missing.
+    #[ssdb_macros::operation(("strlen", true))]
     pub async fn strlen(&self, key: &str) -> Result<usize> {
         match self.get(key).await? {
             None => Ok(0),
@@ -854,6 +933,7 @@ impl<S: Storage> Core<S> {
     /// `incr` / `incrby`: adds `num` to an integer counter (missing counts as 0), keeping its
     /// expiry. Non-integer amounts or stored values and results beyond the safe integer range
     /// are errors and leave the value unchanged. Numbers are JavaScript doubles, as in 0.5.
+    #[ssdb_macros::operation(("incr", false))]
     pub async fn incr(&self, key: &str, num: f64) -> Result<f64> {
         assert_safe_integer(num)?;
         let full = keys::storage_key("s", key, None);
@@ -880,16 +960,19 @@ impl<S: Storage> Core<S> {
     }
 
     /// `incrby`: the same as [`incr`](Self::incr).
+    #[ssdb_macros::operation(("incrby", false))]
     pub async fn incrby(&self, key: &str, num: f64) -> Result<f64> {
         self.incr(key, assert_safe_integer(num)?).await
     }
 
     /// `decr` / `decrby`: subtracts `num`.
+    #[ssdb_macros::operation(("decr", false))]
     pub async fn decr(&self, key: &str, num: f64) -> Result<f64> {
         self.incr(key, -assert_safe_integer(num)?).await
     }
 
     /// `decrby`: the same as [`decr`](Self::decr).
+    #[ssdb_macros::operation(("decrby", false))]
     pub async fn decrby(&self, key: &str, num: f64) -> Result<f64> {
         self.decr(key, num).await
     }
@@ -897,6 +980,7 @@ impl<S: Storage> Core<S> {
     /// `rename`: moves the key, every type of it, to `new_key`, keeping expiries. Whatever
     /// `new_key` held is deleted first, as with Redis RENAME. `ERR no such key` (a RangeError
     /// in 0.5) if nothing live is there.
+    #[ssdb_macros::operation(("rename", false))]
     pub async fn rename(&self, key: &str, new_key: &str) -> Result<()> {
         if key == new_key {
             return Ok(());
@@ -953,11 +1037,12 @@ impl<S: Storage> Core<S> {
                 batch.put(companion, encode_record(&[], record.expires_at));
             }
         }
-        self.store.write(batch, false).await?;
+        self.commit_batch(batch).await?;
         Ok(())
     }
 
     /// `renamenx`: renames only if `new_key` does not exist; true if renamed.
+    #[ssdb_macros::operation(("renamenx", false))]
     pub async fn renamenx(&self, key: &str, new_key: &str) -> Result<bool> {
         if key == new_key || self.exists(new_key).await? {
             return Ok(false);
@@ -1011,6 +1096,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `keys`: keys of the local keyspace matching `pattern` (remote namespaces left out).
+    #[ssdb_macros::operation(("keys", true))]
     pub async fn keys(&self, pattern: &str) -> Result<Vec<String>> {
         Ok(self
             .keys_under("", pattern)
@@ -1021,6 +1107,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// `randomkey`: one of [`keys`](Self::keys), or `None` when there is none.
+    #[ssdb_macros::operation(("randomkey", true))]
     pub async fn randomkey(&self) -> Result<Option<String>> {
         let mut all = self.keys("*").await?;
         if all.is_empty() {
@@ -1032,13 +1119,18 @@ impl<S: Storage> Core<S> {
     }
 
     /// `dbsize`: how many local keys there are.
+    #[ssdb_macros::operation(("dbsize", true))]
     pub async fn dbsize(&self) -> Result<usize> {
         Ok(self.keys("*").await?.len())
     }
 
     /// `flush` / `flushall`: deletes every record except `config:` ones (configuration and
     /// format markers), in batches of 10,000 as in 0.5.
+    #[ssdb_macros::operation(("flushall", false))]
     pub async fn flushall(&self) -> Result<()> {
+        self.clear_data().await
+    }
+    pub(crate) async fn clear_data(&self) -> Result<()> {
         let all = self
             .store
             .iter(KeyRange::all(), Direction::Forward, None, None)
@@ -1050,14 +1142,15 @@ impl<S: Storage> Core<S> {
             }
             batch.delete(key);
             if batch.len() >= 10_000 {
-                self.store.write(std::mem::take(&mut batch), false).await?;
+                self.commit_batch(std::mem::take(&mut batch)).await?;
             }
         }
-        self.store.write(batch, false).await?;
+        self.commit_batch(batch).await?;
         Ok(())
     }
 
     /// `exists`: true if the key exists as any type.
+    #[ssdb_macros::operation(("exists", true))]
     pub async fn exists(&self, key: &str) -> Result<bool> {
         Ok(self.key_type(key).await? != "none")
     }

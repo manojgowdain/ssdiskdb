@@ -174,6 +174,7 @@ impl<S: Storage> Core<S> {
 
     /// Validate a request, check the original snapshot, apply all operations to an
     /// in-memory view, then commit the affected records and TTL rows in one write batch.
+    #[ssdb_macros::operation(("atomic", false))]
     pub async fn atomic(&self, request: &Value) -> Result<Value> {
         let Some(Value::Array(operations)) = prop(request, "operations") else {
             return Err(CoreError::Type(
@@ -311,12 +312,13 @@ impl<S: Storage> Core<S> {
                 None => {}
             }
         }
-        self.store.write(batch, false).await?;
+        self.commit_batch(batch).await?;
         Ok(outcome(None, results))
     }
 
     /// Compare the current value deeply and set it atomically if the comparison succeeds.
     /// An undefined expected value tests for absence.
+    #[ssdb_macros::operation(("cas", false))]
     pub async fn cas(
         &self,
         key: &str,

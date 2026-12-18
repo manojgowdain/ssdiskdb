@@ -1,0 +1,104 @@
+# HELP ssdiskdb_reads_total Records read from storage.
+# TYPE ssdiskdb_reads_total counter
+ssdiskdb_reads_total 1
+# HELP ssdiskdb_writes_total Records written to storage.
+# TYPE ssdiskdb_writes_total counter
+ssdiskdb_writes_total 1
+# HELP ssdiskdb_deletes_total Records deleted.
+# TYPE ssdiskdb_deletes_total counter
+ssdiskdb_deletes_total 1
+# HELP ssdiskdb_expired_keys_total Records removed because their TTL passed.
+# TYPE ssdiskdb_expired_keys_total counter
+ssdiskdb_expired_keys_total 1
+# HELP ssdiskdb_cache_hits_total Reads answered by the in-memory cache.
+# TYPE ssdiskdb_cache_hits_total counter
+ssdiskdb_cache_hits_total 0
+# HELP ssdiskdb_cache_misses_total Cache lookups that went to storage.
+# TYPE ssdiskdb_cache_misses_total counter
+ssdiskdb_cache_misses_total 0
+# HELP ssdiskdb_read_bytes_total Payload bytes read.
+# TYPE ssdiskdb_read_bytes_total counter
+ssdiskdb_read_bytes_total 5
+# HELP ssdiskdb_written_bytes_total Encoded bytes written.
+# TYPE ssdiskdb_written_bytes_total counter
+ssdiskdb_written_bytes_total 8
+# HELP ssdiskdb_ttl_cleanup_runs_total Background TTL cleanup passes.
+# TYPE ssdiskdb_ttl_cleanup_runs_total counter
+ssdiskdb_ttl_cleanup_runs_total 1
+# HELP ssdiskdb_ttl_cleanup_deleted_total Records deleted by the background TTL cleanup.
+# TYPE ssdiskdb_ttl_cleanup_deleted_total counter
+ssdiskdb_ttl_cleanup_deleted_total 2
+# HELP ssdiskdb_errors_total Operations that failed.
+# TYPE ssdiskdb_errors_total counter
+ssdiskdb_errors_total 1
+# HELP ssdiskdb_active_connections Open RESP connections.
+# TYPE ssdiskdb_active_connections gauge
+ssdiskdb_active_connections 0
+# HELP ssdiskdb_cache_hit_ratio Cache hits / lookups since start.
+# TYPE ssdiskdb_cache_hit_ratio gauge
+ssdiskdb_cache_hit_ratio 0
+# HELP ssdiskdb_cache_entries Entries in the in-memory cache.
+# TYPE ssdiskdb_cache_entries gauge
+ssdiskdb_cache_entries 0
+# HELP ssdiskdb_cache_bytes Approximate bytes held by the in-memory cache.
+# TYPE ssdiskdb_cache_bytes gauge
+ssdiskdb_cache_bytes 0
+# HELP ssdiskdb_cache_evictions_total Cache entries evicted.
+# TYPE ssdiskdb_cache_evictions_total counter
+ssdiskdb_cache_evictions_total 0
+# HELP ssdiskdb_disk_usage_bytes Bytes used by the database folder.
+# TYPE ssdiskdb_disk_usage_bytes gauge
+ssdiskdb_disk_usage_bytes 9
+# HELP ssdiskdb_disk_free_bytes Free bytes on the database volume.
+# TYPE ssdiskdb_disk_free_bytes gauge
+ssdiskdb_disk_free_bytes 77
+# HELP ssdiskdb_read_only 1 when the database rejects writes.
+# TYPE ssdiskdb_read_only gauge
+ssdiskdb_read_only 0
+# HELP ssdiskdb_operation_duration_seconds Operation latency.
+# TYPE ssdiskdb_operation_duration_seconds histogram
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="0.0001"} 1
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="0.00025"} 2
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="0.0005"} 3
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="0.001"} 3
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="0.0025"} 5
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="0.005"} 5
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="0.01"} 5
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="0.025"} 5
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="0.05"} 5
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="0.1"} 5
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="0.25"} 5
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="0.5"} 6
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="1"} 6
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="2.5"} 6
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="5"} 6
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="10"} 6
+ssdiskdb_operation_duration_seconds_bucket{operation="get",le="+Inf"} 7
+ssdiskdb_operation_duration_seconds_sum{operation="get"} 10.2533505
+ssdiskdb_operation_duration_seconds_count{operation="get"} 7
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="0.0001"} 0
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="0.00025"} 0
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="0.0005"} 0
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="0.001"} 0
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="0.0025"} 0
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="0.005"} 1
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="0.01"} 1
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="0.025"} 1
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="0.05"} 1
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="0.1"} 1
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="0.25"} 1
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="0.5"} 1
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="1"} 1
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="2.5"} 1
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="5"} 1
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="10"} 1
+ssdiskdb_operation_duration_seconds_bucket{operation="set",le="+Inf"} 1
+ssdiskdb_operation_duration_seconds_sum{operation="set"} 0.003
+ssdiskdb_operation_duration_seconds_count{operation="set"} 1
+# HELP ssdiskdb_resp_unsupported_commands_total Redis commands received over RESP that SSDiskDB does not implement.
+# TYPE ssdiskdb_resp_unsupported_commands_total counter
+ssdiskdb_resp_unsupported_commands_total{command="X\"\\\n"} 1
+# HELP ssdiskdb_operation_errors_total Failed operations by name.
+# TYPE ssdiskdb_operation_errors_total counter
+ssdiskdb_operation_errors_total{operation="get"} 0
+ssdiskdb_operation_errors_total{operation="set"} 1

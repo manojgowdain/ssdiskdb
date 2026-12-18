@@ -61,11 +61,13 @@ impl<S: Storage> Core<S> {
     }
 
     /// Prepend each argument in turn and return the new length.
+    #[ssdb_macros::operation(("lpush", false))]
     pub async fn lpush(&self, name: &str, values: &[Value]) -> Result<usize> {
         self.push_list(name, values, true).await
     }
 
     /// Append the arguments in order and return the new length.
+    #[ssdb_macros::operation(("rpush", false))]
     pub async fn rpush(&self, name: &str, values: &[Value]) -> Result<usize> {
         self.push_list(name, values, false).await
     }
@@ -85,7 +87,7 @@ impl<S: Storage> Core<S> {
             // Node 0.5 deletes only the list record, leaving the TTL row for the sweeper.
             let mut batch = Batch::new();
             batch.delete(full);
-            self.store.write(batch, false).await?;
+            self.commit_batch(batch).await?;
         } else {
             self.save_list(&full, list).await?;
         }
@@ -93,11 +95,13 @@ impl<S: Storage> Core<S> {
     }
 
     /// Remove the first item, returning None for an empty or absent list.
+    #[ssdb_macros::operation(("lpop", false))]
     pub async fn lpop(&self, name: &str) -> Result<Option<Value>> {
         self.pop_list(name, true).await
     }
 
     /// Remove the last item, returning None for an empty or absent list.
+    #[ssdb_macros::operation(("rpop", false))]
     pub async fn rpop(&self, name: &str) -> Result<Option<Value>> {
         self.pop_list(name, false).await
     }
@@ -109,6 +113,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Inclusive range. Negative offsets count from the end.
+    #[ssdb_macros::operation(("lrange", true))]
     pub async fn lrange(&self, name: &str, start: f64, stop: f64) -> Result<Vec<Value>> {
         if start.fract() != 0.0 || stop.fract() != 0.0 {
             return Err(CoreError::Range("LRANGE offsets must be integers".into()));
@@ -120,11 +125,13 @@ impl<S: Storage> Core<S> {
     }
 
     /// Length of the live list, or zero if absent.
+    #[ssdb_macros::operation(("llen", true))]
     pub async fn llen(&self, name: &str) -> Result<usize> {
         Ok(self.list_items(name).await?.len())
     }
 
     /// Return one item by zero-based index, with -1 denoting the last item.
+    #[ssdb_macros::operation(("lindex", true))]
     pub async fn lindex(&self, name: &str, index: f64) -> Result<Option<Value>> {
         if index.fract() != 0.0 {
             return Err(CoreError::Range("LINDEX index must be an integer".into()));

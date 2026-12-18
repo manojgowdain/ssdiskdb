@@ -260,6 +260,10 @@ pub trait StorageSnapshot: Clone + Send + Sync + 'static {
 /// A key-value store as the engine core uses it. Every method blocks: from async code, use
 /// [`AsyncStorage`].
 pub trait Storage: Send + Sync + 'static {
+    /// Persistent store folder, if any.
+    fn directory(&self) -> Option<&std::path::Path> {
+        None
+    }
     /// This store's snapshot type.
     type Snapshot: StorageSnapshot;
 

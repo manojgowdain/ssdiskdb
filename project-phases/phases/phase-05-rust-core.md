@@ -1,5 +1,7 @@
 # Phase 5: Rust core, parity with DatabaseCore (42 steps)
 
+> **Performance (plan G.9).** Keep the 0.5 record layout. In 5.29–5.30 expose operation, histogram and cache counters. In 5.32 verify Bloom filters and batching with existing folders and sync writes.
+
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 
@@ -61,39 +63,40 @@ named in the step.
   subset of `sdk/core/json-path.ts`.
 - [x] **5.23 `atomic` and `cas`.** Checks, then apply in memory, then one
   batch; the same result shape.
-- [ ] **5.24 `rateLimit`.** GCRA as in `core/index.ts:2066`: `rl:` record,
+- [x] **5.24 `rateLimit`.** GCRA as in `core/index.ts:2066`: `rl:` record,
   its TTL, and the activity counters.
-- [ ] **5.25 MULTI/EXEC.** `multi`, `exec`, `discard`, `watch`, `unwatch`,
+- [x] **5.25 MULTI/EXEC.** `multi`, `exec`, `discard`, `watch`, `unwatch`,
   with the same not-atomic, queued behaviour, plus `QUEUED` answers.
-- [ ] **5.26 Cache, part 1.** LRU and LFU, entry and byte bounds,
+- [x] **5.26 Cache, part 1.** LRU and LFU, entry and byte bounds,
   invalidation under the key lock.
-- [ ] **5.27 Cache, part 2.** Negative entries, second-hit admission,
+- [x] **5.27 Cache, part 2.** Negative entries, second-hit admission,
   warm-up, stampede coalescing, cache stats.
-- [ ] **5.28 Pub/Sub.** Broker with channels and patterns, `publish`,
+- [x] **5.28 Pub/Sub.** Broker with channels and patterns, `publish`,
   `pubsubChannels`, `pubsubNumsub`, and subscriptions as async streams.
-- [ ] **5.29 Metrics.** Counters, log-linear histograms (same buckets),
+- [x] **5.29 Metrics.** Counters, log-linear histograms (same buckets),
   Prometheus text with **the same metric names** as `sdk/core/metrics.ts`.
-- [ ] **5.30 Stats and info.** `stats()`, `info`, `health`, `usage`, with
+- [x] **5.30 Stats and info.** `stats()`, `info`, `health`, `usage`, with
   the same field names as Node.
-- [ ] **5.31 Integrity.** `checkIntegrity({repair})`: rebuild `ttl/` and
+- [x] **5.31 Integrity.** `checkIntegrity({repair})`: rebuild `ttl/` and
   `zs:` rows.
-- [ ] **5.32 Storage modes.** Read-only mode, `durability: sync`,
+- [x] **5.32 Storage modes.** Read-only mode, `durability: sync`,
   `minFreeBytes` and the tuning options, mapped to LevelDB options.
-- [ ] **5.33 Old folders.** Detect folders that still need the 0.3/0.4
+- [x] **5.33 Old folders.** Detect folders that still need the 0.3/0.4
   migrations (by the SQLite `meta` keys and `config:format:*`) and refuse
   them with a message to open once with 0.5 (J-5 default).
-- [ ] **5.34 Backup writer.** `SSDBBAK1`: header, NDJSON body, gzip,
+- [x] **5.34 Backup writer.** `SSDBBAK1`: header, NDJSON body, gzip,
   trailer with SHA-256 and count. Check: Node `verify` accepts a Rust
   backup.
-- [ ] **5.35 Backup encryption.** AES-256-GCM with the same KDF and
+- [x] **5.35 Backup encryption.** AES-256-GCM with the same KDF and
   parameters as `sdk/core/backup.ts`. Check: Rust decrypts the corpus
   encrypted backup, and Node decrypts a Rust one.
-- [ ] **5.36 Restore.** Replace and merge modes, skipping expired records,
+- [x] **5.36 Restore.** Replace and merge modes, skipping expired records,
   rebuilding derived rows. Check: restoring each corpus backup gives a dump
-  equal to `v0.5-full.dump` (minus expired rows).
-- [ ] **5.37 Export and import.** The JSON Lines format, `replace` option.
+  equal to `v0.5-full.dump` (minus expired rows). Node 0.5 also drops the
+  six superseded rate-limit TTL rows listed in `tests/golden/restore-omitted.json`.
+- [x] **5.37 Export and import.** The JSON Lines format, `replace` option.
   Check: round-trip with Node in both directions.
-- [ ] **5.38 Backup manager.** Schedule, retention, last-run, and the
+- [x] **5.38 Backup manager.** Schedule, retention, last-run, and the
   settings in `meta` `backup-manager:settings` (the same JSON).
 - [ ] **5.39 Object storage.** S3/R2 upload, list, download and delete with
   SigV4 (`sdk/core/object-storage.ts`). Check: tests against a local MinIO

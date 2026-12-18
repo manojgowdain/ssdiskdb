@@ -39,6 +39,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Add distinct members and return the number of new identities.
+    #[ssdb_macros::operation(("sadd", false))]
     pub async fn sadd(&self, name: &str, values: &[Value]) -> Result<usize> {
         let full = keys::storage_key("st", name, None);
         let _guard = self.locks.lock(full.as_bytes()).await;
@@ -77,6 +78,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Remove matching members, preserving the order and expiry of survivors.
+    #[ssdb_macros::operation(("srem", false))]
     pub async fn srem(&self, name: &str, values: &[Value]) -> Result<usize> {
         let full = keys::storage_key("st", name, None);
         let _guard = self.locks.lock(full.as_bytes()).await;
@@ -93,7 +95,7 @@ impl<S: Storage> Core<S> {
             // Like list pops, Node leaves the old TTL row for the sweeper.
             let mut batch = Batch::new();
             batch.delete(full);
-            self.store.write(batch, false).await?;
+            self.commit_batch(batch).await?;
         } else {
             self.write_record(
                 &full,
@@ -107,6 +109,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Return the live set in insertion order.
+    #[ssdb_macros::operation(("smembers", true))]
     pub async fn smembers(&self, name: &str) -> Result<Vec<Value>> {
         let full = keys::storage_key("st", name, None);
         let _guard = self.locks.lock(full.as_bytes()).await;
@@ -114,6 +117,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Test membership using Node's string or JSON identity.
+    #[ssdb_macros::operation(("sismember", true))]
     pub async fn sismember(&self, name: &str, value: &Value) -> Result<bool> {
         let key = member_key(value);
         Ok(self
@@ -124,6 +128,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Number of stored members, or zero for a missing set.
+    #[ssdb_macros::operation(("scard", true))]
     pub async fn scard(&self, name: &str) -> Result<usize> {
         Ok(self.smembers(name).await?.len())
     }

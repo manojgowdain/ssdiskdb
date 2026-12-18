@@ -84,6 +84,8 @@ fn c_path(path: &Path) -> Result<CString> {
 /// behaves the same under 1.0.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
+    /// Built-in Bloom filter bits per key, zero disables it.
+    pub bloom_bits_per_key: u8,
     /// Create the folder when it is missing (default true).
     pub create_if_missing: bool,
     /// Fail when the folder already holds a database (default false).
@@ -116,6 +118,7 @@ impl Default for Options {
             write_buffer_size: 4 << 20,
             block_size: 4 << 10,
             max_open_files: 1000,
+            bloom_bits_per_key: 0,
             max_file_size: 2 << 20,
         }
     }
@@ -123,6 +126,7 @@ impl Default for Options {
 
 /// An open LevelDB database. Closed when the last `Arc<Db>` is dropped.
 pub struct Db {
+    filter: Option<NonNull<sys::leveldb_filterpolicy_t>>,
     db: NonNull<sys::leveldb_t>,
     /// The block cache; LevelDB uses it until the database is closed.
     cache: Option<NonNull<sys::leveldb_cache_t>>,
@@ -169,6 +173,15 @@ impl Db {
             sys::leveldb_options_set_block_size(o, options.block_size);
             sys::leveldb_options_set_max_open_files(o, options.max_open_files);
             sys::leveldb_options_set_max_file_size(o, options.max_file_size);
+            let filter = (options.bloom_bits_per_key != 0).then(|| {
+                nonnull(
+                    sys::leveldb_filterpolicy_create_bloom(options.bloom_bits_per_key.into()),
+                    "leveldb_filterpolicy_create_bloom",
+                )
+            });
+            if let Some(f) = filter {
+                sys::leveldb_options_set_filter_policy(o, f.as_ptr());
+            }
             let cache = (options.block_cache_size > 0).then(|| {
                 nonnull(
                     sys::leveldb_cache_create_lru(options.block_cache_size),
@@ -184,6 +197,9 @@ impl Db {
             // LevelDB copies what it needs from the options at open; the cache must live on.
             sys::leveldb_options_destroy(o);
             if let Err(e) = check(err) {
+                if let Some(f) = filter {
+                    sys::leveldb_filterpolicy_destroy(f.as_ptr());
+                }
                 if let Some(c) = cache {
                     sys::leveldb_cache_destroy(c.as_ptr());
                 }
@@ -205,6 +221,7 @@ impl Db {
             );
             sys::leveldb_writeoptions_set_sync(write_sync.as_ptr(), 1);
             Ok(Arc::new(Db {
+                filter,
                 db,
                 cache,
                 read,
@@ -677,6 +694,9 @@ impl Drop for Db {
         // database before freeing the cache it uses.
         unsafe {
             sys::leveldb_close(self.db.as_ptr());
+            if let Some(f) = self.filter {
+                sys::leveldb_filterpolicy_destroy(f.as_ptr());
+            }
             if let Some(c) = self.cache {
                 sys::leveldb_cache_destroy(c.as_ptr());
             }

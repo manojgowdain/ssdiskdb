@@ -12,11 +12,28 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+hmac = "0.12"
+reqwest = {version="0.12", default-features=false, features=["blocking","rustls-tls"]}
+quick-xml = { version="0.38", features=["serialize"] }
+serde = { version="1", features=["derive"] }
+aes-gcm = "0.10"
+scrypt = { version="0.11", default-features=false }
+getrandom = "0.4"
+zeroize = "1"
+serde_json = "1"
+base64 = "0.22"
+flate2 = "1"
+sha2 = "0.10"
+tempfile = "3"
+time = {version="0.3",features=["formatting","macros"]}
+rusqlite = { version = "0.32", features = ["bundled"] }
+fs2 = "0.4"
+ssdb-macros = { path = "../ssdb-macros" }
 ssdb-storage = { path = "../ssdb-storage" }
 # Per-key async locks, the TTL sweeper task.
 tokio = { version = "1", features = ["sync", "rt", "time", "macros"] }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
-# Golden files (tests/golden/*.json).
-serde_json = "1"
+
+

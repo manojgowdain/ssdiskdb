@@ -415,6 +415,11 @@ pub async fn call<S: Storage>(
             )
             .await?),
         "atomic" => core.atomic(&Value::from_wire(args[0].clone())).await?,
+        "rateLimit" => {
+            core.rate_limit(key(), &Value::from_wire(args[1].clone()))
+                .await?
+        }
+        "rateLimitActivity" => core.rate_limit_activity(args.first().map(|v| num(v) as usize)),
         "cas" => Value::Bool(
             core.cas(
                 key(),

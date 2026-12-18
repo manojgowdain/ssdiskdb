@@ -11,6 +11,7 @@ use crate::value::{Value, decode_payload, encode_payload};
 impl<S: Storage> Core<S> {
     /// Inserts or replaces a score and its optional TTL in milliseconds.
     /// Both cases return 1. write_record replaces the old index rows atomically.
+    #[ssdb_macros::operation(("zset", false))]
     pub async fn zset(
         &self,
         name: &str,
@@ -35,6 +36,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Returns the stored value, removing expired records on access.
+    #[ssdb_macros::operation(("zget", true))]
     pub async fn zget(&self, name: &str, member: &str) -> Result<Option<Value>> {
         let full = keys::storage_key("z", name, Some(member));
         let _guard = self.locks.lock(full.as_bytes()).await;
@@ -45,6 +47,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Only finite numeric values qualify as scores.
+    #[ssdb_macros::operation(("zscore", true))]
     pub async fn zscore(&self, name: &str, member: &str) -> Result<Option<f64>> {
         Ok(match self.zget(name, member).await? {
             Some(Value::Number(score)) if score.is_finite() => Some(score),
@@ -53,6 +56,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Removes the member and its index rows. Returns 1 for a live member.
+    #[ssdb_macros::operation(("zdel", false))]
     pub async fn zdel(&self, name: &str, member: &str) -> Result<u32> {
         let full = keys::storage_key("z", name, Some(member));
         let _guard = self.locks.lock(full.as_bytes()).await;
@@ -60,11 +64,13 @@ impl<S: Storage> Core<S> {
     }
 
     /// Alias for zdel.
+    #[ssdb_macros::operation(("zrem", false))]
     pub async fn zrem(&self, name: &str, member: &str) -> Result<u32> {
         self.zdel(name, member).await
     }
 
     /// Counts live score index rows without deleting expired ones.
+    #[ssdb_macros::operation(("zcard", true))]
     pub async fn zcard(&self, name: &str) -> Result<usize> {
         let range = KeyRange {
             start: Included(keys::zset_index_prefix(name).into_bytes()),
@@ -115,6 +121,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Zero-based ascending rank, or None for a missing member.
+    #[ssdb_macros::operation(("zrank", true))]
     pub async fn zrank(&self, name: &str, member: &str) -> Result<Option<usize>> {
         let Some(score) = self.zscore(name, member).await? else {
             return Ok(None);
@@ -128,6 +135,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Zero-based descending rank, reversing ties as well.
+    #[ssdb_macros::operation(("zrevrank", true))]
     pub async fn zrevrank(&self, name: &str, member: &str) -> Result<Option<usize>> {
         let Some(score) = self.zscore(name, member).await? else {
             return Ok(None);
@@ -244,6 +252,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Inclusive ascending ranks. Negative ranks count from the end.
+    #[ssdb_macros::operation(("zrange", true))]
     pub async fn zrange(
         &self,
         name: &str,
@@ -256,6 +265,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Inclusive descending ranks. Negative ranks count from the end.
+    #[ssdb_macros::operation(("zrevrange", true))]
     pub async fn zrevrange(
         &self,
         name: &str,
@@ -268,6 +278,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Ascending scores. Prefix a bound with ( to exclude it.
+    #[ssdb_macros::operation(("zrangebyscore", true))]
     pub async fn zrangebyscore(
         &self,
         name: &str,
@@ -280,6 +291,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// The descending operation takes the maximum first.
+    #[ssdb_macros::operation(("zrevrangebyscore", true))]
     pub async fn zrevrangebyscore(
         &self,
         name: &str,
@@ -309,6 +321,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Count live members within the score bounds.
+    #[ssdb_macros::operation(("zcount", true))]
     pub async fn zcount(&self, name: &str, min: &Value, max: &Value) -> Result<usize> {
         let mut count = 0;
         self.zscan(
@@ -325,6 +338,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Atomically add to a score, preserving expiry. Missing scores start at zero.
+    #[ssdb_macros::operation(("zincrby", false))]
     pub async fn zincrby(&self, name: &str, member: &str, increment: f64) -> Result<f64> {
         if !increment.is_finite() {
             return Err(CoreError::Type("ERR value is not a valid float".into()));
@@ -356,6 +370,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Remove live members in the score interval in a single batch.
+    #[ssdb_macros::operation(("zremrangebyscore", false))]
     pub async fn zremrangebyscore(&self, name: &str, min: &Value, max: &Value) -> Result<usize> {
         let bounds = Bounds::parse(min, max)?;
         let mut full = Vec::new();
@@ -394,7 +409,7 @@ impl<S: Storage> Core<S> {
             }
             removed += 1;
         }
-        self.store.write(batch, false).await?;
+        self.commit_batch(batch).await?;
         Ok(removed)
     }
 }
