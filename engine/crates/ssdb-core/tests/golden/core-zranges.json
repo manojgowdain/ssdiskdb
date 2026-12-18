@@ -1,0 +1,901 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "zrange",
+   "args": [
+    "set:%",
+    0,
+    -1
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "set:%",
+    "a",
+    1
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "set:%",
+    "a:b",
+    1
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "set:%",
+    "😀",
+    1
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "set:%",
+    "neg",
+    -3.5
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "set:%",
+    "zero",
+    0
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "set:%",
+    "max",
+    8
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "set:%",
+    "expires",
+    -2,
+    {
+     "ttl": 5
+    }
+   ]
+  },
+  {
+   "op": "zincrby",
+   "args": [
+    "set:%",
+    "expires",
+    0.5
+   ]
+  },
+  {
+   "op": "zset",
+   "args": [
+    "set:%",
+    "ttl",
+    2,
+    {
+     "ttl": 100
+    }
+   ]
+  },
+  {
+   "clock": 1700000000005
+  },
+  {
+   "op": "zrange",
+   "args": [
+    "set:%",
+    0,
+    -1,
+    {
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zrange",
+   "args": [
+    "set:%",
+    -3,
+    -1
+   ]
+  },
+  {
+   "op": "zrange",
+   "args": [
+    "set:%",
+    -100,
+    -2
+   ]
+  },
+  {
+   "op": "zrange",
+   "args": [
+    "set:%",
+    1,
+    3
+   ]
+  },
+  {
+   "op": "zrange",
+   "args": [
+    "set:%",
+    2,
+    1
+   ]
+  },
+  {
+   "op": "zrange",
+   "args": [
+    "set:%",
+    0,
+    -100
+   ]
+  },
+  {
+   "op": "zrange",
+   "args": [
+    "set:%",
+    1.5,
+    2
+   ]
+  },
+  {
+   "op": "zrevrange",
+   "args": [
+    "set:%",
+    0,
+    -1,
+    {
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zrevrange",
+   "args": [
+    "set:%",
+    -3,
+    -1
+   ]
+  },
+  {
+   "op": "zrevrange",
+   "args": [
+    "set:%",
+    -100,
+    -2
+   ]
+  },
+  {
+   "op": "zrevrange",
+   "args": [
+    "set:%",
+    1,
+    3
+   ]
+  },
+  {
+   "op": "zrevrange",
+   "args": [
+    "set:%",
+    2,
+    1
+   ]
+  },
+  {
+   "op": "zrevrange",
+   "args": [
+    "set:%",
+    0,
+    -100
+   ]
+  },
+  {
+   "op": "zrevrange",
+   "args": [
+    "set:%",
+    1.5,
+    2
+   ]
+  },
+  {
+   "op": "zrank",
+   "args": [
+    "set:%",
+    "neg"
+   ]
+  },
+  {
+   "op": "zrevrank",
+   "args": [
+    "set:%",
+    "neg"
+   ]
+  },
+  {
+   "op": "zrank",
+   "args": [
+    "set:%",
+    "a"
+   ]
+  },
+  {
+   "op": "zrevrank",
+   "args": [
+    "set:%",
+    "a"
+   ]
+  },
+  {
+   "op": "zrank",
+   "args": [
+    "set:%",
+    "a:b"
+   ]
+  },
+  {
+   "op": "zrevrank",
+   "args": [
+    "set:%",
+    "a:b"
+   ]
+  },
+  {
+   "op": "zrank",
+   "args": [
+    "set:%",
+    "😀"
+   ]
+  },
+  {
+   "op": "zrevrank",
+   "args": [
+    "set:%",
+    "😀"
+   ]
+  },
+  {
+   "op": "zrank",
+   "args": [
+    "set:%",
+    "max"
+   ]
+  },
+  {
+   "op": "zrevrank",
+   "args": [
+    "set:%",
+    "max"
+   ]
+  },
+  {
+   "op": "zrank",
+   "args": [
+    "set:%",
+    "absent"
+   ]
+  },
+  {
+   "op": "zrevrank",
+   "args": [
+    "set:%",
+    "absent"
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    "-inf",
+    "+inf",
+    {
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    "+inf",
+    "-inf"
+   ]
+  },
+  {
+   "op": "zcount",
+   "args": [
+    "set:%",
+    "-inf",
+    "+inf"
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    "(-3.5",
+    "(2",
+    {
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    "(2",
+    "(-3.5"
+   ]
+  },
+  {
+   "op": "zcount",
+   "args": [
+    "set:%",
+    "(-3.5",
+    "(2"
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    1,
+    1,
+    {
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    1,
+    1
+   ]
+  },
+  {
+   "op": "zcount",
+   "args": [
+    "set:%",
+    1,
+    1
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    "(1",
+    1,
+    {
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    1,
+    "(1"
+   ]
+  },
+  {
+   "op": "zcount",
+   "args": [
+    "set:%",
+    "(1",
+    1
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    8,
+    -2,
+    {
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    -2,
+    8
+   ]
+  },
+  {
+   "op": "zcount",
+   "args": [
+    "set:%",
+    8,
+    -2
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    " 0 ",
+    "INF",
+    {
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    "INF",
+    " 0 "
+   ]
+  },
+  {
+   "op": "zcount",
+   "args": [
+    "set:%",
+    " 0 ",
+    "INF"
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    "bad",
+    0,
+    {
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    0,
+    "bad"
+   ]
+  },
+  {
+   "op": "zcount",
+   "args": [
+    "set:%",
+    "bad",
+    0
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    0,
+    "(",
+    {
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    "(",
+    0
+   ]
+  },
+  {
+   "op": "zcount",
+   "args": [
+    "set:%",
+    0,
+    "("
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    null,
+    1,
+    {
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    1,
+    null
+   ]
+  },
+  {
+   "op": "zcount",
+   "args": [
+    "set:%",
+    null,
+    1
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    "-inf",
+    "+inf",
+    {
+     "offset": 2,
+     "count": 3,
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    "+inf",
+    "-inf",
+    {
+     "offset": 2,
+     "count": 3,
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    "-inf",
+    "+inf",
+    {
+     "count": 0
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    "+inf",
+    "-inf",
+    {
+     "count": 0
+    }
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    "-inf",
+    "+inf",
+    {
+     "count": -1
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    "+inf",
+    "-inf",
+    {
+     "count": -1
+    }
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    "-inf",
+    "+inf",
+    {
+     "offset": -1
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    "+inf",
+    "-inf",
+    {
+     "offset": -1
+    }
+   ]
+  },
+  {
+   "op": "zrangebyscore",
+   "args": [
+    "set:%",
+    "-inf",
+    "+inf",
+    {
+     "count": 1.5
+    }
+   ]
+  },
+  {
+   "op": "zrevrangebyscore",
+   "args": [
+    "set:%",
+    "+inf",
+    "-inf",
+    {
+     "count": 1.5
+    }
+   ]
+  },
+  {
+   "op": "zincrby",
+   "args": [
+    "set:%",
+    "missing",
+    2.5
+   ]
+  },
+  {
+   "op": "zincrby",
+   "args": [
+    "set:%",
+    "max",
+    -7
+   ]
+  },
+  {
+   "op": "zincrby",
+   "args": [
+    "set:%",
+    "a",
+    "3"
+   ]
+  },
+  {
+   "op": "zincrby",
+   "args": [
+    "set:%",
+    "big",
+    1.7976931348623157e+308
+   ]
+  },
+  {
+   "op": "zincrby",
+   "args": [
+    "set:%",
+    "big",
+    1.7976931348623157e+308
+   ]
+  },
+  {
+   "op": "zrange",
+   "args": [
+    "set:%",
+    0,
+    -1,
+    {
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zremrangebyscore",
+   "args": [
+    "set:%",
+    "(1",
+    2
+   ]
+  },
+  {
+   "op": "zremrangebyscore",
+   "args": [
+    "set:%",
+    1,
+    1
+   ]
+  },
+  {
+   "op": "zremrangebyscore",
+   "args": [
+    "set:%",
+    1,
+    1
+   ]
+  },
+  {
+   "op": "zcard",
+   "args": [
+    "set:%"
+   ]
+  },
+  {
+   "op": "zrange",
+   "args": [
+    "set:%",
+    0,
+    -1,
+    {
+     "withScores": true
+    }
+   ]
+  },
+  {
+   "op": "zincrby",
+   "args": [
+    "set:%",
+    "expires",
+    4
+   ]
+  },
+  {
+   "op": "zrank",
+   "args": [
+    "set:%",
+    "expires"
+   ]
+  }
+ ],
+ "results": [
+  null,
+  "[]",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "-1.5",
+  "1",
+  null,
+  "[{\"member\":\"neg\",\"score\":-3.5},{\"member\":\"zero\",\"score\":0},{\"member\":\"a\",\"score\":1},{\"member\":\"a:b\",\"score\":1},{\"member\":\"😀\",\"score\":1},{\"member\":\"ttl\",\"score\":2},{\"member\":\"max\",\"score\":8}]",
+  "[\"😀\",\"ttl\",\"max\"]",
+  "[\"neg\",\"zero\",\"a\",\"a:b\",\"😀\",\"ttl\"]",
+  "[\"zero\",\"a\",\"a:b\"]",
+  "[]",
+  "[]",
+  {
+   "error": "RangeError: ZRANGE offsets must be integers"
+  },
+  "[{\"member\":\"max\",\"score\":8},{\"member\":\"ttl\",\"score\":2},{\"member\":\"😀\",\"score\":1},{\"member\":\"a:b\",\"score\":1},{\"member\":\"a\",\"score\":1},{\"member\":\"zero\",\"score\":0},{\"member\":\"neg\",\"score\":-3.5}]",
+  "[\"a\",\"zero\",\"neg\"]",
+  "[\"max\",\"ttl\",\"😀\",\"a:b\",\"a\",\"zero\"]",
+  "[\"ttl\",\"😀\",\"a:b\"]",
+  "[]",
+  "[]",
+  {
+   "error": "RangeError: ZREVRANGE offsets must be integers"
+  },
+  "0",
+  "6",
+  "2",
+  "4",
+  "3",
+  "3",
+  "4",
+  "2",
+  "6",
+  "0",
+  "{\"$ssdb\":\"undefined\"}",
+  "{\"$ssdb\":\"undefined\"}",
+  "[{\"member\":\"neg\",\"score\":-3.5},{\"member\":\"zero\",\"score\":0},{\"member\":\"a\",\"score\":1},{\"member\":\"a:b\",\"score\":1},{\"member\":\"😀\",\"score\":1},{\"member\":\"ttl\",\"score\":2},{\"member\":\"max\",\"score\":8}]",
+  "[\"max\",\"ttl\",\"😀\",\"a:b\",\"a\",\"zero\",\"neg\"]",
+  "7",
+  "[{\"member\":\"zero\",\"score\":0},{\"member\":\"a\",\"score\":1},{\"member\":\"a:b\",\"score\":1},{\"member\":\"😀\",\"score\":1}]",
+  "[\"😀\",\"a:b\",\"a\",\"zero\"]",
+  "4",
+  "[{\"member\":\"a\",\"score\":1},{\"member\":\"a:b\",\"score\":1},{\"member\":\"😀\",\"score\":1}]",
+  "[\"😀\",\"a:b\",\"a\"]",
+  "3",
+  "[]",
+  "[]",
+  "0",
+  "[]",
+  "[]",
+  "0",
+  "[{\"member\":\"zero\",\"score\":0},{\"member\":\"a\",\"score\":1},{\"member\":\"a:b\",\"score\":1},{\"member\":\"😀\",\"score\":1},{\"member\":\"ttl\",\"score\":2},{\"member\":\"max\",\"score\":8}]",
+  "[\"max\",\"ttl\",\"😀\",\"a:b\",\"a\",\"zero\"]",
+  "6",
+  {
+   "error": "RangeError: ERR min is not a float"
+  },
+  {
+   "error": "RangeError: ERR min is not a float"
+  },
+  {
+   "error": "RangeError: ERR min is not a float"
+  },
+  {
+   "error": "RangeError: ERR max is not a float"
+  },
+  {
+   "error": "RangeError: ERR max is not a float"
+  },
+  {
+   "error": "RangeError: ERR max is not a float"
+  },
+  {
+   "error": "TypeError: ERR min is not a float"
+  },
+  {
+   "error": "TypeError: ERR min is not a float"
+  },
+  {
+   "error": "TypeError: ERR min is not a float"
+  },
+  "[{\"member\":\"a\",\"score\":1},{\"member\":\"a:b\",\"score\":1},{\"member\":\"😀\",\"score\":1}]",
+  "[{\"member\":\"😀\",\"score\":1},{\"member\":\"a:b\",\"score\":1},{\"member\":\"a\",\"score\":1}]",
+  "[]",
+  "[]",
+  "[\"neg\",\"zero\",\"a\",\"a:b\",\"😀\",\"ttl\",\"max\"]",
+  "[\"max\",\"ttl\",\"😀\",\"a:b\",\"a\",\"zero\",\"neg\"]",
+  {
+   "error": "RangeError: offset must be a non-negative integer"
+  },
+  {
+   "error": "RangeError: offset must be a non-negative integer"
+  },
+  {
+   "error": "RangeError: count must be a non-negative integer"
+  },
+  {
+   "error": "RangeError: count must be a non-negative integer"
+  },
+  "2.5",
+  "1",
+  {
+   "error": "TypeError: ERR value is not a valid float"
+  },
+  "1.7976931348623157e+308",
+  {
+   "error": "RangeError: ERR resulting score is not a finite number"
+  },
+  "[{\"member\":\"neg\",\"score\":-3.5},{\"member\":\"zero\",\"score\":0},{\"member\":\"a\",\"score\":1},{\"member\":\"a:b\",\"score\":1},{\"member\":\"max\",\"score\":1},{\"member\":\"😀\",\"score\":1},{\"member\":\"ttl\",\"score\":2},{\"member\":\"missing\",\"score\":2.5},{\"member\":\"big\",\"score\":1.7976931348623157e+308}]",
+  "1",
+  "4",
+  "0",
+  "4",
+  "[{\"member\":\"neg\",\"score\":-3.5},{\"member\":\"zero\",\"score\":0},{\"member\":\"missing\",\"score\":2.5},{\"member\":\"big\",\"score\":1.7976931348623157e+308}]",
+  "4",
+  "3"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "7a3a7365742533412532353a626967\t0000312e37393736393331333438363233313537652b333038",
+  "7a3a7365742533412532353a65787069726573\t000034",
+  "7a3a7365742533412532353a6d697373696e67\t0000322e35",
+  "7a3a7365742533412532353a6e6567\t00002d332e35",
+  "7a3a7365742533412532353a7a65726f\t000030",
+  "7a733a7365742533412532353a336666336666666666666666666666663a6e6567\t00",
+  "7a733a7365742533412532353a383030303030303030303030303030303a7a65726f\t00",
+  "7a733a7365742533412532353a633030343030303030303030303030303a6d697373696e67\t00",
+  "7a733a7365742533412532353a633031303030303030303030303030303a65787069726573\t00",
+  "7a733a7365742533412532353a666665666666666666666666666666663a626967\t00"
+ ]
+}
