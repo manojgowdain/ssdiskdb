@@ -156,10 +156,10 @@ fn check_ttl(ttl: f64) -> Result<()> {
 }
 
 /// A record to write: full key, payload, expiry.
-type NewRecord = (String, Vec<u8>, Option<u64>);
+pub(crate) type NewRecord = (String, Vec<u8>, Option<u64>);
 
 /// Keeps the last record of each key at the position of its first one, like a JS `Map`.
-fn last_per_key<T>(items: Vec<(String, T)>) -> Vec<(String, T)> {
+pub(crate) fn last_per_key<T>(items: Vec<(String, T)>) -> Vec<(String, T)> {
     let mut out: Vec<(String, T)> = Vec::with_capacity(items.len());
     let mut index = std::collections::HashMap::new();
     for (key, item) in items {
@@ -177,7 +177,11 @@ fn last_per_key<T>(items: Vec<(String, T)>) -> Vec<(String, T)> {
 impl<S: Storage> Core<S> {
     /// `commitRecords`: deletes `deletes` and writes `records` (with their TTL rows) in one
     /// batch; the number of records plus deletes. Call inside the keys' locks.
-    async fn commit_records(&self, records: Vec<NewRecord>, deletes: Vec<String>) -> Result<u32> {
+    pub(crate) async fn commit_records(
+        &self,
+        records: Vec<NewRecord>,
+        deletes: Vec<String>,
+    ) -> Result<u32> {
         if records.is_empty() && deletes.is_empty() {
             return Ok(0);
         }

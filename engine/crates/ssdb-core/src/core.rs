@@ -98,7 +98,7 @@ pub(crate) fn is_safe_integer(n: f64) -> bool {
 }
 
 /// `assertSafeInteger`: a counter amount (NaN stands for anything that is not a number).
-fn assert_safe_integer(n: f64) -> Result<f64> {
+pub(crate) fn assert_safe_integer(n: f64) -> Result<f64> {
     if is_safe_integer(n) {
         Ok(n)
     } else {
@@ -107,7 +107,7 @@ fn assert_safe_integer(n: f64) -> Result<f64> {
 }
 
 /// `storedInteger`: a stored counter, an integer number or a string of digits.
-fn stored_integer(v: &Value) -> Result<f64> {
+pub(crate) fn stored_integer(v: &Value) -> Result<f64> {
     let n = match v {
         Value::Number(n) => *n,
         Value::String(s) => {
@@ -282,7 +282,7 @@ impl<S: Storage> std::fmt::Debug for Core<S> {
 /// The range 0.5 lists for "every record under `prefix`": `prefix` to `prefix` + U+FFFF,
 /// inclusive. **0.5 bug, kept for parity:** in bytewise order a record whose next character
 /// is above U+FFFF (4-byte UTF-8, `F0`...) sorts after the bound and is not listed.
-fn node_prefix_range(prefix: &str) -> KeyRange {
+pub(crate) fn node_prefix_range(prefix: &str) -> KeyRange {
     let mut end = prefix.as_bytes().to_vec();
     end.extend_from_slice("\u{FFFF}".as_bytes());
     KeyRange {
@@ -386,7 +386,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// True if the record exists and has not expired. Never deletes, so it needs no lock.
-    async fn has_live_record(&self, full_key: &str) -> Result<bool> {
+    pub(crate) async fn has_live_record(&self, full_key: &str) -> Result<bool> {
         let now = self.now();
         Ok(self
             .read_record(full_key)

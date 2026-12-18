@@ -1672,6 +1672,192 @@
   {
    "op": "getAllKeys",
    "args": []
+  },
+  {
+   "op": "hset",
+   "args": [
+    "hs:a",
+    "f1",
+    "f1"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "hs:a",
+    "f2",
+    "f2"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "hs:a",
+    "f3",
+    "f3"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "hs:a",
+    "f4",
+    "f4"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "hs:a",
+    "f5",
+    "f5"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "hs:b",
+    "x",
+    1
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "hs:b",
+    "y",
+    2
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "hs:a;z",
+    "x",
+    1
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "hs:c",
+    "gone",
+    1,
+    {
+     "ttl": 500
+    }
+   ]
+  },
+  {
+   "op": "set",
+   "args": [
+    "hs:a",
+    "string too"
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "match": "hs:*"
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "match": "hs:*",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "type": "hash",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "search": "hs:"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "type": "hash",
+     "limit": 1
+    }
+   ]
+  },
+  {
+   "op": "scan",
+   "args": [
+    {
+     "prefix": "hs:"
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "type": "hash",
+     "count": 1,
+     "cursor": "0:aHM6YQ"
+    }
+   ]
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "type": "hash",
+     "count": 2,
+     "cursor": "0:aHM6YQ"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "type": "hash",
+     "limit": 2,
+     "cursor": "h:hs%3Aa:f1"
+    }
+   ]
+  },
+  {
+   "clock": 1700000001500
+  },
+  {
+   "op": "scanKeys",
+   "args": [
+    {
+     "type": "hash"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeysPage",
+   "args": [
+    {
+     "type": "hash"
+    }
+   ]
+  },
+  {
+   "op": "getAllKeys",
+   "args": []
   }
  ],
  "results": [
@@ -1933,11 +2119,43 @@
   "{\"cursor\":null,\"entries\":[{\"key\":\"user:1\",\"value\":\"v-user:1\"},{\"key\":\"user:10\",\"value\":\"v-user:10\"},{\"key\":\"user:2\",\"value\":\"v-user:2\"},{\"key\":\"user:3\",\"value\":\"v-user:3\"},{\"key\":\"user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}}]}",
   "{\"cursor\":\"0\",\"keys\":[\"user:1\",\"user:10\",\"user:2\",\"user:3\",\"user:bytes\"]}",
   "{\"cursor\":null,\"entries\":[]}",
-  "[{\"key\":\"s:app:x\",\"value\":\"v-app:x\"},{\"key\":\"s:bulk:000\",\"value\":0},{\"key\":\"s:bulk:001\",\"value\":1},{\"key\":\"s:bulk:002\",\"value\":2},{\"key\":\"s:bulk:003\",\"value\":3},{\"key\":\"s:bulk:004\",\"value\":4},{\"key\":\"s:bulk:005\",\"value\":5},{\"key\":\"s:bulk:006\",\"value\":6},{\"key\":\"s:bulk:007\",\"value\":7},{\"key\":\"s:bulk:008\",\"value\":8},{\"key\":\"s:bulk:009\",\"value\":9},{\"key\":\"s:bulk:010\",\"value\":10},{\"key\":\"s:bulk:011\",\"value\":11},{\"key\":\"s:bulk:012\",\"value\":12},{\"key\":\"s:bulk:013\",\"value\":13},{\"key\":\"s:bulk:014\",\"value\":14},{\"key\":\"s:bulk:015\",\"value\":15},{\"key\":\"s:bulk:016\",\"value\":16},{\"key\":\"s:bulk:017\",\"value\":17},{\"key\":\"s:bulk:018\",\"value\":18},{\"key\":\"s:bulk:019\",\"value\":19},{\"key\":\"s:bulk:020\",\"value\":20},{\"key\":\"s:bulk:021\",\"value\":21},{\"key\":\"s:bulk:022\",\"value\":22},{\"key\":\"s:bulk:023\",\"value\":23},{\"key\":\"s:bulk:024\",\"value\":24},{\"key\":\"s:bulk:025\",\"value\":25},{\"key\":\"s:bulk:026\",\"value\":26},{\"key\":\"s:bulk:027\",\"value\":27},{\"key\":\"s:bulk:028\",\"value\":28},{\"key\":\"s:bulk:029\",\"value\":29},{\"key\":\"s:bulk:030\",\"value\":30},{\"key\":\"s:bulk:031\",\"value\":31},{\"key\":\"s:bulk:032\",\"value\":32},{\"key\":\"s:bulk:033\",\"value\":33},{\"key\":\"s:bulk:034\",\"value\":34},{\"key\":\"s:bulk:035\",\"value\":35},{\"key\":\"s:bulk:036\",\"value\":36},{\"key\":\"s:bulk:037\",\"value\":37},{\"key\":\"s:bulk:038\",\"value\":38},{\"key\":\"s:bulk:039\",\"value\":39},{\"key\":\"s:bulk:040\",\"value\":40},{\"key\":\"s:bulk:041\",\"value\":41},{\"key\":\"s:bulk:042\",\"value\":42},{\"key\":\"s:bulk:043\",\"value\":43},{\"key\":\"s:bulk:044\",\"value\":44},{\"key\":\"s:bulk:045\",\"value\":45},{\"key\":\"s:bulk:046\",\"value\":46},{\"key\":\"s:bulk:047\",\"value\":47},{\"key\":\"s:bulk:048\",\"value\":48},{\"key\":\"s:bulk:049\",\"value\":49},{\"key\":\"s:bulk:050\",\"value\":50},{\"key\":\"s:bulk:051\",\"value\":51},{\"key\":\"s:bulk:052\",\"value\":52},{\"key\":\"s:bulk:053\",\"value\":53},{\"key\":\"s:bulk:054\",\"value\":54},{\"key\":\"s:bulk:055\",\"value\":55},{\"key\":\"s:bulk:056\",\"value\":56},{\"key\":\"s:bulk:057\",\"value\":57},{\"key\":\"s:bulk:058\",\"value\":58},{\"key\":\"s:bulk:059\",\"value\":59},{\"key\":\"s:bulk:060\",\"value\":60},{\"key\":\"s:bulk:061\",\"value\":61},{\"key\":\"s:bulk:062\",\"value\":62},{\"key\":\"s:bulk:063\",\"value\":63},{\"key\":\"s:bulk:064\",\"value\":64},{\"key\":\"s:bulk:065\",\"value\":65},{\"key\":\"s:bulk:066\",\"value\":66},{\"key\":\"s:bulk:067\",\"value\":67},{\"key\":\"s:bulk:068\",\"value\":68},{\"key\":\"s:bulk:069\",\"value\":69},{\"key\":\"s:bulk:070\",\"value\":70},{\"key\":\"s:bulk:071\",\"value\":71},{\"key\":\"s:bulk:072\",\"value\":72},{\"key\":\"s:bulk:073\",\"value\":73},{\"key\":\"s:bulk:074\",\"value\":74},{\"key\":\"s:bulk:075\",\"value\":75},{\"key\":\"s:bulk:076\",\"value\":76},{\"key\":\"s:bulk:077\",\"value\":77},{\"key\":\"s:bulk:078\",\"value\":78},{\"key\":\"s:bulk:079\",\"value\":79},{\"key\":\"s:bulk:080\",\"value\":80},{\"key\":\"s:bulk:081\",\"value\":81},{\"key\":\"s:bulk:082\",\"value\":82},{\"key\":\"s:bulk:083\",\"value\":83},{\"key\":\"s:bulk:084\",\"value\":84},{\"key\":\"s:bulk:085\",\"value\":85},{\"key\":\"s:bulk:086\",\"value\":86},{\"key\":\"s:bulk:087\",\"value\":87},{\"key\":\"s:bulk:088\",\"value\":88},{\"key\":\"s:bulk:089\",\"value\":89},{\"key\":\"s:bulk:090\",\"value\":90},{\"key\":\"s:bulk:091\",\"value\":91},{\"key\":\"s:bulk:092\",\"value\":92},{\"key\":\"s:bulk:093\",\"value\":93},{\"key\":\"s:bulk:094\",\"value\":94},{\"key\":\"s:bulk:095\",\"value\":95},{\"key\":\"s:bulk:096\",\"value\":96},{\"key\":\"s:bulk:097\",\"value\":97},{\"key\":\"s:bulk:098\",\"value\":98},{\"key\":\"s:bulk:099\",\"value\":99},{\"key\":\"s:bulk:100\",\"value\":100},{\"key\":\"s:bulk:101\",\"value\":101},{\"key\":\"s:bulk:102\",\"value\":102},{\"key\":\"s:bulk:103\",\"value\":103},{\"key\":\"s:bulk:104\",\"value\":104},{\"key\":\"s:bulk:105\",\"value\":105},{\"key\":\"s:bulk:106\",\"value\":106},{\"key\":\"s:bulk:107\",\"value\":107},{\"key\":\"s:bulk:108\",\"value\":108},{\"key\":\"s:bulk:109\",\"value\":109},{\"key\":\"s:bulk:110\",\"value\":110},{\"key\":\"s:bulk:111\",\"value\":111},{\"key\":\"s:bulk:112\",\"value\":112},{\"key\":\"s:bulk:113\",\"value\":113},{\"key\":\"s:bulk:114\",\"value\":114},{\"key\":\"s:bulk:115\",\"value\":115},{\"key\":\"s:bulk:116\",\"value\":116},{\"key\":\"s:bulk:117\",\"value\":117},{\"key\":\"s:bulk:118\",\"value\":118},{\"key\":\"s:bulk:119\",\"value\":119},{\"key\":\"s:bulk:120\",\"value\":120},{\"key\":\"s:bulk:121\",\"value\":121},{\"key\":\"s:bulk:122\",\"value\":122},{\"key\":\"s:bulk:123\",\"value\":123},{\"key\":\"s:bulk:124\",\"value\":124},{\"key\":\"s:bulk:125\",\"value\":125},{\"key\":\"s:bulk:126\",\"value\":126},{\"key\":\"s:bulk:127\",\"value\":127},{\"key\":\"s:bulk:128\",\"value\":128},{\"key\":\"s:bulk:129\",\"value\":129},{\"key\":\"s:bulk:130\",\"value\":130},{\"key\":\"s:bulk:131\",\"value\":131},{\"key\":\"s:bulk:132\",\"value\":132},{\"key\":\"s:bulk:133\",\"value\":133},{\"key\":\"s:bulk:134\",\"value\":134},{\"key\":\"s:bulk:135\",\"value\":135},{\"key\":\"s:bulk:136\",\"value\":136},{\"key\":\"s:bulk:137\",\"value\":137},{\"key\":\"s:bulk:138\",\"value\":138},{\"key\":\"s:bulk:139\",\"value\":139},{\"key\":\"s:bulk:140\",\"value\":140},{\"key\":\"s:bulk:141\",\"value\":141},{\"key\":\"s:bulk:142\",\"value\":142},{\"key\":\"s:bulk:143\",\"value\":143},{\"key\":\"s:bulk:144\",\"value\":144},{\"key\":\"s:bulk:145\",\"value\":145},{\"key\":\"s:bulk:146\",\"value\":146},{\"key\":\"s:bulk:147\",\"value\":147},{\"key\":\"s:bulk:148\",\"value\":148},{\"key\":\"s:bulk:149\",\"value\":149},{\"key\":\"s:client:%3A%3A1:c\",\"value\":\"v-client:%3A%3A1:c\"},{\"key\":\"s:client:srv:a\",\"value\":\"v-client:srv:a\"},{\"key\":\"s:client:srv:b\",\"value\":\"v-client:srv:b\"},{\"key\":\"s:u\",\"value\":\"v-u\"},{\"key\":\"s:user:1\",\"value\":\"v-user:1\"},{\"key\":\"s:user:10\",\"value\":\"v-user:10\"},{\"key\":\"s:user:2\",\"value\":\"v-user:2\"},{\"key\":\"s:user:3\",\"value\":\"v-user:3\"},{\"key\":\"s:user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}},{\"key\":\"s:users\",\"value\":\"v-users\"},{\"key\":\"s:zeta\",\"value\":\"v-zeta\"},{\"key\":\"s:￿\",\"value\":\"v-￿\"},{\"key\":\"s:😀\",\"value\":\"v-😀\"}]"
+  "[{\"key\":\"s:app:x\",\"value\":\"v-app:x\"},{\"key\":\"s:bulk:000\",\"value\":0},{\"key\":\"s:bulk:001\",\"value\":1},{\"key\":\"s:bulk:002\",\"value\":2},{\"key\":\"s:bulk:003\",\"value\":3},{\"key\":\"s:bulk:004\",\"value\":4},{\"key\":\"s:bulk:005\",\"value\":5},{\"key\":\"s:bulk:006\",\"value\":6},{\"key\":\"s:bulk:007\",\"value\":7},{\"key\":\"s:bulk:008\",\"value\":8},{\"key\":\"s:bulk:009\",\"value\":9},{\"key\":\"s:bulk:010\",\"value\":10},{\"key\":\"s:bulk:011\",\"value\":11},{\"key\":\"s:bulk:012\",\"value\":12},{\"key\":\"s:bulk:013\",\"value\":13},{\"key\":\"s:bulk:014\",\"value\":14},{\"key\":\"s:bulk:015\",\"value\":15},{\"key\":\"s:bulk:016\",\"value\":16},{\"key\":\"s:bulk:017\",\"value\":17},{\"key\":\"s:bulk:018\",\"value\":18},{\"key\":\"s:bulk:019\",\"value\":19},{\"key\":\"s:bulk:020\",\"value\":20},{\"key\":\"s:bulk:021\",\"value\":21},{\"key\":\"s:bulk:022\",\"value\":22},{\"key\":\"s:bulk:023\",\"value\":23},{\"key\":\"s:bulk:024\",\"value\":24},{\"key\":\"s:bulk:025\",\"value\":25},{\"key\":\"s:bulk:026\",\"value\":26},{\"key\":\"s:bulk:027\",\"value\":27},{\"key\":\"s:bulk:028\",\"value\":28},{\"key\":\"s:bulk:029\",\"value\":29},{\"key\":\"s:bulk:030\",\"value\":30},{\"key\":\"s:bulk:031\",\"value\":31},{\"key\":\"s:bulk:032\",\"value\":32},{\"key\":\"s:bulk:033\",\"value\":33},{\"key\":\"s:bulk:034\",\"value\":34},{\"key\":\"s:bulk:035\",\"value\":35},{\"key\":\"s:bulk:036\",\"value\":36},{\"key\":\"s:bulk:037\",\"value\":37},{\"key\":\"s:bulk:038\",\"value\":38},{\"key\":\"s:bulk:039\",\"value\":39},{\"key\":\"s:bulk:040\",\"value\":40},{\"key\":\"s:bulk:041\",\"value\":41},{\"key\":\"s:bulk:042\",\"value\":42},{\"key\":\"s:bulk:043\",\"value\":43},{\"key\":\"s:bulk:044\",\"value\":44},{\"key\":\"s:bulk:045\",\"value\":45},{\"key\":\"s:bulk:046\",\"value\":46},{\"key\":\"s:bulk:047\",\"value\":47},{\"key\":\"s:bulk:048\",\"value\":48},{\"key\":\"s:bulk:049\",\"value\":49},{\"key\":\"s:bulk:050\",\"value\":50},{\"key\":\"s:bulk:051\",\"value\":51},{\"key\":\"s:bulk:052\",\"value\":52},{\"key\":\"s:bulk:053\",\"value\":53},{\"key\":\"s:bulk:054\",\"value\":54},{\"key\":\"s:bulk:055\",\"value\":55},{\"key\":\"s:bulk:056\",\"value\":56},{\"key\":\"s:bulk:057\",\"value\":57},{\"key\":\"s:bulk:058\",\"value\":58},{\"key\":\"s:bulk:059\",\"value\":59},{\"key\":\"s:bulk:060\",\"value\":60},{\"key\":\"s:bulk:061\",\"value\":61},{\"key\":\"s:bulk:062\",\"value\":62},{\"key\":\"s:bulk:063\",\"value\":63},{\"key\":\"s:bulk:064\",\"value\":64},{\"key\":\"s:bulk:065\",\"value\":65},{\"key\":\"s:bulk:066\",\"value\":66},{\"key\":\"s:bulk:067\",\"value\":67},{\"key\":\"s:bulk:068\",\"value\":68},{\"key\":\"s:bulk:069\",\"value\":69},{\"key\":\"s:bulk:070\",\"value\":70},{\"key\":\"s:bulk:071\",\"value\":71},{\"key\":\"s:bulk:072\",\"value\":72},{\"key\":\"s:bulk:073\",\"value\":73},{\"key\":\"s:bulk:074\",\"value\":74},{\"key\":\"s:bulk:075\",\"value\":75},{\"key\":\"s:bulk:076\",\"value\":76},{\"key\":\"s:bulk:077\",\"value\":77},{\"key\":\"s:bulk:078\",\"value\":78},{\"key\":\"s:bulk:079\",\"value\":79},{\"key\":\"s:bulk:080\",\"value\":80},{\"key\":\"s:bulk:081\",\"value\":81},{\"key\":\"s:bulk:082\",\"value\":82},{\"key\":\"s:bulk:083\",\"value\":83},{\"key\":\"s:bulk:084\",\"value\":84},{\"key\":\"s:bulk:085\",\"value\":85},{\"key\":\"s:bulk:086\",\"value\":86},{\"key\":\"s:bulk:087\",\"value\":87},{\"key\":\"s:bulk:088\",\"value\":88},{\"key\":\"s:bulk:089\",\"value\":89},{\"key\":\"s:bulk:090\",\"value\":90},{\"key\":\"s:bulk:091\",\"value\":91},{\"key\":\"s:bulk:092\",\"value\":92},{\"key\":\"s:bulk:093\",\"value\":93},{\"key\":\"s:bulk:094\",\"value\":94},{\"key\":\"s:bulk:095\",\"value\":95},{\"key\":\"s:bulk:096\",\"value\":96},{\"key\":\"s:bulk:097\",\"value\":97},{\"key\":\"s:bulk:098\",\"value\":98},{\"key\":\"s:bulk:099\",\"value\":99},{\"key\":\"s:bulk:100\",\"value\":100},{\"key\":\"s:bulk:101\",\"value\":101},{\"key\":\"s:bulk:102\",\"value\":102},{\"key\":\"s:bulk:103\",\"value\":103},{\"key\":\"s:bulk:104\",\"value\":104},{\"key\":\"s:bulk:105\",\"value\":105},{\"key\":\"s:bulk:106\",\"value\":106},{\"key\":\"s:bulk:107\",\"value\":107},{\"key\":\"s:bulk:108\",\"value\":108},{\"key\":\"s:bulk:109\",\"value\":109},{\"key\":\"s:bulk:110\",\"value\":110},{\"key\":\"s:bulk:111\",\"value\":111},{\"key\":\"s:bulk:112\",\"value\":112},{\"key\":\"s:bulk:113\",\"value\":113},{\"key\":\"s:bulk:114\",\"value\":114},{\"key\":\"s:bulk:115\",\"value\":115},{\"key\":\"s:bulk:116\",\"value\":116},{\"key\":\"s:bulk:117\",\"value\":117},{\"key\":\"s:bulk:118\",\"value\":118},{\"key\":\"s:bulk:119\",\"value\":119},{\"key\":\"s:bulk:120\",\"value\":120},{\"key\":\"s:bulk:121\",\"value\":121},{\"key\":\"s:bulk:122\",\"value\":122},{\"key\":\"s:bulk:123\",\"value\":123},{\"key\":\"s:bulk:124\",\"value\":124},{\"key\":\"s:bulk:125\",\"value\":125},{\"key\":\"s:bulk:126\",\"value\":126},{\"key\":\"s:bulk:127\",\"value\":127},{\"key\":\"s:bulk:128\",\"value\":128},{\"key\":\"s:bulk:129\",\"value\":129},{\"key\":\"s:bulk:130\",\"value\":130},{\"key\":\"s:bulk:131\",\"value\":131},{\"key\":\"s:bulk:132\",\"value\":132},{\"key\":\"s:bulk:133\",\"value\":133},{\"key\":\"s:bulk:134\",\"value\":134},{\"key\":\"s:bulk:135\",\"value\":135},{\"key\":\"s:bulk:136\",\"value\":136},{\"key\":\"s:bulk:137\",\"value\":137},{\"key\":\"s:bulk:138\",\"value\":138},{\"key\":\"s:bulk:139\",\"value\":139},{\"key\":\"s:bulk:140\",\"value\":140},{\"key\":\"s:bulk:141\",\"value\":141},{\"key\":\"s:bulk:142\",\"value\":142},{\"key\":\"s:bulk:143\",\"value\":143},{\"key\":\"s:bulk:144\",\"value\":144},{\"key\":\"s:bulk:145\",\"value\":145},{\"key\":\"s:bulk:146\",\"value\":146},{\"key\":\"s:bulk:147\",\"value\":147},{\"key\":\"s:bulk:148\",\"value\":148},{\"key\":\"s:bulk:149\",\"value\":149},{\"key\":\"s:client:%3A%3A1:c\",\"value\":\"v-client:%3A%3A1:c\"},{\"key\":\"s:client:srv:a\",\"value\":\"v-client:srv:a\"},{\"key\":\"s:client:srv:b\",\"value\":\"v-client:srv:b\"},{\"key\":\"s:u\",\"value\":\"v-u\"},{\"key\":\"s:user:1\",\"value\":\"v-user:1\"},{\"key\":\"s:user:10\",\"value\":\"v-user:10\"},{\"key\":\"s:user:2\",\"value\":\"v-user:2\"},{\"key\":\"s:user:3\",\"value\":\"v-user:3\"},{\"key\":\"s:user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}},{\"key\":\"s:users\",\"value\":\"v-users\"},{\"key\":\"s:zeta\",\"value\":\"v-zeta\"},{\"key\":\"s:￿\",\"value\":\"v-￿\"},{\"key\":\"s:😀\",\"value\":\"v-😀\"}]",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "{\"cursor\":\"0\",\"keys\":[\"hs:a\",\"hs:a\",\"hs:a;z\",\"hs:b\",\"hs:c\"]}",
+  "{\"cursor\":\"0:YnVsazowOTg\",\"keys\":[]}",
+  "{\"cursor\":\"0:aHM6YQ\",\"keys\":[\"hs:a\"]}",
+  "{\"cursor\":null,\"entries\":[{\"key\":\"h:hs%3Aa:f1\",\"value\":\"f1\"},{\"key\":\"h:hs%3Aa:f2\",\"value\":\"f2\"},{\"key\":\"h:hs%3Aa:f3\",\"value\":\"f3\"},{\"key\":\"h:hs%3Aa:f4\",\"value\":\"f4\"},{\"key\":\"h:hs%3Aa:f5\",\"value\":\"f5\"},{\"key\":\"h:hs%3Aa;z:x\",\"value\":1},{\"key\":\"h:hs%3Ab:x\",\"value\":1},{\"key\":\"h:hs%3Ab:y\",\"value\":2},{\"key\":\"h:hs%3Ac:gone\",\"value\":1,\"expiresAt\":1700000001500},{\"key\":\"s:hs:a\",\"value\":\"string too\"}]}",
+  "{\"cursor\":\"h:hs%3Aa:f1\",\"entries\":[{\"key\":\"h:hs%3Aa:f1\",\"value\":\"f1\"}]}",
+  "{\"cursor\":null,\"entries\":[{\"key\":\"hs:a\",\"value\":\"string too\"}]}",
+  "{\"cursor\":\"0:aHM6YTt6\",\"keys\":[\"hs:a;z\"]}",
+  "{\"cursor\":\"0:aHM6Yg\",\"keys\":[\"hs:a;z\",\"hs:b\"]}",
+  "{\"cursor\":\"h:hs%3Aa:f3\",\"entries\":[{\"key\":\"h:hs%3Aa:f2\",\"value\":\"f2\"},{\"key\":\"h:hs%3Aa:f3\",\"value\":\"f3\"}]}",
+  null,
+  "{\"cursor\":\"0\",\"keys\":[\"hs:a\",\"hs:a;z\",\"hs:b\"]}",
+  "{\"cursor\":null,\"entries\":[{\"key\":\"h:hs%3Aa:f1\",\"value\":\"f1\"},{\"key\":\"h:hs%3Aa:f2\",\"value\":\"f2\"},{\"key\":\"h:hs%3Aa:f3\",\"value\":\"f3\"},{\"key\":\"h:hs%3Aa:f4\",\"value\":\"f4\"},{\"key\":\"h:hs%3Aa:f5\",\"value\":\"f5\"},{\"key\":\"h:hs%3Aa;z:x\",\"value\":1},{\"key\":\"h:hs%3Ab:x\",\"value\":1},{\"key\":\"h:hs%3Ab:y\",\"value\":2}]}",
+  "[{\"key\":\"h:hs%3Aa:f1\",\"value\":\"f1\"},{\"key\":\"h:hs%3Aa:f2\",\"value\":\"f2\"},{\"key\":\"h:hs%3Aa:f3\",\"value\":\"f3\"},{\"key\":\"h:hs%3Aa:f4\",\"value\":\"f4\"},{\"key\":\"h:hs%3Aa:f5\",\"value\":\"f5\"},{\"key\":\"h:hs%3Aa;z:x\",\"value\":1},{\"key\":\"h:hs%3Ab:x\",\"value\":1},{\"key\":\"h:hs%3Ab:y\",\"value\":2},{\"key\":\"s:app:x\",\"value\":\"v-app:x\"},{\"key\":\"s:bulk:000\",\"value\":0},{\"key\":\"s:bulk:001\",\"value\":1},{\"key\":\"s:bulk:002\",\"value\":2},{\"key\":\"s:bulk:003\",\"value\":3},{\"key\":\"s:bulk:004\",\"value\":4},{\"key\":\"s:bulk:005\",\"value\":5},{\"key\":\"s:bulk:006\",\"value\":6},{\"key\":\"s:bulk:007\",\"value\":7},{\"key\":\"s:bulk:008\",\"value\":8},{\"key\":\"s:bulk:009\",\"value\":9},{\"key\":\"s:bulk:010\",\"value\":10},{\"key\":\"s:bulk:011\",\"value\":11},{\"key\":\"s:bulk:012\",\"value\":12},{\"key\":\"s:bulk:013\",\"value\":13},{\"key\":\"s:bulk:014\",\"value\":14},{\"key\":\"s:bulk:015\",\"value\":15},{\"key\":\"s:bulk:016\",\"value\":16},{\"key\":\"s:bulk:017\",\"value\":17},{\"key\":\"s:bulk:018\",\"value\":18},{\"key\":\"s:bulk:019\",\"value\":19},{\"key\":\"s:bulk:020\",\"value\":20},{\"key\":\"s:bulk:021\",\"value\":21},{\"key\":\"s:bulk:022\",\"value\":22},{\"key\":\"s:bulk:023\",\"value\":23},{\"key\":\"s:bulk:024\",\"value\":24},{\"key\":\"s:bulk:025\",\"value\":25},{\"key\":\"s:bulk:026\",\"value\":26},{\"key\":\"s:bulk:027\",\"value\":27},{\"key\":\"s:bulk:028\",\"value\":28},{\"key\":\"s:bulk:029\",\"value\":29},{\"key\":\"s:bulk:030\",\"value\":30},{\"key\":\"s:bulk:031\",\"value\":31},{\"key\":\"s:bulk:032\",\"value\":32},{\"key\":\"s:bulk:033\",\"value\":33},{\"key\":\"s:bulk:034\",\"value\":34},{\"key\":\"s:bulk:035\",\"value\":35},{\"key\":\"s:bulk:036\",\"value\":36},{\"key\":\"s:bulk:037\",\"value\":37},{\"key\":\"s:bulk:038\",\"value\":38},{\"key\":\"s:bulk:039\",\"value\":39},{\"key\":\"s:bulk:040\",\"value\":40},{\"key\":\"s:bulk:041\",\"value\":41},{\"key\":\"s:bulk:042\",\"value\":42},{\"key\":\"s:bulk:043\",\"value\":43},{\"key\":\"s:bulk:044\",\"value\":44},{\"key\":\"s:bulk:045\",\"value\":45},{\"key\":\"s:bulk:046\",\"value\":46},{\"key\":\"s:bulk:047\",\"value\":47},{\"key\":\"s:bulk:048\",\"value\":48},{\"key\":\"s:bulk:049\",\"value\":49},{\"key\":\"s:bulk:050\",\"value\":50},{\"key\":\"s:bulk:051\",\"value\":51},{\"key\":\"s:bulk:052\",\"value\":52},{\"key\":\"s:bulk:053\",\"value\":53},{\"key\":\"s:bulk:054\",\"value\":54},{\"key\":\"s:bulk:055\",\"value\":55},{\"key\":\"s:bulk:056\",\"value\":56},{\"key\":\"s:bulk:057\",\"value\":57},{\"key\":\"s:bulk:058\",\"value\":58},{\"key\":\"s:bulk:059\",\"value\":59},{\"key\":\"s:bulk:060\",\"value\":60},{\"key\":\"s:bulk:061\",\"value\":61},{\"key\":\"s:bulk:062\",\"value\":62},{\"key\":\"s:bulk:063\",\"value\":63},{\"key\":\"s:bulk:064\",\"value\":64},{\"key\":\"s:bulk:065\",\"value\":65},{\"key\":\"s:bulk:066\",\"value\":66},{\"key\":\"s:bulk:067\",\"value\":67},{\"key\":\"s:bulk:068\",\"value\":68},{\"key\":\"s:bulk:069\",\"value\":69},{\"key\":\"s:bulk:070\",\"value\":70},{\"key\":\"s:bulk:071\",\"value\":71},{\"key\":\"s:bulk:072\",\"value\":72},{\"key\":\"s:bulk:073\",\"value\":73},{\"key\":\"s:bulk:074\",\"value\":74},{\"key\":\"s:bulk:075\",\"value\":75},{\"key\":\"s:bulk:076\",\"value\":76},{\"key\":\"s:bulk:077\",\"value\":77},{\"key\":\"s:bulk:078\",\"value\":78},{\"key\":\"s:bulk:079\",\"value\":79},{\"key\":\"s:bulk:080\",\"value\":80},{\"key\":\"s:bulk:081\",\"value\":81},{\"key\":\"s:bulk:082\",\"value\":82},{\"key\":\"s:bulk:083\",\"value\":83},{\"key\":\"s:bulk:084\",\"value\":84},{\"key\":\"s:bulk:085\",\"value\":85},{\"key\":\"s:bulk:086\",\"value\":86},{\"key\":\"s:bulk:087\",\"value\":87},{\"key\":\"s:bulk:088\",\"value\":88},{\"key\":\"s:bulk:089\",\"value\":89},{\"key\":\"s:bulk:090\",\"value\":90},{\"key\":\"s:bulk:091\",\"value\":91},{\"key\":\"s:bulk:092\",\"value\":92},{\"key\":\"s:bulk:093\",\"value\":93},{\"key\":\"s:bulk:094\",\"value\":94},{\"key\":\"s:bulk:095\",\"value\":95},{\"key\":\"s:bulk:096\",\"value\":96},{\"key\":\"s:bulk:097\",\"value\":97},{\"key\":\"s:bulk:098\",\"value\":98},{\"key\":\"s:bulk:099\",\"value\":99},{\"key\":\"s:bulk:100\",\"value\":100},{\"key\":\"s:bulk:101\",\"value\":101},{\"key\":\"s:bulk:102\",\"value\":102},{\"key\":\"s:bulk:103\",\"value\":103},{\"key\":\"s:bulk:104\",\"value\":104},{\"key\":\"s:bulk:105\",\"value\":105},{\"key\":\"s:bulk:106\",\"value\":106},{\"key\":\"s:bulk:107\",\"value\":107},{\"key\":\"s:bulk:108\",\"value\":108},{\"key\":\"s:bulk:109\",\"value\":109},{\"key\":\"s:bulk:110\",\"value\":110},{\"key\":\"s:bulk:111\",\"value\":111},{\"key\":\"s:bulk:112\",\"value\":112},{\"key\":\"s:bulk:113\",\"value\":113},{\"key\":\"s:bulk:114\",\"value\":114},{\"key\":\"s:bulk:115\",\"value\":115},{\"key\":\"s:bulk:116\",\"value\":116},{\"key\":\"s:bulk:117\",\"value\":117},{\"key\":\"s:bulk:118\",\"value\":118},{\"key\":\"s:bulk:119\",\"value\":119},{\"key\":\"s:bulk:120\",\"value\":120},{\"key\":\"s:bulk:121\",\"value\":121},{\"key\":\"s:bulk:122\",\"value\":122},{\"key\":\"s:bulk:123\",\"value\":123},{\"key\":\"s:bulk:124\",\"value\":124},{\"key\":\"s:bulk:125\",\"value\":125},{\"key\":\"s:bulk:126\",\"value\":126},{\"key\":\"s:bulk:127\",\"value\":127},{\"key\":\"s:bulk:128\",\"value\":128},{\"key\":\"s:bulk:129\",\"value\":129},{\"key\":\"s:bulk:130\",\"value\":130},{\"key\":\"s:bulk:131\",\"value\":131},{\"key\":\"s:bulk:132\",\"value\":132},{\"key\":\"s:bulk:133\",\"value\":133},{\"key\":\"s:bulk:134\",\"value\":134},{\"key\":\"s:bulk:135\",\"value\":135},{\"key\":\"s:bulk:136\",\"value\":136},{\"key\":\"s:bulk:137\",\"value\":137},{\"key\":\"s:bulk:138\",\"value\":138},{\"key\":\"s:bulk:139\",\"value\":139},{\"key\":\"s:bulk:140\",\"value\":140},{\"key\":\"s:bulk:141\",\"value\":141},{\"key\":\"s:bulk:142\",\"value\":142},{\"key\":\"s:bulk:143\",\"value\":143},{\"key\":\"s:bulk:144\",\"value\":144},{\"key\":\"s:bulk:145\",\"value\":145},{\"key\":\"s:bulk:146\",\"value\":146},{\"key\":\"s:bulk:147\",\"value\":147},{\"key\":\"s:bulk:148\",\"value\":148},{\"key\":\"s:bulk:149\",\"value\":149},{\"key\":\"s:client:%3A%3A1:c\",\"value\":\"v-client:%3A%3A1:c\"},{\"key\":\"s:client:srv:a\",\"value\":\"v-client:srv:a\"},{\"key\":\"s:client:srv:b\",\"value\":\"v-client:srv:b\"},{\"key\":\"s:hs:a\",\"value\":\"string too\"},{\"key\":\"s:u\",\"value\":\"v-u\"},{\"key\":\"s:user:1\",\"value\":\"v-user:1\"},{\"key\":\"s:user:10\",\"value\":\"v-user:10\"},{\"key\":\"s:user:2\",\"value\":\"v-user:2\"},{\"key\":\"s:user:3\",\"value\":\"v-user:3\"},{\"key\":\"s:user:bytes\",\"value\":{\"$ssdb\":\"buffer\",\"base64\":\"AAE=\"}},{\"key\":\"s:users\",\"value\":\"v-users\"},{\"key\":\"s:zeta\",\"value\":\"v-zeta\"},{\"key\":\"s:￿\",\"value\":\"v-￿\"},{\"key\":\"s:😀\",\"value\":\"v-😀\"}]"
  ],
  "records": [
   "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
   "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "683a6873253341613a6631\t000022663122",
+  "683a6873253341613a6632\t000022663222",
+  "683a6873253341613a6633\t000022663322",
+  "683a6873253341613a6634\t000022663422",
+  "683a6873253341613a6635\t000022663522",
+  "683a6873253341613b7a3a78\t000031",
+  "683a6873253341623a78\t000031",
+  "683a6873253341623a79\t000032",
+  "683a6873253341633a676f6e65\t010000018bcfe56ddc0031",
   "733a6170703a78\t000022762d6170703a7822",
   "733a62756c6b3a303030\t000030",
   "733a62756c6b3a303031\t000031",
@@ -2092,6 +2310,7 @@
   "733a636c69656e743a253341253341313a63\t000022762d636c69656e743a253341253341313a6322",
   "733a636c69656e743a7372763a61\t000022762d636c69656e743a7372763a6122",
   "733a636c69656e743a7372763a62\t000022762d636c69656e743a7372763a6222",
+  "733a68733a61\t000022737472696e6720746f6f22",
   "733a75\t000022762d7522",
   "733a757365723a31\t000022762d757365723a3122",
   "733a757365723a3130\t000022762d757365723a313022",
@@ -2103,6 +2322,7 @@
   "733a7a657461\t000022762d7a65746122",
   "733aefbfbf\t000022762defbfbf22",
   "733af09f9880\t000022762df09f988022",
-  "74746c2f303030303030313730303030303030313030302f733a757365723a74656d70\t"
+  "74746c2f303030303030313730303030303030313030302f733a757365723a74656d70\t",
+  "74746c2f303030303030313730303030303030313530302f683a6873253341633a676f6e65\t"
  ]
 }

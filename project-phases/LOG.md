@@ -11,6 +11,29 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-18 · Step 5.13 Hashes · office
+- **Changed:** `engine/crates/ssdb-core/src/hash.rs` (new: `hset`, `hget`,
+  `hdel`, `hgetall`, `hmget`, `hmset`, `hexists`, `hlen`, `hkeys`,
+  `hvals`, `hincrby`, plus `hmget_fields_from_value` /
+  `hmset_values_from_value` with 0.5's argument checks), `src/lib.rs`,
+  `src/core.rs` and `src/multi.rs` (helpers made crate-visible),
+  `tests/core_hashes.rs`, `tests/common/mod.rs` (hash ops, `any_ttl`),
+  `tests/golden/make-core-hashes.cjs` + `core-hashes.json` (95 steps), and
+  hash cases in `make-core-scans.cjs` + `core-scans.json` (252 steps).
+- **Check:** `cargo test --workspace` → all pass; `core_hashes` matches Node
+  on every step and the final records (JS key order of `hgetall`/`hvals`
+  with index keys first and `__proto__` kept, `😀` fields missed by the
+  listings but found by `hget`, a Buffer given to `hmset` writing its bytes,
+  stale TTL rows after `hset` overwrites, expired fields skipped without
+  deletion by `hgetall`/`hkeys`/`hlen`/`hmget`/`hexists`, deleted by
+  `hget`/`hdel`/`hincrby`). `core_scans` now also matches Node on hashes:
+  one key per hash, a cursor on `hs:a` resuming at `hs:a;z`, key pages
+  inside a hash. Clippy `-D warnings` and `cargo fmt --check` clean; the
+  other core generators rewrite their files unchanged.
+- **Notes for next session:** `hkeys` keeps storage (bytewise) order, while
+  `hgetall`/`hvals` use object order: that is what 0.5 returns. Next: 5.14
+  Sorted sets, part 1; add zset cases to `make-core-scans.cjs` too.
+
 ## 2026-12-18 · Step 5.12 Multi-key · office
 - **Changed:** `engine/crates/ssdb-core/tests/core_multi.rs` (new: runs
   `golden/core-multi.json`), `tests/common/mod.rs` (`mget`, `mset`,

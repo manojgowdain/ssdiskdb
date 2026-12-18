@@ -6,8 +6,8 @@
 **Last updated:** 2026-12-18 (office)
 **Branch:** `rust-1.0.0`
 **Current phase:** Phase 5: Rust core
-**Last step done:** 5.12 Multi-key
-**Next step:** **5.13 Hashes** ([phase-05-rust-core.md](phases/phase-05-rust-core.md))
+**Last step done:** 5.13 Hashes
+**Next step:** **5.14 Sorted sets, part 1** ([phase-05-rust-core.md](phases/phase-05-rust-core.md))
 **Parallel track (user, 2026-12-17):** Phase 7 Go dashboard, in a second
 session that edits only `dashboard/` and `phases/phase-07-*.md`. Last done
 7.3 First-run import; next **7.4 Passwords**. Steps 7.1–7.6 do not need the engine.
@@ -21,7 +21,7 @@ session that edits only `dashboard/` and `phases/phase-07-*.md`. Last done
 | [2 Safety net](phases/phase-02-safety-net.md) | 7 / 7 | ✅ Done 2026-12-16 |
 | [3 Scaffolding](phases/phase-03-scaffolding.md) | 2 / 2 | ✅ Done 2026-12-16 |
 | [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 11 / 11 | ✅ Done 2026-12-16 |
-| [5 Rust core](phases/phase-05-rust-core.md) | 12 / 42 | ▶ In progress (next: 5.13) |
+| [5 Rust core](phases/phase-05-rust-core.md) | 13 / 42 | ▶ In progress (next: 5.14) |
 | [6 Rust server](phases/phase-06-rust-server.md) | 0 / 21 | ⏳ |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 3 / 17 | ▶ Parallel track (next: 7.4) |
 | [8 Frontend](phases/phase-08-frontend.md) | 0 / 2 | ⏳ |
@@ -31,8 +31,8 @@ session that edits only `dashboard/` and `phases/phase-07-*.md`. Last done
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 8 | ⏳ (runs before 12 and 13) |
 | [12 New modules](phases/phase-12-new-modules.md) | 0 / 5 | ⏳ after 1.0 |
 | [13 Security](phases/phase-13-security.md) | 0 / 6 | ⏳ after 1.0 |
-| **To 1.0.0** (phases 0–11, 14) | **42 / 138** | |
-| **All** | **42 / 149** | |
+| **To 1.0.0** (phases 0–11, 14) | **43 / 138** | |
+| **All** | **43 / 149** | |
 
 ## Decisions in force (plan section J)
 

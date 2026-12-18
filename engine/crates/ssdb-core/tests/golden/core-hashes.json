@@ -1,0 +1,894 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "hget",
+   "args": [
+    "h",
+    "a"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "h",
+    "a",
+    1
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "h",
+    "b",
+    {
+     "x": [
+      1,
+      "two"
+     ]
+    }
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "h",
+    "c",
+    {
+     "$ssdb": "buffer",
+     "base64": "AAEC"
+    }
+   ]
+  },
+  {
+   "op": "hget",
+   "args": [
+    "h",
+    "a"
+   ]
+  },
+  {
+   "op": "hget",
+   "args": [
+    "h",
+    "b"
+   ]
+  },
+  {
+   "op": "hget",
+   "args": [
+    "h",
+    "c"
+   ]
+  },
+  {
+   "op": "hget",
+   "args": [
+    "h",
+    "missing"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "h",
+    "t",
+    "temp",
+    {
+     "ttl": 1000
+    }
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "h",
+    "t",
+    "temp2",
+    {
+     "ttl": 3000
+    }
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "h",
+    "bad",
+    1,
+    {
+     "ttl": -1
+    }
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "h",
+    "bad",
+    1,
+    {
+     "ttl": null
+    }
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "h",
+    "bad",
+    1,
+    {
+     "ttl": "5"
+    }
+   ]
+  },
+  {
+   "op": "hget",
+   "args": [
+    "h",
+    "bad"
+   ]
+  },
+  {
+   "op": "hdel",
+   "args": [
+    "h",
+    "c"
+   ]
+  },
+  {
+   "op": "hdel",
+   "args": [
+    "h",
+    "c"
+   ]
+  },
+  {
+   "op": "hdel",
+   "args": [
+    "nohash",
+    "x"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "n:a%b",
+    "f:1",
+    "colon"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "n:a%b",
+    "10",
+    "ten"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "n:a%b",
+    "2",
+    "two"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "n:a%b",
+    "01",
+    "zero-one"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "n:a%b",
+    "__proto__",
+    "proto"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "n:a%b",
+    "",
+    "empty"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "n:a%b",
+    "😀",
+    "astral"
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "n:a%b",
+    "é",
+    "accent"
+   ]
+  },
+  {
+   "op": "hgetall",
+   "args": [
+    "n:a%b"
+   ]
+  },
+  {
+   "op": "hkeys",
+   "args": [
+    "n:a%b"
+   ]
+  },
+  {
+   "op": "hvals",
+   "args": [
+    "n:a%b"
+   ]
+  },
+  {
+   "op": "hlen",
+   "args": [
+    "n:a%b"
+   ]
+  },
+  {
+   "op": "hget",
+   "args": [
+    "n:a%b",
+    "😀"
+   ]
+  },
+  {
+   "op": "hexists",
+   "args": [
+    "n:a%b",
+    "😀"
+   ]
+  },
+  {
+   "op": "hgetall",
+   "args": [
+    "n"
+   ]
+  },
+  {
+   "op": "hgetall",
+   "args": [
+    "nohash"
+   ]
+  },
+  {
+   "op": "hkeys",
+   "args": [
+    "nohash"
+   ]
+  },
+  {
+   "op": "hvals",
+   "args": [
+    "nohash"
+   ]
+  },
+  {
+   "op": "hlen",
+   "args": [
+    "nohash"
+   ]
+  },
+  {
+   "op": "hmget",
+   "args": [
+    "h",
+    [
+     "a",
+     "b",
+     "missing",
+     "a"
+    ]
+   ]
+  },
+  {
+   "op": "hmget",
+   "args": [
+    "h",
+    []
+   ]
+  },
+  {
+   "op": "hmget",
+   "args": [
+    "nohash",
+    [
+     "a"
+    ]
+   ]
+  },
+  {
+   "op": "hmget",
+   "args": [
+    "n:a%b",
+    [
+     10,
+     2,
+     null,
+     true
+    ]
+   ]
+  },
+  {
+   "op": "hmget",
+   "args": [
+    "h",
+    "a"
+   ]
+  },
+  {
+   "op": "hmget",
+   "args": [
+    "h",
+    null
+   ]
+  },
+  {
+   "op": "hmget",
+   "args": [
+    "h",
+    {
+     "a": 1
+    }
+   ]
+  },
+  {
+   "op": "hmset",
+   "args": [
+    "m",
+    {}
+   ]
+  },
+  {
+   "op": "hmset",
+   "args": [
+    "m",
+    {},
+    {
+     "ttl": -1
+    }
+   ]
+  },
+  {
+   "op": "hmset",
+   "args": [
+    "m",
+    {
+     "1": null,
+     "5": [
+      3
+     ],
+     "z": 1,
+     "y": "two"
+    }
+   ]
+  },
+  {
+   "op": "hgetall",
+   "args": [
+    "m"
+   ]
+  },
+  {
+   "op": "hmset",
+   "args": [
+    "m",
+    {
+     "z": "again",
+     "w": true
+    },
+    {
+     "ttl": 2000
+    }
+   ]
+  },
+  {
+   "op": "hmset",
+   "args": [
+    "m",
+    [
+     "x"
+    ]
+   ]
+  },
+  {
+   "op": "hmset",
+   "args": [
+    "m",
+    "str"
+   ]
+  },
+  {
+   "op": "hmset",
+   "args": [
+    "m",
+    null
+   ]
+  },
+  {
+   "op": "hmset",
+   "args": [
+    "m",
+    5
+   ]
+  },
+  {
+   "op": "hmset",
+   "args": [
+    "m",
+    {
+     "a": 1
+    },
+    {
+     "ttl": -5
+    }
+   ]
+  },
+  {
+   "op": "hmset",
+   "args": [
+    "mb",
+    {
+     "$ssdb": "buffer",
+     "base64": "CQo="
+    }
+   ]
+  },
+  {
+   "op": "hgetall",
+   "args": [
+    "mb"
+   ]
+  },
+  {
+   "op": "hgetall",
+   "args": [
+    "m"
+   ]
+  },
+  {
+   "op": "hexists",
+   "args": [
+    "h",
+    "a"
+   ]
+  },
+  {
+   "op": "hexists",
+   "args": [
+    "h",
+    "c"
+   ]
+  },
+  {
+   "op": "hexists",
+   "args": [
+    "nohash",
+    "a"
+   ]
+  },
+  {
+   "op": "hincrby",
+   "args": [
+    "i",
+    "n",
+    5
+   ]
+  },
+  {
+   "op": "hincrby",
+   "args": [
+    "i",
+    "n",
+    -7
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "i",
+    "s",
+    "40"
+   ]
+  },
+  {
+   "op": "hincrby",
+   "args": [
+    "i",
+    "s",
+    2
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "i",
+    "neg",
+    "-3"
+   ]
+  },
+  {
+   "op": "hincrby",
+   "args": [
+    "i",
+    "neg",
+    1
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "i",
+    "word",
+    "abc"
+   ]
+  },
+  {
+   "op": "hincrby",
+   "args": [
+    "i",
+    "word",
+    1
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "i",
+    "float",
+    1.5
+   ]
+  },
+  {
+   "op": "hincrby",
+   "args": [
+    "i",
+    "float",
+    1
+   ]
+  },
+  {
+   "op": "hincrby",
+   "args": [
+    "i",
+    "n",
+    1.5
+   ]
+  },
+  {
+   "op": "hincrby",
+   "args": [
+    "i",
+    "n",
+    "3"
+   ]
+  },
+  {
+   "op": "hincrby",
+   "args": [
+    "i",
+    "n",
+    null
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "i",
+    "big",
+    9007199254740990
+   ]
+  },
+  {
+   "op": "hincrby",
+   "args": [
+    "i",
+    "big",
+    1
+   ]
+  },
+  {
+   "op": "hincrby",
+   "args": [
+    "i",
+    "big",
+    1
+   ]
+  },
+  {
+   "op": "hset",
+   "args": [
+    "i",
+    "ttl",
+    10,
+    {
+     "ttl": 2500
+    }
+   ]
+  },
+  {
+   "op": "hincrby",
+   "args": [
+    "i",
+    "ttl",
+    1
+   ]
+  },
+  {
+   "op": "hgetall",
+   "args": [
+    "i"
+   ]
+  },
+  {
+   "clock": 1700000002000
+  },
+  {
+   "op": "hgetall",
+   "args": [
+    "m"
+   ]
+  },
+  {
+   "op": "hkeys",
+   "args": [
+    "m"
+   ]
+  },
+  {
+   "op": "hlen",
+   "args": [
+    "m"
+   ]
+  },
+  {
+   "op": "hmget",
+   "args": [
+    "m",
+    [
+     "z",
+     "w",
+     "y"
+    ]
+   ]
+  },
+  {
+   "op": "hexists",
+   "args": [
+    "m",
+    "z"
+   ]
+  },
+  {
+   "op": "hvals",
+   "args": [
+    "m"
+   ]
+  },
+  {
+   "clock": 1700000002600
+  },
+  {
+   "op": "hget",
+   "args": [
+    "i",
+    "ttl"
+   ]
+  },
+  {
+   "op": "hincrby",
+   "args": [
+    "i",
+    "ttl",
+    1
+   ]
+  },
+  {
+   "clock": 1700000003000
+  },
+  {
+   "op": "hget",
+   "args": [
+    "h",
+    "t"
+   ]
+  },
+  {
+   "op": "hdel",
+   "args": [
+    "h",
+    "t"
+   ]
+  },
+  {
+   "op": "hgetall",
+   "args": [
+    "h"
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "sweep",
+   "args": []
+  }
+ ],
+ "results": [
+  null,
+  "{\"$ssdb\":\"undefined\"}",
+  "1",
+  "1",
+  "1",
+  "1",
+  "{\"x\":[1,\"two\"]}",
+  "{\"$ssdb\":\"buffer\",\"base64\":\"AAEC\"}",
+  "{\"$ssdb\":\"undefined\"}",
+  "1",
+  "1",
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  "{\"$ssdb\":\"undefined\"}",
+  "1",
+  "0",
+  "0",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "1",
+  "{\"2\":\"two\",\"10\":\"ten\",\"\":\"empty\",\"01\":\"zero-one\",\"__proto__\":\"proto\",\"f:1\":\"colon\",\"é\":\"accent\"}",
+  "[\"\",\"01\",\"10\",\"2\",\"__proto__\",\"f:1\",\"é\"]",
+  "[\"two\",\"ten\",\"empty\",\"zero-one\",\"proto\",\"colon\",\"accent\"]",
+  "7",
+  "\"astral\"",
+  "true",
+  "{}",
+  "{}",
+  "[]",
+  "[]",
+  "0",
+  "[1,{\"x\":[1,\"two\"]},{\"$ssdb\":\"undefined\"},1]",
+  "[]",
+  "[{\"$ssdb\":\"undefined\"}]",
+  "[\"ten\",\"two\",{\"$ssdb\":\"undefined\"},{\"$ssdb\":\"undefined\"}]",
+  {
+   "error": "TypeError: HMGET fields must be an array"
+  },
+  {
+   "error": "TypeError: HMGET fields must be an array"
+  },
+  {
+   "error": "TypeError: HMGET fields must be an array"
+  },
+  "0",
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  "4",
+  "{\"1\":null,\"5\":[3],\"y\":\"two\",\"z\":1}",
+  "2",
+  {
+   "error": "TypeError: HMSET values must be an object of field: value"
+  },
+  {
+   "error": "TypeError: HMSET values must be an object of field: value"
+  },
+  {
+   "error": "TypeError: HMSET values must be an object of field: value"
+  },
+  {
+   "error": "TypeError: HMSET values must be an object of field: value"
+  },
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  "2",
+  "{\"0\":9,\"1\":10}",
+  "{\"1\":null,\"5\":[3],\"w\":true,\"y\":\"two\",\"z\":\"again\"}",
+  "true",
+  "false",
+  "false",
+  "5",
+  "-2",
+  "1",
+  "42",
+  "1",
+  "-2",
+  "1",
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  "1",
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  "1",
+  "9007199254740991",
+  {
+   "error": "RangeError: Hash increment exceeds the safe integer range"
+  },
+  "1",
+  "11",
+  "{\"big\":9007199254740991,\"float\":1.5,\"n\":-2,\"neg\":-2,\"s\":42,\"ttl\":11,\"word\":\"abc\"}",
+  null,
+  "{\"1\":null,\"5\":[3],\"y\":\"two\"}",
+  "[\"1\",\"5\",\"y\"]",
+  "3",
+  "[{\"$ssdb\":\"undefined\"},{\"$ssdb\":\"undefined\"},\"two\"]",
+  "false",
+  "[null,[3],\"two\"]",
+  null,
+  "{\"$ssdb\":\"undefined\"}",
+  "1",
+  null,
+  "{\"$ssdb\":\"undefined\"}",
+  "0",
+  "{\"a\":1,\"b\":{\"x\":[1,\"two\"]}}",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"h:h:a\",\"h:h:b\",\"h:i:big\",\"h:i:float\",\"h:i:n\",\"h:i:neg\",\"h:i:s\",\"h:i:ttl\",\"h:i:word\",\"h:m:1\",\"h:m:5\",\"h:m:w\",\"h:m:y\",\"h:m:z\",\"h:mb:0\",\"h:mb:1\",\"h:n%3Aa%25b:\",\"h:n%3Aa%25b:01\",\"h:n%3Aa%25b:10\",\"h:n%3Aa%25b:2\",\"h:n%3Aa%25b:__proto__\",\"h:n%3Aa%25b:f:1\",\"h:n%3Aa%25b:é\",\"h:n%3Aa%25b:😀\",\"ttl/0000001700000001000/h:h:t\",\"ttl/0000001700000002000/h:m:w\",\"ttl/0000001700000002000/h:m:z\"]",
+  "{\"$ssdb\":\"undefined\"}"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "683a683a61\t000031",
+  "683a683a62\t00007b2278223a5b312c2274776f225d7d",
+  "683a693a626967\t000039303037313939323534373430393931",
+  "683a693a666c6f6174\t0000312e35",
+  "683a693a6e\t00002d32",
+  "683a693a6e6567\t00002d32",
+  "683a693a73\t00003432",
+  "683a693a74746c\t000031",
+  "683a693a776f7264\t00002261626322",
+  "683a6d3a31\t00006e756c6c",
+  "683a6d3a35\t00005b335d",
+  "683a6d3a79\t00002274776f22",
+  "683a6d623a30\t000039",
+  "683a6d623a31\t00003130",
+  "683a6e25334161253235623a\t000022656d70747922",
+  "683a6e25334161253235623a3031\t0000227a65726f2d6f6e6522",
+  "683a6e25334161253235623a3130\t00002274656e22",
+  "683a6e25334161253235623a32\t00002274776f22",
+  "683a6e25334161253235623a5f5f70726f746f5f5f\t00002270726f746f22",
+  "683a6e25334161253235623a663a31\t000022636f6c6f6e22",
+  "683a6e25334161253235623ac3a9\t000022616363656e7422",
+  "683a6e25334161253235623af09f9880\t00002261737472616c22"
+ ]
+}

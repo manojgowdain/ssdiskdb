@@ -45,3 +45,4 @@ test/results/*
 
 # Rust build output (the Cargo workspace in engine/; Cargo.lock is committed)
 engine/target/
+.aider*
