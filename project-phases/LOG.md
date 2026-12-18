@@ -11,6 +11,15 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-18 · Step 5.14 Sorted sets, part 1 · office
+- **Changed:** `engine/crates/ssdb-core/src/{lib,zset}.rs`, `tests/common/mod.rs`,
+  `tests/core_zsets.rs`, `tests/golden/{make-core-zsets.cjs,core-zsets.json}`.
+- **Check:** `cargo test -p ssdb-core zset` and `cargo test --workspace` passed.
+  All 37 Node script steps and the final raw records matched.
+- **Notes for next session:** Step 5.15 adds ranges, ranks, counts, increments
+  and range deletion. Reuse the score index bounds in `zcard`. The existing
+  record helpers maintain score and TTL rows. Office CMake settings still apply.
+
 ## 2026-12-18 · Step 5.13 Hashes · office
 - **Changed:** `engine/crates/ssdb-core/src/hash.rs` (new: `hset`, `hget`,
   `hdel`, `hgetall`, `hmget`, `hmset`, `hexists`, `hlen`, `hkeys`,

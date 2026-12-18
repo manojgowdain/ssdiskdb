@@ -231,6 +231,20 @@ pub async fn call<S: Storage>(
                 args[0].clone(),
             ))?)
             .await?),
+        "zset" => n(core
+            .zset(key(), s(&args[1]), any_num(&args[2]), any_ttl(args.get(3)))
+            .await?),
+        "zget" => core
+            .zget(key(), s(&args[1]))
+            .await?
+            .unwrap_or(Value::Undefined),
+        "zscore" => core
+            .zscore(key(), s(&args[1]))
+            .await?
+            .map_or(Value::Undefined, Value::Number),
+        "zdel" => n(core.zdel(key(), s(&args[1])).await?),
+        "zrem" => n(core.zrem(key(), s(&args[1])).await?),
+        "zcard" => n(core.zcard(key()).await? as f64),
         "hset" => n(core
             .hset(
                 key(),
