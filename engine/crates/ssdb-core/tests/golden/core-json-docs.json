@@ -1,0 +1,647 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "missing"
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "missing"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    1,
+    "$.a.b.c"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    "x",
+    "a.d"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc",
+    "$a.b.c"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc",
+    "a.toString"
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "doc",
+    "a.toString"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    "yes",
+    "$.__proto__.polluted"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc",
+    "$.__proto__.polluted"
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "doc",
+    "$.__proto__.polluted"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    "yes",
+    "$.a.constructor.prototype.polluted"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc",
+    "$.a.constructor.prototype.polluted"
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "doc",
+    "$.a.constructor.prototype.polluted"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    "yes",
+    "$.prototype"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc",
+    "$.prototype"
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "doc",
+    "$.prototype"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    "yes",
+    "$..x"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc",
+    "$..x"
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "doc",
+    "$..x"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    "yes",
+    "$.a."
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc",
+    "$.a."
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "doc",
+    "$.a."
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    "yes",
+    "constructor"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc",
+    "constructor"
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "doc",
+    "constructor"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    "yes",
+    4
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc",
+    4
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "doc",
+    4
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    2,
+    "a.d.x"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    {
+     "items": [
+      10,
+      20,
+      {
+       "v": 30
+      }
+     ],
+     "null": null
+    }
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    true,
+    "null.x"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc",
+    "items.length"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    40,
+    "items.4"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc",
+    "items.3"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    false,
+    "items.01"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc",
+    "items.01"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    31,
+    "items.2.v"
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "doc",
+    "items.1"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    2,
+    "items.length"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    -1,
+    "items.length"
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "doc",
+    "items.length"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "doc"
+   ]
+  },
+  {
+   "op": "pexpire",
+   "args": [
+    "doc",
+    500
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    5,
+    "a"
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "doc",
+    "null"
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "doc"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "doc",
+    {
+     "new": true
+    },
+    "$"
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "doc"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "scalar",
+    5,
+    null
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "scalar",
+    1,
+    "a"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "scalar",
+    ""
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "scalar",
+    "a"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "raw",
+    {
+     "$ssdb": "buffer",
+     "base64": "AAEC"
+    }
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "raw",
+    "1"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "raw",
+    258,
+    "1"
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "raw",
+    "1"
+   ]
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "raw"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "ttl",
+    {
+     "a": 1
+    }
+   ]
+  },
+  {
+   "op": "pexpire",
+   "args": [
+    "ttl",
+    5
+   ]
+  },
+  {
+   "clock": 1700000000005
+  },
+  {
+   "op": "jsonget",
+   "args": [
+    "ttl",
+    "a"
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "ttl"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "ttl",
+    3,
+    "a"
+   ]
+  },
+  {
+   "op": "jsonset",
+   "args": [
+    "removed",
+    true
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "removed"
+   ]
+  },
+  {
+   "op": "jsondel",
+   "args": [
+    "removed"
+   ]
+  }
+ ],
+ "results": [
+  null,
+  "{\"$ssdb\":\"undefined\"}",
+  "0",
+  "true",
+  "true",
+  "{\"a\":{\"b\":{\"c\":1},\"d\":\"x\"}}",
+  "1",
+  "{\"$ssdb\":\"undefined\"}",
+  "0",
+  {
+   "error": "TypeError: Invalid JSON path segment: \"__proto__\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"__proto__\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"__proto__\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"constructor\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"constructor\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"constructor\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"prototype\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"prototype\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"prototype\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"constructor\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"constructor\""
+  },
+  {
+   "error": "TypeError: Invalid JSON path segment: \"constructor\""
+  },
+  {
+   "error": "TypeError: JSON path must be a string"
+  },
+  {
+   "error": "TypeError: JSON path must be a string"
+  },
+  {
+   "error": "TypeError: JSON path must be a string"
+  },
+  {
+   "error": "TypeError: ERR JSON path segment \"d\" is not an object or array"
+  },
+  "{\"a\":{\"b\":{\"c\":1},\"d\":\"x\"}}",
+  "true",
+  {
+   "error": "TypeError: ERR JSON path segment \"null\" is not an object or array"
+  },
+  "3",
+  "true",
+  "null",
+  "true",
+  "{\"$ssdb\":\"undefined\"}",
+  "true",
+  "1",
+  "{\"items\":[10,{\"v\":31},null,40],\"null\":null}",
+  "true",
+  {
+   "error": "RangeError: Invalid array length"
+  },
+  {
+   "error": "TypeError: Cannot delete property 'length' of [object Array]"
+  },
+  "{\"items\":[10,{\"v\":31}],\"null\":null}",
+  "true",
+  "true",
+  "1",
+  "500",
+  "true",
+  "-1",
+  "true",
+  {
+   "error": "TypeError: ERR the JSON document is not an object or array"
+  },
+  "5",
+  "0",
+  "true",
+  "1",
+  "true",
+  {
+   "error": "TypeError: Cannot delete property '1' of [object Uint8Array]"
+  },
+  "{\"$ssdb\":\"buffer\",\"base64\":\"AAIC\"}",
+  "true",
+  "true",
+  null,
+  "{\"$ssdb\":\"undefined\"}",
+  "0",
+  "true",
+  "true",
+  "1",
+  "0"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "6a736f6e3a646f63\t00007b226e6577223a747275657d",
+  "6a736f6e3a726177\t0001000202",
+  "6a736f6e3a7363616c6172\t000035",
+  "6a736f6e3a74746c\t00007b2261223a337d"
+ ]
+}

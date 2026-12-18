@@ -203,6 +203,8 @@ pub enum CoreError {
     Type(String),
     /// `RangeError` in 0.5: a number out of range.
     Range(String),
+    /// JSON syntax errors from parsing an operation argument.
+    Syntax(String),
     /// A value written by the removed encryption feature.
     LegacyEncrypted,
     /// The storage failed.
@@ -215,6 +217,7 @@ impl CoreError {
         match self {
             Self::Type(_) => "TypeError",
             Self::Range(_) => "RangeError",
+            Self::Syntax(_) => "SyntaxError",
             Self::LegacyEncrypted => "LegacyEncryptedValueError",
             Self::Storage(_) => "Error",
         }
@@ -223,7 +226,7 @@ impl CoreError {
     /// The message.
     pub fn message(&self) -> String {
         match self {
-            Self::Type(m) | Self::Range(m) => m.clone(),
+            Self::Type(m) | Self::Range(m) | Self::Syntax(m) => m.clone(),
             Self::LegacyEncrypted => LegacyEncryptedValue.to_string(),
             Self::Storage(e) => e.message().to_string(),
         }

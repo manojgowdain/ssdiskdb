@@ -333,6 +333,87 @@ pub async fn call<S: Storage>(
                     .collect(),
             )
         }
+        "pfadd" => {
+            let Value::Array(values) = Value::from_wire(args[1].clone()) else {
+                panic!("expected array")
+            };
+            n(core.pfadd(key(), &values).await?)
+        }
+        "pfcount" => n(core.pfcount(&strings(&args[0])).await? as f64),
+        "pfmerge" => n(core.pfmerge(key(), &strings(&args[1])).await? as f64),
+        "geoadd" => n(core
+            .geoadd(key(), &Value::from_wire(args[1].clone()))
+            .await? as f64),
+        "geodist" => core
+            .geodist(key(), s(&args[1]), s(&args[2]), args.get(3).map_or("m", s))
+            .await?
+            .map_or(Value::Undefined, Value::Number),
+        "geosearch" => Value::Array(
+            core.geosearch(
+                key(),
+                any_num(&args[1]),
+                any_num(&args[2]),
+                any_num(&args[3]),
+                args.get(4).map_or("m", s),
+            )
+            .await?,
+        ),
+        "xadd" => Value::String(
+            core.xadd(
+                key(),
+                &Value::from_wire(args[1].clone()),
+                &args
+                    .get(2)
+                    .map_or(Value::Undefined, |v| Value::from_wire(v.clone())),
+            )
+            .await?,
+        ),
+        "xrange" => Value::Array(
+            core.xrange(
+                key(),
+                &args
+                    .get(1)
+                    .map_or(Value::String("-".into()), |v| Value::from_wire(v.clone())),
+                &args
+                    .get(2)
+                    .map_or(Value::String("+".into()), |v| Value::from_wire(v.clone())),
+                args.get(3).map(any_num),
+            )
+            .await?,
+        ),
+        "xread" => {
+            let Value::Object(streams) = Value::from_wire(args[0].clone()) else {
+                panic!("expected stream map")
+            };
+            Value::Array(core.xread(&streams, args.get(1).map(any_num)).await?)
+        }
+        "jsonset" => Value::Bool(
+            core.jsonset(
+                key(),
+                &Value::from_wire(args[1].clone()),
+                &args
+                    .get(2)
+                    .map_or(Value::Undefined, |v| Value::from_wire(v.clone())),
+            )
+            .await?,
+        ),
+        "jsonget" => core
+            .jsonget(
+                key(),
+                &args
+                    .get(1)
+                    .map_or(Value::Undefined, |v| Value::from_wire(v.clone())),
+            )
+            .await?
+            .unwrap_or(Value::Undefined),
+        "jsondel" => n(core
+            .jsondel(
+                key(),
+                &args
+                    .get(1)
+                    .map_or(Value::Undefined, |v| Value::from_wire(v.clone())),
+            )
+            .await?),
         "zset" => n(core
             .zset(key(), s(&args[1]), any_num(&args[2]), any_ttl(args.get(3)))
             .await?),

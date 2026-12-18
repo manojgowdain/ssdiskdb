@@ -11,6 +11,43 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-18 · Step 5.22 JSON documents · office
+- **Changed:** ssdb-core src/json_doc.rs, src/lib.rs, tests/common/mod.rs,
+  tests/core_json_docs.rs and tests/golden/{make-core-json-docs.cjs,core-json-docs.json}.
+  Corrected the existing scheduled-backup test cleanup order in node-sdk/tests/backup.test.js.
+- **Check:** cargo test -p ssdb-core --test core_json_docs passed (70 Node
+  steps and final raw records). All four new modules passed cargo test --workspace,
+  cargo fmt --check and cargo clippy --workspace --all-targets -- -D warnings.
+  Node npm test initially reported ENOTEMPTY from backup teardown on Windows.
+  Registered output-directory cleanup after database close; rerun passed 287/287.
+  Deno nodeModulesDir remains none.
+- **Notes for next session:** 5.23 Atomic and CAS.
+
+## 2026-12-18 · Step 5.21 Streams · office
+- **Changed:** ssdb-core src/stream.rs, src/lib.rs, tests/common/mod.rs,
+  tests/core_streams.rs and tests/golden/{make-core-streams.cjs,core-streams.json}.
+- **Check:** cargo test -p ssdb-core --test core_streams passed (44 Node
+  steps with byte-identical final rows). Automatic, explicit and partial IDs,
+  backwards clocks, exclusive ranges, counts, xread and expiry tested.
+- **Notes for next session:** 5.22 JSON documents.
+
+## 2026-12-18 · Step 5.20 Geo · office
+- **Changed:** ssdb-core src/geo.rs, src/lib.rs, tests/common/mod.rs,
+  tests/core_geo.rs and tests/golden/{make-core-geo.cjs,core-geo.json}.
+- **Check:** cargo test -p ssdb-core --test core_geo passed. 34 Node
+  steps and final bytes match, including coordinate bounds, m/km/mi units,
+  member updates, empty searches, and TTL.
+- **Notes for next session:** 5.21 Streams.
+
+## 2026-12-18 · Step 5.19 HyperLogLog · office
+- **Changed:** ssdb-core src/pf.rs, src/core.rs, src/lib.rs, tests/common/mod.rs,
+  tests/core_pf.rs and tests/golden/{make-core-pf.cjs,core-pf.json}.
+- **Check:** cargo test -p ssdb-core --test core_pf passed (20 Node steps and
+  all final raw records). The reference implements exact JSON identities in
+  arrays rather than probabilistic registers. Preserved that storage format,
+  ordering, union semantics, destination TTL, and undefined SyntaxError.
+- **Notes for next session:** 5.20 Geo.
+
 ## 2026-12-18 · Step 5.18 Bits · office
 - **Changed:** `engine/crates/ssdb-core/src/{bits,core,lib}.rs`,
   `tests/common/mod.rs`, `tests/core_bits.rs`, and

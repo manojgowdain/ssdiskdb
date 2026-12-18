@@ -1,0 +1,471 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "xrange",
+   "args": [
+    "absent"
+   ]
+  },
+  {
+   "op": "xread",
+   "args": [
+    {
+     "absent": "0",
+     "skip": "$"
+    }
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "bad": true
+    },
+    "0"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "bad": true
+    },
+    "0-0"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "bad": true
+    },
+    "-1"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "bad": true
+    },
+    "1-"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "bad": true
+    },
+    "1-2-3"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "bad": true
+    },
+    "1.5"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "bad": true
+    },
+    "9007199254740992"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "bad": true
+    },
+    "1-9007199254740992"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "bad": true
+    },
+    null
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "zero",
+    {
+     "v": 0
+    },
+    "0-*"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "zero",
+    {
+     "v": 1
+    },
+    "0-*"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "zero",
+    {
+     "v": 2
+    },
+    "0001"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "a": 1
+    },
+    "10-2"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "a": 2
+    },
+    "10-*"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "a": 3
+    },
+    "10-3"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "a": 4
+    },
+    "9-99"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "a": 5
+    },
+    "11-*"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "a": 6
+    }
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "a": 7
+    },
+    "*"
+   ]
+  },
+  {
+   "clock": 1699999999999
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "a": 8
+    },
+    "*"
+   ]
+  },
+  {
+   "op": "xrange",
+   "args": [
+    "s",
+    "-",
+    "+",
+    null
+   ]
+  },
+  {
+   "op": "xrange",
+   "args": [
+    "s",
+    "10",
+    "10",
+    null
+   ]
+  },
+  {
+   "op": "xrange",
+   "args": [
+    "s",
+    "(10-2",
+    "10",
+    null
+   ]
+  },
+  {
+   "op": "xrange",
+   "args": [
+    "s",
+    "10",
+    "(10",
+    null
+   ]
+  },
+  {
+   "op": "xrange",
+   "args": [
+    "s",
+    "11",
+    "11",
+    1
+   ]
+  },
+  {
+   "op": "xrange",
+   "args": [
+    "s",
+    "-",
+    "+",
+    0
+   ]
+  },
+  {
+   "op": "xrange",
+   "args": [
+    "s",
+    "-",
+    "+",
+    1.5
+   ]
+  },
+  {
+   "op": "xrange",
+   "args": [
+    "s",
+    "-",
+    "+",
+    -1
+   ]
+  },
+  {
+   "op": "xrange",
+   "args": [
+    "s",
+    "bad",
+    "+",
+    null
+   ]
+  },
+  {
+   "op": "xrange",
+   "args": [
+    "s",
+    "-",
+    "bad",
+    null
+   ]
+  },
+  {
+   "op": "xread",
+   "args": [
+    {
+     "s": "10-2",
+     "zero": "0",
+     "absent": "0"
+    },
+    1
+   ]
+  },
+  {
+   "op": "xread",
+   "args": [
+    {
+     "s": "$",
+     "zero": "1"
+    }
+   ]
+  },
+  {
+   "op": "xread",
+   "args": [
+    {
+     "s": "bad"
+    }
+   ]
+  },
+  {
+   "op": "pexpire",
+   "args": [
+    "s",
+    100
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "a": 9
+    },
+    "*"
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "s"
+   ]
+  },
+  {
+   "clock": 1700000000100
+  },
+  {
+   "op": "xrange",
+   "args": [
+    "s"
+   ]
+  },
+  {
+   "op": "xadd",
+   "args": [
+    "s",
+    {
+     "a": "reset"
+    },
+    "1"
+   ]
+  },
+  {
+   "op": "xrange",
+   "args": [
+    "s"
+   ]
+  }
+ ],
+ "results": [
+  null,
+  "[]",
+  "[]",
+  {
+   "error": "TypeError: ERR The ID specified in XADD must be greater than 0-0"
+  },
+  {
+   "error": "TypeError: ERR The ID specified in XADD must be greater than 0-0"
+  },
+  {
+   "error": "TypeError: ERR Invalid stream ID specified as stream command argument"
+  },
+  {
+   "error": "TypeError: ERR Invalid stream ID specified as stream command argument"
+  },
+  {
+   "error": "TypeError: ERR Invalid stream ID specified as stream command argument"
+  },
+  {
+   "error": "TypeError: ERR Invalid stream ID specified as stream command argument"
+  },
+  {
+   "error": "TypeError: ERR Invalid stream ID specified as stream command argument"
+  },
+  {
+   "error": "TypeError: ERR Invalid stream ID specified as stream command argument"
+  },
+  {
+   "error": "TypeError: ERR Invalid stream ID specified as stream command argument"
+  },
+  "\"0-1\"",
+  "\"0-2\"",
+  "\"1-0\"",
+  "\"10-2\"",
+  "\"10-3\"",
+  {
+   "error": "TypeError: ERR The ID specified in XADD is equal or smaller than the target stream top item"
+  },
+  {
+   "error": "TypeError: ERR The ID specified in XADD is equal or smaller than the target stream top item"
+  },
+  "\"11-0\"",
+  "\"1700000000000-0\"",
+  "\"1700000000000-1\"",
+  null,
+  "\"1700000000000-2\"",
+  "[{\"id\":\"10-2\",\"fields\":{\"a\":1}},{\"id\":\"10-3\",\"fields\":{\"a\":2}},{\"id\":\"11-0\",\"fields\":{\"a\":5}},{\"id\":\"1700000000000-0\",\"fields\":{\"a\":6}},{\"id\":\"1700000000000-1\",\"fields\":{\"a\":7}},{\"id\":\"1700000000000-2\",\"fields\":{\"a\":8}}]",
+  "[{\"id\":\"10-2\",\"fields\":{\"a\":1}},{\"id\":\"10-3\",\"fields\":{\"a\":2}}]",
+  "[{\"id\":\"10-3\",\"fields\":{\"a\":2}}]",
+  "[{\"id\":\"10-2\",\"fields\":{\"a\":1}},{\"id\":\"10-3\",\"fields\":{\"a\":2}}]",
+  "[{\"id\":\"11-0\",\"fields\":{\"a\":5}}]",
+  "[{\"id\":\"10-2\",\"fields\":{\"a\":1}},{\"id\":\"10-3\",\"fields\":{\"a\":2}},{\"id\":\"11-0\",\"fields\":{\"a\":5}},{\"id\":\"1700000000000-0\",\"fields\":{\"a\":6}},{\"id\":\"1700000000000-1\",\"fields\":{\"a\":7}},{\"id\":\"1700000000000-2\",\"fields\":{\"a\":8}}]",
+  "[{\"id\":\"10-2\",\"fields\":{\"a\":1}}]",
+  "[{\"id\":\"10-2\",\"fields\":{\"a\":1}},{\"id\":\"10-3\",\"fields\":{\"a\":2}},{\"id\":\"11-0\",\"fields\":{\"a\":5}},{\"id\":\"1700000000000-0\",\"fields\":{\"a\":6}},{\"id\":\"1700000000000-1\",\"fields\":{\"a\":7}},{\"id\":\"1700000000000-2\",\"fields\":{\"a\":8}}]",
+  {
+   "error": "TypeError: ERR Invalid stream ID specified as stream command argument"
+  },
+  {
+   "error": "TypeError: ERR Invalid stream ID specified as stream command argument"
+  },
+  "[{\"key\":\"s\",\"entries\":[{\"id\":\"10-3\",\"fields\":{\"a\":2}}]},{\"key\":\"zero\",\"entries\":[{\"id\":\"0-1\",\"fields\":{\"v\":0}}]}]",
+  "[]",
+  {
+   "error": "TypeError: ERR Invalid stream ID specified as stream command argument"
+  },
+  "true",
+  "\"1700000000000-3\"",
+  "100",
+  null,
+  "[]",
+  "\"1-0\"",
+  "[{\"id\":\"1-0\",\"fields\":{\"a\":\"reset\"}}]"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "783a73\t00005b7b226964223a22312d30222c226669656c6473223a7b2261223a227265736574227d7d5d",
+  "783a7a65726f\t00005b7b226964223a22302d31222c226669656c6473223a7b2276223a307d7d2c7b226964223a22302d32222c226669656c6473223a7b2276223a317d7d2c7b226964223a22312d30222c226669656c6473223a7b2276223a327d7d5d"
+ ]
+}

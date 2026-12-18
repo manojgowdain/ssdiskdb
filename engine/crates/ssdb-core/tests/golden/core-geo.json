@@ -1,0 +1,427 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "geodist",
+   "args": [
+    "missing",
+    "a",
+    "b"
+   ]
+  },
+  {
+   "op": "geosearch",
+   "args": [
+    "missing",
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "op": "geoadd",
+   "args": [
+    "empty",
+    []
+   ]
+  },
+  {
+   "op": "geoadd",
+   "args": [
+    "world",
+    [
+     {
+      "longitude": 0,
+      "latitude": 0,
+      "member": "a"
+     },
+     {
+      "longitude": 1,
+      "latitude": 0,
+      "member": "b"
+     },
+     {
+      "longitude": 0,
+      "latitude": 1,
+      "member": "c"
+     },
+     {
+      "longitude": -180,
+      "latitude": 85.05112878,
+      "member": "edge"
+     },
+     {
+      "longitude": 1,
+      "latitude": 0,
+      "member": "b"
+     }
+    ]
+   ]
+  },
+  {
+   "op": "geodist",
+   "args": [
+    "world",
+    "a",
+    "b",
+    "m"
+   ]
+  },
+  {
+   "op": "geodist",
+   "args": [
+    "world",
+    "b",
+    "b",
+    "m"
+   ]
+  },
+  {
+   "op": "geosearch",
+   "args": [
+    "world",
+    0,
+    0,
+    112000,
+    "m"
+   ]
+  },
+  {
+   "op": "geodist",
+   "args": [
+    "world",
+    "a",
+    "b",
+    "km"
+   ]
+  },
+  {
+   "op": "geodist",
+   "args": [
+    "world",
+    "b",
+    "b",
+    "km"
+   ]
+  },
+  {
+   "op": "geosearch",
+   "args": [
+    "world",
+    0,
+    0,
+    112,
+    "km"
+   ]
+  },
+  {
+   "op": "geodist",
+   "args": [
+    "world",
+    "a",
+    "b",
+    "mi"
+   ]
+  },
+  {
+   "op": "geodist",
+   "args": [
+    "world",
+    "b",
+    "b",
+    "mi"
+   ]
+  },
+  {
+   "op": "geosearch",
+   "args": [
+    "world",
+    0,
+    0,
+    69.5935735305814,
+    "mi"
+   ]
+  },
+  {
+   "op": "geodist",
+   "args": [
+    "world",
+    "a",
+    "b",
+    "other"
+   ]
+  },
+  {
+   "op": "geodist",
+   "args": [
+    "world",
+    "b",
+    "b",
+    "other"
+   ]
+  },
+  {
+   "op": "geosearch",
+   "args": [
+    "world",
+    0,
+    0,
+    112000,
+    "other"
+   ]
+  },
+  {
+   "op": "geodist",
+   "args": [
+    "world",
+    "a",
+    "missing"
+   ]
+  },
+  {
+   "op": "geosearch",
+   "args": [
+    "world",
+    0,
+    0,
+    -1
+   ]
+  },
+  {
+   "op": "geoadd",
+   "args": [
+    "world",
+    [
+     {
+      "longitude": 2,
+      "latitude": 0,
+      "member": "b"
+     },
+     {
+      "member": "d",
+      "latitude": 1,
+      "longitude": 0,
+      "extra": true
+     }
+    ]
+   ]
+  },
+  {
+   "op": "geosearch",
+   "args": [
+    "world",
+    0,
+    0,
+    112,
+    "km"
+   ]
+  },
+  {
+   "op": "geoadd",
+   "args": [
+    "world",
+    [
+     {
+      "longitude": 3,
+      "latitude": 3,
+      "member": "valid"
+     },
+     {
+      "longitude": 181,
+      "latitude": 0,
+      "member": "x"
+     }
+    ]
+   ]
+  },
+  {
+   "op": "geoadd",
+   "args": [
+    "world",
+    [
+     {
+      "longitude": 3,
+      "latitude": 3,
+      "member": "valid"
+     },
+     {
+      "longitude": 0,
+      "latitude": 86,
+      "member": "x"
+     }
+    ]
+   ]
+  },
+  {
+   "op": "geoadd",
+   "args": [
+    "world",
+    [
+     {
+      "longitude": 3,
+      "latitude": 3,
+      "member": "valid"
+     },
+     {
+      "longitude": "0",
+      "latitude": 0,
+      "member": "x"
+     }
+    ]
+   ]
+  },
+  {
+   "op": "geoadd",
+   "args": [
+    "world",
+    [
+     {
+      "longitude": 3,
+      "latitude": 3,
+      "member": "valid"
+     },
+     {
+      "longitude": 0,
+      "latitude": 0,
+      "member": 5
+     }
+    ]
+   ]
+  },
+  {
+   "op": "geoadd",
+   "args": [
+    "world",
+    {}
+   ]
+  },
+  {
+   "op": "pexpire",
+   "args": [
+    "world",
+    100
+   ]
+  },
+  {
+   "op": "geoadd",
+   "args": [
+    "world",
+    [
+     {
+      "longitude": 0,
+      "latitude": 0,
+      "member": "last"
+     }
+    ]
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "world"
+   ]
+  },
+  {
+   "clock": 1700000000100
+  },
+  {
+   "op": "geodist",
+   "args": [
+    "world",
+    "a",
+    "b"
+   ]
+  },
+  {
+   "op": "geosearch",
+   "args": [
+    "world",
+    0,
+    0,
+    1
+   ]
+  },
+  {
+   "op": "geoadd",
+   "args": [
+    "world",
+    [
+     {
+      "longitude": 77.5946,
+      "latitude": 12.9716,
+      "member": "Bangalore"
+     },
+     {
+      "longitude": 77.6,
+      "latitude": 13,
+      "member": "near"
+     }
+    ]
+   ]
+  },
+  {
+   "op": "geodist",
+   "args": [
+    "world",
+    "Bangalore",
+    "near",
+    "km"
+   ]
+  }
+ ],
+ "results": [
+  null,
+  "{\"$ssdb\":\"undefined\"}",
+  "[]",
+  "0",
+  "4",
+  "111194.92664455874",
+  "0",
+  "[\"a\",\"b\",\"c\"]",
+  "111.19492664455875",
+  "0",
+  "[\"a\",\"b\",\"c\"]",
+  "69.09332413987235",
+  "0",
+  "[\"a\",\"b\",\"c\"]",
+  "111194.92664455874",
+  "0",
+  "[\"a\",\"b\",\"c\"]",
+  "{\"$ssdb\":\"undefined\"}",
+  "[]",
+  "1",
+  "[\"a\",\"c\",\"d\"]",
+  {
+   "error": "RangeError: ERR invalid longitude,latitude pair 181,0"
+  },
+  {
+   "error": "RangeError: ERR invalid longitude,latitude pair 0,86"
+  },
+  {
+   "error": "RangeError: ERR invalid longitude,latitude pair 0,0"
+  },
+  {
+   "error": "TypeError: GEOADD member must be a string"
+  },
+  {
+   "error": "TypeError: GEOADD entries must be an array"
+  },
+  "true",
+  "1",
+  "100",
+  null,
+  "{\"$ssdb\":\"undefined\"}",
+  "[]",
+  "2",
+  "3.211681360403747"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "67656f3a656d707479\t00005b5d",
+  "67656f3a776f726c64\t00005b7b226c6f6e676974756465223a37372e353934362c226c61746974756465223a31322e393731362c226d656d626572223a2242616e67616c6f7265227d2c7b226c6f6e676974756465223a37372e362c226c61746974756465223a31332c226d656d626572223a226e656172227d5d"
+ ]
+}

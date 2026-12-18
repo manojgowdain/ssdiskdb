@@ -183,8 +183,10 @@ test("export and import use readable JSON Lines and validate every line first", 
 });
 
 test("scheduled backups run on an interval and apply the retention policy", async (t) => {
-  const dir = scratch(t);
+  const dir = tempDir("ssdiskdb-backup-");
   const { db } = await openDb(t, { backup: { directory: dir, intervalMs: 1000, retain: { count: 2 } } });
+  // Let openDb's cleanup stop the scheduler before removing its output directory.
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
   await db.set("k", 1);
   for (let i = 0; i < 3; i++) {
     await db.backupNow();
