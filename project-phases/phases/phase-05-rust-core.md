@@ -59,7 +59,7 @@ named in the step.
 - [x] **5.21 Streams.** `xadd` (ID rules), `xrange`, `xread`.
 - [x] **5.22 JSON documents.** `jsonset`, `jsonget`, `jsondel` with the path
   subset of `sdk/core/json-path.ts`.
-- [ ] **5.23 `atomic` and `cas`.** Checks, then apply in memory, then one
+- [x] **5.23 `atomic` and `cas`.** Checks, then apply in memory, then one
   batch; the same result shape.
 - [ ] **5.24 `rateLimit`.** GCRA as in `core/index.ts:2066`: `rl:` record,
   its TTL, and the activity counters.

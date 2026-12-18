@@ -11,6 +11,20 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-18 · Step 5.23 Atomic and CAS · office
+- **Changed:** ssdb-core src/atomic.rs, src/lib.rs, tests/common/mod.rs,
+  tests/core_atomic.rs and tests/golden/{make-core-atomic.cjs,core-atomic.json}.
+  Validates checks and operations, locks all keys, evaluates the original snapshot,
+  applies operations in memory, and commits a single batch with TTL index updates.
+- **Check:** cargo test -p ssdb-core --test core_atomic passed. 60 Node steps
+  and all final raw records matched, including deep equality, failed checks,
+  rollback on invalid increments, hash fields, and TTL preservation/removal.
+  CAS tests verified one winner among 50 concurrent writers and no lost updates
+  among 40 optimistic increments. cargo test --workspace, cargo fmt --check,
+  cargo clippy --workspace --all-targets -- -D warnings and Node npm test
+  (287/287) all passed.
+- **Notes for next session:** 5.24 rateLimit.
+
 ## 2026-12-18 · Step 5.22 JSON documents · office
 - **Changed:** ssdb-core src/json_doc.rs, src/lib.rs, tests/common/mod.rs,
   tests/core_json_docs.rs and tests/golden/{make-core-json-docs.cjs,core-json-docs.json}.

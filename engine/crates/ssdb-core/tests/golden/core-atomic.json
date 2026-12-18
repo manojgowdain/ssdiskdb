@@ -1,0 +1,979 @@
+{
+ "ttlOptions": {},
+ "steps": [
+  {
+   "clock": 1700000000000
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": []
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "stock",
+       "value": 5
+      },
+      {
+       "type": "set",
+       "key": "obj",
+       "value": {
+        "a": 1,
+        "b": [
+         2,
+         3
+        ]
+       }
+      },
+      {
+       "type": "set",
+       "key": "bin",
+       "value": {
+        "$ssdb": "buffer",
+        "base64": "AAEC"
+       }
+      },
+      {
+       "type": "set",
+       "key": "text",
+       "value": "5"
+      },
+      {
+       "type": "set",
+       "key": "bad",
+       "value": "foo"
+      },
+      {
+       "type": "set",
+       "key": "k",
+       "value": 1,
+       "ttl": 100
+      },
+      {
+       "type": "hset",
+       "key": "hash:%",
+       "field": "orders",
+       "value": 2,
+       "ttl": 120
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "incr",
+       "key": "stock",
+       "by": -1
+      },
+      {
+       "type": "set",
+       "key": "order",
+       "value": {
+        "item": "book"
+       },
+       "ttl": 60
+      },
+      {
+       "type": "hincrby",
+       "key": "hash:%",
+       "field": "orders"
+      },
+      {
+       "type": "set",
+       "key": "tmp",
+       "value": 1
+      },
+      {
+       "type": "incr",
+       "key": "tmp",
+       "by": 2
+      },
+      {
+       "type": "delete",
+       "key": "missing"
+      }
+     ],
+     "checks": [
+      {
+       "key": "stock",
+       "equals": 5
+      },
+      {
+       "key": "order",
+       "exists": false
+      },
+      {
+       "key": "hash:%",
+       "field": "orders",
+       "equals": 2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "k"
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "k",
+       "value": 2,
+       "keepTtl": true
+      },
+      {
+       "type": "incr",
+       "key": "k",
+       "by": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "k"
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "k",
+       "value": 3,
+       "ttl": 200
+      },
+      {
+       "type": "set",
+       "key": "k",
+       "value": 4,
+       "keepTtl": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "k"
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "delete",
+       "key": "k"
+      },
+      {
+       "type": "set",
+       "key": "k",
+       "value": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "pttl",
+   "args": [
+    "k"
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "incr",
+       "key": "text",
+       "by": 2
+      },
+      {
+       "type": "hdel",
+       "key": "hash:%",
+       "field": "orders"
+      },
+      {
+       "type": "hdel",
+       "key": "hash:%",
+       "field": "orders"
+      },
+      {
+       "type": "hset",
+       "key": "hash:%",
+       "field": "orders",
+       "value": 9
+      },
+      {
+       "type": "hincrby",
+       "key": "hash:%",
+       "field": "orders",
+       "by": -2
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "hget",
+   "args": [
+    "hash:%",
+    "orders"
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "none",
+       "value": true
+      }
+     ],
+     "checks": [
+      {
+       "key": "stock",
+       "exists": true
+      },
+      {
+       "key": "stock",
+       "equals": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "none"
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "rollback",
+       "value": true
+      },
+      {
+       "type": "incr",
+       "key": "bad"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "rollback"
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "overflow",
+       "value": 9007199254740991
+      },
+      {
+       "type": "incr",
+       "key": "overflow"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "overflow"
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "obj2",
+       "value": true
+      }
+     ],
+     "checks": [
+      {
+       "key": "obj",
+       "equals": {
+        "b": [
+         2,
+         3
+        ],
+        "a": 1
+       }
+      },
+      {
+       "key": "bin",
+       "equals": {
+        "$ssdb": "buffer",
+        "base64": "AAEC"
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "no",
+       "value": true
+      }
+     ],
+     "checks": [
+      {
+       "key": "bin",
+       "equals": {
+        "type": "Buffer",
+        "data": [
+         0,
+         1,
+         2
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "no",
+       "value": true
+      }
+     ],
+     "checks": [
+      {
+       "key": "missing",
+       "equals": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "cas",
+   "args": [
+    "absent",
+    {
+     "$ssdb": "undefined"
+    },
+    "made"
+   ]
+  },
+  {
+   "op": "cas",
+   "args": [
+    "absent",
+    {
+     "$ssdb": "undefined"
+    },
+    "again"
+   ]
+  },
+  {
+   "op": "cas",
+   "args": [
+    "obj",
+    {
+     "b": [
+      2,
+      3
+     ],
+     "a": 1
+    },
+    {
+     "v": 4
+    },
+    {
+     "ttl": 40
+    }
+   ]
+  },
+  {
+   "op": "cas",
+   "args": [
+    "obj",
+    {
+     "v": 0
+    },
+    true
+   ]
+  },
+  {
+   "op": "cas",
+   "args": [
+    "bin",
+    {
+     "$ssdb": "buffer",
+     "base64": "AAEC"
+    },
+    {
+     "ok": true
+    }
+   ]
+  },
+  {
+   "op": "cas",
+   "args": [
+    "null",
+    {
+     "$ssdb": "undefined"
+    },
+    null
+   ]
+  },
+  {
+   "op": "cas",
+   "args": [
+    "null",
+    null,
+    "yes"
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    null
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {}
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [],
+     "checks": 4
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [],
+     "checks": [
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [],
+     "checks": [
+      {
+       "key": "a"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [],
+     "checks": [
+      {
+       "key": "a",
+       "exists": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [],
+     "checks": [
+      {
+       "key": "a",
+       "exists": true,
+       "equals": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [],
+     "checks": [
+      {
+       "key": 3,
+       "exists": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [],
+     "checks": [
+      {
+       "key": "a",
+       "field": 3,
+       "exists": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      null
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "key": "a",
+       "type": "bogus"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "key": "a"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "a",
+       "value": 1,
+       "ttl": -1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "a",
+       "value": 1,
+       "ttl": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "a",
+       "value": 1,
+       "ttl": 10,
+       "keepTtl": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "incr",
+       "key": "a",
+       "by": 1.5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "hset",
+       "key": "x",
+       "field": 8,
+       "value": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "expire",
+       "value": 9,
+       "ttl": 5
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "clock": 1700000000005
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [],
+     "checks": [
+      {
+       "key": "expire",
+       "exists": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "expire",
+       "value": "new",
+       "ttl": 15
+      }
+     ],
+     "checks": [
+      {
+       "key": "expire",
+       "exists": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "set",
+       "key": "to-delete",
+       "value": "old",
+       "ttl": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "delete",
+       "key": "to-delete"
+      }
+     ],
+     "checks": [
+      {
+       "key": "to-delete",
+       "exists": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "records",
+   "args": []
+  },
+  {
+   "op": "atomic",
+   "args": [
+    {
+     "operations": [
+      {
+       "type": "hset",
+       "key": "h",
+       "field": "f",
+       "value": "1",
+       "ttl": 20
+      },
+      {
+       "type": "hincrby",
+       "key": "h",
+       "field": "f",
+       "by": 3
+      },
+      {
+       "type": "hset",
+       "key": "h",
+       "field": "other",
+       "value": {
+        "$ssdb": "buffer",
+        "base64": "AAEC"
+       },
+       "ttl": 35
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "op": "hget",
+   "args": [
+    "h",
+    "f"
+   ]
+  },
+  {
+   "clock": 1700000000040
+  },
+  {
+   "op": "cas",
+   "args": [
+    "obj",
+    {
+     "$ssdb": "undefined"
+    },
+    "reset"
+   ]
+  },
+  {
+   "op": "get",
+   "args": [
+    "obj"
+   ]
+  },
+  {
+   "op": "sweep",
+   "args": []
+  }
+ ],
+ "results": [
+  null,
+  "{\"ok\":true,\"results\":[]}",
+  "{\"ok\":true,\"results\":[1,1,1,1,1,1,1]}",
+  "{\"ok\":true,\"results\":[4,1,3,1,3,0]}",
+  "100",
+  "{\"ok\":true,\"results\":[1,3]}",
+  "100",
+  "{\"ok\":true,\"results\":[1,1]}",
+  "200",
+  "{\"ok\":true,\"results\":[1,1]}",
+  "-1",
+  "{\"ok\":true,\"results\":[7,1,0,1,7]}",
+  "7",
+  "{\"ok\":false,\"failedCheck\":1,\"results\":[]}",
+  "{\"$ssdb\":\"undefined\"}",
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  "{\"$ssdb\":\"undefined\"}",
+  {
+   "error": "RangeError: ERR increment or decrement would overflow"
+  },
+  "{\"$ssdb\":\"undefined\"}",
+  "{\"ok\":true,\"results\":[1]}",
+  "{\"ok\":false,\"failedCheck\":0,\"results\":[]}",
+  "{\"ok\":false,\"failedCheck\":0,\"results\":[]}",
+  "true",
+  "false",
+  "true",
+  "false",
+  "true",
+  "true",
+  "true",
+  {
+   "error": "TypeError: atomic() takes { checks?: [...], operations: [...] }"
+  },
+  {
+   "error": "TypeError: atomic() takes { checks?: [...], operations: [...] }"
+  },
+  {
+   "error": "TypeError: atomic() checks must be an array"
+  },
+  {
+   "error": "TypeError: checks[0] must be an object"
+  },
+  {
+   "error": "TypeError: checks[0] needs exactly one of exists or equals"
+  },
+  {
+   "error": "TypeError: checks[0].exists must be a boolean"
+  },
+  {
+   "error": "TypeError: checks[0] needs exactly one of exists or equals"
+  },
+  {
+   "error": "TypeError: checks[0]: key must be a string"
+  },
+  {
+   "error": "TypeError: checks[0]: field must be a string"
+  },
+  {
+   "error": "TypeError: operations[0] must be an object"
+  },
+  {
+   "error": "TypeError: operations[0]: unknown type \"bogus\"; expected set, delete, incr, hset, hdel or hincrby"
+  },
+  {
+   "error": "TypeError: operations[0]: unknown type undefined; expected set, delete, incr, hset, hdel or hincrby"
+  },
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  {
+   "error": "RangeError: TTL must be a finite non-negative number of milliseconds"
+  },
+  {
+   "error": "TypeError: operations[0]: keepTtl and ttl cannot be combined"
+  },
+  {
+   "error": "TypeError: ERR value is not an integer or out of range"
+  },
+  {
+   "error": "TypeError: operations[0]: field must be a string"
+  },
+  "{\"ok\":true,\"results\":[1]}",
+  null,
+  "{\"ok\":false,\"failedCheck\":0,\"results\":[]}",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"h:hash%3A%25:orders\",\"s:absent\",\"s:bad\",\"s:bin\",\"s:expire\",\"s:k\",\"s:null\",\"s:obj\",\"s:obj2\",\"s:order\",\"s:stock\",\"s:text\",\"s:tmp\",\"ttl/0000001700000000005/s:expire\",\"ttl/0000001700000000040/s:obj\",\"ttl/0000001700000000060/s:order\"]",
+  "{\"ok\":true,\"results\":[1]}",
+  "{\"ok\":true,\"results\":[1]}",
+  "{\"ok\":true,\"results\":[0]}",
+  "[\"config:format:field_keys_v2\",\"config:format:zset_index_v1\",\"h:hash%3A%25:orders\",\"s:absent\",\"s:bad\",\"s:bin\",\"s:expire\",\"s:k\",\"s:null\",\"s:obj\",\"s:obj2\",\"s:order\",\"s:stock\",\"s:text\",\"s:tmp\",\"ttl/0000001700000000020/s:expire\",\"ttl/0000001700000000040/s:obj\",\"ttl/0000001700000000060/s:order\"]",
+  "{\"ok\":true,\"results\":[1,4,1]}",
+  "4",
+  null,
+  "true",
+  "\"reset\"",
+  "{\"$ssdb\":\"undefined\"}"
+ ],
+ "records": [
+  "636f6e6669673a666f726d61743a6669656c645f6b6579735f7632\t31373030303030303030303030",
+  "636f6e6669673a666f726d61743a7a7365745f696e6465785f7631\t31373030303030303030303030",
+  "683a686173682533412532353a6f7264657273\t000037",
+  "733a616273656e74\t0000226d61646522",
+  "733a626164\t000022666f6f22",
+  "733a62696e\t00007b226f6b223a747275657d",
+  "733a6b\t000035",
+  "733a6e756c6c\t00002279657322",
+  "733a6f626a\t000022726573657422",
+  "733a6f626a32\t000074727565",
+  "733a6f72646572\t010000018bcfe5683c007b226974656d223a22626f6f6b227d",
+  "733a73746f636b\t000034",
+  "733a74657874\t000037",
+  "733a746d70\t000033",
+  "74746c2f303030303030313730303030303030303036302f733a6f72646572\t"
+ ]
+}
