@@ -231,6 +231,44 @@ pub async fn call<S: Storage>(
                 args[0].clone(),
             ))?)
             .await?),
+        "zrange" | "zrevrange" => {
+            let (a, b, scored) = (
+                any_num(&args[1]),
+                any_num(&args[2]),
+                flag(args.get(3), "withScores"),
+            );
+            Value::Array(if op == "zrange" {
+                core.zrange(key(), a, b, scored).await?
+            } else {
+                core.zrevrange(key(), a, b, scored).await?
+            })
+        }
+        "zrank" | "zrevrank" => {
+            let member = s(&args[1]);
+            let rank = if op == "zrank" {
+                core.zrank(key(), member).await?
+            } else {
+                core.zrevrank(key(), member).await?
+            };
+            rank.map_or(Value::Undefined, |i| n(i as f64))
+        }
+        "zincrby" => n(core.zincrby(key(), s(&args[1]), any_num(&args[2])).await?),
+        "zcount" | "zremrangebyscore" | "zrangebyscore" | "zrevrangebyscore" => {
+            let a = Value::from_wire(args[1].clone());
+            let b = Value::from_wire(args[2].clone());
+            let opts = args.get(3);
+            let options = ssdb_core::zset::ZRangeOptions {
+                with_scores: flag(opts, "withScores"),
+                offset: opts.and_then(|o| get(o, "offset")).map(any_num),
+                count: opts.and_then(|o| get(o, "count")).map(any_num),
+            };
+            match op {
+                "zcount" => n(core.zcount(key(), &a, &b).await? as f64),
+                "zremrangebyscore" => n(core.zremrangebyscore(key(), &a, &b).await? as f64),
+                "zrangebyscore" => Value::Array(core.zrangebyscore(key(), &a, &b, options).await?),
+                _ => Value::Array(core.zrevrangebyscore(key(), &a, &b, options).await?),
+            }
+        }
         "zset" => n(core
             .zset(key(), s(&args[1]), any_num(&args[2]), any_ttl(args.get(3)))
             .await?),

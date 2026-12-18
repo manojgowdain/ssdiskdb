@@ -11,6 +11,26 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-18 · Step 5.15 Sorted sets, part 2 · office
+- **Changed:** `engine/crates/ssdb-core/src/zset.rs`, `tests/common/mod.rs`,
+  `tests/core_zsets.rs`, `tests/golden/{make-core-zranges.cjs,core-zranges.json}`.
+  Added rank and score ranges, ranks, count, increment and batch removal.
+- **Check:** `cargo test -p ssdb-core zset`, `cargo test --workspace`,
+  `cargo fmt --check` and `cargo clippy --workspace --all-targets -- -D warnings`
+  passed. 88 Node steps and final records matched. Tested 513 tied members across pages.
+- **Notes for next session:** 5.16 Lists. The Node reference lives in node-sdk/.
+
+## 2026-12-18 · Recheck through 5.14 and 7.3 · office
+- **Changed:** `conformance/run.mjs` waits for server exit before cleanup on Windows.
+  Corrected the release total and machine notes in STATUS.md.
+- **Check:** Proto and OpenAPI checks, both corpus dumps, three backup verifications,
+  docs build (3 SEO warnings), Go vet/tests in cli and dashboard and Rust workspace passed.
+  Node passed 287/287 on rerun after one intermittent failure. All 10 local conformance
+  suites passed across runs using managed Python and Deno 2.9.9 for the two Deno suites.
+  `bash conformance/rollback-gate.sh` passed after fixing cleanup.
+- **Notes for next session:** GitHub API rate limit prevented checking remote CI.
+  Linux and macOS results were not verified from this machine.
+
 ## 2026-12-18 · Step 5.14 Sorted sets, part 1 · office
 - **Changed:** `engine/crates/ssdb-core/src/{lib,zset}.rs`, `tests/common/mod.rs`,
   `tests/core_zsets.rs`, `tests/golden/{make-core-zsets.cjs,core-zsets.json}`.

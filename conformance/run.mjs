@@ -214,8 +214,17 @@ async function startLocal() {
   };
 }
 
-function stopLocal() {
-  if (server) { const s = server; server = undefined; s.kill(); }
+async function stopLocal() {
+  if (server) {
+    const child = server;
+    server = undefined;
+    // Windows keeps the LevelDB files locked until the child actually exits.
+    if (child.exitCode === null && child.signalCode === null) {
+      const exited = new Promise(resolve => child.once("exit", resolve));
+      child.kill();
+      await exited;
+    }
+  }
   if (serverDir) { try { rmSync(serverDir, { recursive: true, force: true }); } catch {} serverDir = undefined; }
 }
 
@@ -249,7 +258,7 @@ function deriveEnv(input) {
   return out;
 }
 
-process.on("SIGINT", () => { stopLocal(); process.exit(130); });
+process.once("SIGINT", async () => { await stopLocal(); process.exit(130); });
 
 const input = local ? await startLocal() : process.env;
 const env = deriveEnv(input);
@@ -268,7 +277,7 @@ try {
     results.push([s.name, code === 0]);
   }
 } finally {
-  stopLocal();
+  await stopLocal();
 }
 
 console.log("\n=== conformance summary ===");

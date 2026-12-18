@@ -44,7 +44,7 @@ named in the step.
 - [x] **5.13 Hashes.** All 11 hash operations, one record per field.
 - [x] **5.14 Sorted sets, part 1.** `zset`, `zget`, `zdel`, `zrem`,
   `zscore`, `zcard`, with the score index rows.
-- [ ] **5.15 Sorted sets, part 2.** `zrange`, `zrevrange`, `zrangebyscore`,
+- [x] **5.15 Sorted sets, part 2.** `zrange`, `zrevrange`, `zrangebyscore`,
   `zrevrangebyscore` (with `withScores`, limit, `(`/`-inf`/`+inf` bounds),
   `zrank`, `zrevrank`, `zcount`, `zincrby`, `zremrangebyscore`.
 - [ ] **5.16 Lists.** `lpush`, `rpush`, `lpop`, `rpop`, `lrange`, `llen`,
