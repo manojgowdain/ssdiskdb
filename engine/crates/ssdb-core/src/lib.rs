@@ -10,14 +10,18 @@
 pub mod bits;
 pub mod codec;
 pub mod core;
+pub mod geo;
 pub mod hash;
 pub mod js_json;
+pub mod json_doc;
 pub mod keys;
 pub mod list;
 pub mod locks;
 pub mod multi;
+pub mod pf;
 pub mod scan;
 pub mod set;
+pub mod stream;
 pub mod value;
 pub mod zset;
 

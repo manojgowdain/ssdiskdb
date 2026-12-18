@@ -52,12 +52,12 @@ named in the step.
 - [x] **5.17 Sets.** `sadd`, `srem`, `smembers`, `sismember`, `scard`.
 - [x] **5.18 Bits.** `setbit`, `getbit`, `bitcount`, `bitop`, `bitfield`,
   with the limit from `DatabaseLimits`.
-- [ ] **5.19 HyperLogLog.** `pfadd`, `pfcount`, `pfmerge`: same hash, same
+- [x] **5.19 HyperLogLog.** `pfadd`, `pfcount`, `pfmerge`: same hash, same
   registers and same stored bytes as Node.
-- [ ] **5.20 Geo.** `geoadd`, `geodist`, `geosearch` (m, km, mi), with the
+- [x] **5.20 Geo.** `geoadd`, `geodist`, `geosearch` (m, km, mi), with the
   same rounding.
-- [ ] **5.21 Streams.** `xadd` (ID rules), `xrange`, `xread`.
-- [ ] **5.22 JSON documents.** `jsonset`, `jsonget`, `jsondel` with the path
+- [x] **5.21 Streams.** `xadd` (ID rules), `xrange`, `xread`.
+- [x] **5.22 JSON documents.** `jsonset`, `jsonget`, `jsondel` with the path
   subset of `sdk/core/json-path.ts`.
 - [ ] **5.23 `atomic` and `cas`.** Checks, then apply in memory, then one
   batch; the same result shape.
