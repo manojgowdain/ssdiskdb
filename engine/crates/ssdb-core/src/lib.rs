@@ -14,6 +14,7 @@ pub mod bits;
 pub mod cache;
 pub mod codec;
 pub mod core;
+pub mod dispatch;
 pub mod exchange;
 mod format;
 pub mod geo;

@@ -11,6 +11,94 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-19 · Step 6.16 RESP, part 2 · home
+- **Changed:** RESP strings, keys, TTL and hash command translations; core copy_key reuses the rename batch, preserving records and TTL. Added tests-resp-data.cjs.
+- **Check:** SSDB_TEST_RESP_DATA=1 python engine/crates/ssdb-server/tests-resp.py passed. Relevant redis-compat assertions for strings, TTL and hashes ran against Rust in RESP2 and RESP3, plus copy and conditional writes.
+- **Notes for next session:** collections, SCAN, Pub/Sub, transactions and TLS are next. Full original Redis suites remain the 6.17 gate.
+
+## 2026-12-19 · Step 6.15 RESP, part 1 · home
+- **Changed:** server RESP connection parser, reply writer, core connection/authentication commands, optional listener and tests-resp.py.
+- **Check:** tests-resp.py passed with redis-cli 8.12.2 PING and HELLO 3, fragmented frames, pipelining, CLIENT and Node redis RESP2/RESP3 connections.
+- **Notes for next session:** implement commands in 6.16. Portable redis-cli is in engine/target/redis-cli-portable (ignored).
+
+## 2026-12-19 · Plan change: discovery, one dashboard, CLI 2.0 · home
+- **Changed:** spec sections 3.7 (one dashboard), 3.8 (discovery and
+  auto-bootstrap), 6 (CLI 2.0); Phase 15 rewritten (16 → 21 steps); new
+  `phase-17-cli.md` (10 steps); plan K-2, K-5, K-6, K-7; STATUS.md and
+  README phase order.
+- **Check:** none (plan change, no code).
+- **Notes for next session:** no change to the 1.0 path.
+
+## 2026-12-19 · Step 6.14 0.x CLI compatibility · home
+- **Changed:** server control.rs, auth.rs, lib.rs, Cargo dependency and tests-control.py.
+- **Check:** Node 20.20.2 shipping CLI db call set/get and health against a disposable Rust server passed. Missing token returned HTTP 403; endpoint was removed on graceful shutdown.
+- **Notes for next session:** next is RESP connection protocol, step 6.15.
+
+## 2026-12-19 · Step 6.13 Admin listener, part 2 · home
+- **Changed:** engine admin service, backup manager and file inspection, server registry, TLS configuration and admin integration check.
+- **Check:** cargo build --manifest-path engine/Cargo.toml -p ssdb-server --offline and python engine/crates/ssdb-server/tests-admin.py passed. Node verified the streamed backup, including checksum, content and one record. Upload, registry changes and shutdown also passed.
+- **Notes for next session:** complete the loopback CLI control channel (6.14). Dashboard admin listener port is 8973; public gRPC is 8972.
+
+## 2026-12-19 · Plan change: roadmap after 1.0 · home
+- **Changed:** new spec `docs/superpowers/specs/2026-12-19-all-in-one-cluster-backups.md`;
+  plan section K (and removed the stray `no` line under E); Phase 12
+  rewritten (5 → 9 modules); new `phase-15-cluster.md` (16 steps) and
+  `phase-16-backups.md` (8 steps); STATUS.md table and roadmap note;
+  README phase order.
+- **Check:** none (plan change, no code).
+- **Notes for next session:** no change to the 1.0 path. Open decisions in
+  the spec, section 5.
+
+## 2026-12-18 · Step 6.12 Admin listener, part 1 · home
+- **Changed:** ssdb-server admin.rs, build.rs, config.rs, lifecycle and tests-admin.py.
+- **Check:** grpcurl called all 15 part-one admin RPCs against loopback, confirmed token auth, read-only and confirmation checks; private token restricted to engine account on Windows.
+- **Notes for next session:** Continue 6.13 Admin listener, part 2.
+
+## 2026-12-18 · Step 6.11 gRPC Call and StreamScan · home
+- **Changed:** ssdb-server grpc.rs, TLS startup, tests-runtime.py, ingress.go, tests-ingress.py and tests-ingress.cjs.
+- **Check:** Bun and Deno 14/14 feature groups each on gRPC and HTTP; Deno used current shipping source via temporary import map because published JSR 0.5.0 omits protobuf schema and rateLimit. TLS ingress on loopback port 443 passed Node typed and generic gRPC stream plus REST same namespace.
+- **Notes for next session:** Continue 6.12 Admin listener, part 1.
+
+## 2026-12-18 · Step 6.10 gRPC typed RPCs · home
+- **Changed:** ssdb-server build.rs, grpc.rs, lib.rs, tests-grpc.cjs and tests-grpc.py, Cargo files.
+- **Check:** Node 20 remote-client typed RPC scenarios passed against Rust: values, auth, batch limits, namespace isolation, persistent stub and page cursors.
+- **Notes for next session:** Continue 6.11 gRPC Call and StreamScan.
+
+## 2026-12-18 · Step 6.9 HTTPS · home
+- **Changed:** ssdb-server rustls HTTPS listener, config validation, tests-https.py, Cargo files.
+- **Check:** tests-https.py passed engine-specific equivalents: HTTPS health, auth, RPC, REST, certificate trust and half-TLS refusal. Dashboard cookies and gRPC TLS are checked in their own phases.
+- **Notes for next session:** Continue 6.10 gRPC typed RPCs.
+
+## 2026-12-18 · Step 6.8 Errors · home
+- **Changed:** ssdb-server src/errors.rs, rest.rs, http.rs, tests-errors.py.
+- **Check:** tests-errors.py ran 23 HTTP error cases against fresh Node 20 and Rust servers; status, content type and exact body matched, including read-only and 16 MiB limit.
+- **Notes for next session:** Continue 6.9 HTTPS.
+
+## 2026-12-18 · Step 6.7 REST /v1 · home
+- **Changed:** ssdb-server REST module, HTTP routes, config, Cargo files.
+- **Check:** Unmodified test/cli/http.sh copied into disposable fixture: 27 passed. Curl CORS allowed and denied browser preflight passed.
+- **Notes for next session:** Continue 6.8 Errors.
+
+## 2026-12-19 · Step 6.6 HTTP RPC · home
+- **Changed:** ssdb-core dispatch, UTF-16 wire values and string operations; ssdb-server RPC, HTTP routing, tests-python.py.
+- **Check:** Python SDK integration suite against temporary Rust LevelDB: 37 passed after correcting unpaired UTF-16 string value round-trips.
+- **Notes for next session:** Continue 6.7 REST /v1.
+
+## 2026-12-19 · Step 6.5 Health and metrics · home
+- **Changed:** ssdb-server src/http.rs, config.rs, lib.rs, Cargo files.
+- **Check:** Built executable curl health returned 200; metrics returned 401 without token or wrong token and 200 with configured bearer token. Server tests passed.
+- **Notes for next session:** Continue 6.6 HTTP RPC.
+
+## 2026-12-18 · Step 6.4 Wire format · home
+- **Changed:** ssdb-server src/wire.rs, lib.rs.
+- **Check:** cargo test -p ssdb-server passed Node-generated wire golden round-trips using the byte-preserving core codec.
+- **Notes for next session:** Continue 6.5 Health and metrics.
+
+## 2026-12-18 · Step 6.3 Catalog and scoping · home
+- **Changed:** ssdb-server catalog.json, generator, catalog.rs, scope.rs, lib.rs; ssdb-core scoped page and flush methods.
+- **Check:** Node catalog generator --check and cargo test -p ssdb-server passed. 95 public names verified against OpenAPI, 17 admin names from private Node catalog; scoped page and flush isolation.
+- **Notes for next session:** Continue 6.4 Wire format.
+
 ## 2026-12-18 · Step 6.2 Auth store · home
 - **Changed:** ssdb-server src/auth.rs, lib.rs, Cargo files.
 - **Check:** cargo test -p ssdb-server passed corpus-copy auth, blocked identity, wrong key, IP fallback, WAL, timeout, future-version rejection and restart.

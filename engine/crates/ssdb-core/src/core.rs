@@ -901,29 +901,28 @@ impl<S: Storage> Core<S> {
     /// Returns the new length in UTF-8 bytes.
     #[ssdb_macros::operation(("append", false))]
     pub async fn append(&self, key: &str, value: &Value) -> Result<usize> {
-        let Value::String(suffix) = value else {
-            return Err(CoreError::Type("APPEND value must be a string".into()));
+        let units = |v: &Value| match v {
+            Value::String(s) => Some(s.encode_utf16().collect::<Vec<_>>()),
+            Value::Utf16(u) => Some(u.clone()),
+            _ => None,
         };
+        let suffix =
+            units(value).ok_or_else(|| CoreError::Type("APPEND value must be a string".into()))?;
         let full = keys::storage_key("s", key, None);
         let _guard = self.locks.lock(full.as_bytes()).await;
         let record = self.read_live_record(&full).await?;
         let mut next = match &record {
-            Some(r) => match decode_payload(&r.payload)? {
-                Value::String(s) => s,
-                _ => return Err(CoreError::Type(WRONGTYPE.into())),
-            },
-            None => String::new(),
+            Some(r) => units(&decode_payload(&r.payload)?)
+                .ok_or_else(|| CoreError::Type(WRONGTYPE.into()))?,
+            None => Vec::new(),
         };
-        next.push_str(suffix);
+        next.extend(suffix);
+        let len = String::from_utf16_lossy(&next).len();
+        let next = Value::from_js(crate::js_json::JsValue::from_utf16(next));
         let expires_at = record.and_then(|r| r.expires_at);
-        self.write_record(
-            &full,
-            &encode_payload(&Value::String(next.clone())),
-            expires_at,
-            None,
-        )
-        .await?;
-        Ok(next.len())
+        self.write_record(&full, &encode_payload(&next), expires_at, None)
+            .await?;
+        Ok(len)
     }
 
     /// `strlen`: the length of the string value in UTF-8 bytes; 0 if missing.
@@ -932,6 +931,7 @@ impl<S: Storage> Core<S> {
         match self.get(key).await? {
             None => Ok(0),
             Some(Value::String(s)) => Ok(s.len()),
+            Some(Value::Utf16(u)) => Ok(String::from_utf16_lossy(&u).len()),
             Some(_) => Err(CoreError::Type(WRONGTYPE.into())),
         }
     }
@@ -988,8 +988,31 @@ impl<S: Storage> Core<S> {
     /// in 0.5) if nothing live is there.
     #[ssdb_macros::operation(("rename", false))]
     pub async fn rename(&self, key: &str, new_key: &str) -> Result<()> {
+        self.transfer_key(key, new_key, true, true)
+            .await
+            .map(|_| ())
+    }
+
+    /// Copy a logical key with all its data and expirations intact.
+    pub async fn copy_key(&self, key: &str, new_key: &str, replace: bool) -> Result<bool> {
+        self.transfer_key(key, new_key, false, replace).await
+    }
+
+    async fn transfer_key(
+        &self,
+        key: &str,
+        new_key: &str,
+        moving: bool,
+        replace: bool,
+    ) -> Result<bool> {
         if key == new_key {
-            return Ok(());
+            return if moving {
+                Ok(true)
+            } else {
+                Err(CoreError::Type(
+                    "source and destination objects are the same".into(),
+                ))
+            };
         }
         let sources = self.storage_keys_of(key, &DATA_PREFIXES).await?;
         let destinations = self.storage_keys_of(new_key, &DATA_PREFIXES).await?;
@@ -1008,7 +1031,18 @@ impl<S: Storage> Core<S> {
             }
         }
         if live.is_empty() {
-            return Err(CoreError::Range("ERR no such key".into()));
+            return if moving {
+                Err(CoreError::Range("ERR no such key".into()))
+            } else {
+                Ok(false)
+            };
+        }
+        if !replace {
+            for full in &destinations {
+                if self.read_live_record(full).await?.is_some() {
+                    return Ok(false);
+                }
+            }
         }
         let mut batch = Batch::new();
         for full in &destinations {
@@ -1025,12 +1059,14 @@ impl<S: Storage> Core<S> {
         }
         for (full, record) in live {
             let moved = target(full);
-            batch.delete(full.as_str());
-            if let Some(at) = record.expires_at {
-                batch.delete(keys::ttl_index_key(at as i64, full));
-            }
-            for companion in zset_companion_keys(full, &record.payload) {
-                batch.delete(companion);
+            if moving {
+                batch.delete(full.as_str());
+                if let Some(at) = record.expires_at {
+                    batch.delete(keys::ttl_index_key(at as i64, full));
+                }
+                for companion in zset_companion_keys(full, &record.payload) {
+                    batch.delete(companion);
+                }
             }
             batch.put(
                 moved.as_str(),
@@ -1044,7 +1080,7 @@ impl<S: Storage> Core<S> {
             }
         }
         self.commit_counted(batch, true, true).await?;
-        Ok(())
+        Ok(true)
     }
 
     /// `renamenx`: renames only if `new_key` does not exist; true if renamed.

@@ -154,3 +154,118 @@ mod tests {
         assert!(AuthStore::open(dir.path()).is_err());
     }
 }
+
+impl AuthStore {
+    /// Engine-only server registry listing.
+    pub fn list_servers(&self) -> Result<Vec<crate::admin::proto::Server>> {
+        let db = self.0.lock().map_err(|_| "Auth database poisoned")?;
+        let mut query = db
+            .prepare("SELECT address,api_key,status,registered_at FROM servers ORDER BY address")?;
+        let rows = query
+            .query_map([], server_row)?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+    /// Register or update one server with a generated key when omitted.
+    pub fn upsert_server(
+        &self,
+        address: &str,
+        key: &str,
+        status: &str,
+        now: u64,
+    ) -> Result<crate::admin::proto::Server> {
+        if address.is_empty()
+            || address.eq_ignore_ascii_case("local")
+            || (!address.parse::<std::net::IpAddr>().is_ok()
+                && (address.len() > 128
+                    || !address
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))))
+        {
+            return Err("Server address must be an IP address or a non-reserved ID of letters, digits, '.', '_' or '-'".into());
+        }
+        let status = if status.is_empty() { "allowed" } else { status };
+        if !matches!(status, "allowed" | "blocked") {
+            return Err("Server status must be 'allowed' or 'blocked'".into());
+        }
+        let key = if key.is_empty() {
+            random_api_key()?
+        } else {
+            key.into()
+        };
+        let db = self.0.lock().map_err(|_| "Auth database poisoned")?;
+        db.execute("INSERT INTO servers VALUES(?1,?2,?3,?4) ON CONFLICT(address) DO UPDATE SET api_key=excluded.api_key,status=excluded.status",(address,key,status,now as i64))?;
+        Ok(db.query_row(
+            "SELECT address,api_key,status,registered_at FROM servers WHERE address=?1",
+            [address],
+            server_row,
+        )?)
+    }
+    /// Delete an identity registration.
+    pub fn remove_server(&self, address: &str) -> Result<bool> {
+        Ok(self
+            .0
+            .lock()
+            .map_err(|_| "Auth database poisoned")?
+            .execute("DELETE FROM servers WHERE address=?1", [address])?
+            == 1)
+    }
+    /// Toggle the server's access state or replace its API key.
+    pub fn change_server(
+        &self,
+        address: &str,
+        reissue: bool,
+    ) -> Result<Option<crate::admin::proto::Server>> {
+        let db = self.0.lock().map_err(|_| "Auth database poisoned")?;
+        if reissue {
+            db.execute(
+                "UPDATE servers SET api_key=?1 WHERE address=?2",
+                (random_api_key()?, address),
+            )?;
+        } else {
+            db.execute("UPDATE servers SET status=CASE status WHEN 'allowed' THEN 'blocked' ELSE 'allowed' END WHERE address=?1",[address])?;
+        }
+        Ok(db
+            .query_row(
+                "SELECT address,api_key,status,registered_at FROM servers WHERE address=?1",
+                [address],
+                server_row,
+            )
+            .optional()?)
+    }
+}
+fn server_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<crate::admin::proto::Server> {
+    Ok(crate::admin::proto::Server {
+        address: r.get(0)?,
+        api_key: r.get(1)?,
+        status: r.get(2)?,
+        registered_at_ms: r.get(3)?,
+    })
+}
+fn random_api_key() -> Result<String> {
+    let mut bytes = [0u8; 16];
+    getrandom::fill(&mut bytes)?;
+    Ok(format!(
+        "ssdb_{}",
+        bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
+    ))
+}
+
+impl AuthStore {
+    pub(crate) fn set_control_endpoint(&self, port: u16, token: &str, now: u64) -> Result<()> {
+        self.0.lock().map_err(|_|"Auth database poisoned")?.execute(
+            "INSERT INTO control_endpoint (id,pid,host,port,token,started_at) VALUES(1,?1,'127.0.0.1',?2,?3,?4) ON CONFLICT(id) DO UPDATE SET pid=excluded.pid,host=excluded.host,port=excluded.port,token=excluded.token,started_at=excluded.started_at",
+            (std::process::id(),port,token,now as i64))?;
+        Ok(())
+    }
+    pub(crate) fn clear_control_endpoint(&self, token: &str) -> Result<()> {
+        self.0
+            .lock()
+            .map_err(|_| "Auth database poisoned")?
+            .execute(
+                "DELETE FROM control_endpoint WHERE id=1 AND token=?1",
+                [token],
+            )?;
+        Ok(())
+    }
+}

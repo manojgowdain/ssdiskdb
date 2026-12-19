@@ -34,6 +34,8 @@ pub enum Value {
     Number(f64),
     /// A string.
     String(String),
+    /// A string containing unpaired UTF-16 code units.
+    Utf16(Vec<u16>),
     /// A Buffer.
     Bytes(Vec<u8>),
     /// An array.
@@ -62,6 +64,7 @@ impl Value {
             JsValue::Bool(b) => Self::Bool(b),
             JsValue::Number(n) => Self::Number(n),
             JsValue::String(s) => Self::String(s),
+            JsValue::Utf16(u) => Self::Utf16(u),
             JsValue::Array(a) => Self::Array(a.into_iter().map(Self::from_js).collect()),
             JsValue::Object(o) => Self::Object(
                 o.entries()
@@ -136,6 +139,7 @@ impl Value {
             Self::Bool(b) => JsValue::Bool(*b),
             Self::Number(n) => JsValue::Number(*n),
             Self::String(s) => JsValue::String(s.clone()),
+            Self::Utf16(u) => JsValue::Utf16(u.clone()),
         }
     }
 
@@ -148,6 +152,7 @@ impl Value {
             Self::Bool(b) => JsValue::Bool(*b),
             Self::Number(n) => JsValue::Number(*n),
             Self::String(s) => JsValue::String(s.clone()),
+            Self::Utf16(u) => JsValue::Utf16(u.clone()),
             Self::Bytes(b) => tagged(vec![
                 ("type".into(), JsValue::String("Buffer".into())),
                 (

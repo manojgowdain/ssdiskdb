@@ -303,6 +303,54 @@ pub(crate) fn read_backup(path: &Path, key: Option<&Secret>) -> Result<Records> 
     }
     Ok(out)
 }
+/// Read the header/trailer and verify the body digest without decrypting it.
+pub fn inspect_backup(path: &Path) -> Result<Json> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = File::open(path).map_err(error)?;
+    let size = file.metadata().map_err(error)?.len();
+    if size < 28 {
+        return Err(error("Invalid backup size"));
+    }
+    let mut start = [0u8; 12];
+    file.read_exact(&mut start).map_err(error)?;
+    if &start[..8] != b"SSDBBAK1" {
+        return Err(error("Invalid backup magic"));
+    }
+    let header_len = u32::from_be_bytes(start[8..].try_into().unwrap()) as u64;
+    file.seek(SeekFrom::End(-12)).map_err(error)?;
+    let mut end = [0u8; 12];
+    file.read_exact(&mut end).map_err(error)?;
+    if &end[4..] != b"SSDBEND1" {
+        return Err(error("Invalid backup end marker"));
+    }
+    let trailer_len = u32::from_be_bytes(end[..4].try_into().unwrap()) as u64;
+    let body_len = size
+        .checked_sub(24 + header_len + trailer_len)
+        .ok_or_else(|| error("Invalid backup lengths"))?;
+    if header_len > 65536 || trailer_len > 65536 {
+        return Err(error("Invalid backup metadata length"));
+    }
+    file.seek(SeekFrom::Start(12)).map_err(error)?;
+    let mut header = vec![0; header_len as usize];
+    file.read_exact(&mut header).map_err(error)?;
+    let h: Json = serde_json::from_slice(&header).map_err(error)?;
+    let mut hasher = Sha256::new();
+    std::io::copy(&mut (&mut file).take(body_len), &mut hasher).map_err(error)?;
+    let mut trailer = vec![0; trailer_len as usize];
+    file.read_exact(&mut trailer).map_err(error)?;
+    let t: Json = serde_json::from_slice(&trailer).map_err(error)?;
+    if h["format"] != "ssdiskdb-backup"
+        || h["formatVersion"] != 1
+        || t["bodyBytes"] != body_len
+        || t["sha256"] != format!("{:x}", hasher.finalize())
+    {
+        return Err(error("Invalid backup metadata or checksum"));
+    }
+    Ok(
+        json!({"path":path,"createdAt":h["createdAt"],"records":t["records"],"bytes":size,"compressed":h["compression"]=="gzip","encrypted":!h["encryption"].is_null(),"checksumOk":true,"ok":true,"contentVerified":false}),
+    )
+}
+
 /// Verify checksum, authentication tag, decompression and every record.
 pub fn verify_backup(path: &Path, key: Option<&Secret>) -> Result<usize> {
     Ok(read_backup(path, key)?.len())

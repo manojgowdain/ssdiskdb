@@ -3,31 +3,255 @@ use ssdb_core::core::Core;
 use ssdb_storage::LevelStorage;
 use std::sync::Arc;
 
+pub mod admin;
+mod admin_backup;
 pub mod auth;
 pub mod catalog;
 /// Server configuration.
 pub mod config;
+mod control;
+pub mod errors;
+pub mod grpc;
+pub mod http;
+mod resp;
+mod rest;
+pub mod rpc;
 pub mod scope;
+pub mod wire;
 /// Engine version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Open the engine, start the expiry worker, and release storage on shutdown.
 pub async fn run(
     config: config::Config,
-    shutdown: impl Future<Output = ()>,
+    shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+    let tls_pem = match (&config.tls_cert, &config.tls_key) {
+        (Some(cert), Some(key)) => {
+            Some((tokio::fs::read(cert).await?, tokio::fs::read(key).await?))
+        }
+        (None, None) => match tokio::fs::read(config.path.join("admin-tls.json")).await {
+            Ok(bytes) => {
+                let v: serde_json::Value = serde_json::from_slice(&bytes)?;
+                Some((
+                    v["cert"]
+                        .as_str()
+                        .ok_or("Missing TLS certificate")?
+                        .as_bytes()
+                        .to_vec(),
+                    v["key"]
+                        .as_str()
+                        .ok_or("Missing TLS key")?
+                        .as_bytes()
+                        .to_vec(),
+                ))
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e.into()),
+        },
+        _ => return Err("HTTPS requires both --tls-key and --tls-cert".into()),
+    };
+    let tls = match &tls_pem {
+        Some((cert, key)) => {
+            Some(axum_server::tls_rustls::RustlsConfig::from_pem(cert.clone(), key.clone()).await?)
+        }
+        None => None,
+    };
     let core = Arc::new(
         Core::<LevelStorage>::open_level(&config.path, config.core_options(), Default::default())
             .await?,
     );
-    let auth = auth::AuthStore::open(&config.path).map_err(|e| e.to_string())?;
+    let auth = Arc::new(auth::AuthStore::open(&config.path).map_err(|e| e.to_string())?);
     let sweeper = core.start_sweeper(1000, ssdb_core::core::DEFAULT_SWEEP_BATCH);
-    tracing::info!(path=%config.path.display(),version=VERSION,"SSDiskDB engine started");
-    shutdown.await;
+    let listener = tokio::net::TcpListener::bind((config.host.as_str(), config.port)).await?;
+    let address = listener.local_addr()?;
+    let grpc_listener =
+        tokio::net::TcpListener::bind((config.host.as_str(), config.grpc_port)).await?;
+    let grpc_address = grpc_listener.local_addr()?;
+    let admin_listener = tokio::net::TcpListener::bind(("127.0.0.1", config.admin_port)).await?;
+    let admin_address = admin_listener.local_addr()?;
+    let token = admin::token_file(&config.path)?;
+    let (stop, rx) = tokio::sync::watch::channel(false);
+    let activity = http::Activity::default();
+    let backups = admin_backup::Backups::new(
+        core.clone(),
+        &config.path,
+        config
+            .backup_dir
+            .clone()
+            .unwrap_or_else(|| config.path.join("backups")),
+    )?;
+    if let Some(interval) = config.backup_interval {
+        backups
+            .manager
+            .set_schedule(ssdb_core::backup_manager::Schedule {
+                enabled: true,
+                interval_minutes: interval,
+                keep: config.backup_keep.unwrap_or(7),
+                upload: false,
+            })?;
+    }
+    let resp_listener = if let Some(port) = config.resp_port {
+        if config.resp_key.is_some() || !matches!(config.resp_host.as_str(), "127.0.0.1" | "::1") {
+            return Err("RESP TLS/non-loopback requires the full RESP TLS implementation".into());
+        }
+        Some(tokio::net::TcpListener::bind((config.resp_host.as_str(), port)).await?)
+    } else {
+        None
+    };
+    let resp_address = resp_listener.as_ref().map(|l| l.local_addr()).transpose()?;
+    let resp_task = resp::serve(
+        resp_listener,
+        core.clone(),
+        auth.clone(),
+        config.clone(),
+        rx.clone(),
+    );
+    let listeners = admin::proto::Listeners {
+        http: Some(admin::proto::HttpListener {
+            port: address.port() as u32,
+            host: config.host.clone(),
+            tls: tls.is_some(),
+        }),
+        grpc: Some(admin::proto::GrpcListener {
+            port: grpc_address.port() as u32,
+            tls: tls.is_some(),
+        }),
+        resp: resp_address.map(|address| admin::proto::RespListener {
+            port: address.port() as u32,
+            host: config.resp_host.clone(),
+            tls: false,
+            password: config.resp_password.is_some(),
+        }),
+    };
+    let manager = admin::AdminService::new(
+        core.clone(),
+        &token,
+        auth.clone(),
+        backups.clone(),
+        listeners,
+        stop.clone(),
+        activity.clone(),
+        config.path.clone(),
+    );
+    let backup_stop = rx.clone();
+    let control_listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
+    let control_task = control::serve(
+        control_listener,
+        auth.clone(),
+        manager.clone(),
+        token,
+        core.now(),
+        rx.clone(),
+    );
+    let admin_server = tonic::transport::Server::builder().add_service(manager.service());
+    let grpc = grpc::DataService::new(core.clone(), auth.clone());
+    let mut builder = tonic::transport::Server::builder();
+    if let Some((cert, key)) = tls_pem {
+        let identity = tonic::transport::Identity::from_pem(cert, key);
+        builder =
+            builder.tls_config(tonic::transport::ServerTlsConfig::new().identity(identity))?;
+    }
+    let grpc_server = builder.add_service(grpc.service());
+    let mut grpc_stop = rx.clone();
+    let mut admin_stop = rx.clone();
+    let mut http_stop = rx;
+    let signal = tokio::spawn(async move {
+        shutdown.await;
+        let _ = stop.send(true);
+    });
+    let grpc_task = async move {
+        grpc_server
+            .serve_with_incoming_shutdown(
+                tokio_stream::wrappers::TcpListenerStream::new(grpc_listener),
+                async move {
+                    if !*grpc_stop.borrow() {
+                        let _ = grpc_stop.changed().await;
+                    }
+                },
+            )
+            .await
+            .map_err(std::io::Error::other)
+    };
+    let admin_task = async move {
+        admin_server
+            .serve_with_incoming_shutdown(
+                tokio_stream::wrappers::TcpListenerStream::new(admin_listener),
+                async move {
+                    if !*admin_stop.borrow() {
+                        let _ = admin_stop.changed().await;
+                    }
+                },
+            )
+            .await
+            .map_err(std::io::Error::other)
+    };
+    let http_shutdown = async move {
+        if !*http_stop.borrow() {
+            let _ = http_stop.changed().await;
+        }
+    };
+
+    let app = http::router(
+        core.clone(),
+        config.metrics_token,
+        auth,
+        config
+            .cors_origins
+            .as_deref()
+            .unwrap_or("")
+            .split(',')
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .collect(),
+        activity,
+    )
+    .into_make_service_with_connect_info::<std::net::SocketAddr>();
+    tracing::info!(%address,%grpc_address,%admin_address,?resp_address,protocol=if tls.is_some(){"https"}else{"http"},
+        path=%config.path.display(),version=VERSION,"SSDiskDB engine started");
+    let http_task = async move {
+        if let Some(tls) = tls {
+            let handle = axum_server::Handle::new();
+            let control = handle.clone();
+            let signal = tokio::spawn(async move {
+                http_shutdown.await;
+                control.graceful_shutdown(Some(std::time::Duration::from_secs(10)));
+            });
+            let result = axum_server::from_tcp_rustls(listener.into_std()?, tls)
+                .handle(handle)
+                .serve(app)
+                .await;
+            signal.abort();
+            result
+        } else {
+            axum::serve(listener, app)
+                .with_graceful_shutdown(http_shutdown)
+                .await
+        }
+    };
+    let backup_task = async {
+        backups
+            .manager
+            .run(backup_stop)
+            .await
+            .map_err(std::io::Error::other)
+    };
+    let result = tokio::try_join!(
+        http_task,
+        grpc_task,
+        admin_task,
+        backup_task,
+        control_task,
+        resp_task
+    );
+    signal.abort();
     sweeper.stop().await;
-    drop(auth);
+
     drop(core);
     tracing::info!("SSDiskDB engine stopped");
+    result?;
     Ok(())
 }
 /// Wait for operating-system termination signals.
@@ -57,6 +281,9 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let config = config::Config {
             path: dir.path().into(),
+            port: 0,
+            grpc_port: 0,
+            admin_port: 0,
             ..Default::default()
         };
         run(config.clone(), async {}).await.unwrap();

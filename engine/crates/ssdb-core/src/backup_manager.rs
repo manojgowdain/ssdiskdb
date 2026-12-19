@@ -119,6 +119,14 @@ impl<S: Storage> Manager<S> {
             last_error: Default::default(),
         })
     }
+    /// Prevent managed file operations from overlapping automatic backups.
+    pub async fn exclusive(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.busy.lock().await
+    }
+    /// Connected storage configuration, only for the trusted management service.
+    pub fn storage_settings(&self) -> Result<Json> {
+        Ok(config(&self.db.lock().unwrap())?.2)
+    }
     /// Return the schedule and last attempt time in epoch milliseconds.
     pub fn status(&self) -> Result<(Schedule, Option<u64>)> {
         let (s, t, _) = config(&self.db.lock().unwrap())?;

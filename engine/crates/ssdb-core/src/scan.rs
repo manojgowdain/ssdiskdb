@@ -327,6 +327,7 @@ pub(crate) fn js_string(v: &Value) -> String {
         Value::Bool(b) => b.to_string(),
         Value::Number(n) => number_to_string(*n),
         Value::String(s) => s.clone(),
+        Value::Utf16(u) => String::from_utf16_lossy(u),
         Value::Bytes(b) => String::from_utf8_lossy(b).into_owned(),
         Value::Array(items) => items
             .iter()

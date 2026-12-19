@@ -62,6 +62,22 @@ impl Scope {
         *value = Value::String(self.key(text(value)?));
         Ok(())
     }
+    /// Remove the namespace from returned stream keys.
+    pub fn stream_result(&self, mut result: Value) -> Result<Value> {
+        for entry in array(&mut result)? {
+            let (_, key) = object(entry)?
+                .iter_mut()
+                .find(|(k, _)| k == "key")
+                .ok_or_else(invalid)?;
+            *key = Value::String(
+                text(key)?
+                    .strip_prefix(&self.prefix)
+                    .ok_or_else(invalid)?
+                    .into(),
+            );
+        }
+        Ok(result)
+    }
     fn scope_list(&self, value: &mut Value) -> Result<()> {
         for k in array(value)? {
             self.scope(k)?;
@@ -258,9 +274,18 @@ mod tests {
                 .is_err()
         );
         let special = Scope::new("all");
-        db.set(&special.key("k"), &Value::String("own".into()), &Default::default()).await.unwrap();
-        let page=special.page(&db,Default::default()).await.unwrap();
-        assert_eq!(page.to_wire().to_string(),r#"{"cursor":null,"entries":[{"key":"s:k","value":"own"}]}"#);
+        db.set(
+            &special.key("k"),
+            &Value::String("own".into()),
+            &Default::default(),
+        )
+        .await
+        .unwrap();
+        let page = special.page(&db, Default::default()).await.unwrap();
+        assert_eq!(
+            page.to_wire().to_string(),
+            r#"{"cursor":null,"entries":[{"key":"s:k","value":"own"}]}"#
+        );
         a.flush(&db).await.unwrap();
         assert!(!db.exists(&a.key("k")).await.unwrap());
         assert!(db.exists(&b.key("k")).await.unwrap());

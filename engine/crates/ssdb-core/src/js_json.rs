@@ -12,7 +12,8 @@
 //!   every JavaScript object; a repeated key keeps its first position and its last value.
 //!
 //! The parser accepts exactly the JSON grammar `JSON.parse` accepts. One difference: a lone
-//! UTF-16 surrogate escape (`"\ud800"`) cannot live in a Rust string and becomes U+FFFD.
+//! UTF-16 string values with lone surrogates use a separate representation. Object keys
+//! currently require valid UTF-8.
 //! Values deeper than [`MAX_DEPTH`] are refused instead of overflowing the stack.
 
 use std::fmt::{self, Write as _};
@@ -29,12 +30,24 @@ pub enum JsValue {
     Bool(bool),
     /// A JavaScript number (a double).
     Number(f64),
-    /// A string.
+    /// A valid UTF-8 string.
     String(String),
+    /// A JavaScript string containing unpaired UTF-16 surrogate units.
+    Utf16(Vec<u16>),
     /// An array.
     Array(Vec<JsValue>),
     /// An object, its keys in JavaScript order.
     Object(JsObject),
+}
+
+impl JsValue {
+    /// Construct a JavaScript string, preserving unpaired UTF-16 units.
+    pub fn from_utf16(units: Vec<u16>) -> Self {
+        match String::from_utf16(&units) {
+            Ok(s) => Self::String(s),
+            Err(_) => Self::Utf16(units),
+        }
+    }
 }
 
 /// An object's entries in the order JavaScript enumerates them (see the module docs).
@@ -220,6 +233,22 @@ pub fn write_value(out: &mut String, value: &JsValue) {
         JsValue::Number(n) if n.is_finite() => out.push_str(&number_to_string(*n)),
         JsValue::Number(_) => out.push_str("null"),
         JsValue::String(s) => write_string(out, s),
+        JsValue::Utf16(units) => {
+            out.push('"');
+            for scalar in char::decode_utf16(units.iter().copied()) {
+                match scalar {
+                    Ok(c) => {
+                        let mut escaped = String::new();
+                        write_string(&mut escaped, &c.to_string());
+                        out.push_str(&escaped[1..escaped.len() - 1]);
+                    }
+                    Err(e) => {
+                        let _ = write!(out, "\\u{:04x}", e.unpaired_surrogate());
+                    }
+                }
+            }
+            out.push('"');
+        }
         JsValue::Array(items) => {
             out.push('[');
             for (i, v) in items.iter().enumerate() {
@@ -326,7 +355,7 @@ impl Parser<'_> {
             Some(b'n') => self.literal("null", JsValue::Null),
             Some(b't') => self.literal("true", JsValue::Bool(true)),
             Some(b'f') => self.literal("false", JsValue::Bool(false)),
-            Some(b'"') => Ok(JsValue::String(self.string()?)),
+            Some(b'"') => Ok(JsValue::from_utf16(self.string()?)),
             Some(b'-' | b'0'..=b'9') => self.number(),
             Some(b'[') => {
                 if depth >= MAX_DEPTH {
@@ -369,7 +398,7 @@ impl Parser<'_> {
                     if self.s.get(self.i) != Some(&b'"') {
                         return Err(self.err("expected a string key"));
                     }
-                    let k = self.string()?;
+                    let k = String::from_utf16_lossy(&self.string()?);
                     self.ws();
                     if self.s.get(self.i) != Some(&b':') {
                         return Err(self.err("expected ':'"));
@@ -449,9 +478,9 @@ impl Parser<'_> {
         )
     }
 
-    fn string(&mut self) -> Result<String, ParseError> {
+    fn string(&mut self) -> Result<Vec<u16>, ParseError> {
         self.i += 1; // opening quote
-        let mut out = String::new();
+        let mut out = Vec::new();
         let mut plain = self.i;
         loop {
             let Some(&b) = self.s.get(self.i) else {
@@ -459,49 +488,30 @@ impl Parser<'_> {
             };
             match b {
                 b'"' => {
-                    out.push_str(&self.text[plain..self.i]);
+                    out.extend(self.text[plain..self.i].encode_utf16());
                     self.i += 1;
                     return Ok(out);
                 }
                 0..=0x1f => return Err(self.err("control character in string")),
                 b'\\' => {
-                    out.push_str(&self.text[plain..self.i]);
+                    out.extend(self.text[plain..self.i].encode_utf16());
                     self.i += 1;
                     let Some(&e) = self.s.get(self.i) else {
                         return Err(self.err("unterminated string"));
                     };
                     self.i += 1;
                     match e {
-                        b'"' => out.push('"'),
-                        b'\\' => out.push('\\'),
-                        b'/' => out.push('/'),
-                        b'b' => out.push('\u{8}'),
-                        b'f' => out.push('\u{c}'),
-                        b'n' => out.push('\n'),
-                        b'r' => out.push('\r'),
-                        b't' => out.push('\t'),
+                        b'"' => out.push('"' as u16),
+                        b'\\' => out.push('\\' as u16),
+                        b'/' => out.push('/' as u16),
+                        b'b' => out.push('\u{8}' as u16),
+                        b'f' => out.push('\u{c}' as u16),
+                        b'n' => out.push('\n' as u16),
+                        b'r' => out.push('\r' as u16),
+                        b't' => out.push('\t' as u16),
                         b'u' => {
-                            let hi = self.hex4()?;
-                            let c = if (0xD800..0xDC00).contains(&hi)
-                                && self.s[self.i..].starts_with(b"\\u")
-                            {
-                                let save = self.i;
-                                self.i += 2;
-                                let lo = self.hex4()?;
-                                if (0xDC00..0xE000).contains(&lo) {
-                                    char::from_u32(
-                                        0x10000
-                                            + ((u32::from(hi) - 0xD800) << 10)
-                                            + (u32::from(lo) - 0xDC00),
-                                    )
-                                } else {
-                                    self.i = save; // the next escape stands on its own
-                                    None
-                                }
-                            } else {
-                                char::from_u32(u32::from(hi))
-                            };
-                            out.push(c.unwrap_or('\u{FFFD}'));
+                            let unit = self.hex4()?;
+                            out.push(unit);
                         }
                         _ => {
                             self.i -= 1;
@@ -557,12 +567,8 @@ mod tests {
         );
         assert_eq!(round(r#""\b\f\n\r\t""#), r#""\b\f\n\r\t""#);
         assert_eq!(round(r#""\ud83d\ude00""#), "\"😀\"");
-        assert_eq!(
-            round(r#""\ud800x""#),
-            "\"\u{FFFD}x\"",
-            "lone surrogates become U+FFFD"
-        );
-        assert_eq!(round(r#""\ud800\u0041""#), "\"\u{FFFD}A\"");
+        assert_eq!(round(r#""\ud800x""#), r#""\ud800x""#);
+        assert_eq!(round(r#""\ud800\u0041""#), r#""\ud800A""#);
     }
 
     #[test]

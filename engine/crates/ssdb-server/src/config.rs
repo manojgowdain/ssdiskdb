@@ -13,6 +13,10 @@ pub struct Config {
     pub host: String,
     pub port: u16,
     pub grpc_port: u16,
+    /// Loopback administration listener port.
+    pub admin_port: u16,
+    pub metrics_token: Option<String>,
+    pub cors_origins: Option<String>,
     pub read_only: bool,
     pub durability: String,
     pub cache: Option<usize>,
@@ -37,6 +41,9 @@ impl Default for Config {
             host: "0.0.0.0".into(),
             port: 8971,
             grpc_port: 8972,
+            admin_port: 8973,
+            metrics_token: None,
+            cors_origins: None,
             read_only: false,
             durability: "async".into(),
             cache: None,
@@ -94,6 +101,9 @@ impl Config {
             ("host", "HOST"),
             ("port", "PORT"),
             ("grpc_port", "GRPC_PORT"),
+            ("admin_port", "ADMIN_PORT"),
+            ("metrics_token", "METRICS_TOKEN"),
+            ("cors_origins", "CORS_ORIGINS"),
             ("read_only", "READ_ONLY"),
             ("durability", "DURABILITY"),
             ("cache", "CACHE_ENTRIES"),
@@ -116,8 +126,10 @@ impl Config {
                 .or_else(|| environment.get(&format!("SSDISKDB_{env}")).cloned())
             {
                 let value = match name {
-                    "port" | "grpc_port" | "cache" | "cache_max_bytes" | "resp_port"
-                    | "backup_interval" | "backup_keep" => toml::Value::Integer(value.parse()?),
+                    "port" | "grpc_port" | "admin_port" | "cache" | "cache_max_bytes"
+                    | "resp_port" | "backup_interval" | "backup_keep" => {
+                        toml::Value::Integer(value.parse()?)
+                    }
                     "read_only" => toml::Value::Boolean(value.parse()?),
                     _ => toml::Value::String(value),
                 };
@@ -148,7 +160,7 @@ impl Config {
         if self.tls_key.is_some() != self.tls_cert.is_some()
             || self.resp_key.is_some() != self.resp_cert.is_some()
         {
-            return Err("TLS requires a key and certificate".into());
+            return Err("HTTPS requires both --tls-key and --tls-cert (RESP TLS also requires both --resp-key and --resp-cert)".into());
         }
         if self.backup_dir.is_some() != self.backup_interval.is_some() {
             return Err("Backup directory and interval must be provided together".into());
