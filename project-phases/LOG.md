@@ -11,6 +11,16 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-18 · Step 6.2 Auth store · home
+- **Changed:** ssdb-server src/auth.rs, lib.rs, Cargo files.
+- **Check:** cargo test -p ssdb-server passed corpus-copy auth, blocked identity, wrong key, IP fallback, WAL, timeout, future-version rejection and restart.
+- **Notes for next session:** Continue 6.3 Catalog and scoping.
+
+## 2026-12-18 · Step 6.1 Server skeleton · home
+- **Changed:** ssdb-server Cargo.toml, src/config.rs, lib.rs, main.rs, Cargo.lock.
+- **Check:** cargo test -p ssdb-server passed precedence and lifecycle tests; built executable started and stopped twice via Ctrl-Break on the same temporary folder.
+- **Notes for next session:** Continue 6.2 Auth store.
+
 ## 2026-12-18 · Step 5.42 Differential at scale · home
 - **Changed:** ssdb-compat README, Cargo.toml and differential runner,
   ssdb-core src/{geo,lib}.rs, Phase 5 checklist and tracker totals.

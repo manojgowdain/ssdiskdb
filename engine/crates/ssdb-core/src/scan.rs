@@ -672,6 +672,15 @@ impl<S: Storage> Core<S> {
     /// `namespace` (`all` for every one). The cursor is the last storage key listed.
     #[ssdb_macros::operation(("getAllKeysPage", true))]
     pub async fn get_all_keys_page(&self, options: &KeyPageOptions) -> Result<KeyPageResult> {
+        self.get_all_keys_page_under(options, None).await
+    }
+
+    /// Page only records with the supplied logical prefix, independent of namespace labels.
+    pub async fn get_all_keys_page_under(
+        &self,
+        options: &KeyPageOptions,
+        prefix: Option<&str>,
+    ) -> Result<KeyPageResult> {
         check_page_limit(options.limit)?;
         let limit = options.limit.unwrap_or(100.0) as usize;
         let search = options
@@ -696,6 +705,11 @@ impl<S: Storage> Core<S> {
         self.walk(start, Bound::Unbounded, |raw_key, raw_value| {
             let key = String::from_utf8_lossy(raw_key);
             if key.starts_with("config:") || keys::is_derived_key(&key) {
+                return Ok(Walk::Next);
+            }
+            if prefix.is_some_and(|prefix| {
+                !keys::parse_storage_key(&key).is_some_and(|p| p.name.starts_with(prefix))
+            }) {
                 return Ok(Walk::Next);
             }
             if let Some(search) = &search {

@@ -1,0 +1,644 @@
+{
+  "data": [
+    {
+      "name": "get",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "set",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "setnx",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "getset",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "append",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "strlen",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "del",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": false
+    },
+    {
+      "name": "unlink",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": false
+    },
+    {
+      "name": "exists",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "expire",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "expireat",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "pexpire",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "ttl",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "pttl",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "persist",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "type",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "rename",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": false
+    },
+    {
+      "name": "renamenx",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "keys",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "scanKeys",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "randomkey",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "dbsize",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "mget",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "mset",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "msetnx",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "mdelete",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": false
+    },
+    {
+      "name": "batch",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": false
+    },
+    {
+      "name": "scan",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "getAllKeys",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "getAllKeysPage",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "stats",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "incr",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "decr",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "incrby",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "decrby",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "hset",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "hget",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "hdel",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": false
+    },
+    {
+      "name": "hgetall",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "hmget",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "hmset",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "hexists",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "hlen",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "hkeys",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "hvals",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "hincrby",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "zset",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "zget",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "zdel",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": false
+    },
+    {
+      "name": "zrem",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": false
+    },
+    {
+      "name": "zrange",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "zrank",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "zscore",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "zcard",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "zrevrange",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "zrangebyscore",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "zrevrangebyscore",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "zrevrank",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "zcount",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "zincrby",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "zremrangebyscore",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": false
+    },
+    {
+      "name": "atomic",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "cas",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "rateLimit",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "lpush",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "rpush",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "lpop",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": false
+    },
+    {
+      "name": "rpop",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": false
+    },
+    {
+      "name": "lrange",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "llen",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "lindex",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "sadd",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "srem",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": false
+    },
+    {
+      "name": "smembers",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "sismember",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "scard",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "setbit",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "getbit",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "bitcount",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "bitop",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "bitfield",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "pfadd",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "pfcount",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "pfmerge",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "geoadd",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "geodist",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "geosearch",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "xadd",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "xrange",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "xread",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "jsonset",
+      "readOnly": false,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "jsonget",
+      "readOnly": true,
+      "requiresConfirmation": false,
+      "adminOnly": false
+    },
+    {
+      "name": "jsondel",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": false
+    },
+    {
+      "name": "flush",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": true
+    },
+    {
+      "name": "flushall",
+      "readOnly": false,
+      "requiresConfirmation": true,
+      "adminOnly": true
+    }
+  ],
+  "admin": [
+    {
+      "name": "info",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "health",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "usage",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "metricsText",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "checkIntegrity",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "compact",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "setReadOnly",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "cacheStats",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "cacheInvalidate",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "cacheWarm",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "backup",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "backupNow",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "backupStatus",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "manageBackups",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "restore",
+      "requiresConfirmation": true
+    },
+    {
+      "name": "exportData",
+      "requiresConfirmation": false
+    },
+    {
+      "name": "importData",
+      "requiresConfirmation": true
+    }
+  ]
+}

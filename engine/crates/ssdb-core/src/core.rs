@@ -1152,6 +1152,33 @@ impl<S: Storage> Core<S> {
     pub async fn flushall(&self) -> Result<()> {
         self.clear_data().await
     }
+    /// Delete only records and companion indexes belonging to one remote server.
+    #[ssdb_macros::operation(("flushall", false))]
+    pub async fn flush_namespace(&self, server_id: &str) -> Result<()> {
+        let prefix = keys::server_namespace_prefix(server_id);
+        let belongs =
+            |key: &str| keys::parse_storage_key(key).is_some_and(|p| p.name.starts_with(&prefix));
+        let all = self
+            .store
+            .iter(KeyRange::all(), Direction::Forward, None, None)
+            .await?;
+        let mut batch = Batch::new();
+        for (key, _) in all {
+            let Ok(name) = std::str::from_utf8(&key) else {
+                continue;
+            };
+            if belongs(name)
+                || parse_ttl_index_key(name).is_some_and(|(_, primary)| belongs(primary))
+                || keys::parse_any_zset_index_key(name).is_some_and(|p| p.name.starts_with(&prefix))
+            {
+                batch.delete(key);
+                if batch.len() >= 10000 {
+                    self.commit_batch(std::mem::take(&mut batch)).await?;
+                }
+            }
+        }
+        self.commit_batch(batch).await
+    }
     pub(crate) async fn clear_data(&self) -> Result<()> {
         let all = self
             .store

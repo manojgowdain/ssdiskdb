@@ -6,8 +6,8 @@
 **Last updated:** 2026-12-18 (home)
 **Branch:** `rust-1.0.0`
 **Current phase:** Phase 6: Rust server
-**Last step done:** 5.42 Differential at scale
-**Next step:** **6.1 Server skeleton** ([phase-06-rust-server.md](phases/phase-06-rust-server.md))
+**Last step done:** 6.2 Auth store
+**Next step:** **6.3 Catalog and scoping** ([phase-06-rust-server.md](phases/phase-06-rust-server.md))
 **Parallel track (user, 2026-12-17):** Phase 7 Go dashboard, in a second
 session that edits only `dashboard/` and `phases/phase-07-*.md`. Last done
 7.3 First-run import; next **7.4 Passwords**. Steps 7.1–7.6 do not need the engine.
@@ -22,7 +22,7 @@ session that edits only `dashboard/` and `phases/phase-07-*.md`. Last done
 | [3 Scaffolding](phases/phase-03-scaffolding.md) | 2 / 2 | ✅ Done 2026-12-16 |
 | [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 11 / 11 | ✅ Done 2026-12-16 |
 | [5 Rust core](phases/phase-05-rust-core.md) | 42 / 42 | ✅ Done 2026-12-18 |
-| [6 Rust server](phases/phase-06-rust-server.md) | 0 / 21 | ▶ Next: 6.1 |
+| [6 Rust server](phases/phase-06-rust-server.md) | 2 / 21 | ▶ In progress (next: 6.3) |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 3 / 17 | ▶ Parallel track (next: 7.4) |
 | [8 Frontend](phases/phase-08-frontend.md) | 0 / 2 | ⏳ |
 | [9 Go CLI](phases/phase-09-go-cli.md) | 0 / 14 | ⏳ |
@@ -31,8 +31,8 @@ session that edits only `dashboard/` and `phases/phase-07-*.md`. Last done
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 8 | ⏳ (runs before 12 and 13) |
 | [12 New modules](phases/phase-12-new-modules.md) | 0 / 5 | ⏳ after 1.0 |
 | [13 Security](phases/phase-13-security.md) | 0 / 6 | ⏳ after 1.0 |
-| **To 1.0.0** (phases 0–11, 14) | **72 / 141** | |
-| **All** | **72 / 152** | |
+| **To 1.0.0** (phases 0–11, 14) | **74 / 141** | |
+| **All** | **74 / 152** | |
 
 ## Decisions in force (plan section J)
 

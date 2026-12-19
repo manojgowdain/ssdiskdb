@@ -5,11 +5,11 @@
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 
-- [ ] **6.1 Server skeleton.** Binary `ssdiskdb-server`: config from TOML,
+- [x] **6.1 Server skeleton.** Binary `ssdiskdb-server`: config from TOML,
   `SSDISKDB_*` env vars and flags (same names as `ssdiskdb start`),
   logging, graceful shutdown on SIGTERM/Ctrl-C.
   **Check:** it starts, logs, stops cleanly, and closes LevelDB.
-- [ ] **6.2 Auth store.** `rusqlite` (bundled) opens
+- [x] **6.2 Auth store.** `rusqlite` (bundled) opens
   `<folder>/ssdiskdb-config.sqlite`: WAL, busy timeout 5000, refuses
   `user_version > 1`, never migrates. Port of `authenticateRemote`
   (claimed ID or IP, blocked servers, constant-time compare).
