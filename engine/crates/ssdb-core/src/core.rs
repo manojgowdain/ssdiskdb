@@ -993,6 +993,52 @@ impl<S: Storage> Core<S> {
             .map(|_| ())
     }
 
+    /// Snapshot live records for optimistic RESP WATCH validation.
+    pub async fn fingerprint(&self, key: &str) -> Result<Vec<(String, Record)>> {
+        let mut records = Vec::new();
+        for full in self.storage_keys_of(key, &DATA_PREFIXES).await? {
+            if let Some(record) = self.read_live_record(&full).await? {
+                records.push((full, record));
+            }
+        }
+        Ok(records)
+    }
+
+    /// Modify one list while preserving its format and expiry.
+    pub async fn edit_list<T>(
+        &self,
+        name: &str,
+        edit: impl FnOnce(&mut Vec<Value>) -> Result<T>,
+    ) -> Result<T> {
+        let full = keys::storage_key("l", name, None);
+        let _guard = self.locks.lock(full.as_bytes()).await;
+        let record = self.read_live_record(&full).await?;
+        let mut values = match record.as_ref() {
+            Some(r) => match crate::value::decode_payload(&r.payload)? {
+                Value::Array(a) => a,
+                _ => {
+                    return Err(CoreError::Type(
+                        "WRONGTYPE Operation against a non-list key".into(),
+                    ));
+                }
+            },
+            None => vec![],
+        };
+        let result = edit(&mut values)?;
+        if values.is_empty() {
+            self.remove_live_record(&full).await?;
+        } else {
+            self.write_record(
+                &full,
+                &crate::value::encode_payload(&Value::Array(values)),
+                record.as_ref().and_then(|r| r.expires_at),
+                None,
+            )
+            .await?;
+        }
+        Ok(result)
+    }
+
     /// Copy a logical key with all its data and expirations intact.
     pub async fn copy_key(&self, key: &str, new_key: &str, replace: bool) -> Result<bool> {
         self.transfer_key(key, new_key, false, replace).await

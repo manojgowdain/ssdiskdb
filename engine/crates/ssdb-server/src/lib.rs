@@ -93,8 +93,13 @@ pub async fn run(
             })?;
     }
     let resp_listener = if let Some(port) = config.resp_port {
-        if config.resp_key.is_some() || !matches!(config.resp_host.as_str(), "127.0.0.1" | "::1") {
-            return Err("RESP TLS/non-loopback requires the full RESP TLS implementation".into());
+        if !matches!(config.resp_host.as_str(), "127.0.0.1" | "::1")
+            && (config.resp_key.is_none()
+                || config.resp_password.as_deref().is_none_or(str::is_empty))
+        {
+            return Err(
+                "Non-loopback RESP listeners require both a password and TLS certificates".into(),
+            );
         }
         Some(tokio::net::TcpListener::bind((config.resp_host.as_str(), port)).await?)
     } else {
@@ -121,7 +126,7 @@ pub async fn run(
         resp: resp_address.map(|address| admin::proto::RespListener {
             port: address.port() as u32,
             host: config.resp_host.clone(),
-            tls: false,
+            tls: config.resp_key.is_some(),
             password: config.resp_password.is_some(),
         }),
     };

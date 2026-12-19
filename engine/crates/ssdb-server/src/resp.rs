@@ -31,6 +31,11 @@ enum Reply {
     Bulk(Option<Vec<u8>>),
     Array(Vec<Reply>),
     Map(Vec<(Reply, Reply)>),
+    Set(Vec<Reply>),
+    Double(f64),
+    NullArray,
+    Many(Vec<Reply>),
+    Push(Vec<Reply>),
 }
 impl Reply {
     fn bulk(s: impl Into<Vec<u8>>) -> Self {
@@ -85,6 +90,33 @@ impl Reply {
             }
             Self::Array(items) => {
                 header!("*", items.len());
+                for item in items {
+                    item.encode(protocol, output);
+                }
+            }
+            Self::Set(items) => {
+                header!(if protocol == 3 { "~" } else { "*" }, items.len());
+                for item in items {
+                    item.encode(protocol, output);
+                }
+            }
+            Self::Double(n) => {
+                if protocol == 3 {
+                    header!(",", n);
+                } else {
+                    Self::bulk(n.to_string()).encode(protocol, output);
+                }
+            }
+            Self::NullArray => {
+                output.extend_from_slice(if protocol == 3 { b"_\r\n" } else { b"*-1\r\n" })
+            }
+            Self::Many(items) => {
+                for item in items {
+                    item.encode(protocol, output);
+                }
+            }
+            Self::Push(items) => {
+                header!(if protocol == 3 { ">" } else { "*" }, items.len());
                 for item in items {
                     item.encode(protocol, output);
                 }
@@ -190,6 +222,28 @@ struct Context {
     lib_version: String,
     identity: Option<(String, String)>,
     ip: SocketAddr,
+    queued: Option<Vec<Command>>,
+    queue_failed: bool,
+    watched: std::collections::HashMap<String, Vec<(String, ssdb_core::core::Record)>>,
+    subscriptions: std::collections::HashMap<(bool, String), tokio::task::JoinHandle<()>>,
+    events: tokio::sync::mpsc::Sender<Reply>,
+}
+impl Context {
+    fn clear_subscriptions(&mut self) {
+        for (_, task) in self.subscriptions.drain() {
+            task.abort();
+        }
+    }
+    fn channel_prefix(&self) -> String {
+        self.identity.as_ref().map_or(String::new(), |(id, _)| {
+            ssdb_core::keys::server_namespace_prefix(id)
+        })
+    }
+}
+impl Drop for Context {
+    fn drop(&mut self) {
+        self.clear_subscriptions();
+    }
 }
 #[derive(Clone)]
 struct Server {
@@ -261,12 +315,250 @@ impl Server {
             {
                 ctx.authenticated = false;
                 ctx.identity = None;
+                ctx.clear_subscriptions();
             }
         }
         if !ctx.authenticated && !matches!(name.as_str(), "AUTH" | "HELLO" | "QUIT" | "RESET") {
             return Reply::error("NOAUTH Authentication required.");
         }
+        if ctx.protocol == 2
+            && !ctx.subscriptions.is_empty()
+            && !matches!(
+                name.as_str(),
+                "SUBSCRIBE"
+                    | "PSUBSCRIBE"
+                    | "UNSUBSCRIBE"
+                    | "PUNSUBSCRIBE"
+                    | "PING"
+                    | "QUIT"
+                    | "RESET"
+            )
+        {
+            return Reply::error(format!(
+                "Can't execute '{}': only (P)SUBSCRIBE / (P)UNSUBSCRIBE / PING / QUIT / RESET are allowed in this context",
+                name.to_lowercase()
+            ));
+        }
+        if ctx.queued.is_some()
+            && !matches!(
+                name.as_str(),
+                "MULTI" | "EXEC" | "DISCARD" | "QUIT" | "RESET"
+            )
+        {
+            if matches!(
+                name.as_str(),
+                "AUTH"
+                    | "HELLO"
+                    | "SUBSCRIBE"
+                    | "PSUBSCRIBE"
+                    | "UNSUBSCRIBE"
+                    | "PUNSUBSCRIBE"
+                    | "WATCH"
+            ) {
+                ctx.queue_failed = true;
+                return Reply::error("Command not allowed inside a transaction");
+            }
+            if let Some((min, max)) = data_commands::bounds(&name) {
+                if args.len() < min || max.is_some_and(|m| args.len() > m) {
+                    ctx.queue_failed = true;
+                    return wrong();
+                }
+            } else {
+                ctx.queue_failed = true;
+                return Reply::error(format!("unknown command '{}'", name.to_lowercase()));
+            }
+            ctx.queued.as_mut().unwrap().push(command.clone());
+            return Reply::Simple("QUEUED".into());
+        }
         match name.as_str() {
+            "SUBSCRIBE" | "PSUBSCRIBE" | "UNSUBSCRIBE" | "PUNSUBSCRIBE" => {
+                let pattern = name.starts_with('P');
+                let removing = name.ends_with("UNSUBSCRIBE");
+                if !removing && args.is_empty() {
+                    return wrong();
+                }
+                let prefix = ctx.channel_prefix();
+                let names = if removing && args.is_empty() {
+                    ctx.subscriptions
+                        .keys()
+                        .filter(|(p, _)| *p == pattern)
+                        .map(|(_, n)| n.clone())
+                        .collect::<Vec<_>>()
+                } else {
+                    match args
+                        .iter()
+                        .map(|a| String::from_utf8(a.clone()))
+                        .collect::<Result<Vec<_>, _>>()
+                    {
+                        Ok(names) => names,
+                        Err(_) => return Reply::error("channel names must be UTF-8"),
+                    }
+                };
+                let mut replies = vec![];
+                if names.is_empty() {
+                    replies.push(Reply::Push(vec![
+                        Reply::bulk(name.to_lowercase()),
+                        Reply::Bulk(None),
+                        Reply::Integer(ctx.subscriptions.len() as i64),
+                    ]));
+                }
+                for channel in names {
+                    let key = (pattern, channel.clone());
+                    if removing {
+                        if let Some(handle) = ctx.subscriptions.remove(&key) {
+                            handle.abort();
+                            let _ = handle.await;
+                        }
+                    } else if !ctx.subscriptions.contains_key(&key) {
+                        let mut subscription = if pattern {
+                            self.core.psubscribe(&(prefix.clone() + &channel))
+                        } else {
+                            self.core.subscribe(&(prefix.clone() + &channel))
+                        };
+                        let tx = ctx.events.clone();
+                        let prefix = prefix.clone();
+                        let name = channel.clone();
+                        ctx.subscriptions.insert(
+                            key,
+                            tokio::spawn(async move {
+                                while let Some((channel, message)) = subscription.recv().await {
+                                    let mut values = vec![Reply::bulk(if pattern {
+                                        "pmessage"
+                                    } else {
+                                        "message"
+                                    })];
+                                    if pattern {
+                                        values.push(Reply::bulk(name.clone()));
+                                    }
+                                    values.push(Reply::bulk(
+                                        channel.strip_prefix(&prefix).unwrap_or(&channel),
+                                    ));
+                                    values.push(Reply::bulk(message));
+                                    if tx.send(Reply::Push(values)).await.is_err() {
+                                        break;
+                                    }
+                                }
+                            }),
+                        );
+                    }
+                    replies.push(Reply::Push(vec![
+                        Reply::bulk(name.to_lowercase()),
+                        Reply::bulk(channel),
+                        Reply::Integer(ctx.subscriptions.len() as i64),
+                    ]));
+                }
+                Reply::Many(replies)
+            }
+            "PUBLISH" if args.len() == 2 => {
+                let (Ok(channel), Ok(message)) =
+                    (std::str::from_utf8(&args[0]), std::str::from_utf8(&args[1]))
+                else {
+                    return Reply::error("Pub/Sub requires UTF-8");
+                };
+                Reply::Integer(
+                    self.core
+                        .publish(&(ctx.channel_prefix() + channel), message)
+                        as i64,
+                )
+            }
+            "PUBSUB" if !args.is_empty() => {
+                let prefix = ctx.channel_prefix();
+                match text(0).to_uppercase().as_str() {
+                    "CHANNELS" => Reply::Array(
+                        self.core
+                            .pubsub_channels(
+                                &(prefix.clone() + if args.len() > 1 { text(1) } else { "*" }),
+                            )
+                            .iter()
+                            .filter_map(|s| s.strip_prefix(&prefix))
+                            .map(Reply::bulk)
+                            .collect(),
+                    ),
+                    "NUMSUB" => Reply::Array(
+                        args[1..]
+                            .iter()
+                            .flat_map(|s| {
+                                [
+                                    Reply::bulk(s.clone()),
+                                    Reply::Integer(self.core.pubsub_numsub(
+                                        &(prefix.clone() + &String::from_utf8_lossy(s)),
+                                    ) as i64),
+                                ]
+                            })
+                            .collect(),
+                    ),
+                    _ => Reply::error("unsupported PUBSUB command"),
+                }
+            }
+            "MULTI" if args.is_empty() => {
+                if ctx.queued.is_some() {
+                    Reply::error("MULTI calls can not be nested")
+                } else {
+                    ctx.queued = Some(vec![]);
+                    ctx.queue_failed = false;
+                    Reply::ok()
+                }
+            }
+            "DISCARD" if args.is_empty() => {
+                if ctx.queued.take().is_none() {
+                    Reply::error("DISCARD without MULTI")
+                } else {
+                    ctx.queue_failed = false;
+                    ctx.watched.clear();
+                    Reply::ok()
+                }
+            }
+            "WATCH" if !args.is_empty() => {
+                let _guard = self.gate.lock().await;
+                for key in args {
+                    let Ok(key) = std::str::from_utf8(key) else {
+                        return Reply::error("binary (non UTF-8) keys are not supported");
+                    };
+                    let key = ctx.identity.as_ref().map_or(key.to_owned(), |(id, _)| {
+                        crate::scope::Scope::new(id).key(key)
+                    });
+                    match self.core.fingerprint(&key).await {
+                        Ok(snapshot) => {
+                            ctx.watched.insert(key, snapshot);
+                        }
+                        Err(e) => return Reply::error(e.message()),
+                    }
+                }
+                Reply::ok()
+            }
+            "UNWATCH" if args.is_empty() => {
+                ctx.watched.clear();
+                Reply::ok()
+            }
+            "EXEC" if args.is_empty() => {
+                let Some(queue) = ctx.queued.take() else {
+                    return Reply::error("EXEC without MULTI");
+                };
+                let watched = std::mem::take(&mut ctx.watched);
+                if std::mem::take(&mut ctx.queue_failed) {
+                    return Reply::error(
+                        "EXECABORT Transaction discarded because of previous errors.",
+                    );
+                }
+                let _guard = self.gate.lock().await;
+                for (key, old) in watched {
+                    match self.core.fingerprint(&key).await {
+                        Ok(now) if now == old => {}
+                        Ok(_) => return Reply::NullArray,
+                        Err(e) => return Reply::error(e.message()),
+                    }
+                }
+                let mut replies = vec![];
+                for command in queue {
+                    let word = String::from_utf8_lossy(&command[0]).to_uppercase();
+                    let reply = match self.data_command(ctx, &word, &command[1..]).await {
+                        Ok(reply) => reply,
+                        Err(e) => Reply::error(e.message()),
+                    };
+                    replies.push(reply);
+                }
+                Reply::Array(replies)
+            }
             "AUTH" => {
                 if !(1..=2).contains(&args.len()) {
                     return wrong();
@@ -342,6 +634,10 @@ impl Server {
                 ctx.authenticated = self.password.is_none();
                 ctx.identity = None;
                 ctx.name = None;
+                ctx.queued = None;
+                ctx.queue_failed = false;
+                ctx.watched.clear();
+                ctx.clear_subscriptions();
                 Reply::Simple("RESET".into())
             }
             "SELECT" if args.len() == 1 => {
@@ -410,6 +706,7 @@ impl Server {
         ip: SocketAddr,
         mut stop: watch::Receiver<bool>,
     ) -> io::Result<()> {
+        let (events, mut incoming) = tokio::sync::mpsc::channel(128);
         let mut ctx = Context {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             protocol: 2,
@@ -419,6 +716,11 @@ impl Server {
             lib_version: String::new(),
             identity: None,
             ip,
+            queued: None,
+            queue_failed: false,
+            watched: Default::default(),
+            subscriptions: Default::default(),
+            events,
         };
         let mut input = Vec::new();
         let mut chunk = [0; 8192];
@@ -442,7 +744,11 @@ impl Server {
                     if input.len() >= MAX_REQUEST {
                         break;
                     }
-                    let n = tokio::select! {_=stop.changed()=>break,r=stream.read(&mut chunk)=>r?};
+                    let n = tokio::select! {
+                        _=stop.changed()=>break,
+                        event=incoming.recv()=>{if let Some(event)=event{let mut output=Vec::new();event.encode(ctx.protocol,&mut output);stream.write_all(&output).await?;}continue;},
+                        r=stream.read(&mut chunk)=>r?
+                    };
                     if n == 0 {
                         break;
                     }
@@ -459,6 +765,36 @@ impl Server {
         Ok(())
     }
 }
+async fn tls_config(config: &Config) -> io::Result<Option<tokio_rustls::TlsAcceptor>> {
+    let (Some(cert), Some(key)) = (&config.resp_cert, &config.resp_key) else {
+        return Ok(None);
+    };
+    let cert = tokio::fs::read(cert).await?;
+    let key = tokio::fs::read(key).await?;
+    let chain = rustls_pemfile::certs(&mut cert.as_slice()).collect::<io::Result<Vec<_>>>()?;
+    let key = rustls_pemfile::private_key(&mut key.as_slice())?
+        .ok_or_else(|| io::Error::other("Missing RESP private key"))?;
+    let builder = rustls::ServerConfig::builder();
+    let builder = if let Some(ca) = &config.resp_ca {
+        let ca = tokio::fs::read(ca).await?;
+        let mut roots = rustls::RootCertStore::empty();
+        for cert in rustls_pemfile::certs(&mut ca.as_slice()) {
+            roots.add(cert?).map_err(io::Error::other)?;
+        }
+        builder.with_client_cert_verifier(
+            rustls::server::WebPkiClientVerifier::builder(Arc::new(roots))
+                .build()
+                .map_err(io::Error::other)?,
+        )
+    } else {
+        builder.with_no_client_auth()
+    };
+    Ok(Some(tokio_rustls::TlsAcceptor::from(Arc::new(
+        builder
+            .with_single_cert(chain, key)
+            .map_err(io::Error::other)?,
+    ))))
+}
 pub(crate) async fn serve(
     listener: Option<TcpListener>,
     core: Arc<Core<LevelStorage>>,
@@ -469,6 +805,7 @@ pub(crate) async fn serve(
     let Some(listener) = listener else {
         return Ok(());
     };
+    let tls = tls_config(&config).await?;
     let server = Server {
         core,
         auth,
@@ -482,7 +819,12 @@ pub(crate) async fn serve(
     while !*stop.borrow() {
         tokio::select! {
             _=stop.changed()=>break,
-            accepted=listener.accept()=>{let(stream,ip)=accepted?;let server=server.clone();let rx=stop.clone();connections.spawn(async move{let _=server.connection(stream,ip,rx).await;});},
+            accepted=listener.accept()=>{let(stream,ip)=accepted?;let server=server.clone();let mut rx=stop.clone();let tls=tls.clone();connections.spawn(async move{
+                if let Some(tls)=tls{
+                    let result=tokio::select!{_=rx.changed()=>return,result=tls.accept(stream)=>result};
+                    if let Ok(stream)=result{let _=server.connection(stream,ip,rx).await;}
+                }else{let _=server.connection(stream,ip,rx).await;}
+            });},
             _=connections.join_next(),if !connections.is_empty()=>{},
         }
     }
