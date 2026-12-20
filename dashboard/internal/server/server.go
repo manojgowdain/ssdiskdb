@@ -16,7 +16,7 @@ import (
 )
 
 // Handler returns the dashboard's routes.
-func Handler() http.Handler {
+func Handler() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
 	return mux

@@ -222,7 +222,17 @@ impl SsDiskDbAdmin for AdminService {
     }
     async fn stats(&self, r: Request<Empty>) -> Rpc<JsonReport> {
         self.auth(&r)?;
-        report(self.core.stats().await.map_err(status)?)
+        let mut stats: serde_json::Value = serde_json::from_str(&crate::wire::encode(
+            &self.core.stats().await.map_err(status)?,
+        ))
+        .map_err(internal)?;
+        let counts = self.core.latency_buckets();
+        stats["performance"] = serde_json::json!({
+            "sampledAtMs":self.core.now(),
+            "process":crate::telemetry::sample(),
+            "latencyHistogram":{"upperBoundsMs":(0..counts.len()).map(|i|(i as f64/4.).exp2()/1000.).collect::<Vec<_>>(),"counts":counts.to_vec()}
+        });
+        json_report(stats)
     }
     async fn metrics_text(&self, r: Request<Empty>) -> Rpc<Text> {
         self.auth(&r)?;

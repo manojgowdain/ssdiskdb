@@ -354,8 +354,14 @@ pub async fn dispatch<S: Storage>(
         "xrange" => Value::Array(
             core.xrange(
                 key()?,
-                &args.get(1).map_or(Value::String("-".into()), Clone::clone),
-                &args.get(2).map_or(Value::String("+".into()), Clone::clone),
+                &args
+                    .get(1)
+                    .filter(|v| **v != Value::Undefined)
+                    .map_or(Value::String("-".into()), Clone::clone),
+                &args
+                    .get(2)
+                    .filter(|v| **v != Value::Undefined)
+                    .map_or(Value::String("+".into()), Clone::clone),
                 args.get(3).map(any_num),
             )
             .await?,

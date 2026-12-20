@@ -60,10 +60,15 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	if err != nil {
 		return err
 	}
+	handler, err := server.NewHandler(ctx, st, stdout)
+	if err != nil {
+		ln.Close()
+		return err
+	}
 	addr := ln.Addr().String()
 	log.Info("ssdiskdb-dashboard listening", "version", version.Version, "url", "http://"+addr, "data_dir", cfg.DataDir, "engine_admin", cfg.EngineAdminAddr)
 	if ready != nil {
 		ready <- addr
 	}
-	return server.Serve(ctx, ln, server.Handler(), cfg.ShutdownTimeout, log)
+	return server.Serve(ctx, ln, handler, cfg.ShutdownTimeout, log)
 }

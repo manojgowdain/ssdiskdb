@@ -245,12 +245,38 @@ impl Drop for Context {
         self.clear_subscriptions();
     }
 }
+#[derive(Default)]
+struct ScanCursors {
+    last: u64,
+    positions: std::collections::BTreeMap<u64, (String, String)>,
+}
+impl ScanCursors {
+    fn save(&mut self, prefix: String, position: String) -> String {
+        if position == "0" {
+            return position;
+        }
+        self.last += 1;
+        self.positions.insert(self.last, (prefix, position));
+        if self.positions.len() > 10_000 {
+            self.positions.pop_first();
+        }
+        self.last.to_string()
+    }
+    fn position(&self, prefix: &str, id: &str) -> Option<String> {
+        if id == "0" {
+            return Some("0".into());
+        }
+        let (owner, position) = self.positions.get(&id.parse::<u64>().ok()?)?;
+        (owner == prefix).then(|| position.clone())
+    }
+}
 #[derive(Clone)]
 struct Server {
     core: Arc<Core<LevelStorage>>,
     auth: Arc<AuthStore>,
     password: Option<Arc<str>>,
     gate: Arc<tokio::sync::Mutex<()>>,
+    cursors: Arc<std::sync::Mutex<ScanCursors>>,
 }
 impl Server {
     fn sign_in(&self, ctx: &mut Context, user: &str, secret: &str) -> bool {
@@ -551,7 +577,7 @@ impl Server {
                 let mut replies = vec![];
                 for command in queue {
                     let word = String::from_utf8_lossy(&command[0]).to_uppercase();
-                    let reply = match self.data_command(ctx, &word, &command[1..]).await {
+                    let reply = match Box::pin(self.data_command(ctx, &word, &command[1..])).await {
                         Ok(reply) => reply,
                         Err(e) => Reply::error(e.message()),
                     };
@@ -691,9 +717,19 @@ impl Server {
                 Reply::bulk(report)
             }
             "PING" | "ECHO" | "QUIT" | "RESET" | "SELECT" | "CLIENT" => wrong(),
+            _ if matches!(
+                name.as_str(),
+                "BLPOP" | "BRPOP" | "BLMOVE" | "BRPOPLPUSH" | "BZPOPMIN" | "BZPOPMAX"
+            ) || name == "XREAD" && args.iter().any(|a| a.eq_ignore_ascii_case(b"BLOCK")) =>
+            {
+                match Box::pin(self.blocking_command(ctx, &name, args)).await {
+                    Ok(reply) => reply,
+                    Err(e) => Reply::error(e.message()),
+                }
+            }
             _ => {
                 let _guard = self.gate.lock().await;
-                match self.data_command(ctx, &name, args).await {
+                match Box::pin(self.data_command(ctx, &name, args)).await {
                     Ok(reply) => reply,
                     Err(e) => Reply::error(e.message()),
                 }
@@ -731,9 +767,38 @@ impl Server {
                         .first()
                         .is_some_and(|v| v.eq_ignore_ascii_case(b"QUIT"));
                     let mut output = Vec::new();
-                    self.execute(&mut ctx, &command)
-                        .await
-                        .encode(ctx.protocol, &mut output);
+                    // A blocked consumer must stop when its socket closes. Read ahead only
+                    // into the bounded input buffer; keep command execution in order.
+                    let blocking = command.first().is_some_and(|b| {
+                        matches!(
+                            String::from_utf8_lossy(b).to_uppercase().as_str(),
+                            "BLPOP"
+                                | "BRPOP"
+                                | "BLMOVE"
+                                | "BRPOPLPUSH"
+                                | "BZPOPMIN"
+                                | "BZPOPMAX"
+                                | "XREAD"
+                        )
+                    });
+                    let reply = if blocking {
+                        let task = Box::pin(self.execute(&mut ctx, &command));
+                        tokio::pin!(task);
+                        loop {
+                            tokio::select! {
+                                biased;
+                                _=stop.changed()=>return Ok(()),
+                                r=stream.read(&mut chunk)=>{
+                                    let n=r?;if n==0||input.len()+n>MAX_REQUEST{return Ok(());}
+                                    input.extend_from_slice(&chunk[..n]);
+                                },
+                                reply=&mut task=>break reply
+                            }
+                        }
+                    } else {
+                        Box::pin(self.execute(&mut ctx, &command)).await
+                    };
+                    reply.encode(ctx.protocol, &mut output);
                     tokio::select! { _=stop.changed()=>break,r=stream.write_all(&output)=>r? }
                     input.drain(..used);
                     if quit {
@@ -814,6 +879,7 @@ pub(crate) async fn serve(
             .filter(|s| !s.is_empty())
             .map(Arc::from),
         gate: Default::default(),
+        cursors: Default::default(),
     };
     let mut connections = tokio::task::JoinSet::new();
     while !*stop.borrow() {

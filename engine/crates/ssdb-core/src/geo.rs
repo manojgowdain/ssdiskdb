@@ -133,7 +133,8 @@ impl<S: Storage> Core<S> {
         Ok(added)
     }
 
-    async fn geo_entries(&self, key: &str) -> Result<Vec<Value>> {
+    /// Read the stored geographical members for the Redis protocol.
+    pub async fn geo_entries(&self, key: &str) -> Result<Vec<Value>> {
         let full = keys::storage_key("geo", key, None);
         let _guard = self.locks.lock(full.as_bytes()).await;
         Ok(match self.read_live_record(&full).await? {

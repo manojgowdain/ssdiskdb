@@ -3,14 +3,14 @@
 > **Agents: update this file every time a step's Check passes** (rules in
 > [README.md](README.md)).
 
-**Last updated:** 2026-12-19 (home)
+**Last updated:** 2026-12-20 (home)
 **Branch:** `rust-1.0.0`
-**Current phase:** Phase 6: Rust server
-**Last step done:** 6.16 RESP, part 2
-**Next step:** **6.17 RESP, part 3** ([phase-06-rust-server.md](phases/phase-06-rust-server.md))
-**Parallel track (user, 2026-12-17):** Phase 7 Go dashboard, in a second
-session that edits only `dashboard/` and `phases/phase-07-*.md`. Last done
-7.3 First-run import; next **7.4 Passwords**. Steps 7.1–7.6 do not need the engine.
+**Current phase:** Phase 7: Go dashboard
+**Last step done:** 7.5 Sign-in
+**Next step:** **7.5a Remote sign-in** ([phase-07-go-dashboard.md](phases/phase-07-go-dashboard.md))
+**Dashboard track (user, 2026-12-17):** Phase 7 was started in a separate
+session. Last done 7.5 Sign-in; next 7.5a Remote sign-in. The engine is
+now available for the dashboard's later integration steps.
 
 ## Progress
 
@@ -22,20 +22,20 @@ session that edits only `dashboard/` and `phases/phase-07-*.md`. Last done
 | [3 Scaffolding](phases/phase-03-scaffolding.md) | 2 / 2 | ✅ Done 2026-12-16 |
 | [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 11 / 11 | ✅ Done 2026-12-16 |
 | [5 Rust core](phases/phase-05-rust-core.md) | 42 / 42 | ✅ Done 2026-12-18 |
-| [6 Rust server](phases/phase-06-rust-server.md) | 16 / 21 | ▶ In progress (next: 6.17) |
-| [7 Go dashboard](phases/phase-07-go-dashboard.md) | 3 / 17 | ▶ Parallel track (next: 7.4) |
+| [6 Rust server](phases/phase-06-rust-server.md) | 21 / 21 | ✅ Done 2026-12-20 |
+| [7 Go dashboard](phases/phase-07-go-dashboard.md) | 5 / 17 | ▶ In progress (next: 7.5a) |
 | [8 Frontend](phases/phase-08-frontend.md) | 0 / 2 | ⏳ |
 | [9 Go CLI](phases/phase-09-go-cli.md) | 0 / 14 | ⏳ |
 | [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 0 / 3 | ⏳ |
 | [11 Other SDKs](phases/phase-11-other-sdks.md) | 0 / 7 | ⏳ |
-| [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 8 | ⏳ (runs before 12 and 13) |
+| [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 9 | ⏳ (runs before 12 and 13) |
 | [12 All-in-one modules](phases/phase-12-new-modules.md) | 0 / 9 | ⏳ after 1.0 |
 | [13 Security](phases/phase-13-security.md) | 0 / 6 | ⏳ after 1.0 |
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| **To 1.0.0** (phases 0–11, 14) | **88 / 141** | |
-| **All** | **86 / 195** | |
+| **To 1.0.0** (phases 0–11, 14) | **95 / 142** | |
+| **All** | **95 / 196** | |
 
 ## Decisions in force (plan section J)
 
@@ -54,6 +54,11 @@ existing HTTP routes and explicit compatibility options. See G.3 of the plan.
 Prioritize caching, Bloom filters, batching and persistent gRPC. Measure
 throughput, latency percentiles, cache hit rate, CPU, RAM and disk I/O in
 the dashboard and benchmarks. Revisit per-element storage after 1.0.
+6.20 measured 29/36 comparisons at or above Node. All cache-enabled rows
+were faster; seven cache-disabled rows need the 14.0 release fix. See
+[benchmarks/results.md](../benchmarks/results.md). Admin Stats now exposes
+performance.sampledAtMs, process counters and latencyHistogram; private
+admin TCP defaults to 8973 (public gRPC is 8972), for dashboard 7.7.
 
 **Roadmap after 1.0 (user, 2026-12-19):** SSDiskDB as all-in-one (no
 Kafka, NATS, BullMQ or lock service needed), a 3- or 5-node Raft cluster

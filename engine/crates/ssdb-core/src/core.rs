@@ -1005,12 +1005,32 @@ impl<S: Storage> Core<S> {
     }
 
     /// Modify one list while preserving its format and expiry.
+    #[ssdb_macros::operation(("listEdit",false))]
     pub async fn edit_list<T>(
         &self,
         name: &str,
         edit: impl FnOnce(&mut Vec<Value>) -> Result<T>,
     ) -> Result<T> {
-        let full = keys::storage_key("l", name, None);
+        self.edit_array("l", name, edit).await
+    }
+
+    /// Edit stream entries atomically, preserving the record envelope and expiry.
+    #[ssdb_macros::operation(("streamEdit",false))]
+    pub async fn edit_stream<T>(
+        &self,
+        name: &str,
+        edit: impl FnOnce(&mut Vec<Value>) -> Result<T>,
+    ) -> Result<T> {
+        self.edit_array("x", name, edit).await
+    }
+
+    async fn edit_array<T>(
+        &self,
+        kind: &str,
+        name: &str,
+        edit: impl FnOnce(&mut Vec<Value>) -> Result<T>,
+    ) -> Result<T> {
+        let full = keys::storage_key(kind, name, None);
         let _guard = self.locks.lock(full.as_bytes()).await;
         let record = self.read_live_record(&full).await?;
         let mut values = match record.as_ref() {
@@ -1018,13 +1038,17 @@ impl<S: Storage> Core<S> {
                 Value::Array(a) => a,
                 _ => {
                     return Err(CoreError::Type(
-                        "WRONGTYPE Operation against a non-list key".into(),
+                        "WRONGTYPE Operation against a non-array collection".into(),
                     ));
                 }
             },
             None => vec![],
         };
+        let before = values.clone();
         let result = edit(&mut values)?;
+        if values == before {
+            return Ok(result);
+        }
         if values.is_empty() {
             self.remove_live_record(&full).await?;
         } else {
@@ -1040,6 +1064,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Copy a logical key with all its data and expirations intact.
+    #[ssdb_macros::operation(("copy",false))]
     pub async fn copy_key(&self, key: &str, new_key: &str, replace: bool) -> Result<bool> {
         self.transfer_key(key, new_key, false, replace).await
     }

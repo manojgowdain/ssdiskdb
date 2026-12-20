@@ -17,6 +17,7 @@ mod resp;
 mod rest;
 pub mod rpc;
 pub mod scope;
+mod telemetry;
 pub mod wire;
 /// Engine version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -59,8 +60,16 @@ pub async fn run(
         None => None,
     };
     let core = Arc::new(
-        Core::<LevelStorage>::open_level(&config.path, config.core_options(), Default::default())
-            .await?,
+        Core::<LevelStorage>::open_level(
+            &config.path,
+            config.core_options(),
+            ssdb_storage::leveldb::Options {
+                bloom_bits_per_key: config.bloom_bits_per_key,
+                block_cache_size: config.block_cache_size,
+                ..Default::default()
+            },
+        )
+        .await?,
     );
     let auth = Arc::new(auth::AuthStore::open(&config.path).map_err(|e| e.to_string())?);
     let sweeper = core.start_sweeper(1000, ssdb_core::core::DEFAULT_SWEEP_BATCH);

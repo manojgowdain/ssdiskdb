@@ -1,9 +1,20 @@
-# Phase 14: Release 1.0.0 (8 steps; runs before 12 and 13)
+# Phase 14: Release 1.0.0 (9 steps; runs before 12 and 13)
 
 > **Performance (plan G.9).** Before release check the G.9 benchmark report, dashboard readings under load and reopening 0.5 data without layout changes.
 
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
+
+- [ ] **14.0 Performance parity follow-up (from 6.20).** Profile the seven
+  cache-disabled regressions recorded in benchmarks/results.md (point misses,
+  SET, TTL SET, MGET-10, scan-page-100, mixed eight-client and reconnect GET).
+  Use cached SQLite statements, bounded scan work and storage execution
+  profiling as warranted; preserve 0.5 records, authentication and durability.
+  Repeat paired release measurements, including three repeated runs to
+  distinguish noise, and verify conformance and recovery after tuning.
+  **Check:** Rust matches or exceeds Node in each matched configuration,
+  with measurements and correctness checks in benchmarks/results.md;
+  dashboard interval metrics are verified under load before packaging.
 
 - [ ] **14.1 Release bundle.** CI job: cargo-dist (server) + goreleaser
   (CLI, dashboard), assembled into `ssdiskdb-<v>-<os>-<arch>.tar.gz|zip`

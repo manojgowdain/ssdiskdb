@@ -22,6 +22,10 @@ pub struct Config {
     pub cache: Option<usize>,
     pub cache_policy: String,
     pub cache_max_bytes: Option<usize>,
+    /// LevelDB Bloom filter bits per key (zero disables it).
+    pub bloom_bits_per_key: u8,
+    /// LevelDB block cache in bytes.
+    pub block_cache_size: usize,
     pub tls_key: Option<PathBuf>,
     pub tls_cert: Option<PathBuf>,
     pub resp_port: Option<u16>,
@@ -49,6 +53,8 @@ impl Default for Config {
             cache: None,
             cache_policy: "lru".into(),
             cache_max_bytes: None,
+            bloom_bits_per_key: 0,
+            block_cache_size: 8 << 20,
             tls_key: None,
             tls_cert: None,
             resp_port: None,
@@ -109,6 +115,8 @@ impl Config {
             ("cache", "CACHE_ENTRIES"),
             ("cache_policy", "CACHE_POLICY"),
             ("cache_max_bytes", "CACHE_MAX_BYTES"),
+            ("bloom_bits_per_key", "BLOOM_BITS_PER_KEY"),
+            ("block_cache_size", "BLOCK_CACHE_SIZE"),
             ("tls_key", "TLS_KEY"),
             ("tls_cert", "TLS_CERT"),
             ("resp_port", "RESP_PORT"),
@@ -127,9 +135,8 @@ impl Config {
             {
                 let value = match name {
                     "port" | "grpc_port" | "admin_port" | "cache" | "cache_max_bytes"
-                    | "resp_port" | "backup_interval" | "backup_keep" => {
-                        toml::Value::Integer(value.parse()?)
-                    }
+                    | "resp_port" | "backup_interval" | "backup_keep" | "bloom_bits_per_key"
+                    | "block_cache_size" => toml::Value::Integer(value.parse()?),
                     "read_only" => toml::Value::Boolean(value.parse()?),
                     _ => toml::Value::String(value),
                 };

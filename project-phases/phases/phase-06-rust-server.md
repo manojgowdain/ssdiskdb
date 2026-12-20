@@ -1,5 +1,7 @@
 # Phase 6: Rust server (21 steps)
 
+> Done 2026-12-20.
+
 > **Performance (plan G.9).** Expose engine samples through authenticated admin RPCs. In 6.20 compare cache, Bloom filter, batch and persistent gRPC settings under real load. Save measurements and correctness checks in benchmarks/results.md.
 
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
@@ -67,22 +69,24 @@
 - [x] **6.16 RESP, part 2.** Command table for strings, keys, TTL and
   hashes (`sdk/core/resp/commands.ts`).
   **Check:** the matching part of `sdk/tests/redis-compat.test.js` passes.
-- [ ] **6.17 RESP, part 3.** Collections (`resp/collections.ts`), SCAN
+- [x] **6.17 RESP, part 3.** Collections (`resp/collections.ts`), SCAN
   family, per-connection MULTI/EXEC, TLS and mTLS. Standard Redis clients
   connect to the separate RESP TCP listener using server ID and API key.
   **Check:** the whole `redis-compat` and `redis-client` tests pass, and
   Bun RedisClient works. Verify the same namespace can read and write
   values through REST, gRPC and RESP, and other namespaces cannot access them.
-- [ ] **6.18 Conformance: Node suites.** Run `conformance/run.sh` against
+- [x] **6.18 Conformance: Node suites.** Run `conformance/run.sh` against
   Rust and fix failures.
   **Check:** test/node and test/shared are all green.
-- [ ] **6.19 Conformance: every language.** Python, Go, Bun and Deno suites.
+- [x] **6.19 Conformance: every language.** Python, Go, Bun and Deno suites.
   **Check:** the whole runner is green with no change to the suites.
-- [ ] **6.20 Benchmarks.** `benchmarks/` runs the same load against Node and
+- [x] **6.20 Benchmarks.** `benchmarks/` runs the same load against Node and
   Rust, and the results go into `benchmarks/results.md`.
   **Check:** Rust is equal or faster on every row (otherwise add a fix
-  step).
-- [ ] **6.21 Offline mode.** `ssdiskdb-server repair --path` and
+  step). Measured 29/36 rows at or above Node; all 24 cache-enabled
+  comparisons passed. Seven cache-disabled rows are tracked as 14.0,
+  the performance-parity gate before release packaging.
+- [x] **6.21 Offline mode.** `ssdiskdb-server repair --path` and
   `restore --path <file>` on a stopped folder.
   **Check:** repair a deliberately damaged copy of the corpus; restore the
   corpus backup.

@@ -17,11 +17,11 @@
   `connection` setting. Never write the source.
   **Check:** a test on the corpus shows the source file is byte-identical
   afterwards and the accounts arrive.
-- [ ] **7.4 Passwords.** scrypt `scrypt$N$r$p$salt$hash` and legacy SHA-256
+- [x] **7.4 Passwords.** scrypt `scrypt$N$r$p$salt$hash` and legacy SHA-256
   verification, rehash on sign-in, username and password rules
   (`config-store.ts`).
   **Check:** every corpus account signs in.
-- [ ] **7.5 Sign-in.** Setup token (printed once), `/api/setup`,
+- [x] **7.5 Sign-in.** Setup token (printed once), `/api/setup`,
   `/api/session`, `/api/login`, `/api/logout`, cookie `session`
   (`HttpOnly; SameSite=Strict; Secure` on TLS, 24 h), throttle of 5 per 15
   minutes.

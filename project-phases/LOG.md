@@ -11,6 +11,43 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-20 - Step 7.5 Local sign-in - home
+- **Changed:** dashboard/internal/server/auth.go, auth_test.go, server.go and dashboard/cmd/ssdiskdb-dashboard/main.go.
+- **Check:** dashboard go test ./... passed. Covered first-run setup, restart, login, cookie attributes, session expiry, logout, and per-IP throttling through the 15-minute boundary.
+- **Next:** 7.5a Remote sign-in. Browser UI integration is pending. No background dashboard started.
+
+## 2026-12-20 - Step 7.4 Passwords - home
+- **Changed:** dashboard/internal/store/password.go and password_test.go, dashboard/go.mod and go.sum.
+- **Check:** dashboard go test ./... passed. All three imported corpus accounts authenticated twice with the correct roles. Incorrect passwords were refused and the junior credential upgraded to scrypt.
+- **Next:** 7.5 HTTP sign-in. Only the health route is currently served.
+
+## 2026-12-20 · Step 6.21 Offline mode · home
+- **Changed:** server offline command handling, exact LevelDB LOCK acquisition for repair, pre-verification and offline restore, tests-offline.py.
+- **Check:** cargo build --manifest-path engine/Cargo.toml -p ssdb-server --offline and python engine/crates/ssdb-server/tests-offline.py passed. Repaired a disposable 0.5 corpus after removing CURRENT and MANIFEST; raw Node dump was byte-identical. Plain and encrypted restores matched primary and valid derived rows, omitting six stale TTL index rows. Wrong passphrase and repair/restore of an open folder were refused.
+- **Final regression:** completed remaining RESP stream trimming/deletion, ZRANDMEMBER and LPOS options, and gated direct collection edits/copy against read-only and restore activity. Cargo core/server/storage tests, all 24 original Redis tests, extended collection tests, TLS/mTLS, Bun and cross-transport checks passed. All ten conformance suites passed again after the final changes; the admin backup download check also passed.
+- **Notes for next session:** Phase 6 is complete (21/21), with required benchmark parity follow-up 14.0. Next Phase 7.4 Passwords.
+
+## 2026-12-20 · Step 6.20 Benchmarks · home
+- **Changed:** benchmarks runner, common gRPC workload, process sampler, raw results and human-readable report; optional LevelDB Bloom filter/block cache options; authenticated Stats performance samples.
+- **Check:** five complete paired release benchmark variants, 60 measurement rows, zero correctness errors and restart recovery verified. 29/36 comparisons met Node throughput. All 24 cache-enabled comparisons exceeded Node; seven cache-disabled comparisons were slower. Added required performance-parity fix step 14.0 before packaging, as 6.20 permits.
+- **Check:** private Stats sample against the release binary reported process CPU, RAM, I/O and 121 monotonic latency buckets that advanced after writes/reads. Windows reports process transfer I/O (including network); Linux reports storage I/O.
+- **Notes for next session:** Phase 6.21 offline repair/restore. Dashboard 7.7 should use loopback admin 8973 and consume Stats.performance with interval deltas.
+
+## 2026-12-20 · Step 6.19 Conformance: every language · home
+- **Changed:** no additional code required after the 6.18 fixes.
+- **Check:** python engine/crates/ssdb-server/tests-conformance.py passed all ten unchanged conformance suites (Node, Python, Go, Bun, Deno and shared). Standalone totals: Node 41/41, Python 38/38, Go 38/38, Bun 39/39, Deno 41/41. Node 0.5 npm test under Node 20.20.2 passed 283, skipped 4, zero failures.
+- **Notes for next session:** compare production-release Rust with Node 0.5 in 6.20 and record actual throughput, latency and resource samples.
+
+## 2026-12-20 · Step 6.18 Conformance: Node suites · home
+- **Changed:** dispatch.rs defaults undefined XRANGE bounds to -/+; tests-conformance.py runs the original conformance runner with two disposable server registrations.
+- **Check:** python engine/crates/ssdb-server/tests-conformance.py node,shared passed Node 41/41 and all shared Node feature groups (gRPC, HTTP, auth, Redis, ioredis). The original tests were not modified.
+- **Notes for next session:** run the entire conformance runner against Rust in 6.19.
+
+## 2026-12-20 · Step 6.17 RESP, part 3 · home
+- **Changed:** Rust RESP collections, SCAN cursors, Pub/Sub, transactions and blocking operations, TLS/mTLS, core list editing and record fingerprints; test fixture adapter and cross-transport tests.
+- **Check:** node --require ./engine/crates/ssdb-server/tests-redis-preload.cjs --test --test-concurrency=1 node-sdk/tests/redis-compat.test.js node-sdk/tests/redis-client.test.js passed all 24 original tests. tests-resp-transports.py passed Bun RedisClient, scoped reads and writes across REST/gRPC/RESP, namespace isolation, TLS and mTLS.
+- **Notes for next session:** conformance (6.18). The original suites used a temporary Rust engine fixture with trusted admin calls in place of their embedded Node fixture; assertions unchanged.
+
 ## 2026-12-19 · Step 6.16 RESP, part 2 · home
 - **Changed:** RESP strings, keys, TTL and hash command translations; core copy_key reuses the rename batch, preserving records and TTL. Added tests-resp-data.cjs.
 - **Check:** SSDB_TEST_RESP_DATA=1 python engine/crates/ssdb-server/tests-resp.py passed. Relevant redis-compat assertions for strings, TTL and hashes ran against Rust in RESP2 and RESP3, plus copy and conditional writes.

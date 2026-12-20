@@ -6,7 +6,8 @@ fn invalid(msg: impl Into<String>) -> CoreError {
     CoreError::Type(msg.into())
 }
 fn string(b: &[u8]) -> Result<String> {
-    String::from_utf8(b.to_vec()).map_err(|_| invalid("key and field names must be UTF-8"))
+    String::from_utf8(b.to_vec())
+        .map_err(|_| invalid("binary (non UTF-8) keys and fields are not supported"))
 }
 fn arg(b: &[u8]) -> Value {
     match std::str::from_utf8(b) {
@@ -20,6 +21,30 @@ fn bytes(v: &Value) -> Vec<u8> {
         Value::String(s) => s.as_bytes().to_vec(),
         Value::Utf16(s) => String::from_utf16_lossy(s).into_bytes(),
         Value::Undefined | Value::Null => vec![],
+        Value::Object(fields)
+            if fields
+                .iter()
+                .any(|(k, v)| k == "type" && v == &Value::String("Buffer".into())) =>
+        {
+            match fields.iter().find(|(k, _)| k == "data").map(|(_, v)| v) {
+                Some(Value::Array(a))
+                    if a.iter().all(
+                        |v| matches!(v,Value::Number(n) if n.fract()==0.&&*n>=0.&&*n<=255.),
+                    ) =>
+                {
+                    a.iter()
+                        .map(|v| {
+                            if let Value::Number(n) = v {
+                                *n as u8
+                            } else {
+                                0
+                            }
+                        })
+                        .collect()
+                }
+                _ => v.to_storage_json().into_bytes(),
+            }
+        }
         _ => v.to_storage_json().into_bytes(),
     }
 }
@@ -93,7 +118,303 @@ fn range(len: usize, start: i64, end: i64) -> std::ops::Range<usize> {
         .clamp(from as i64, len) as usize;
     from..to
 }
+fn field<'a>(v: &'a Value, key: &str) -> &'a Value {
+    if let Value::Object(fields) = v {
+        fields
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v)
+            .unwrap_or(&Value::Undefined)
+    } else {
+        &Value::Undefined
+    }
+}
+fn score(v: &Value) -> f64 {
+    if let Value::Number(n) = v {
+        *n
+    } else {
+        f64::NAN
+    }
+}
+fn scores(values: Vec<Value>, protocol: u8) -> Reply {
+    let mut output = vec![];
+    for item in values {
+        let pair = vec![
+            bulk(field(&item, "member").clone()),
+            Reply::Double(score(field(&item, "score"))),
+        ];
+        if protocol == 3 {
+            output.push(Reply::Array(pair));
+        } else {
+            output.extend(pair);
+        }
+    }
+    Reply::Array(output)
+}
+fn stream_entries(v: Value) -> Reply {
+    Reply::Array(
+        arr(v)
+            .into_iter()
+            .map(|entry| {
+                let fields = if let Value::Object(fields) = field(&entry, "fields") {
+                    fields
+                        .iter()
+                        .flat_map(|(k, v)| [Reply::bulk(k.clone()), bulk(v.clone())])
+                        .collect()
+                } else {
+                    vec![]
+                };
+                Reply::Array(vec![
+                    bulk(field(&entry, "id").clone()),
+                    Reply::Array(fields),
+                ])
+            })
+            .collect(),
+    )
+}
+fn geo_distance(a: (f64, f64), b: (f64, f64)) -> f64 {
+    let (lon1, lat1) = a;
+    let (lon2, lat2) = b;
+    let u = ((lat2 - lat1).to_radians() / 2.).sin();
+    let v = ((lon2 - lon1).to_radians() / 2.).sin();
+    2. * 6372797.560856
+        * (u * u + lat1.to_radians().cos() * lat2.to_radians().cos() * v * v)
+            .clamp(0., 1.)
+            .sqrt()
+            .asin()
+}
+fn coordinates(v: &Value) -> (f64, f64) {
+    (score(field(v, "longitude")), score(field(v, "latitude")))
+}
+fn meters(unit: &[u8]) -> Result<f64> {
+    match upper(unit).as_str() {
+        "M" => Ok(1.),
+        "KM" => Ok(1000.),
+        "MI" => Ok(1609.34),
+        "FT" => Ok(0.3048),
+        _ => Err(invalid(
+            "unsupported unit provided. please use M, KM, FT, MI",
+        )),
+    }
+}
+fn stream_id(value: &str) -> Result<(u64, u64)> {
+    let (ms, seq) = value.split_once('-').unwrap_or((value, "0"));
+    let parse = |s: &str| {
+        s.parse::<u64>()
+            .map_err(|_| invalid("Invalid stream ID specified as stream command argument"))
+    };
+    Ok((parse(ms)?, parse(seq)?))
+}
+enum Trim {
+    Length(usize),
+    Minimum((u64, u64)),
+}
+impl Trim {
+    fn apply(&self, items: &mut Vec<Value>) -> Result<usize> {
+        let before = items.len();
+        match self {
+            Self::Length(size) => {
+                items.drain(..before.saturating_sub(*size));
+            }
+            Self::Minimum(id) => {
+                let mut first = 0;
+                for entry in items.iter() {
+                    let value = String::from_utf8_lossy(&bytes(field(entry, "id"))).into_owned();
+                    if stream_id(&value)? >= *id {
+                        break;
+                    }
+                    first += 1;
+                }
+                items.drain(..first);
+            }
+        }
+        Ok(before - items.len())
+    }
+}
+fn trim_option(args: &[Vec<u8>], at: usize) -> Result<Option<(Trim, usize)>> {
+    let Some(word) = args.get(at).map(|a| upper(a)) else {
+        return Ok(None);
+    };
+    if !matches!(word.as_str(), "MAXLEN" | "MINID") {
+        return Ok(None);
+    }
+    let mut next = at + 1;
+    if args
+        .get(next)
+        .is_some_and(|a| matches!(a.as_slice(), b"~" | b"="))
+    {
+        next += 1;
+    }
+    let threshold = args.get(next).ok_or_else(|| invalid("syntax error"))?;
+    next += 1;
+    let trim = if word == "MAXLEN" {
+        Trim::Length(usize::try_from(int(threshold)?).map_err(|_| invalid("invalid count"))?)
+    } else {
+        Trim::Minimum(stream_id(&string(threshold)?)?)
+    };
+    if args.get(next).is_some_and(|a| upper(a) == "LIMIT") {
+        let _limit = int(args.get(next + 1).ok_or_else(|| invalid("syntax error"))?)?;
+        next += 2;
+    }
+    Ok(Some((trim, next)))
+}
+fn options(args: &[Vec<u8>]) -> Result<(String, usize, Option<String>)> {
+    let mut pattern = "*".to_owned();
+    let mut count = 10;
+    let mut kind = None;
+    if args.len() % 2 != 0 {
+        return Err(invalid("syntax error"));
+    }
+    for part in args.chunks_exact(2) {
+        match upper(&part[0]).as_str() {
+            "MATCH" => pattern = string(&part[1])?,
+            "COUNT" => {
+                count = usize::try_from(int(&part[1])?)
+                    .ok()
+                    .filter(|n| *n > 0)
+                    .ok_or_else(|| invalid("syntax error"))?;
+            }
+            "TYPE" => kind = Some(string(&part[1])?),
+            _ => return Err(invalid("syntax error")),
+        }
+    }
+    Ok((pattern, count, kind))
+}
 impl Server {
+    pub(super) async fn blocking_command(
+        &self,
+        ctx: &mut Context,
+        name: &str,
+        args: &[Vec<u8>],
+    ) -> Result<Reply> {
+        let n = args.len();
+        let timeout = if name == "XREAD" {
+            let i = args
+                .iter()
+                .position(|a| upper(a) == "BLOCK")
+                .ok_or_else(|| invalid("syntax error"))?;
+            int(args.get(i + 1).ok_or_else(|| invalid("syntax error"))?)? as f64 / 1000.
+        } else {
+            float(
+                args.last()
+                    .ok_or_else(|| invalid("wrong number of arguments"))?,
+            )?
+        };
+        if timeout < 0. || timeout > 1e9 {
+            return Err(invalid("timeout is out of range"));
+        }
+        if name == "BLMOVE" && n != 5 || name == "BRPOPLPUSH" && n != 3 || name != "XREAD" && n < 2
+        {
+            return Err(invalid("wrong number of arguments"));
+        }
+        let deadline = if timeout == 0. {
+            None
+        } else {
+            Some(tokio::time::Instant::now() + std::time::Duration::from_secs_f64(timeout))
+        };
+        let mut stream_args = args.to_vec();
+        if name == "XREAD" {
+            let at = stream_args
+                .iter()
+                .position(|a| upper(a) == "STREAMS")
+                .ok_or_else(|| invalid("syntax error"))?;
+            let count = (n - at - 1) / 2;
+            if count == 0 || (n - at - 1) % 2 != 0 {
+                return Err(invalid("syntax error"));
+            }
+            for i in 0..count {
+                if stream_args[at + 1 + count + i] == b"$" {
+                    let v = self
+                        .data(
+                            ctx,
+                            "xrange",
+                            vec![Value::String(string(&stream_args[at + 1 + i])?)],
+                        )
+                        .await?;
+                    let id = arr(v)
+                        .last()
+                        .map(|v| bytes(field(v, "id")))
+                        .unwrap_or_else(|| b"0-0".to_vec());
+                    stream_args[at + 1 + count + i] = id;
+                }
+            }
+        }
+        loop {
+            {
+                let _guard = self.gate.lock().await;
+                if name == "XREAD" {
+                    let reply = Box::pin(self.data_command(ctx, "XREAD", &stream_args)).await?;
+                    if !matches!(reply, Reply::NullArray) {
+                        return Ok(reply);
+                    }
+                } else if matches!(name, "BLMOVE" | "BRPOPLPUSH") {
+                    let reply = self
+                        .data_command(
+                            ctx,
+                            if name == "BLMOVE" {
+                                "LMOVE"
+                            } else {
+                                "RPOPLPUSH"
+                            },
+                            &args[..n - 1],
+                        )
+                        .await?;
+                    if !matches!(reply, Reply::Bulk(None)) {
+                        return Ok(reply);
+                    }
+                } else if matches!(name, "BZPOPMIN" | "BZPOPMAX") {
+                    for key in &args[..n - 1] {
+                        let old = self
+                            .data(
+                                ctx,
+                                if name == "BZPOPMIN" {
+                                    "zrange"
+                                } else {
+                                    "zrevrange"
+                                },
+                                vec![
+                                    Value::String(string(key)?),
+                                    number(0),
+                                    number(0),
+                                    object(vec![("withScores", Value::Bool(true))]),
+                                ],
+                            )
+                            .await?;
+                        if let Some(item) = arr(old).into_iter().next() {
+                            self.data(
+                                ctx,
+                                "zrem",
+                                vec![Value::String(string(key)?), field(&item, "member").clone()],
+                            )
+                            .await?;
+                            return Ok(Reply::Array(vec![
+                                Reply::bulk(key.clone()),
+                                bulk(field(&item, "member").clone()),
+                                Reply::Double(score(field(&item, "score"))),
+                            ]));
+                        }
+                    }
+                } else {
+                    for key in &args[..n - 1] {
+                        let v = self
+                            .data(
+                                ctx,
+                                if name == "BLPOP" { "lpop" } else { "rpop" },
+                                vec![Value::String(string(key)?)],
+                            )
+                            .await?;
+                        if v != Value::Undefined {
+                            return Ok(Reply::Array(vec![Reply::bulk(key.clone()), bulk(v)]));
+                        }
+                    }
+                }
+            }
+            if deadline.is_some_and(|d| tokio::time::Instant::now() >= d) {
+                return Ok(Reply::NullArray);
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    }
     pub(super) async fn data_command(
         &self,
         ctx: &mut Context,
@@ -115,7 +436,7 @@ impl Server {
         let ctx: &Context = ctx;
         let call = |op: &str, a: Vec<Value>| {
             let op = op.to_owned();
-            async move { self.data(ctx, &op, a).await }
+            Box::pin(async move { self.data(ctx, &op, a).await })
         };
         let lower = name.to_lowercase();
         let result = match name {
@@ -632,6 +953,1157 @@ impl Server {
                     Reply::Array(selected)
                 }
             }
+            "SCAN" if n >= 1 => {
+                let prefix = ctx.channel_prefix();
+                let position = self
+                    .cursors
+                    .lock()
+                    .unwrap()
+                    .position(&prefix, &string(&args[0])?)
+                    .ok_or_else(|| invalid("invalid cursor; start the scan again from 0"))?;
+                let (pattern, count, kind) = options(&args[1..])?;
+                let mut opts = vec![
+                    ("cursor", Value::String(position)),
+                    ("match", Value::String(pattern)),
+                    ("count", Value::Number(count as f64)),
+                ];
+                if let Some(kind) = kind {
+                    opts.push(("type", Value::String(kind)));
+                }
+                let v = call("scanKeys", vec![object(opts)]).await?;
+                let Value::String(cursor) = field(&v, "cursor") else {
+                    return Err(invalid("Invalid scan result"));
+                };
+                let next = self.cursors.lock().unwrap().save(prefix, cursor.clone());
+                Reply::Array(vec![Reply::bulk(next), array(field(&v, "keys").clone())])
+            }
+            "HSCAN" | "SSCAN" | "ZSCAN" if n >= 2 => {
+                let (pattern, _, _) = options(&args[2..])?;
+                let mut rows = vec![];
+                let matches = |v: &Value| {
+                    ssdb_core::core::glob_matches(&pattern, &String::from_utf8_lossy(&bytes(v)))
+                };
+                if name == "HSCAN" {
+                    if let Value::Object(fields) = call("hgetall", vec![key(0)?]).await? {
+                        for (k, v) in fields {
+                            let k = Value::String(k);
+                            if matches(&k) {
+                                rows.extend([bulk(k), bulk(v)]);
+                            }
+                        }
+                    }
+                } else if name == "SSCAN" {
+                    for v in arr(call("smembers", vec![key(0)?]).await?) {
+                        if matches(&v) {
+                            rows.push(bulk(v));
+                        }
+                    }
+                } else {
+                    for v in arr(call(
+                        "zrange",
+                        vec![
+                            key(0)?,
+                            number(0),
+                            number(-1),
+                            object(vec![("withScores", Value::Bool(true))]),
+                        ],
+                    )
+                    .await?)
+                    {
+                        let m = field(&v, "member");
+                        if matches(m) {
+                            rows.extend([bulk(m.clone()), bulk(field(&v, "score").clone())]);
+                        }
+                    }
+                }
+                Reply::Array(vec![Reply::bulk("0"), Reply::Array(rows)])
+            }
+            "LPUSH" | "RPUSH" | "LPUSHX" | "RPUSHX" if n >= 2 => {
+                if name.ends_with('X') && integer_value(call("llen", vec![key(0)?]).await?) == 0 {
+                    return Ok(Reply::Integer(0));
+                }
+                integer(
+                    call(
+                        if name.starts_with('L') {
+                            "lpush"
+                        } else {
+                            "rpush"
+                        },
+                        vec![
+                            key(0)?,
+                            Value::Array(args[1..].iter().map(|v| arg(v)).collect()),
+                        ],
+                    )
+                    .await?,
+                )
+            }
+            "LRANGE" if n == 3 => array(call("lrange", vec![key(0)?, num(1)?, num(2)?]).await?),
+            "LLEN" if n == 1 => integer(call("llen", vec![key(0)?]).await?),
+            "LINDEX" if n == 2 => bulk(call("lindex", vec![key(0)?, num(1)?]).await?),
+            "LPOP" | "RPOP" if (1..=2).contains(&n) => {
+                if n == 1 {
+                    bulk(call(&lower, vec![key(0)?]).await?)
+                } else {
+                    let count = usize::try_from(int(&args[1])?)
+                        .map_err(|_| invalid("value is out of range"))?;
+                    let len = integer_value(call("llen", vec![key(0)?]).await?) as usize;
+                    if len == 0 {
+                        return Ok(Reply::NullArray);
+                    }
+                    let mut out = vec![];
+                    for _ in 0..count.min(len) {
+                        out.push(bulk(call(&lower, vec![key(0)?]).await?));
+                    }
+                    Reply::Array(out)
+                }
+            }
+            "LTRIM" | "LSET" | "LREM" | "LINSERT" if n >= 2 => {
+                let name_key = string(&args[0])?;
+                let scoped = ctx.channel_prefix() + &name_key;
+                self.core
+                    .edit_list(&scoped, |items| {
+                        let len = items.len();
+                        match name {
+                            "LTRIM" if n == 3 => {
+                                *items = items[range(len, int(&args[1])?, int(&args[2])?)].to_vec();
+                                Ok(Reply::ok())
+                            }
+                            "LSET" if n == 3 => {
+                                if len == 0 {
+                                    return Err(invalid("no such key"));
+                                }
+                                let index = int(&args[1])?;
+                                let index = if index < 0 { len as i64 + index } else { index };
+                                if index < 0 || index >= len as i64 {
+                                    return Err(invalid("index out of range"));
+                                }
+                                items[index as usize] = val(2)?;
+                                Ok(Reply::ok())
+                            }
+                            "LREM" if n == 3 => {
+                                let count = int(&args[1])?;
+                                let needle = &args[2];
+                                let mut removed = 0;
+                                if count < 0 {
+                                    for i in (0..items.len()).rev() {
+                                        if bytes(&items[i]) == *needle
+                                            && removed < count.unsigned_abs()
+                                        {
+                                            items.remove(i);
+                                            removed += 1;
+                                        }
+                                    }
+                                } else {
+                                    items.retain(|item| {
+                                        if bytes(item) == *needle
+                                            && (count == 0 || removed < count as u64)
+                                        {
+                                            removed += 1;
+                                            false
+                                        } else {
+                                            true
+                                        }
+                                    });
+                                }
+                                Ok(Reply::Integer(removed as i64))
+                            }
+                            "LINSERT" if n == 4 => {
+                                if items.is_empty() {
+                                    return Ok(Reply::Integer(0));
+                                }
+                                let offset = match upper(&args[1]).as_str() {
+                                    "BEFORE" => 0,
+                                    "AFTER" => 1,
+                                    _ => return Err(invalid("syntax error")),
+                                };
+                                let Some(i) = items.iter().position(|v| bytes(v) == args[2]) else {
+                                    return Ok(Reply::Integer(-1));
+                                };
+                                items.insert(i + offset, val(3)?);
+                                Ok(Reply::Integer(items.len() as i64))
+                            }
+                            _ => Err(bad()),
+                        }
+                    })
+                    .await?
+            }
+            "LPOS" if (2..=8).contains(&n) && n % 2 == 0 => {
+                let mut rank = 1i64;
+                let mut count = None;
+                for option in args[2..].chunks_exact(2) {
+                    match upper(&option[0]).as_str() {
+                        "RANK" => rank = int(&option[1])?,
+                        "COUNT" => {
+                            count = Some(
+                                usize::try_from(int(&option[1])?)
+                                    .map_err(|_| invalid("invalid count"))?,
+                            )
+                        }
+                        "MAXLEN" => {
+                            if int(&option[1])? < 0 {
+                                return Err(invalid("invalid count"));
+                            }
+                        }
+                        _ => return Err(invalid("syntax error")),
+                    }
+                }
+                if rank == 0 {
+                    return Err(invalid("RANK can't be zero"));
+                }
+                let items = arr(call("lrange", vec![key(0)?, number(0), number(-1)]).await?);
+                let mut found = items
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, v)| bytes(v) == args[1])
+                    .map(|(i, _)| i as i64)
+                    .collect::<Vec<_>>();
+                if rank < 0 {
+                    found.reverse();
+                }
+                let mut found = found.into_iter().skip((rank.unsigned_abs() - 1) as usize);
+                if let Some(count) = count {
+                    Reply::Array(
+                        found
+                            .take(if count == 0 { usize::MAX } else { count })
+                            .map(Reply::Integer)
+                            .collect(),
+                    )
+                } else {
+                    found.next().map_or(Reply::Bulk(None), Reply::Integer)
+                }
+            }
+            "LMOVE" | "RPOPLPUSH" if n == if name == "LMOVE" { 4 } else { 2 } => {
+                let (left_src, left_dst) = if name == "RPOPLPUSH" {
+                    (false, true)
+                } else {
+                    (upper(&args[2]) == "LEFT", upper(&args[3]) == "LEFT")
+                };
+                let v = call(if left_src { "lpop" } else { "rpop" }, vec![key(0)?]).await?;
+                if v != Value::Undefined {
+                    call(
+                        if left_dst { "lpush" } else { "rpush" },
+                        vec![key(1)?, Value::Array(vec![v.clone()])],
+                    )
+                    .await?;
+                }
+                bulk(v)
+            }
+            "SADD" | "SREM" if n >= 2 => integer(
+                call(
+                    &lower,
+                    vec![
+                        key(0)?,
+                        Value::Array(args[1..].iter().map(|v| arg(v)).collect()),
+                    ],
+                )
+                .await?,
+            ),
+            "SMEMBERS" if n == 1 => Reply::Set(
+                arr(call("smembers", vec![key(0)?]).await?)
+                    .into_iter()
+                    .map(bulk)
+                    .collect(),
+            ),
+            "SCARD" if n == 1 => integer(call("scard", vec![key(0)?]).await?),
+            "SISMEMBER" if n == 2 => integer(call("sismember", vec![key(0)?, val(1)?]).await?),
+            "SMISMEMBER" if n >= 2 => {
+                let mut out = vec![];
+                for i in 1..n {
+                    out.push(integer(call("sismember", vec![key(0)?, val(i)?]).await?));
+                }
+                Reply::Array(out)
+            }
+            "SMOVE" if n == 3 => {
+                let v = val(2)?;
+                let removed = integer_value(
+                    call("srem", vec![key(0)?, Value::Array(vec![v.clone()])]).await?,
+                );
+                if removed > 0 {
+                    call("sadd", vec![key(1)?, Value::Array(vec![v])]).await?;
+                }
+                Reply::Integer(removed)
+            }
+            "SPOP" | "SRANDMEMBER" if (1..=2).contains(&n) => {
+                let mut values = arr(call("smembers", vec![key(0)?]).await?);
+                let count = if n == 2 { int(&args[1])? } else { 1 };
+                if count < 0 && name == "SPOP" || count.unsigned_abs() > 1_000_000 {
+                    return Err(invalid("count out of range"));
+                }
+                let mut result = vec![];
+                for _ in 0..count.unsigned_abs() {
+                    if values.is_empty() {
+                        break;
+                    }
+                    let i = (getrandom::u64().map_err(|_| invalid("Random source unavailable"))?
+                        % values.len() as u64) as usize;
+                    let value = if count < 0 {
+                        values[i].clone()
+                    } else {
+                        values.swap_remove(i)
+                    };
+                    result.push(value);
+                }
+                if name == "SPOP" && !result.is_empty() {
+                    call("srem", vec![key(0)?, Value::Array(result.clone())]).await?;
+                }
+                if n == 1 {
+                    bulk(result.pop().unwrap_or(Value::Undefined))
+                } else {
+                    array(Value::Array(result))
+                }
+            }
+            "SINTER" | "SUNION" | "SDIFF" | "SINTERSTORE" | "SUNIONSTORE" | "SDIFFSTORE"
+            | "SINTERCARD"
+                if n >= 1 =>
+            {
+                let stored = name.ends_with("STORE");
+                let cardinal = name == "SINTERCARD";
+                let (start, end) = if cardinal {
+                    let k = usize::try_from(int(&args[0])?).map_err(|_| bad())?;
+                    if k == 0 || k >= n {
+                        return Err(bad());
+                    }
+                    (1, k + 1)
+                } else {
+                    (usize::from(stored), n)
+                };
+                if start >= end {
+                    return Err(bad());
+                }
+                let mut values = arr(call("smembers", vec![key(start)?]).await?);
+                for i in start + 1..end {
+                    let other = arr(call("smembers", vec![key(i)?]).await?);
+                    let exists = |v: &Value| other.iter().any(|x| bytes(x) == bytes(v));
+                    if name.starts_with("SINTER") {
+                        values.retain(exists);
+                    } else if name.starts_with("SDIFF") {
+                        values.retain(|v| !exists(v));
+                    } else {
+                        for v in other {
+                            if !values.iter().any(|x| bytes(x) == bytes(&v)) {
+                                values.push(v);
+                            }
+                        }
+                    }
+                }
+                if cardinal {
+                    let limit = if end + 2 == n && upper(&args[end]) == "LIMIT" {
+                        int(&args[end + 1])?
+                    } else if end == n {
+                        0
+                    } else {
+                        return Err(bad());
+                    };
+                    Reply::Integer(if limit > 0 {
+                        limit.min(values.len() as i64)
+                    } else {
+                        values.len() as i64
+                    })
+                } else if stored {
+                    let len = values.len();
+                    call("del", vec![key(0)?]).await?;
+                    if len > 0 {
+                        call("sadd", vec![key(0)?, Value::Array(values)]).await?;
+                    }
+                    Reply::Integer(len as i64)
+                } else {
+                    Reply::Set(values.into_iter().map(bulk).collect())
+                }
+            }
+            "ZADD" if n >= 3 => {
+                let mut at = 1;
+                let mut flags = vec![];
+                while at < n
+                    && matches!(
+                        upper(&args[at]).as_str(),
+                        "NX" | "XX" | "GT" | "LT" | "CH" | "INCR"
+                    )
+                {
+                    flags.push(upper(&args[at]));
+                    at += 1;
+                }
+                let has = |flag: &str| flags.iter().any(|f| f == flag);
+                if at >= n
+                    || (n - at) % 2 != 0
+                    || has("NX") && (has("XX") || has("GT") || has("LT"))
+                    || has("GT") && has("LT")
+                    || has("INCR") && n - at != 2
+                {
+                    return Err(invalid("syntax error"));
+                }
+                let ttl = integer_value(call("pttl", vec![key(0)?]).await?);
+                let mut count = 0;
+                let mut increment = Value::Undefined;
+                for i in (at..n).step_by(2) {
+                    let member = key(i + 1)?;
+                    let old = call("zscore", vec![key(0)?, member.clone()]).await?;
+                    let previous = score(&old);
+                    let exists = previous.is_finite();
+                    let mut next = float(&args[i])?;
+                    if has("INCR") && exists {
+                        next += previous;
+                    }
+                    if has("NX") && exists
+                        || has("XX") && !exists
+                        || exists
+                            && ((has("GT") && next <= previous) || (has("LT") && next >= previous))
+                    {
+                        continue;
+                    }
+                    let mut a = vec![key(0)?, member, Value::Number(next)];
+                    if ttl > 0 {
+                        a.push(object(vec![("ttl", number(ttl))]));
+                    }
+                    call("zset", a).await?;
+                    if !exists || has("CH") && next != previous {
+                        count += 1;
+                    }
+                    increment = Value::Number(next);
+                }
+                if has("INCR") {
+                    if increment == Value::Undefined {
+                        Reply::Bulk(None)
+                    } else {
+                        Reply::Double(score(&increment))
+                    }
+                } else {
+                    Reply::Integer(count)
+                }
+            }
+            "ZCARD" if n == 1 => integer(call("zcard", vec![key(0)?]).await?),
+            "ZSCORE" | "ZRANK" | "ZREVRANK" if n == 2 => {
+                let v = call(&lower, vec![key(0)?, key(1)?]).await?;
+                if v == Value::Undefined {
+                    Reply::Bulk(None)
+                } else if name == "ZSCORE" {
+                    Reply::Double(score(&v))
+                } else {
+                    integer(v)
+                }
+            }
+            "ZMSCORE" if n >= 2 => {
+                let mut values = vec![];
+                for i in 1..n {
+                    let v = call("zscore", vec![key(0)?, key(i)?]).await?;
+                    values.push(if v == Value::Undefined {
+                        Reply::Bulk(None)
+                    } else {
+                        Reply::Double(score(&v))
+                    });
+                }
+                Reply::Array(values)
+            }
+            "ZREM" if n >= 2 => {
+                let mut count = 0;
+                for i in 1..n {
+                    count += integer_value(call("zrem", vec![key(0)?, key(i)?]).await?);
+                }
+                Reply::Integer(count)
+            }
+            "ZINCRBY" if n == 3 => Reply::Double(score(
+                &call(
+                    "zincrby",
+                    vec![key(0)?, key(2)?, Value::Number(float(&args[1])?)],
+                )
+                .await?,
+            )),
+            "ZCOUNT" | "ZREMRANGEBYSCORE" if n == 3 => {
+                integer(call(&lower, vec![key(0)?, key(1)?, key(2)?]).await?)
+            }
+            "ZRANGE" | "ZREVRANGE" | "ZRANGEBYSCORE" | "ZREVRANGEBYSCORE" if n >= 3 => {
+                let mut by_score = name.ends_with("BYSCORE");
+                let mut rev = name.starts_with("ZREV");
+                let mut scored = false;
+                let mut opts = vec![];
+                let mut at = 3;
+                while at < n {
+                    match upper(&args[at]).as_str() {
+                        "BYSCORE" => by_score = true,
+                        "REV" => rev = true,
+                        "WITHSCORES" => scored = true,
+                        "LIMIT" if at + 2 < n => {
+                            opts.push(("offset", num(at + 1)?));
+                            opts.push(("count", num(at + 2)?));
+                            at += 2;
+                        }
+                        _ => return Err(invalid("syntax error")),
+                    }
+                    at += 1;
+                }
+                opts.push(("withScores", Value::Bool(scored)));
+                let op = match (by_score, rev) {
+                    (true, true) => "zrevrangebyscore",
+                    (true, false) => "zrangebyscore",
+                    (false, true) => "zrevrange",
+                    _ => "zrange",
+                };
+                let v = call(
+                    op,
+                    vec![
+                        key(0)?,
+                        if by_score { key(1)? } else { num(1)? },
+                        if by_score { key(2)? } else { num(2)? },
+                        object(opts),
+                    ],
+                )
+                .await?;
+                if scored {
+                    scores(arr(v), ctx.protocol)
+                } else {
+                    array(v)
+                }
+            }
+            "ZPOPMIN" | "ZPOPMAX" if (1..=2).contains(&n) => {
+                let count = if n == 2 { int(&args[1])? } else { 1 };
+                if count < 0 {
+                    return Err(invalid("value is out of range"));
+                }
+                if count == 0 {
+                    return Ok(Reply::Array(vec![]));
+                }
+                let v = arr(call(
+                    if name == "ZPOPMIN" {
+                        "zrange"
+                    } else {
+                        "zrevrange"
+                    },
+                    vec![
+                        key(0)?,
+                        number(0),
+                        number(count - 1),
+                        object(vec![("withScores", Value::Bool(true))]),
+                    ],
+                )
+                .await?);
+                for item in &v {
+                    call("zrem", vec![key(0)?, field(item, "member").clone()]).await?;
+                }
+                scores(v, if n == 2 { ctx.protocol } else { 2 })
+            }
+            "ZUNION" | "ZINTER" | "ZDIFF" | "ZUNIONSTORE" | "ZINTERSTORE" | "ZDIFFSTORE" => {
+                let stored = name.ends_with("STORE");
+                let first = usize::from(stored);
+                let count =
+                    usize::try_from(int(args.get(first).ok_or_else(bad)?)?).map_err(|_| bad())?;
+                let start = first + 1;
+                let end = start
+                    .checked_add(count)
+                    .filter(|end| *end <= n && count > 0)
+                    .ok_or_else(bad)?;
+                let mut weights = vec![1.; count];
+                let mut aggregate = "SUM".to_owned();
+                let mut scored = false;
+                let mut at = end;
+                while at < n {
+                    match upper(&args[at]).as_str() {
+                        "WEIGHTS" if at + count < n => {
+                            for (i, w) in weights.iter_mut().enumerate() {
+                                *w = float(&args[at + 1 + i])?;
+                            }
+                            at += count + 1;
+                        }
+                        "AGGREGATE" if at + 1 < n => {
+                            aggregate = upper(&args[at + 1]);
+                            at += 2;
+                        }
+                        "WITHSCORES" if !stored => {
+                            scored = true;
+                            at += 1;
+                        }
+                        _ => return Err(invalid("syntax error")),
+                    }
+                }
+                if !matches!(aggregate.as_str(), "SUM" | "MIN" | "MAX") {
+                    return Err(invalid("syntax error"));
+                }
+                let mut entries = std::collections::BTreeMap::<String, f64>::new();
+                for i in 0..count {
+                    let v = arr(call(
+                        "zrange",
+                        vec![
+                            key(start + i)?,
+                            number(0),
+                            number(-1),
+                            object(vec![("withScores", Value::Bool(true))]),
+                        ],
+                    )
+                    .await?);
+                    let other = v
+                        .iter()
+                        .map(|item| {
+                            (
+                                String::from_utf8_lossy(&bytes(field(item, "member"))).into_owned(),
+                                score(field(item, "score")) * weights[i],
+                            )
+                        })
+                        .collect::<std::collections::BTreeMap<_, _>>();
+                    if i == 0 {
+                        entries = other;
+                        continue;
+                    }
+                    if name.starts_with("ZDIFF") {
+                        entries.retain(|k, _| !other.contains_key(k));
+                        continue;
+                    }
+                    if name.starts_with("ZINTER") {
+                        entries.retain(|k, _| other.contains_key(k));
+                    }
+                    for (k, v) in other {
+                        if let Some(old) = entries.get_mut(&k) {
+                            *old = match aggregate.as_str() {
+                                "MIN" => old.min(v),
+                                "MAX" => old.max(v),
+                                _ => *old + v,
+                            };
+                        } else if name.starts_with("ZUNION") {
+                            entries.insert(k, v);
+                        }
+                    }
+                }
+                let mut items = entries.into_iter().collect::<Vec<_>>();
+                items.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
+                if stored {
+                    call("del", vec![key(0)?]).await?;
+                    for (k, v) in &items {
+                        call(
+                            "zset",
+                            vec![key(0)?, Value::String(k.clone()), Value::Number(*v)],
+                        )
+                        .await?;
+                    }
+                    Reply::Integer(items.len() as i64)
+                } else if scored {
+                    scores(
+                        items
+                            .into_iter()
+                            .map(|(k, v)| {
+                                object(vec![
+                                    ("member", Value::String(k)),
+                                    ("score", Value::Number(v)),
+                                ])
+                            })
+                            .collect(),
+                        ctx.protocol,
+                    )
+                } else {
+                    Reply::Array(items.into_iter().map(|(k, _)| Reply::bulk(k)).collect())
+                }
+            }
+            "ZRANGEBYLEX" | "ZLEXCOUNT" | "ZREMRANGEBYLEX" if n >= 3 => {
+                let min = string(&args[1])?;
+                let max = string(&args[2])?;
+                let mut values = arr(call("zrange", vec![key(0)?, number(0), number(-1)]).await?);
+                values.retain(|v| {
+                    let s = String::from_utf8_lossy(&bytes(v)).into_owned();
+                    let lo = min == "-"
+                        || min.strip_prefix('[').is_some_and(|x| s.as_str() >= x)
+                        || min.strip_prefix('(').is_some_and(|x| s.as_str() > x);
+                    let hi = max == "+"
+                        || max.strip_prefix('[').is_some_and(|x| s.as_str() <= x)
+                        || max.strip_prefix('(').is_some_and(|x| s.as_str() < x);
+                    lo && hi
+                });
+                if n == 6 && upper(&args[3]) == "LIMIT" {
+                    values = values
+                        .into_iter()
+                        .skip(int(&args[4])?.max(0) as usize)
+                        .take(int(&args[5])?.max(0) as usize)
+                        .collect();
+                }
+                if name == "ZLEXCOUNT" {
+                    Reply::Integer(values.len() as i64)
+                } else if name == "ZREMRANGEBYLEX" {
+                    let mut count = 0;
+                    for v in values {
+                        count += integer_value(call("zrem", vec![key(0)?, v]).await?);
+                    }
+                    Reply::Integer(count)
+                } else {
+                    array(Value::Array(values))
+                }
+            }
+            "ZREMRANGEBYRANK" if n == 3 => {
+                let items = arr(call("zrange", vec![key(0)?, num(1)?, num(2)?]).await?);
+                let mut count = 0;
+                for item in items {
+                    count += integer_value(call("zrem", vec![key(0)?, item]).await?);
+                }
+                Reply::Integer(count)
+            }
+            "ZRANDMEMBER" if (1..=3).contains(&n) => {
+                let mut items = arr(call(
+                    "zrange",
+                    vec![
+                        key(0)?,
+                        number(0),
+                        number(-1),
+                        object(vec![("withScores", Value::Bool(true))]),
+                    ],
+                )
+                .await?);
+                let count = if n == 1 { 1 } else { int(&args[1])? };
+                if count.unsigned_abs() > 1_000_000 || n == 3 && upper(&args[2]) != "WITHSCORES" {
+                    return Err(invalid("invalid count or syntax"));
+                }
+                let mut picked = vec![];
+                for _ in 0..count.unsigned_abs() {
+                    if items.is_empty() {
+                        break;
+                    }
+                    let i = (getrandom::u64().map_err(|_| invalid("Random source unavailable"))?
+                        % items.len() as u64) as usize;
+                    picked.push(if count < 0 {
+                        items[i].clone()
+                    } else {
+                        items.swap_remove(i)
+                    });
+                }
+                if n == 1 {
+                    bulk(
+                        picked
+                            .first()
+                            .map(|v| field(v, "member").clone())
+                            .unwrap_or(Value::Undefined),
+                    )
+                } else if n == 3 {
+                    scores(picked, ctx.protocol)
+                } else {
+                    Reply::Array(
+                        picked
+                            .iter()
+                            .map(|v| bulk(field(v, "member").clone()))
+                            .collect(),
+                    )
+                }
+            }
+            "XADD" if n >= 4 => {
+                let mut at = 1;
+                if upper(&args[at]) == "NOMKSTREAM" {
+                    at += 1;
+                    if arr(call("xrange", vec![key(0)?]).await?).is_empty() {
+                        return Ok(Reply::Bulk(None));
+                    }
+                }
+                let trim = trim_option(args, at)?;
+                if let Some((_, next)) = &trim {
+                    at = *next;
+                }
+                if at + 2 >= n || (n - at - 1) % 2 != 0 {
+                    return Err(bad());
+                }
+                let mut fields = vec![];
+                for i in (at + 1..n).step_by(2) {
+                    fields.push((string(&args[i])?, val(i + 1)?));
+                }
+                let added = call("xadd", vec![key(0)?, Value::Object(fields), key(at)?]).await?;
+                if let Some((trim, _)) = trim {
+                    let scoped = ctx.channel_prefix() + &string(&args[0])?;
+                    self.core
+                        .edit_stream(&scoped, |entries| trim.apply(entries))
+                        .await?;
+                }
+                bulk(added)
+            }
+            "XDEL" if n >= 2 => {
+                let ids = args[1..]
+                    .iter()
+                    .map(|v| stream_id(&string(v)?))
+                    .collect::<Result<std::collections::HashSet<_>>>()?;
+                let scoped = ctx.channel_prefix() + &string(&args[0])?;
+                let removed = self
+                    .core
+                    .edit_stream(&scoped, |entries| {
+                        let before = entries.len();
+                        entries.retain(|entry| {
+                            stream_id(&String::from_utf8_lossy(&bytes(field(entry, "id"))))
+                                .is_ok_and(|id| !ids.contains(&id))
+                        });
+                        Ok(before - entries.len())
+                    })
+                    .await?;
+                Reply::Integer(removed as i64)
+            }
+            "XTRIM" if n >= 3 => {
+                let (trim, next) = trim_option(args, 1)?
+                    .filter(|(_, next)| *next == n)
+                    .ok_or_else(|| invalid("syntax error"))?;
+                let scoped = ctx.channel_prefix() + &string(&args[0])?;
+                Reply::Integer(
+                    self.core
+                        .edit_stream(&scoped, |entries| trim.apply(entries))
+                        .await? as i64,
+                )
+            }
+            "XRANGE" | "XREVRANGE" if n == 3 || n == 5 => {
+                let rev = name == "XREVRANGE";
+                let mut a = vec![
+                    key(0)?,
+                    key(if rev { 2 } else { 1 })?,
+                    key(if rev { 1 } else { 2 })?,
+                ];
+                let limit = if n == 5 && upper(&args[3]) == "COUNT" {
+                    Some(usize::try_from(int(&args[4])?).map_err(|_| invalid("invalid count"))?)
+                } else if n == 3 {
+                    None
+                } else {
+                    return Err(invalid("syntax error"));
+                };
+                if limit == Some(0) {
+                    return Ok(Reply::Array(vec![]));
+                }
+                if !rev {
+                    if let Some(limit) = limit {
+                        a.push(Value::Number(limit as f64));
+                    }
+                }
+                let mut values = arr(call("xrange", a).await?);
+                if rev {
+                    values.reverse();
+                    if let Some(limit) = limit {
+                        values.truncate(limit);
+                    }
+                }
+                stream_entries(Value::Array(values))
+            }
+            "XLEN" if n == 1 => {
+                Reply::Integer(arr(call("xrange", vec![key(0)?]).await?).len() as i64)
+            }
+            "XREAD" if n >= 3 => {
+                let at = args
+                    .iter()
+                    .position(|a| upper(a) == "STREAMS")
+                    .ok_or_else(|| invalid("syntax error"))?;
+                let count = (n - at - 1) / 2;
+                if count == 0 || (n - at - 1) % 2 != 0 {
+                    return Err(invalid("syntax error"));
+                }
+                let mut streams = vec![];
+                for i in 0..count {
+                    streams.push((string(&args[at + 1 + i])?, key(at + 1 + count + i)?));
+                }
+                let mut read_args = vec![Value::Object(streams)];
+                if at % 2 != 0 {
+                    return Err(invalid("syntax error"));
+                }
+                for option in args[..at].chunks_exact(2) {
+                    match upper(&option[0]).as_str() {
+                        "COUNT" => {
+                            let count = int(&option[1])?;
+                            if count < 0 {
+                                return Err(invalid("invalid count"));
+                            }
+                            read_args.push(number(count));
+                        }
+                        "BLOCK" => {
+                            if int(&option[1])? < 0 {
+                                return Err(invalid("invalid timeout"));
+                            }
+                        }
+                        _ => return Err(invalid("syntax error")),
+                    }
+                }
+                let rows = arr(call("xread", read_args).await?);
+                if rows.is_empty() {
+                    Reply::NullArray
+                } else if ctx.protocol == 3 {
+                    Reply::Map(
+                        rows.into_iter()
+                            .map(|r| {
+                                (
+                                    bulk(field(&r, "key").clone()),
+                                    stream_entries(field(&r, "entries").clone()),
+                                )
+                            })
+                            .collect(),
+                    )
+                } else {
+                    Reply::Array(
+                        rows.into_iter()
+                            .map(|r| {
+                                Reply::Array(vec![
+                                    bulk(field(&r, "key").clone()),
+                                    stream_entries(field(&r, "entries").clone()),
+                                ])
+                            })
+                            .collect(),
+                    )
+                }
+            }
+            "GEOADD" if n >= 4 && (n - 1) % 3 == 0 => {
+                let mut entries = vec![];
+                for i in (1..n).step_by(3) {
+                    entries.push(object(vec![
+                        ("longitude", Value::Number(float(&args[i])?)),
+                        ("latitude", Value::Number(float(&args[i + 1])?)),
+                        ("member", key(i + 2)?),
+                    ]));
+                }
+                integer(call("geoadd", vec![key(0)?, Value::Array(entries)]).await?)
+            }
+            "GEODIST" if n == 3 || n == 4 => {
+                let entries = self
+                    .core
+                    .geo_entries(&(ctx.channel_prefix() + &string(&args[0])?))
+                    .await?;
+                let find = |v: &[u8]| entries.iter().find(|e| bytes(field(e, "member")) == v);
+                if let (Some(a), Some(b)) = (find(&args[1]), find(&args[2])) {
+                    let m = if n == 4 { meters(&args[3])? } else { 1. };
+                    Reply::bulk(format!(
+                        "{:.4}",
+                        geo_distance(coordinates(a), coordinates(b)) / m
+                    ))
+                } else {
+                    Reply::Bulk(None)
+                }
+            }
+            "GEOPOS" if n >= 2 => {
+                let entries = self
+                    .core
+                    .geo_entries(&(ctx.channel_prefix() + &string(&args[0])?))
+                    .await?;
+                Reply::Array(
+                    args[1..]
+                        .iter()
+                        .map(|name| {
+                            entries
+                                .iter()
+                                .find(|e| bytes(field(e, "member")) == *name)
+                                .map_or(Reply::NullArray, |e| {
+                                    let (lon, lat) = coordinates(e);
+                                    Reply::Array(vec![Reply::Double(lon), Reply::Double(lat)])
+                                })
+                        })
+                        .collect(),
+                )
+            }
+            "GEOSEARCH" if n >= 6 => {
+                let entries = self
+                    .core
+                    .geo_entries(&(ctx.channel_prefix() + &string(&args[0])?))
+                    .await?;
+                let mut at = 1;
+                let mut center = None;
+                let mut radius = None;
+                let mut box_size = None;
+                let mut m = 1.;
+                let mut order = "".to_owned();
+                let mut limit = None;
+                let mut with_coord = false;
+                let mut with_dist = false;
+                while at < n {
+                    match upper(&args[at]).as_str() {
+                        "FROMMEMBER" if at + 1 < n => {
+                            center = entries
+                                .iter()
+                                .find(|e| bytes(field(e, "member")) == args[at + 1])
+                                .map(coordinates);
+                            at += 2;
+                        }
+                        "FROMLONLAT" if at + 2 < n => {
+                            center = Some((float(&args[at + 1])?, float(&args[at + 2])?));
+                            at += 3;
+                        }
+                        "BYRADIUS" if at + 2 < n => {
+                            radius = Some(float(&args[at + 1])?);
+                            m = meters(&args[at + 2])?;
+                            at += 3;
+                        }
+                        "BYBOX" if at + 3 < n => {
+                            box_size = Some((float(&args[at + 1])?, float(&args[at + 2])?));
+                            m = meters(&args[at + 3])?;
+                            at += 4;
+                        }
+                        "ASC" | "DESC" => {
+                            order = upper(&args[at]);
+                            at += 1;
+                        }
+                        "COUNT" if at + 1 < n => {
+                            limit = Some(
+                                usize::try_from(int(&args[at + 1])?)
+                                    .map_err(|_| invalid("invalid count"))?,
+                            );
+                            at += 2;
+                            if at < n && upper(&args[at]) == "ANY" {
+                                at += 1;
+                            }
+                        }
+                        "WITHDIST" => {
+                            with_dist = true;
+                            at += 1;
+                        }
+                        "WITHCOORD" => {
+                            with_coord = true;
+                            at += 1;
+                        }
+                        _ => return Err(invalid("syntax error")),
+                    }
+                }
+                let center =
+                    center.ok_or_else(|| invalid("could not decode requested zset member"))?;
+                if radius.is_none() && box_size.is_none() {
+                    return Err(invalid("syntax error"));
+                }
+                let mut found = entries
+                    .into_iter()
+                    .filter_map(|e| {
+                        let point = coordinates(&e);
+                        let distance = geo_distance(center, point);
+                        let within = radius.map_or_else(
+                            || {
+                                box_size.is_some_and(|(w, h)| {
+                                    geo_distance(center, (center.0, point.1)) <= h * m / 2.
+                                        && geo_distance((center.0, point.1), point) <= w * m / 2.
+                                })
+                            },
+                            |r| distance <= r * m,
+                        );
+                        within.then_some((e, distance))
+                    })
+                    .collect::<Vec<_>>();
+                if !order.is_empty() || limit.is_some() {
+                    found.sort_by(|a, b| {
+                        if order == "DESC" {
+                            b.1.total_cmp(&a.1)
+                        } else {
+                            a.1.total_cmp(&b.1)
+                        }
+                    });
+                }
+                if let Some(limit) = limit {
+                    found.truncate(limit);
+                }
+                Reply::Array(
+                    found
+                        .into_iter()
+                        .map(|(entry, distance)| {
+                            let member = bulk(field(&entry, "member").clone());
+                            if !with_coord && !with_dist {
+                                return member;
+                            }
+                            let mut values = vec![member];
+                            if with_dist {
+                                values.push(Reply::bulk(format!("{:.4}", distance / m)));
+                            }
+                            if with_coord {
+                                let (lon, lat) = coordinates(&entry);
+                                values.push(Reply::Array(vec![
+                                    Reply::Double(lon),
+                                    Reply::Double(lat),
+                                ]));
+                            }
+                            Reply::Array(values)
+                        })
+                        .collect(),
+                )
+            }
+            "JSON.SET" if (3..=4).contains(&n) => {
+                let path = string(&args[1])?;
+                let path = Value::String(if path == "." {
+                    "$".into()
+                } else if path.starts_with(".") {
+                    format!("${path}")
+                } else {
+                    path
+                });
+                if n == 4 {
+                    let flag = upper(&args[3]);
+                    if !matches!(flag.as_str(), "NX" | "XX") {
+                        return Err(invalid("syntax error"));
+                    }
+                    let exists =
+                        call("jsonget", vec![key(0)?, path.clone()]).await? != Value::Undefined;
+                    if exists != (flag == "XX") {
+                        return Ok(Reply::Bulk(None));
+                    }
+                }
+                let value = Value::from_js(
+                    ssdb_core::js_json::parse(&string(&args[2])?)
+                        .map_err(|e| invalid(e.to_string()))?,
+                );
+                if call("jsonset", vec![key(0)?, value, path]).await? == Value::Bool(true) {
+                    Reply::ok()
+                } else {
+                    Reply::Bulk(None)
+                }
+            }
+            "JSON.GET" if (1..=2).contains(&n) => {
+                let mut a = vec![key(0)?];
+                if n == 2 {
+                    let path = string(&args[1])?;
+                    a.push(Value::String(if path == "." {
+                        "$".into()
+                    } else if path.starts_with(".") {
+                        format!("${path}")
+                    } else {
+                        path
+                    }));
+                }
+                let v = call("jsonget", a).await?;
+                if v == Value::Undefined {
+                    Reply::Bulk(None)
+                } else if n == 2 && args[1].starts_with(b"$") {
+                    Reply::bulk(Value::Array(vec![v]).to_storage_json())
+                } else {
+                    Reply::bulk(v.to_storage_json())
+                }
+            }
+            "PFADD" if n >= 1 => integer(
+                call(
+                    "pfadd",
+                    vec![
+                        key(0)?,
+                        Value::Array(args[1..].iter().map(|v| arg(v)).collect()),
+                    ],
+                )
+                .await?,
+            ),
+            "PFCOUNT" if n >= 1 => integer(
+                call(
+                    "pfcount",
+                    vec![Value::Array((0..n).map(key).collect::<Result<Vec<_>>>()?)],
+                )
+                .await?,
+            ),
+            "PFMERGE" if n >= 2 => {
+                call(
+                    "pfmerge",
+                    vec![
+                        key(0)?,
+                        Value::Array((1..n).map(key).collect::<Result<Vec<_>>>()?),
+                    ],
+                )
+                .await?;
+                Reply::ok()
+            }
+            "COMMAND" => {
+                let names = COMMANDS.split_ascii_whitespace();
+                match args.first().map(|v| upper(v)).as_deref() {
+                    Some("COUNT") => Reply::Integer(names.count() as i64),
+                    Some("LIST") => {
+                        Reply::Array(names.map(|n| Reply::bulk(n.to_lowercase())).collect())
+                    }
+                    Some("INFO") => {
+                        Reply::Array(args[1..].iter().map(|_| Reply::Bulk(None)).collect())
+                    }
+                    Some("DOCS") => Reply::Map(vec![]),
+                    _ => Reply::Array(vec![]),
+                }
+            }
+            "JSON.DEL" if (1..=2).contains(&n) => {
+                let path = if n == 1 {
+                    "$".into()
+                } else {
+                    let s = string(&args[1])?;
+                    if s == "." {
+                        "$".into()
+                    } else if s.starts_with(".") {
+                        format!("${s}")
+                    } else {
+                        s
+                    }
+                };
+                integer(call("jsondel", vec![key(0)?, Value::String(path)]).await?)
+            }
             "TIME" if n == 0 => {
                 let now = self.core.now();
                 Reply::Array(vec![
@@ -650,15 +2122,18 @@ impl Server {
                     .collect(),
             ),
             _ => {
-                return Err(invalid(format!(
-                    "unknown command '{}'",
-                    name.to_lowercase()
-                )));
+                if bounds(name).is_some() {
+                    return Err(bad());
+                }
+                self.core.record_unsupported_command(name);
+                return Err(invalid(format!("unknown command '{name}'")));
             }
         };
         Ok(result)
     }
 }
+
+const COMMANDS: &str = "APPEND AUTH BITCOUNT BITOP BLMOVE BLPOP BRPOP BRPOPLPUSH BZPOPMAX BZPOPMIN CLIENT COMMAND CONFIG COPY DBSIZE DECR DECRBY DEL DISCARD ECHO EXEC EXISTS EXPIRE EXPIREAT EXPIRETIME FLUSHALL FLUSHDB GEOADD GEODIST GEOPOS GEOSEARCH GET GETBIT GETDEL GETEX GETRANGE GETSET HDEL HELLO HEXISTS HGET HGETALL HINCRBY HINCRBYFLOAT HKEYS HLEN HMGET HMSET HRANDFIELD HSCAN HSET HSETNX HSTRLEN HVALS INCR INCRBY INCRBYFLOAT INFO JSON.DEL JSON.GET JSON.SET KEYS LINDEX LINSERT LLEN LMOVE LPOP LPOS LPUSH LPUSHX LRANGE LREM LSET LTRIM MGET MSET MSETNX MULTI PERSIST PEXPIRE PEXPIREAT PEXPIRETIME PFADD PFCOUNT PFMERGE PING PSETEX PSUBSCRIBE PTTL PUBLISH PUBSUB PUNSUBSCRIBE QUIT RANDOMKEY RENAME RENAMENX RESET RPOP RPOPLPUSH RPUSH RPUSHX SADD SCAN SCARD SDIFF SDIFFSTORE SELECT SET SETBIT SETEX SETNX SETRANGE SINTER SINTERCARD SINTERSTORE SISMEMBER SMEMBERS SMISMEMBER SMOVE SPOP SRANDMEMBER SREM SSCAN STRLEN SUBSCRIBE SUNION SUNIONSTORE TIME TOUCH TTL TYPE UNLINK UNSUBSCRIBE UNWATCH WATCH XADD XDEL XLEN XRANGE XREAD XREVRANGE XTRIM ZADD ZCARD ZCOUNT ZDIFF ZDIFFSTORE ZINCRBY ZINTER ZINTERSTORE ZLEXCOUNT ZMSCORE ZPOPMAX ZPOPMIN ZRANDMEMBER ZRANGE ZRANGEBYLEX ZRANGEBYSCORE ZRANK ZREM ZREMRANGEBYLEX ZREMRANGEBYRANK ZREMRANGEBYSCORE ZREVRANGE ZREVRANGEBYSCORE ZREVRANK ZSCAN ZSCORE ZUNION ZUNIONSTORE";
 
 pub(super) fn bounds(name: &str) -> Option<(usize, Option<usize>)> {
     Some(match name {
@@ -719,6 +2194,10 @@ pub(super) fn bounds(name: &str) -> Option<(usize, Option<usize>)> {
         "INCRBYFLOAT" => (2, Some(2)),
         "INFO" => (0, None),
         "KEYS" => (1, Some(1)),
+        "JSON.SET" => (3, None),
+        "JSON.GET" => (1, None),
+        "JSON.DEL" => (1, None),
+        "XRANGE" | "XREVRANGE" => (3, Some(5)),
         "LINDEX" => (2, Some(2)),
         "LINSERT" => (4, Some(4)),
         "LLEN" => (1, Some(1)),
