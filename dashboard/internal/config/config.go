@@ -15,11 +15,11 @@ import (
 )
 
 // Defaults (plan section J-2: the dashboard listens on 8970, on the same
-// machine as the engine, whose gRPC and admin API are on 8972).
+// machine as the engine, whose private admin listener is on 8973).
 const (
 	DefaultHost            = "127.0.0.1"
 	DefaultPort            = 8970
-	DefaultEngineAdminAddr = "127.0.0.1:8972"
+	DefaultEngineAdminAddr = "127.0.0.1:8973"
 	DefaultShutdownTimeout = 10 * time.Second
 )
 

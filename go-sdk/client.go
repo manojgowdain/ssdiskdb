@@ -204,6 +204,19 @@ func (c *Client) call(ctx context.Context, kind access, action string, args []an
 	if err != nil {
 		return nil, err
 	}
+	return c.callWire(ctx, kind, action, encoded)
+}
+
+// DoWire forwards already-tagged wire arguments and preserves the raw result.
+// Dashboard callers use it to distinguish missing values, nulls and buffers.
+func (c *Client) DoWire(ctx context.Context, action string, args []any) (json.RawMessage, error) {
+	if args == nil {
+		args = []any{}
+	}
+	return c.callWire(ctx, write, action, args)
+}
+
+func (c *Client) callWire(ctx context.Context, kind access, action string, encoded any) (json.RawMessage, error) {
 	body, err := marshalASCII(map[string]any{"action": action, "args": encoded, "wire": 2})
 	if err != nil {
 		return nil, err

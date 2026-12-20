@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/manojgowdain/ssdiskdb/dashboard/internal/engine"
 	"io"
 	"net"
 	"net/http"
@@ -23,6 +24,9 @@ const sessionLife = 24 * time.Hour
 const attemptWindow = 15 * time.Minute
 
 type authAPI struct {
+	previous   *sample
+	engine     *engine.Client
+	remotes    map[string]*remoteSession
 	store      *store.Store
 	setupToken string
 	now        func() time.Time
@@ -42,8 +46,11 @@ func tokenHash(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func NewHandler(ctx context.Context, st *store.Store, console io.Writer) (http.Handler, error) {
-	a := &authAPI{store: st, now: time.Now, attempts: make(map[string][]time.Time)}
+func NewHandler(ctx context.Context, st *store.Store, console io.Writer, clients ...*engine.Client) (http.Handler, error) {
+	a := &authAPI{remotes: make(map[string]*remoteSession), store: st, now: time.Now, attempts: make(map[string][]time.Time)}
+	if len(clients) > 0 {
+		a.engine = clients[0]
+	}
 	empty, err := a.needsSetup(ctx)
 	if err != nil {
 		return nil, err
@@ -59,6 +66,7 @@ func NewHandler(ctx context.Context, st *store.Store, console io.Writer) (http.H
 	mux.HandleFunc("POST /api/login", a.signIn)
 	mux.HandleFunc("GET /api/session", a.session)
 	mux.HandleFunc("POST /api/logout", a.logout)
+	mux.HandleFunc("/api/", a.dataRoute)
 	return mux, nil
 }
 
@@ -137,13 +145,13 @@ func (a *authAPI) signIn(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	var body struct{ Token, Username, Password, Type string }
+	var body struct{ Token, Username, Password, Type, ConnectionURI string }
 	raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
 	if err != nil || json.Unmarshal(raw, &body) != nil {
 		problem(w, 400, "Invalid sign-in request")
 		return
 	}
-	if !setup && body.Type != "" && body.Type != "local" {
+	if !setup && body.Type != "" && body.Type != "local" && body.Type != "remote" {
 		problem(w, 501, "Remote sign-in unavailable")
 		return
 	}
@@ -154,6 +162,12 @@ func (a *authAPI) signIn(w http.ResponseWriter, r *http.Request) {
 	refund, allowed := a.reserve(peer)
 	if !allowed {
 		problem(w, 429, "Too many attempts. Try again later.")
+		return
+	}
+	if !setup && body.Type == "remote" {
+		if a.remoteLogin(w, r, body.ConnectionURI) {
+			refund()
+		}
 		return
 	}
 	role := "admin"
@@ -213,6 +227,9 @@ func (a *authAPI) signIn(w http.ResponseWriter, r *http.Request) {
 	if err == nil {
 		_, err = tx.ExecContext(ctx, "INSERT INTO sessions(token_hash,username,role,created_at,expires_at) VALUES(?,?,?,?,?)", tokenHash(token), body.Username, role, now.UnixMilli(), now.Add(sessionLife).UnixMilli())
 	}
+	if err == nil {
+		err = a.audit(tx, r, identity{name: body.Username, role: role}, r.URL.Path)
+	}
 	if err != nil || tx.Commit() != nil {
 		unavailable(w)
 		return
@@ -225,6 +242,10 @@ func (a *authAPI) session(w http.ResponseWriter, r *http.Request) {
 	empty, err := a.needsSetup(r.Context())
 	if err != nil {
 		unavailable(w)
+		return
+	}
+	if remote := a.remote(r); remote != nil {
+		reply(w, 200, map[string]any{"setupRequired": false, "authenticated": true, "role": "admin", "username": remote.name, "connection": remote.label, "remote": true})
 		return
 	}
 	body := map[string]any{"setupRequired": empty, "authenticated": false}
@@ -245,7 +266,24 @@ func (a *authAPI) session(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *authAPI) logout(w http.ResponseWriter, r *http.Request) {
+	id, err := a.identity(r)
+	if err != nil {
+		unavailable(w)
+		return
+	}
+	if id.role != "" {
+		if err := a.audit(a.store.DB(), r, id, "logout"); err != nil {
+			unavailable(w)
+			return
+		}
+	}
 	if c, err := r.Cookie("session"); err == nil {
+		a.mu.Lock()
+		if s := a.remotes[tokenHash(c.Value)]; s != nil {
+			s.client.Close()
+			delete(a.remotes, tokenHash(c.Value))
+		}
+		a.mu.Unlock()
 		if _, err := a.store.DB().ExecContext(r.Context(), "DELETE FROM sessions WHERE token_hash=?", tokenHash(c.Value)); err != nil {
 			unavailable(w)
 			return

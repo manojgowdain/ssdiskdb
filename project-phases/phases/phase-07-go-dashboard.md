@@ -26,30 +26,30 @@
   (`HttpOnly; SameSite=Strict; Secure` on TLS, 24 h), throttle of 5 per 15
   minutes.
   **Check:** tests for each, including the throttle.
-- [ ] **7.5a Remote sign-in.** `/api/login` with `type: "remote"` and a
+- [x] **7.5a Remote sign-in.** `/api/login` with `type: "remote"` and a
   `connectionUri` (ssdiskdb://, ssdiskdb+https://; ssdiskdb+grpc:// once the
   Go client has gRPC): verify by handshake, keep the session in memory only,
   route Keys, Overview and Operations through the go-sdk client, and answer 501
   on Storage and Maintenance as 0.5 does.
   **Check:** a dashboard signed in to a second engine sees only that
   namespace.
-- [ ] **7.6 Roles and audit.** Middleware for admin, senior and junior (the
+- [x] **7.6 Roles and audit.** Middleware for admin, senior and junior (the
   rules from section D); every change writes an `audit_log` row.
   **Check:** a role-matrix test over all routes.
-- [ ] **7.7 Engine client.** gRPC admin client generated from
+- [x] **7.7 Engine client.** gRPC admin client generated from
   `admin.proto`, with a fake server for tests.
   **Check:** client tests pass against the fake and against a real
   `ssdiskdb-server`.
-- [ ] **7.8 Routes: overview.** `/api/overview`, `/api/stats`,
+- [x] **7.8 Routes: overview.** `/api/overview`, `/api/stats`,
   `/api/operations` (GET and POST).
   **Check:** the UI Overview and Operations tests pass against Go.
-- [ ] **7.9 Routes: keys.** `/api/keys` (GET, POST, DELETE),
+- [x] **7.9 Routes: keys.** `/api/keys` (GET, POST, DELETE),
   `/api/keys/ttl`, `/api/flush`.
   **Check:** the UI Keys tests pass.
-- [ ] **7.10 Routes: servers and accounts.** `/api/servers*` (through the
+- [x] **7.10 Routes: servers and accounts.** `/api/servers*` (through the
   engine) and `/api/subaccounts`.
   **Check:** role tests; an API key is shown only to admin.
-- [ ] **7.11 Routes: storage.** `/api/storage`, `/api/maintenance`,
+- [x] **7.11 Routes: storage.** `/api/storage`, `/api/maintenance`,
   `/api/ratelimits`.
   **Check:** the UI Storage tests pass.
 - [ ] **7.12 Routes: backups.** `/api/backups`, `/api/backups/file` upload

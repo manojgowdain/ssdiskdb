@@ -353,7 +353,71 @@ pub fn inspect_backup(path: &Path) -> Result<Json> {
 
 /// Verify checksum, authentication tag, decompression and every record.
 pub fn verify_backup(path: &Path, key: Option<&Secret>) -> Result<usize> {
-    Ok(read_backup(path, key)?.len())
+    use std::io::{Read, Seek, SeekFrom};
+    let report = inspect_backup(path)?;
+    if report["encrypted"] == true {
+        return Ok(read_backup(path, key)?.len());
+    }
+    let mut file = File::open(path).map_err(error)?;
+    let mut length = [0; 4];
+    file.seek(SeekFrom::Start(8)).map_err(error)?;
+    file.read_exact(&mut length).map_err(error)?;
+    let header_len = u32::from_be_bytes(length) as usize;
+    if header_len > 65536 {
+        return Err(error("Invalid backup metadata length"));
+    }
+    let mut header = vec![0; header_len];
+    file.read_exact(&mut header).map_err(error)?;
+    let header: Json = serde_json::from_slice(&header).map_err(error)?;
+    let start = file.stream_position().map_err(error)?;
+    let end = file.seek(SeekFrom::End(-12)).map_err(error)?;
+    file.read_exact(&mut length).map_err(error)?;
+    let trailer_len = u32::from_be_bytes(length) as usize;
+    if trailer_len > 65536 {
+        return Err(error("Invalid backup metadata length"));
+    }
+    file.seek(SeekFrom::Start(
+        end.checked_sub(trailer_len as u64)
+            .ok_or_else(|| error("Invalid trailer"))?,
+    ))
+    .map_err(error)?;
+    let mut trailer = vec![0; trailer_len];
+    file.read_exact(&mut trailer).map_err(error)?;
+    let trailer: Json = serde_json::from_slice(&trailer).map_err(error)?;
+    if !trailer["authTag"].is_null() {
+        return Err(error("Unexpected authentication tag"));
+    }
+    file.seek(SeekFrom::Start(start)).map_err(error)?;
+    let body = file.take(
+        trailer["bodyBytes"]
+            .as_u64()
+            .ok_or_else(|| error("Invalid body length"))?,
+    );
+    let reader: Box<dyn Read> = match header["compression"].as_str() {
+        Some("gzip") => Box::new(flate2::read::MultiGzDecoder::new(body)),
+        Some("none") => Box::new(body),
+        _ => return Err(error("Unknown backup compression")),
+    };
+    let mut count = 0;
+    for line in BufReader::new(reader).lines() {
+        let entry: Json = serde_json::from_str(&line.map_err(error)?).map_err(error)?;
+        entry["k"]
+            .as_str()
+            .filter(|k| keys::parse_storage_key(k).is_some() && !keys::is_derived_key(k))
+            .ok_or_else(|| error("Unknown backup key"))?;
+        STANDARD
+            .decode(
+                entry["v"]
+                    .as_str()
+                    .ok_or_else(|| error("Missing backup payload"))?,
+            )
+            .map_err(error)?;
+        count += 1;
+    }
+    if report["records"] != count {
+        return Err(error("Backup record count mismatch"));
+    }
+    Ok(count)
 }
 
 #[tokio::test]

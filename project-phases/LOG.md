@@ -11,6 +11,34 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-20 · Step 7.11 Routes: storage · home
+- **Changed:** storage.go, maintenance and rate limit routes, GoBackend.test.tsx. **Check:** python dashboard/test-ui.py passed four live page tests including Storage and integrity checks.
+- **Next:** 7.12 Routes: backups.
+
+## 2026-12-20 · Step 7.10 Routes: servers and accounts · home
+- **Changed:** servers and subaccounts HTTP handlers and check_accounts.py. **Check:** dashboard go test ./... and python dashboard/test-ui.py passed with all three roles, key masking and subaccount session revocation.
+- **Next:** 7.11 Routes: storage.
+
+## 2026-12-20 · Step 7.9 Routes: keys · home
+- **Changed:** local Keys, TTL, delete and flush routes, and GoBackend.test.tsx. **Check:** python dashboard/test-ui.py passed all three live React tests. Node 20 npm test passed 283 with 4 skipped.
+- **Next:** 7.10 Routes: servers and accounts.
+
+## 2026-12-20 · Step 7.8 Routes: overview · home
+- **Changed:** Go overview, stats, catalog, operations and interval metrics, React performance panel and live test harness. **Check:** dashboard go test ./... and python dashboard/test-ui.py passed. React Overview and Operations used the Go service and a disposable Rust engine.
+- **Next:** 7.9 Routes: keys.
+
+## 2026-12-20 · Step 7.7 Engine client · home
+- **Changed:** generated Go admin bindings, engine client, config and dashboard startup. **Check:** dashboard go test ./... and python dashboard/test-remote.py passed, including fake and real authenticated Stats RPCs.
+- **Next:** 7.8 Routes: overview.
+
+## 2026-12-20 · Step 7.6 Roles and audit · home
+- **Changed:** roles.go, roles_test.go, local and remote authentication. **Check:** dashboard go test ./... passed including role matrix for every planned API route.
+- **Next:** 7.7 Engine client.
+
+## 2026-12-20 · Step 7.5a Remote sign-in · home
+- **Changed:** dashboard module, remote sessions, SDK-backed data routes and remote integration test. **Check:** python dashboard/test-remote.py passed against a disposable Rust engine with two isolated namespaces.
+- **Next:** 7.6 Roles and audit.
+
 ## 2026-12-20 - Step 7.5 Local sign-in - home
 - **Changed:** dashboard/internal/server/auth.go, auth_test.go, server.go and dashboard/cmd/ssdiskdb-dashboard/main.go.
 - **Check:** dashboard go test ./... passed. Covered first-run setup, restart, login, cookie attributes, session expiry, logout, and per-IP throttling through the 15-minute boundary.

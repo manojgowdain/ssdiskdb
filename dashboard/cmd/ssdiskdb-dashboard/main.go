@@ -7,11 +7,13 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"github.com/manojgowdain/ssdiskdb/dashboard/internal/engine"
 	"io"
 	"log/slog"
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/config"
@@ -56,11 +58,20 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 			"admin", imported.Admin, "subaccounts", imported.Subaccounts, "connection", imported.Connection)
 	}
 
+	tokenFile := cfg.EngineTokenFile
+	if tokenFile == "" {
+		tokenFile = filepath.Join(filepath.Dir(cfg.EngineConfigDB), "admin.token")
+	}
+	admin, err := engine.Open(cfg.EngineAdminAddr, tokenFile)
+	if err != nil {
+		return err
+	}
+	defer admin.Close()
 	ln, err := net.Listen("tcp", cfg.Addr())
 	if err != nil {
 		return err
 	}
-	handler, err := server.NewHandler(ctx, st, stdout)
+	handler, err := server.NewHandler(ctx, st, stdout, admin)
 	if err != nil {
 		ln.Close()
 		return err

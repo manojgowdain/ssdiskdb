@@ -6,10 +6,10 @@
 **Last updated:** 2026-12-20 (home)
 **Branch:** `rust-1.0.0`
 **Current phase:** Phase 7: Go dashboard
-**Last step done:** 7.5 Sign-in
-**Next step:** **7.5a Remote sign-in** ([phase-07-go-dashboard.md](phases/phase-07-go-dashboard.md))
+**Last step done:** 7.11 Routes: storage
+**Next step:** **7.12 Routes: backups** ([phase-07-go-dashboard.md](phases/phase-07-go-dashboard.md))
 **Dashboard track (user, 2026-12-17):** Phase 7 was started in a separate
-session. Last done 7.5 Sign-in; next 7.5a Remote sign-in. The engine is
+session. Last done 7.11 Routes: storage; next 7.12 Routes: backups. The engine is
 now available for the dashboard's later integration steps.
 
 ## Progress
@@ -23,7 +23,7 @@ now available for the dashboard's later integration steps.
 | [4 LevelDB binding](phases/phase-04-leveldb-binding.md) | 11 / 11 | ✅ Done 2026-12-16 |
 | [5 Rust core](phases/phase-05-rust-core.md) | 42 / 42 | ✅ Done 2026-12-18 |
 | [6 Rust server](phases/phase-06-rust-server.md) | 21 / 21 | ✅ Done 2026-12-20 |
-| [7 Go dashboard](phases/phase-07-go-dashboard.md) | 5 / 17 | ▶ In progress (next: 7.5a) |
+| [7 Go dashboard](phases/phase-07-go-dashboard.md) | 12 / 17 | ▶ In progress (next: 7.12) |
 | [8 Frontend](phases/phase-08-frontend.md) | 0 / 2 | ⏳ |
 | [9 Go CLI](phases/phase-09-go-cli.md) | 0 / 14 | ⏳ |
 | [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 0 / 3 | ⏳ |
@@ -34,8 +34,8 @@ now available for the dashboard's later integration steps.
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| **To 1.0.0** (phases 0–11, 14) | **95 / 142** | |
-| **All** | **95 / 196** | |
+| **To 1.0.0** (phases 0–11, 14) | **102 / 142** | |
+| **All** | **102 / 196** | |
 
 ## Decisions in force (plan section J)
 
@@ -57,8 +57,8 @@ the dashboard and benchmarks. Revisit per-element storage after 1.0.
 6.20 measured 29/36 comparisons at or above Node. All cache-enabled rows
 were faster; seven cache-disabled rows need the 14.0 release fix. See
 [benchmarks/results.md](../benchmarks/results.md). Admin Stats now exposes
-performance.sampledAtMs, process counters and latencyHistogram; private
-admin TCP defaults to 8973 (public gRPC is 8972), for dashboard 7.7.
+performance.sampledAtMs, process counters and latencyHistogram;
+the dashboard uses private admin TCP on 8973 (public gRPC is 8972).
 
 **Roadmap after 1.0 (user, 2026-12-19):** SSDiskDB as all-in-one (no
 Kafka, NATS, BullMQ or lock service needed), a 3- or 5-node Raft cluster
@@ -75,6 +75,10 @@ and plan section K. Phase order after 1.0: 12, 13, 15, 16, 17.
 None.
 
 ## Machine notes
+
+- Home dashboard checks use disposable engine and dashboard folders. Run
+  `python dashboard/test-remote.py` for remote isolation and admin gRPC, and
+  `python dashboard/test-ui.py` for React against the Go and Rust processes.
 
 - **Office PC (Windows 11):** Node 20.19, Go, Bun 1.3, Deno 2.4 and Docker
   29 work. Cargo builds the engine (2026-12-18) after

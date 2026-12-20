@@ -20,7 +20,7 @@ func TestDefaults(t *testing.T) {
 	if cfg.Addr() != "127.0.0.1:8970" {
 		t.Errorf("Addr = %q, want 127.0.0.1:8970", cfg.Addr())
 	}
-	if cfg.EngineAdminAddr != "127.0.0.1:8972" {
+	if cfg.EngineAdminAddr != "127.0.0.1:8973" {
 		t.Errorf("EngineAdminAddr = %q", cfg.EngineAdminAddr)
 	}
 	if !strings.HasSuffix(cfg.DataDir, filepath.Join(".ssdiskdb", "dashboard")) {
