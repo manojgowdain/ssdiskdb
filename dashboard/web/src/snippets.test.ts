@@ -104,6 +104,6 @@ describe("connection addresses", () => {
     expect(target.httpBase).toBe("http://127.0.0.1:8971");
     expect(ssdiskdbUrl(target)).toBe("ssdiskdb://secret@127.0.0.1:8971/web");
     expect(target.grpc).toEqual({ target: "127.0.0.1:8972", tls: false });
-    expect(target.redis?.url).toBe("redis://web:secret@127.0.0.1:6379");
+    expect(target.redis?.url).toBe("redis://web:secret@localhost:6379");
   });
 });

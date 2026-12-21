@@ -5,11 +5,11 @@
 
 **Last updated:** 2026-12-21 (home)
 **Branch:** `rust-1.0.0`
-**Current phase:** Phase 8: Frontend move
-**Last step done:** 7.16 Manual walkthrough
-**Next step:** **8.1 UI moves** ([phase-08-frontend.md](phases/phase-08-frontend.md))
+**Current phase:** Phase 9: Go CLI
+**Last step done:** 9.1 Go CLI skeleton
+**Next step:** **9.3 Lifecycle** ([phase-09-go-cli.md](phases/phase-09-go-cli.md))
 **Dashboard track (user, 2026-12-17):** Phase 7 (Go dashboard backend) is
-complete (17 / 17). Next is Phase 8.1 UI moves (embed React UI into Go).
+complete (17 / 17). Phase 8 is complete. Next is Phase 9.1 Go CLI skeleton.
 
 ## Progress
 
@@ -23,8 +23,8 @@ complete (17 / 17). Next is Phase 8.1 UI moves (embed React UI into Go).
 | [5 Rust core](phases/phase-05-rust-core.md) | 42 / 42 | ✅ Done 2026-12-18 |
 | [6 Rust server](phases/phase-06-rust-server.md) | 21 / 21 | ✅ Done 2026-12-20 |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 17 / 17 | ✅ Done 2026-12-21 |
-| [8 Frontend](phases/phase-08-frontend.md) | 0 / 2 | ▶ Next: 8.1 |
-| [9 Go CLI](phases/phase-09-go-cli.md) | 0 / 14 | ⏳ |
+| [8 Frontend](phases/phase-08-frontend.md) | 2 / 2 | ✅ Done 2026-12-21 |
+| [9 Go CLI](phases/phase-09-go-cli.md) | 2 / 14 | ⏳ |
 | [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 0 / 3 | ⏳ |
 | [11 Other SDKs](phases/phase-11-other-sdks.md) | 0 / 7 | ⏳ |
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 9 | ⏳ (runs before 12 and 13) |
@@ -33,8 +33,8 @@ complete (17 / 17). Next is Phase 8.1 UI moves (embed React UI into Go).
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| **To 1.0.0** (phases 0–11, 14) | **107 / 142** | |
-| **All** | **107 / 196** | |
+| **To 1.0.0** (phases 0–11, 14) | **111 / 143** | |
+| **All** | **111 / 196** | |
 
 ## Decisions in force (plan section J)
 
@@ -71,7 +71,7 @@ and plan section K. Phase order after 1.0: 12, 13, 15, 16, 17.
 
 ## Blockers
 
-None.
+Steps 9.3–9.14 require the remaining Go CLI implementation and external service/system integration checks.
 
 ## Machine notes
 

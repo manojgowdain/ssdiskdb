@@ -3,11 +3,11 @@
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 
-- [ ] **9.1 Skeleton.** `cobra` command tree with the same command names and
+- [x] **9.1 Skeleton.** `cobra` command tree with the same command names and
   help text as `printHelp()` in `sdk/cli/index.ts`; `ssdiskdb version`
   prints CLI, server and dashboard versions.
   **Check:** a golden test of `--help` output.
-- [ ] **9.2 Paths and config.** Data dir default `~/.ssdiskdb/data` (as the
+- [x] **9.2 Paths and config.** Data dir default `~/.ssdiskdb/data` (as the
   0.5 installer) or `--path`; `/etc/ssdiskdb/config.toml`; `ssdiskdb
   config get/set`.
   **Check:** unit tests.

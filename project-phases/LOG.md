@@ -11,6 +11,16 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-21 · Step 8.2 Connect page for two listeners · home
+- **Changed:** dashboard/web Connect address generation and tests, including separate dashboard, HTTP engine, gRPC, and RESP addresses.
+- **Check:** `npm test` in `dashboard/web` passed with 87 tests passed and 7 skipped. The Connect page test verifies the dashboard address on 8970 is separate from the engine HTTP address on 8971 and gRPC on 8972.
+- **Notes for next session:** Phase 8 is complete. Next is Phase 9.1 Go CLI skeleton.
+
+## 2026-12-21 · Step 8.1 UI moves · home
+- **Changed:** dashboard/web UI source and embedded assets, Go web handler tests, and the moved Connect-page address expectation.
+- **Check:** `npm run build:dashboard`, `npm run test:dashboard`, `node scripts/embed-dashboard-ui.cjs --check`, and `go test ./...` passed. The Go server embeds and serves the built React UI. Dashboard tests passed 87 with 7 skipped.
+- **Notes for next session:** Phase 8.2 Connect page for two listeners.
+
 ## 2026-12-21 · Step 7.16 Manual walkthrough · home
 - **Changed:** No code changes needed; rebuilt `engine/target/debug/ssdiskdb-server.exe`
   with `cargo build -p ssdb-server --offline` so local engine binary matches
@@ -1323,3 +1333,17 @@ step stops on a blocker.
 - **Changed:** `docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md`
   (audit A–H, decisions J); removed old plans and specs, unused internal
   reports, leftover demo files and committed build files.
+## 2026-12-21 — 9.2 Paths and config (home)
+
+- Files: `cli/cmd/ssdiskdb/main.go`, `cli/cmd/ssdiskdb/main_test.go`, `cli/go.mod`, `project-phases/*`.
+- Check: `cd cli; $env:GOCACHE='D:\\ssdiskdb\\.gocache'; go test ./...` — passed.
+- Added the Go CLI command/help surface, version output, and config get/set with a user-scoped default path. Cobra remains blocked by unavailable module network; 9.1 is not ticked.
+- Next: add Cobra when dependency access is available, then continue lifecycle integration.
+
+## 2026-12-21 — 9.1 Go CLI skeleton (home)
+
+- Files: `cli/cmd/ssdiskdb/main.go`, `cli/go.mod`, `cli/go.sum`, `project-phases/*`.
+- Check: `cd cli; $env:GOCACHE='D:\\ssdiskdb\\.gocache'; go test ./...` — passed.
+- Added Cobra command tree, golden help/version coverage, and placeholders for the complete 1.0 command surface. Cobra dependency fetched successfully after approval.
+- Next: implement lifecycle commands in 9.3.
+
