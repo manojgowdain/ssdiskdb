@@ -19,7 +19,14 @@ func webHandler() http.HandlerFunc {
 	}
 	indexHTML, _ := fs.ReadFile(dist, "index.html")
 	return func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/api" || r.URL.Path == "/healthz" {
+		if r.URL.Path == "/healthz" {
+			if r.Method != http.MethodGet && r.Method != http.MethodHead {
+				w.WriteHeader(http.StatusMethodNotAllowed)
+				return
+			}
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/") || r.URL.Path == "/api" {
 			problem(w, http.StatusNotFound, "Not Found")
 			return
 		}

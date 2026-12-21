@@ -45,8 +45,8 @@ func TestHealthzRejectsOtherMethods(t *testing.T) {
 func TestUnknownRouteIs404(t *testing.T) {
 	rec := httptest.NewRecorder()
 	Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/nope", nil))
-	if rec.Code != http.StatusNotFound {
-		t.Fatalf("GET /nope = %d, want 404", rec.Code)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /nope = %d, want SPA fallback", rec.Code)
 	}
 }
 

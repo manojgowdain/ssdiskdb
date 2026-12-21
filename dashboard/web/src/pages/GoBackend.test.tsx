@@ -59,7 +59,7 @@ live("Backups lists a real engine backup and exposes its download", async () => 
   const { api } = await import("../api");
   open("backups");
   expect(await screen.findByRole("region", { name: "Your backups" })).toBeInTheDocument();
-  const created = await api.runBackup<{ name: string }>({ action: "create", compress: false });
+  const created = await api.runBackup<{ name: string }>({ action: "create" });
   expect(created?.name).toMatch(/\.ssdbak$/);
   expect((await api.backups()).backups.some(item => item.name === created!.name)).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Reload" }));
@@ -122,7 +122,7 @@ live("Pub/Sub shows a message published through the live Go and Rust services", 
   expect(await screen.findByText("Live", { exact: true })).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Channel", { exact: true }), { target: { value: "dashboard.live" } });
   fireEvent.change(screen.getByLabelText("Message", { exact: true }), { target: { value: "message from dashboard" } });
-  fireEvent.click(screen.getByRole("button", { name: "Publish", exact: true }));
+  fireEvent.click(screen.getByRole("button", { name: "Publish" }));
   expect(await screen.findByText("message from dashboard", { selector: "td" })).toBeInTheDocument();
   expect(await screen.findByText("Published to dashboard.live: 1 listener received it.")).toBeInTheDocument();
 });
