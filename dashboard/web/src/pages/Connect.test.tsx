@@ -34,4 +34,16 @@ describe("the connect page", () => {
     expect(document.body.textContent).toContain(KEY);
     expect(screen.getByText(/Treat them like a password/)).toBeInTheDocument();
   });
+
+  it("shows the engine address and dashboard address separately", async () => {
+    server({
+      "GET /api/session": () => admin,
+      "GET /api/connection": () => connection,
+      "GET /api/servers": () => []
+    });
+    render(<App />);
+    expect(await screen.findByText("Engine address (for apps)")).toBeInTheDocument();
+    expect(screen.getByText("Dashboard address (for operators)")).toBeInTheDocument();
+    expect(screen.getByText(/Do not point application SDKs at the dashboard port/)).toBeInTheDocument();
+  });
 });

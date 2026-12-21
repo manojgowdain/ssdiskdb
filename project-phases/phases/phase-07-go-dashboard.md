@@ -58,14 +58,14 @@
 - [x] **7.13 Routes: Pub/Sub.** `/api/pubsub/events` (SSE bridged from the
   engine stream), channels, publish.
   **Check:** the UI PubSub page receives a published message.
-- [ ] **7.14 Routes: Connect.** `/api/connection`, `/api/connection/tls`
+- [x] **7.14 Routes: Connect.** `/api/connection`, `/api/connection/tls`
   (certificates for the engine listener through admin, and for the
   dashboard).
   **Check:** the UI Connect tests pass.
-- [ ] **7.15 Contract tests.** Generate Go route tests from
+- [x] **7.15 Contract tests.** Generate Go route tests from
   `sdk/dashboard/ui/src/test/server.ts`; run the UI vitest suite against
   Go.
   **Check:** both green.
-- [ ] **7.16 Manual walkthrough.** Click through every page against Go +
+- [x] **7.16 Manual walkthrough.** Click through every page against Go +
   Rust using the checklist `docs/DASHBOARD_FEATURE_AUDIT.md`.
   **Check:** every checklist item is ticked, or has a new fix step.

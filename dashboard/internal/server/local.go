@@ -59,6 +59,8 @@ func (a *authAPI) localData(w http.ResponseWriter, r *http.Request, id identity)
 		a.backups(w, r.WithContext(ctx))
 	case "GET /api/pubsub/events", "GET /api/pubsub/channels", "POST /api/pubsub/publish":
 		a.pubsub(w, r.WithContext(ctx), id)
+	case "GET /api/connection", "PUT /api/connection", "POST /api/connection/tls", "DELETE /api/connection/tls":
+		a.connection(w, r.WithContext(ctx), id)
 	case "GET /api/stats":
 		report, err := a.engine.Stats(ctx, &pb.Empty{})
 		if err != nil {

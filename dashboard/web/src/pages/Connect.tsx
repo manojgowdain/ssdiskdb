@@ -38,6 +38,10 @@ function Addresses({ target }: { target: Target }) {
         behind Cloudflare; gRPC and Redis need their own ports open.
       </p>
       <dl className="addresses">
+        <AddressRow label="Engine address (for apps)" value={target.httpBase} hint={`Applications connect to the engine here (HTTP API: ${target.httpBase}/v1).`} />
+        {target.dashboardUrl && (
+          <AddressRow label="Dashboard address (for operators)" value={target.dashboardUrl} hint="Where you open this web dashboard. Do not point application SDKs at the dashboard port." />
+        )}
         {strings.map((entry) => (
           <AddressRow key={entry.id} label={`SSDiskDB URL · ${entry.transport}`} value={entry.value} hint={`${entry.clients}. ${entry.note}`} />
         ))}

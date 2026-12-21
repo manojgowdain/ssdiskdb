@@ -93,7 +93,7 @@ export function Overview() {
         <button type="button" className="ghost" onClick={() => setLive(!live)}>{live ? "Pause" : "Resume"}</button>
         {!editing && <button type="button" className="ghost" onClick={() => setEditing(true)}>Edit layout</button>}
       </div>
-      <EnginePerformance stats={stats} />
+      <EnginePerformance stats={stats} disconnected={Boolean(error)} source={source} windowMs={windowMs} />
       <Notice kind="error">{error}</Notice>
       {counts.error && !counts.data && <p className="panel muted small">Couldn't count the keys: {counts.error}</p>}
       {shown.length === 0 && !editing && <p className="panel muted">Every widget is hidden. Choose “Edit layout” to bring some back.</p>}

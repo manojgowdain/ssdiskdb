@@ -96,4 +96,14 @@ describe("connection addresses", () => {
     const target = buildTarget(page, info({ https: "none" }));
     expect(ssdiskdbUrl(target)).toBe("ssdiskdb://<api-key>@localhost:8971/<server-id>");
   });
+
+  it("separates the dashboard address (8970) from the engine address (8971) for apps", () => {
+    const dashboardPage = { protocol: "http:", host: "127.0.0.1:8970", hostname: "127.0.0.1", port: "8970" };
+    const target = buildTarget(dashboardPage, info({ https: "none" }), { serverId: "web", apiKey: "secret" });
+    expect(target.dashboardUrl).toBe("http://127.0.0.1:8970");
+    expect(target.httpBase).toBe("http://127.0.0.1:8971");
+    expect(ssdiskdbUrl(target)).toBe("ssdiskdb://secret@127.0.0.1:8971/web");
+    expect(target.grpc).toEqual({ target: "127.0.0.1:8972", tls: false });
+    expect(target.redis?.url).toBe("redis://web:secret@127.0.0.1:6379");
+  });
 });

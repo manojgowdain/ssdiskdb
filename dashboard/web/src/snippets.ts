@@ -51,6 +51,8 @@ export interface Target {
   secure: boolean;
   /** Base URL of the HTTP API, e.g. https://db.example.com or http://localhost:8971. */
   httpBase: string;
+  /** Origin where operators open the Go dashboard (separate from the engine in 1.0). */
+  dashboardUrl?: string;
   grpc?: { target: string; tls: boolean };
   /** Undefined while the Redis port is off. */
   redis?: { url: string; thisMachineOnly: boolean; tls: boolean };
@@ -70,16 +72,19 @@ export function buildTarget(place: Place, info?: ConnectionInfo | null, server?:
   const domain = settings?.domain ?? place.hostname;
   const mode = settings?.https ?? (pageSecure ? "server" : "none");
   const secure = mode !== "none";
-  const pagePort = Number(place.port) || (pageSecure ? 443 : 80);
-  const port = settings?.publicPort ?? (mode === "proxy" ? 443 : settings?.domain ? listeners.dashboard?.port ?? pagePort : pagePort);
+  const pageDefaultPort = pageSecure ? 443 : 80;
+  const pagePort = Number(place.port) || pageDefaultPort;
+  const port = settings?.publicPort ?? (mode === "proxy" ? 443 : listeners.dashboard?.port ?? pagePort);
   const host = bracket(domain);
   const defaultPort = secure ? 443 : 80;
+  const dashboardUrl = `${pageSecure ? "https" : "http"}://${bracket(place.hostname)}${pagePort === pageDefaultPort ? "" : `:${pagePort}`}`;
   const target: Target = {
     serverId: server?.serverId || SERVER_PLACEHOLDER,
     apiKey: server?.apiKey || KEY_PLACEHOLDER,
     hostPort: `${host}:${port}`,
     secure,
-    httpBase: `${secure ? "https" : "http"}://${host}${port === defaultPort ? "" : `:${port}`}`
+    httpBase: `${secure ? "https" : "http"}://${host}${port === defaultPort ? "" : `:${port}`}`,
+    dashboardUrl
   };
   if (listeners.grpc) {
     target.grpc = { target: `${bracket(settings?.grpcHost ?? domain)}:${listeners.grpc.port}`, tls: listeners.grpc.tls };

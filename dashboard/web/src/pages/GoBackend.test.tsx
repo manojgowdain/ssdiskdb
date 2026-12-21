@@ -126,3 +126,15 @@ live("Pub/Sub shows a message published through the live Go and Rust services", 
   expect(await screen.findByText("message from dashboard", { selector: "td" })).toBeInTheDocument();
   expect(await screen.findByText("Published to dashboard.live: 1 listener received it.")).toBeInTheDocument();
 });
+
+live("Connect loads engine listeners and saves public address on the Go backend", async () => {
+  open("connect");
+  expect(await screen.findByRole("heading", { name: "Your connection" })).toBeInTheDocument();
+  const domain = await screen.findByLabelText("Domain or IP address");
+  fireEvent.change(domain, { target: { value: "db.live.example" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save address" }));
+  expect(await screen.findByText("Saved. Every address and code sample on this page now uses it.")).toBeInTheDocument();
+  const { api } = await import("../api");
+  expect((await api.connection()).settings.domain).toBe("db.live.example");
+  await api.saveConnection({ https: "none" });
+});

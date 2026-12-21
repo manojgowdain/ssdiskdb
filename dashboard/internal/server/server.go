@@ -1,6 +1,5 @@
-// Package server is the dashboard's HTTP server: routes, listening and
-// graceful shutdown. Later steps add the /api routes (7.5 onward) and the
-// embedded UI (Phase 8).
+// Package server is the dashboard's HTTP server: routes, listening, graceful
+// shutdown, and the embedded React UI (dashboard/web).
 package server
 
 import (
@@ -19,6 +18,7 @@ import (
 func Handler() *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", healthz)
+	mux.HandleFunc("/", webHandler())
 	return mux
 }
 

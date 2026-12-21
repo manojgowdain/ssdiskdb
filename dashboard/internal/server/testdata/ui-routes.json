@@ -1,0 +1,171 @@
+{
+  "generatedFrom": "dashboard/web/src/test/server.ts",
+  "routes": [
+    {
+      "method": "DELETE",
+      "path": "/api/keys",
+      "sources": [
+        "dashboard/web/src/App.test.tsx",
+        "dashboard/web/src/pages/Keys.test.tsx"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/backups",
+      "sources": [
+        "dashboard/web/src/pages/Backups.test.tsx"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/connection",
+      "sources": [
+        "dashboard/web/src/pages/Connect.test.tsx"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/keys",
+      "sources": [
+        "dashboard/web/src/App.test.tsx",
+        "dashboard/web/src/pages/Keys.test.tsx"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/operations",
+      "sources": [
+        "dashboard/web/src/App.test.tsx"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/overview",
+      "sources": [
+        "dashboard/web/src/App.test.tsx",
+        "dashboard/web/src/pages/Overview.test.tsx"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/pubsub/channels",
+      "sources": [
+        "dashboard/web/src/App.test.tsx"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/ratelimits",
+      "sources": [
+        "dashboard/web/src/pages/Overview.test.tsx"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/servers",
+      "sources": [
+        "dashboard/web/src/App.test.tsx",
+        "dashboard/web/src/pages/Connect.test.tsx"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/session",
+      "sources": [
+        "dashboard/web/src/App.test.tsx",
+        "dashboard/web/src/pages/Backups.test.tsx",
+        "dashboard/web/src/pages/Connect.test.tsx",
+        "dashboard/web/src/pages/Keys.test.tsx",
+        "dashboard/web/src/pages/Overview.test.tsx",
+        "dashboard/web/src/pages/Storage.test.tsx"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/stats",
+      "sources": [
+        "dashboard/web/src/App.test.tsx",
+        "dashboard/web/src/pages/Backups.test.tsx",
+        "dashboard/web/src/pages/Overview.test.tsx"
+      ]
+    },
+    {
+      "method": "GET",
+      "path": "/api/storage",
+      "sources": [
+        "dashboard/web/src/pages/Overview.test.tsx",
+        "dashboard/web/src/pages/Storage.test.tsx"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/backups",
+      "sources": [
+        "dashboard/web/src/pages/Backups.test.tsx"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/backups/file",
+      "sources": [
+        "dashboard/web/src/pages/Backups.test.tsx"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/flush",
+      "sources": [
+        "dashboard/web/src/App.test.tsx"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/keys",
+      "sources": [
+        "dashboard/web/src/pages/Keys.test.tsx"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/keys/ttl",
+      "sources": [
+        "dashboard/web/src/pages/Keys.test.tsx"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/login",
+      "sources": [
+        "dashboard/web/src/App.test.tsx"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/maintenance",
+      "sources": [
+        "dashboard/web/src/pages/Storage.test.tsx"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/operations",
+      "sources": [
+        "dashboard/web/src/App.test.tsx"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/pubsub/publish",
+      "sources": [
+        "dashboard/web/src/App.test.tsx"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/setup",
+      "sources": [
+        "dashboard/web/src/App.test.tsx"
+      ]
+    }
+  ]
+}

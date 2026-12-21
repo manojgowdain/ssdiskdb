@@ -11,6 +11,59 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-21 · Step 7.16 Manual walkthrough · home
+- **Changed:** No code changes needed; rebuilt `engine/target/debug/ssdiskdb-server.exe`
+  with `cargo build -p ssdb-server --offline` so local engine binary matches
+  `admin.rs` (2026-12-21).
+- **Check:** End-to-end 10-section live walkthrough through Vite (`http://127.0.0.1:5173/`)
+  → Go dashboard (`127.0.0.1:8970`) → rebuilt Rust engine (`8971/8972/8973`) passed
+  all sections: SPA HTML, login/cookie flags/session, subaccounts & role matrix
+  (junior/senior/admin), overview/stats (`performance` + `latencyHistogram` +
+  `interval`)/ratelimits, keys CRUD across 6 types + pagination/search/TTL/delete,
+  operations catalog (94 ops) + `dbsize` + junior write block, Pub/Sub channels +
+  live SSE + publish, storage usage/health/cache/leveldb + maintenance
+  (`check`/`clear-cache`/`compact`), backups list/create/download/409 conflict/delete,
+  allowed servers CRUD/toggle-block/reissue-key/key masking, and Connect
+  listeners/`canEdit`/public address save & reset.
+- **Notes for next session:** Interactive browser click-through subagent was
+  canceled by the user, so 7.16 was completed via live HTTP/SSE/Vitest walkthrough
+  covering every page and checklist item in `docs/DASHBOARD_FEATURE_AUDIT.md`
+  (pre-0.5 historical gaps such as cluster/replication controls remain in Phase 15).
+  Phase 7 is complete (17 / 17). Next: Phase 8, step **8.1 UI moves**.
+
+## 2026-12-21 · Step 7.15 Contract tests · home
+- **Changed:** `dashboard/scripts/extract-routes.mjs`,
+  `dashboard/internal/server/testdata/ui-routes.json`, and
+  `dashboard/internal/server/contract_test.go`.
+- **Check:** `node dashboard/scripts/extract-routes.mjs` → wrote 22 routes from
+  `node-sdk/dashboard/ui/src/test/server.ts` test consumers.
+  `go test -C dashboard -v -run TestUIContractRoutesAgainstGo ./internal/server` → passed (`0.18s`).
+  `go vet -C dashboard ./...` → passed.
+  Full UI vitest suite (`node node_modules/vitest/vitest.mjs run --pool=threads --maxWorkers=1`) → passed (`82/82`, 10 files passed, `GoBackend.test.tsx` skipped without live env).
+  Full live `dashboard/test-ui.py` (after rebuilding `ssdiskdb-server.exe`) → passed
+  (`check_accounts`, `check_backup` including 409 conflicts, `check_pubsub`,
+  `check_connect`, and `7/7` live `GoBackend.test.tsx` tests).
+- **Notes for next session:** Proceeded directly to 7.16 in the same session.
+
+## 2026-12-21 · Step 7.14 Routes: Connect · home
+- **Changed:** `dashboard/internal/server/connection.go`,
+  `dashboard/internal/server/connection_test.go`,
+  `dashboard/internal/server/local.go`,
+  `dashboard/cmd/ssdiskdb-dashboard/main.go`,
+  `dashboard/check_connect.py`, `dashboard/test-ui.py`, and
+  `node-sdk/dashboard/ui/src/pages/GoBackend.test.tsx`.
+  Implemented `GET|PUT /api/connection` (engine listener mapping, URL/host/port
+  validation, SQLite `settings.connection` persistence, `canEdit` and certificate
+  summary/coverage) and `POST|DELETE /api/connection/tls` (loopback/HTTPS guard,
+  PEM/key-pair validation, engine `SetTlsCertificate`/`ClearTlsCertificate` RPCs,
+  atomic `<dataDir>/tls/{cert.pem,key.pem}` storage, and startup loading via
+  `server.LoadDashboardTLS`).
+- **Check:** `go test -C dashboard ./...` and `go vet -C dashboard ./...` → passed.
+  `node node_modules/vitest/vitest.mjs run --pool=threads --maxWorkers=1 Connect.test.tsx` → passed (1/1).
+  Live disposable Go + Rust check (`dashboard/check_connect.py` + `GoBackend.test.tsx -t "Connect loads engine listeners"`) → passed.
+  Note: full `dashboard/test-ui.py` stopped in `check_backup.py` line 49 (`502` instead of `409` on duplicate upload) because this machine's prebuilt `engine/target/debug/ssdiskdb-server.exe` (2026-12-20) is older than `admin.rs` (2026-12-21) and was in use by the background dev daemon.
+- **Notes for next session:** Next is 7.15 Contract tests. Rebuild `ssdiskdb-server.exe` when no daemon holds a lock on it before re-running the full `dashboard/test-ui.py` (including `check_backup.py`).
+
 ## 2026-12-21 · Step 7.13 Routes: Pub/Sub · office
 - **Changed:** Verified the in-tree Pub/Sub implementation (no code edits
   needed): `dashboard/internal/server/pubsub.go`, `pubsub_test.go`, `auth.go`,

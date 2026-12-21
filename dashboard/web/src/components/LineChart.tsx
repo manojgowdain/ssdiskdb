@@ -36,12 +36,13 @@ function useWidth(fallback: number) {
  * Several series over time on one axis. Hover or focus it to read every
  * series at a point (arrow keys move along it); "Show table" lists every value.
  */
-export function LineChart({ title, times, series, windowMs, height = 240 }: {
+export function LineChart({ title, times, series, windowMs, height = 240, formatValue = formatRate }: {
   title: string;
   times: number[];
   series: LineSeries[];
   windowMs: number;
   height?: number;
+  formatValue?: (value: number) => string;
 }) {
   const [ref, width] = useWidth(640);
   const [active, setActive] = useState<number | null>(null);
@@ -109,7 +110,7 @@ export function LineChart({ title, times, series, windowMs, height = 240 }: {
           {ticks.map((tick) => (
             <g key={tick}>
               <line className={tick === 0 ? "chart-baseline" : "chart-grid"} x1={MARGIN.left} x2={MARGIN.left + plotWidth} y1={y(tick)} y2={y(tick)} />
-              <text className="chart-tick" x={MARGIN.left - 8} y={y(tick)} dy="0.32em" textAnchor="end">{formatRate(tick)}</text>
+              <text className="chart-tick" x={MARGIN.left - 8} y={y(tick)} dy="0.32em" textAnchor="end">{formatValue(tick)}</text>
             </g>
           ))}
           {[windowMs, windowMs / 2, 0].map((msAgo, index) => (
@@ -143,7 +144,7 @@ export function LineChart({ title, times, series, windowMs, height = 240 }: {
             {series.map((line) => (
               <span className="chart-tooltip-row" key={line.id}>
                 <span className="legend-line" style={{ background: line.color }} aria-hidden="true" />
-                <strong>{formatRate(line.values[point] ?? 0)}</strong>
+                <strong>{formatValue(line.values[point] ?? 0)}</strong>
                 <span className="muted">{line.label}</span>
               </span>
             ))}
@@ -164,7 +165,7 @@ export function LineChart({ title, times, series, windowMs, height = 240 }: {
               {times.map((_, index) => index).reverse().map((index) => (
                 <tr key={times[index]}>
                   <td>{clock(times[index])}</td>
-                  {series.map((line) => <td key={line.id}>{formatRate(line.values[index] ?? 0)}</td>)}
+                  {series.map((line) => <td key={line.id}>{formatValue(line.values[index] ?? 0)}</td>)}
                 </tr>
               ))}
             </tbody>

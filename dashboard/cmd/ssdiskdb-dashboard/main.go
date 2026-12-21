@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"fmt"
@@ -78,13 +79,23 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	if err != nil {
 		return err
 	}
+	scheme := "http"
+	tlsCfg, err := server.LoadDashboardTLS(cfg.DataDir)
+	if err != nil {
+		ln.Close()
+		return err
+	}
+	if tlsCfg != nil {
+		ln = tls.NewListener(ln, tlsCfg)
+		scheme = "https"
+	}
 	handler, err := server.NewHandler(ctx, st, stdout, admin)
 	if err != nil {
 		ln.Close()
 		return err
 	}
 	addr := ln.Addr().String()
-	log.Info("ssdiskdb-dashboard listening", "version", version.Version, "url", "http://"+addr, "data_dir", cfg.DataDir, "engine_admin", cfg.EngineAdminAddr)
+	log.Info("ssdiskdb-dashboard listening", "version", version.Version, "url", scheme+"://"+addr, "data_dir", cfg.DataDir, "engine_admin", cfg.EngineAdminAddr)
 	if ready != nil {
 		ready <- addr
 	}

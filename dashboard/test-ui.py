@@ -41,7 +41,9 @@ with tempfile.TemporaryDirectory() as directory:
                 check_routes(url, cookie)
                 from check_pubsub import check as check_pubsub
                 check_pubsub(url, cookie, ports["resp"])
-                ui = root / "node-sdk/dashboard/ui"
+                from check_connect import check as check_connect
+                check_connect(url, cookie, ports["resp"], folder / "engine", folder / "dashboard")
+                ui = root / "dashboard/web"
                 subprocess.run(["node", "node_modules/vitest/vitest.mjs", "run", "--pool=threads", "--maxWorkers=1", "GoBackend.test.tsx"], cwd=ui,
                     env=dict(os.environ, SSDB_DASH_TEST_HTTP=url, SSDB_DASH_TEST_COOKIE=cookie), check=True)
         finally:
