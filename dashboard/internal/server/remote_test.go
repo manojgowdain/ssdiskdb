@@ -61,6 +61,9 @@ func TestRemoteEngine(t *testing.T) {
 	}
 	call("GET", "/api/storage", "", 501)
 	call("POST", "/api/maintenance", "{}", 501)
+	call("GET", "/api/pubsub/channels", "", 501)
+	call("GET", "/api/pubsub/events", "", 501)
+	call("POST", "/api/pubsub/publish", `{"channel":"c","message":"m"}`, 501)
 	var count int
 	if err := st.DB().QueryRow("SELECT count(*) FROM sessions").Scan(&count); err != nil || count != 0 {
 		t.Fatal("remote session persisted")

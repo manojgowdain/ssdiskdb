@@ -518,10 +518,18 @@ impl SsDiskDbAdmin for AdminService {
     async fn pub_sub_channels(&self, r: Request<PatternRequest>) -> Rpc<ChannelList> {
         self.auth(&r)?;
         let pattern = r.into_inner().pattern;
+        let counts =
+            self.core
+                .pubsub_channel_counts(if pattern.is_empty() { "*" } else { &pattern });
         Ok(Response::new(ChannelList {
-            channels: self
-                .core
-                .pubsub_channels(if pattern.is_empty() { "*" } else { &pattern }),
+            channels: counts.iter().map(|(channel, _)| channel.clone()).collect(),
+            counts: counts
+                .into_iter()
+                .map(|(channel, subscribers)| ChannelSubscribers {
+                    channel,
+                    subscribers: subscribers as u64,
+                })
+                .collect(),
         }))
     }
     async fn publish(&self, r: Request<PublishRequest>) -> Rpc<Count> {
@@ -578,9 +586,59 @@ impl SsDiskDbAdmin for AdminService {
     ) -> Rpc<Self::DownloadBackupStream> {
         self.auth(&r)?;
         use tokio::io::AsyncReadExt;
-        let path = self.backups.path(&r.into_inner().name)?;
-        let mut file = tokio::fs::File::open(path).await.map_err(internal)?;
+        let request = r.into_inner();
+        let path = self.backups.path(&request.name)?;
         let (tx, rx) = tokio::sync::mpsc::channel(4);
+        if request.place == "remote" {
+            use std::io::Read;
+            let backups = self.backups.clone();
+            tokio::task::spawn_blocking(move || {
+                let stream = || -> Result<(), Status> {
+                    let settings = backups.manager.storage_settings().map_err(internal)?;
+                    let client = ssdb_core::object_storage::ObjectStorage::new(&settings)
+                        .map_err(internal)?;
+                    let mut source = client.open(&request.name).map_err(internal)?;
+                    let expected = source.content_length();
+                    let mut transferred = 0u64;
+                    let mut buffer = vec![0; 65536];
+                    while !tx.is_closed() {
+                        let n = source.read(&mut buffer).map_err(internal)?;
+                        if n == 0 {
+                            if expected.is_some_and(|size| size != transferred) {
+                                return Err(Status::data_loss("Truncated remote backup"));
+                            }
+                            break;
+                        }
+                        transferred += n as u64;
+                        if tx
+                            .blocking_send(Ok(FileChunk {
+                                data: buffer[..n].to_vec(),
+                            }))
+                            .is_err()
+                        {
+                            break;
+                        }
+                    }
+                    Ok(())
+                };
+                if let Err(err) = stream() {
+                    let _ = tx.blocking_send(Err(err));
+                }
+            });
+            return Ok(Response::new(Box::pin(
+                tokio_stream::wrappers::ReceiverStream::new(rx),
+            )));
+        }
+        if !request.place.is_empty() && request.place != "local" {
+            return Err(Status::invalid_argument("Invalid backup location"));
+        }
+        let mut file = tokio::fs::File::open(path).await.map_err(|err| {
+            if err.kind() == std::io::ErrorKind::NotFound {
+                Status::not_found("Backup not found")
+            } else {
+                internal(err)
+            }
+        })?;
         tokio::spawn(async move {
             let mut buffer = vec![0; 65536];
             loop {
@@ -616,7 +674,7 @@ impl SsDiskDbAdmin for AdminService {
     ) -> Rpc<Self::SubscribeEventsStream> {
         self.auth(&r)?;
         let patterns = r.into_inner().patterns;
-        let mut subscription = self.core.psubscribe("*");
+        let mut subscription = self.core.psubscribe_any(&patterns);
         let mut stop = self.stop.subscribe();
         let core = self.core.clone();
         let (tx, rx) = tokio::sync::mpsc::channel(128);
@@ -627,9 +685,7 @@ impl SsDiskDbAdmin for AdminService {
                     _=tx.closed()=>break,
                     item=subscription.recv()=>{
                         let Some((channel,message))=item else{break;};
-                        if patterns.is_empty()||patterns.iter().any(|p|ssdb_core::core::glob_matches(p,&channel)){
-                            if tx.try_send(Ok(PubSubEvent{channel,message,at_ms:core.now() as i64})).is_err(){break;}
-                        }
+                        if tx.try_send(Ok(PubSubEvent{channel,message,at_ms:core.now() as i64})).is_err(){break;}
                     }
                 }
             }
@@ -672,7 +728,13 @@ impl SsDiskDbAdmin for AdminService {
         if report["ok"] != true {
             return Err(Status::invalid_argument("Invalid backup file"));
         }
-        tmp.persist_noclobber(path).map_err(internal)?;
+        tmp.persist_noclobber(path).map_err(|err| {
+            if err.error.kind() == std::io::ErrorKind::AlreadyExists {
+                Status::already_exists("Backup already exists")
+            } else {
+                internal(err)
+            }
+        })?;
         Ok(Response::new(Empty {}))
     }
 }

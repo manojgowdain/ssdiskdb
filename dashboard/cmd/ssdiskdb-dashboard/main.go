@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"syscall"
 
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/config"
@@ -23,6 +24,12 @@ import (
 )
 
 func main() {
+	// Streaming RPCs still allocate protobuf and HTTP buffers. Keep the
+	// dashboard's Go-managed memory budget modest; operators running heavier
+	// concurrent workloads can override it with the standard GOMEMLIMIT.
+	if os.Getenv("GOMEMLIMIT") == "" {
+		debug.SetMemoryLimit(32 << 20)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if err := run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr, nil); err != nil {

@@ -5,9 +5,11 @@ from pathlib import Path
 import re
 import runpy
 import subprocess
+import sys
 import tempfile
 import urllib.request
 
+sys.dont_write_bytecode = True
 root = Path(__file__).resolve().parents[1]
 helpers = runpy.run_path(str(root / "engine/crates/ssdb-server/tests-resp-transports.py"))
 with tempfile.TemporaryDirectory() as directory:
@@ -27,14 +29,21 @@ with tempfile.TemporaryDirectory() as directory:
                 return urllib.request.urlopen(request, timeout=10)
             with api("/api/setup", {"token":token,"username":"tester","password":"test-dashboard-only"}) as response:
                 cookie = response.headers["Set-Cookie"].split(";")[0]
-            from check_accounts import check
-            check(url, cookie)
             if os.environ.get("SSDB_TEST_LARGE_BACKUP"):
+                # Measure the backup in a fresh dashboard after authentication,
+                # before separate account-creation and password-hashing tests.
                 from check_backup import check as check_backup
                 check_backup(url,cookie,proc.pid)
-            ui = root / "node-sdk/dashboard/ui"
-            subprocess.run(["node", "node_modules/vitest/vitest.mjs", "run", "GoBackend.test.tsx"], cwd=ui,
-                env=dict(os.environ, SSDB_DASH_TEST_HTTP=url, SSDB_DASH_TEST_COOKIE=cookie), check=True)
+            else:
+                from check_accounts import check
+                check(url, cookie)
+                from check_backup import check_routes
+                check_routes(url, cookie)
+                from check_pubsub import check as check_pubsub
+                check_pubsub(url, cookie, ports["resp"])
+                ui = root / "node-sdk/dashboard/ui"
+                subprocess.run(["node", "node_modules/vitest/vitest.mjs", "run", "--pool=threads", "--maxWorkers=1", "GoBackend.test.tsx"], cwd=ui,
+                    env=dict(os.environ, SSDB_DASH_TEST_HTTP=url, SSDB_DASH_TEST_COOKIE=cookie), check=True)
         finally:
             proc.terminate()
             proc.wait(timeout=10)

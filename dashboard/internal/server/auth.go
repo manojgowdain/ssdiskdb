@@ -15,6 +15,7 @@ import (
 	"net"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/store"
@@ -24,15 +25,17 @@ const sessionLife = 24 * time.Hour
 const attemptWindow = 15 * time.Minute
 
 type authAPI struct {
-	previous   *sample
-	engine     *engine.Client
-	remotes    map[string]*remoteSession
-	store      *store.Store
-	setupToken string
-	now        func() time.Time
-	mu         sync.Mutex
-	attempts   map[string][]time.Time
-	sweep      time.Time
+	previous     *sample
+	engine       *engine.Client
+	remotes      map[string]*remoteSession
+	store        *store.Store
+	setupToken   string
+	now          func() time.Time
+	mu           sync.Mutex
+	attempts     map[string][]time.Time
+	sweep        time.Time
+	shutdown     context.Context
+	eventStreams atomic.Int32
 }
 
 func randomToken() string {
@@ -47,7 +50,7 @@ func tokenHash(token string) string {
 }
 
 func NewHandler(ctx context.Context, st *store.Store, console io.Writer, clients ...*engine.Client) (http.Handler, error) {
-	a := &authAPI{remotes: make(map[string]*remoteSession), store: st, now: time.Now, attempts: make(map[string][]time.Time)}
+	a := &authAPI{remotes: make(map[string]*remoteSession), store: st, now: time.Now, attempts: make(map[string][]time.Time), shutdown: ctx}
 	if len(clients) > 0 {
 		a.engine = clients[0]
 	}

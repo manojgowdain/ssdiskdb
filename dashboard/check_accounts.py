@@ -22,6 +22,13 @@ def check(url, admin):
         _,headers=call("","POST","login",data)
         accounts[role]=headers["Set-Cookie"].split(";")[0]
     assert len(call(admin,"GET","subaccounts")[0])==2
+    call("","GET","backups",status=401)
+    for role in accounts:
+        call(accounts[role],"GET","backups",status=403)
+        call(accounts[role],"GET","backups/file?name=blocked.ssdbak",status=403)
+        call(accounts[role],"GET","pubsub/channels")
+    call(accounts["junior"],"POST","pubsub/publish",{"channel":"role-test","message":"blocked"},403)
+    assert call(accounts["senior"],"POST","pubsub/publish",{"channel":"role-test","message":"allowed"})[0]=={"receivers":0}
     address={"address":"registry-test"}
     call(accounts["senior"],"POST","servers",address)
     key=call(admin,"GET","servers")[0][0]["apiKey"]

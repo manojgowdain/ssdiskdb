@@ -6,10 +6,23 @@ use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
 
 /// Channel and message, including the actual channel for pattern listeners.
 pub type Message = (String, String);
-#[derive(Default)]
+#[derive(PartialEq, Eq)]
+enum Filter {
+    Exact(String),
+    Patterns(Vec<String>),
+}
+
+impl Filter {
+    fn matches(&self, channel: &str) -> bool {
+        match self {
+            Self::Exact(name) => name == channel,
+            Self::Patterns(patterns) => patterns.iter().any(|p| glob_matches(p, channel)),
+        }
+    }
+}
+
 struct Group {
-    name: String,
-    pattern: bool,
+    filter: Filter,
     listeners: Vec<(u64, UnboundedSender<Message>)>,
 }
 #[derive(Default)]
@@ -46,21 +59,16 @@ impl Drop for Subscription {
     }
 }
 impl<S: Storage> Core<S> {
-    fn listen(&self, name: &str, pattern: bool) -> Subscription {
+    fn listen(&self, filter: Filter) -> Subscription {
         let (tx, rx) = mpsc::unbounded_channel();
         let mut r = self.broker.lock().unwrap();
         r.next += 1;
         let id = r.next;
-        if let Some(group) = r
-            .groups
-            .iter_mut()
-            .find(|g| g.name == name && g.pattern == pattern)
-        {
+        if let Some(group) = r.groups.iter_mut().find(|g| g.filter == filter) {
             group.listeners.push((id, tx));
         } else {
             r.groups.push(Group {
-                name: name.into(),
-                pattern,
+                filter,
                 listeners: vec![(id, tx)],
             });
         }
@@ -72,16 +80,33 @@ impl<S: Storage> Core<S> {
     }
     /// Listen on a channel.
     pub fn subscribe(&self, channel: &str) -> Subscription {
-        self.listen(channel, false)
+        self.listen(Filter::Exact(channel.into()))
     }
     /// Listen on channels matching a glob.
     pub fn psubscribe(&self, pattern: &str) -> Subscription {
-        self.listen(pattern, true)
+        self.psubscribe_any(&[pattern.into()])
+    }
+    /// Listen once to channels matching any requested glob; no patterns means all.
+    pub fn psubscribe_any(&self, patterns: &[String]) -> Subscription {
+        let mut patterns = if patterns.is_empty() {
+            vec!["*".into()]
+        } else {
+            patterns.to_vec()
+        };
+        patterns.sort_unstable();
+        patterns.dedup();
+        self.listen(Filter::Patterns(patterns))
     }
     fn unlisten(&self, name: Option<&str>, pattern: bool) -> usize {
         let mut count = 0;
         self.broker.lock().unwrap().groups.retain(|g| {
-            if g.pattern == pattern && name.is_none_or(|n| n == g.name) {
+            let matches = match &g.filter {
+                Filter::Exact(channel) => !pattern && name.is_none_or(|n| n == channel),
+                Filter::Patterns(patterns) => {
+                    pattern && name.is_none_or(|n| patterns.len() == 1 && patterns[0] == n)
+                }
+            };
+            if matches {
                 count += g.listeners.len();
                 false
             } else {
@@ -103,26 +128,31 @@ impl<S: Storage> Core<S> {
         let r = self.broker.lock().unwrap();
         r.groups
             .iter()
-            .filter(|g| {
-                if g.pattern {
-                    glob_matches(&g.name, channel)
-                } else {
-                    g.name == channel
-                }
-            })
+            .filter(|g| g.filter.matches(channel))
             .flat_map(|g| &g.listeners)
             .filter(|(_, tx)| tx.send((channel.into(), message.into())).is_ok())
             .count()
     }
     /// Active literal channels in subscription order.
     pub fn pubsub_channels(&self, pattern: &str) -> Vec<String> {
+        self.pubsub_channel_counts(pattern)
+            .into_iter()
+            .map(|(channel, _)| channel)
+            .collect()
+    }
+    /// Snapshot literal channels and their exact subscriber counts together.
+    pub fn pubsub_channel_counts(&self, pattern: &str) -> Vec<(String, usize)> {
         self.broker
             .lock()
             .unwrap()
             .groups
             .iter()
-            .filter(|g| !g.pattern && glob_matches(pattern, &g.name))
-            .map(|g| g.name.clone())
+            .filter_map(|g| match &g.filter {
+                Filter::Exact(name) if glob_matches(pattern, name) => {
+                    Some((name.clone(), g.listeners.len()))
+                }
+                _ => None,
+            })
             .collect()
     }
     /// Exact listeners only.
@@ -132,9 +162,29 @@ impl<S: Storage> Core<S> {
             .unwrap()
             .groups
             .iter()
-            .find(|g| !g.pattern && g.name == channel)
+            .find(|g| matches!(&g.filter, Filter::Exact(name) if name == channel))
             .map_or(0, |g| g.listeners.len())
     }
+}
+#[tokio::test]
+async fn multiple_patterns_deliver_once_and_count_matching_listeners() {
+    let db = Core::open(ssdb_storage::MemStorage::new(), Default::default())
+        .await
+        .unwrap();
+    let mut sub = db.psubscribe_any(&["orders.*".into(), "orders.new".into()]);
+    let _a = db.subscribe("orders.new");
+    let _b = db.subscribe("orders.new");
+    assert_eq!(
+        db.pubsub_channel_counts("*"),
+        vec![("orders.new".into(), 2)]
+    );
+    assert_eq!(db.publish("other", "ignored"), 0);
+    assert_eq!(db.publish("orders.new", "one"), 3);
+    assert_eq!(sub.recv().await.unwrap().1, "one");
+    assert_eq!(db.publish("orders.next", "two"), 1);
+    assert_eq!(sub.recv().await.unwrap().1, "two");
+    drop(sub);
+    assert_eq!(db.publish("orders.next", "closed"), 0);
 }
 #[tokio::test]
 async fn pubsub_streams() {

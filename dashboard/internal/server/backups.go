@@ -8,9 +8,27 @@ import (
 	"regexp"
 
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/engine/pb"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 )
 
 var backupName = regexp.MustCompile("^[A-Za-z0-9][A-Za-z0-9._-]*[.]ssdbak$")
+
+func backupError(w http.ResponseWriter, err error) {
+	s := status.Convert(err)
+	switch s.Code() {
+	case codes.NotFound:
+		problem(w, http.StatusNotFound, s.Message())
+	case codes.InvalidArgument:
+		problem(w, http.StatusBadRequest, s.Message())
+	case codes.AlreadyExists, codes.Aborted, codes.FailedPrecondition:
+		problem(w, http.StatusConflict, s.Message())
+	case codes.PermissionDenied:
+		problem(w, http.StatusForbidden, "Backup operation denied")
+	default:
+		problem(w, http.StatusBadGateway, "Engine backup operation failed")
+	}
+}
 
 func (a *authAPI) backups(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -30,7 +48,7 @@ func (a *authAPI) backups(w http.ResponseWriter, r *http.Request) {
 		}
 		report, err := a.engine.ManageBackups(ctx, &pb.ManageBackupsRequest{Action: action, InputJson: string(raw), Confirmed: action == "restore"})
 		if err != nil {
-			serverError(w, err)
+			backupError(w, err)
 			return
 		}
 		result := json.RawMessage(report.Json)
@@ -42,41 +60,41 @@ func (a *authAPI) backups(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := r.URL.Query().Get("name")
-	if !backupName.MatchString(name) {
+	if len(name) > 188 || !backupName.MatchString(name) {
 		problem(w, 400, "Invalid backup filename")
 		return
 	}
 	if r.Method == "GET" {
-		if r.URL.Query().Get("place") == "remote" {
-			input, _ := json.Marshal(map[string]string{"name": name})
-			if _, err := a.engine.ManageBackups(ctx, &pb.ManageBackupsRequest{Action: "fetch", InputJson: string(input)}); err != nil {
-				serverError(w, err)
-				return
-			}
-		}
-		s, err := a.engine.DownloadBackup(ctx, &pb.BackupFileRequest{Name: name})
-		if err != nil {
-			serverError(w, err)
+		place := r.URL.Query().Get("place")
+		if place != "" && place != "local" && place != "remote" {
+			problem(w, http.StatusBadRequest, "Invalid backup location")
 			return
 		}
-		first := true
+		s, err := a.engine.DownloadBackup(ctx, &pb.BackupFileRequest{Name: name, Place: place})
+		if err != nil {
+			backupError(w, err)
+			return
+		}
+		headersSent := false
 		for {
 			part, err := s.Recv()
-			if err == io.EOF {
-				return
-			}
-			if err != nil {
-				if first {
-					serverError(w, err)
+			if err != nil && err != io.EOF {
+				if !headersSent {
+					backupError(w, err)
 					return
 				}
 				panic(http.ErrAbortHandler)
 			}
-			if first {
-				first = false
+			if !headersSent {
+				headersSent = true
 				w.Header().Set("Content-Type", "application/octet-stream")
 				w.Header().Set("Cache-Control", "no-store")
+				w.Header().Set("X-Content-Type-Options", "nosniff")
 				w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": name}))
+				w.WriteHeader(http.StatusOK)
+			}
+			if err == io.EOF {
+				return
 			}
 			if _, err = w.Write(part.Data); err != nil {
 				return
@@ -85,11 +103,14 @@ func (a *authAPI) backups(w http.ResponseWriter, r *http.Request) {
 	}
 	stream, err := a.engine.UploadBackup(ctx)
 	if err != nil {
-		serverError(w, err)
+		backupError(w, err)
 		return
 	}
 	if err = stream.Send(&pb.UploadChunk{Name: name}); err != nil {
-		serverError(w, err)
+		if err == io.EOF {
+			_, err = stream.CloseAndRecv()
+		}
+		backupError(w, err)
 		return
 	}
 	buf := make([]byte, 64<<10)
@@ -97,7 +118,10 @@ func (a *authAPI) backups(w http.ResponseWriter, r *http.Request) {
 		n, err := r.Body.Read(buf)
 		if n > 0 {
 			if e := stream.Send(&pb.UploadChunk{Data: append([]byte(nil), buf[:n]...)}); e != nil {
-				serverError(w, e)
+				if e == io.EOF {
+					_, e = stream.CloseAndRecv()
+				}
+				backupError(w, e)
 				return
 			}
 		}
@@ -110,7 +134,7 @@ func (a *authAPI) backups(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if _, err = stream.CloseAndRecv(); err != nil {
-		serverError(w, err)
+		backupError(w, err)
 		return
 	}
 	reply(w, 200, map[string]any{"result": nil})

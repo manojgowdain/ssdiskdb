@@ -214,7 +214,11 @@ message ManageBackupsRequest {
   string input_json = 2;
   bool confirmed = 3;      // required for restore
 }
-message BackupFileRequest { string name = 1; }
+message BackupFileRequest {
+  string name = 1;
+  // Empty or "local" reads the local backup; "remote" streams object storage.
+  string place = 2;
+}
 message FileChunk { bytes data = 1; }
 message UploadChunk {
   string name = 1;         // set in the first message only
@@ -251,7 +255,11 @@ message PubSubEvent {
   string message = 2;
   int64 at_ms = 3;
 }
-message ChannelList { repeated string channels = 1; }
+message ChannelSubscribers { string channel = 1; uint64 subscribers = 2; }
+message ChannelList {
+  repeated string channels = 1;
+  repeated ChannelSubscribers counts = 2;
+}
 message PublishRequest { string channel = 1; string message = 2; }
 
 message HttpListener { uint32 port = 1; string host = 2; bool tls = 3; }

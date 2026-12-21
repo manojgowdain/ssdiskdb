@@ -1235,8 +1235,10 @@ func (x *ManageBackupsRequest) GetConfirmed() bool {
 }
 
 type BackupFileRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// Empty or "local" reads the local backup; "remote" streams object storage.
+	Place         string `protobuf:"bytes,2,opt,name=place,proto3" json:"place,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1274,6 +1276,13 @@ func (*BackupFileRequest) Descriptor() ([]byte, []int) {
 func (x *BackupFileRequest) GetName() string {
 	if x != nil {
 		return x.Name
+	}
+	return ""
+}
+
+func (x *BackupFileRequest) GetPlace() string {
+	if x != nil {
+		return x.Place
 	}
 	return ""
 }
@@ -1850,16 +1859,69 @@ func (x *PubSubEvent) GetAtMs() int64 {
 	return 0
 }
 
+type ChannelSubscribers struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Channel       string                 `protobuf:"bytes,1,opt,name=channel,proto3" json:"channel,omitempty"`
+	Subscribers   uint64                 `protobuf:"varint,2,opt,name=subscribers,proto3" json:"subscribers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelSubscribers) Reset() {
+	*x = ChannelSubscribers{}
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelSubscribers) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelSubscribers) ProtoMessage() {}
+
+func (x *ChannelSubscribers) ProtoReflect() protoreflect.Message {
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelSubscribers.ProtoReflect.Descriptor instead.
+func (*ChannelSubscribers) Descriptor() ([]byte, []int) {
+	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *ChannelSubscribers) GetChannel() string {
+	if x != nil {
+		return x.Channel
+	}
+	return ""
+}
+
+func (x *ChannelSubscribers) GetSubscribers() uint64 {
+	if x != nil {
+		return x.Subscribers
+	}
+	return 0
+}
+
 type ChannelList struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Channels      []string               `protobuf:"bytes,1,rep,name=channels,proto3" json:"channels,omitempty"`
+	Counts        []*ChannelSubscribers  `protobuf:"bytes,2,rep,name=counts,proto3" json:"counts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ChannelList) Reset() {
 	*x = ChannelList{}
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[34]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1871,7 +1933,7 @@ func (x *ChannelList) String() string {
 func (*ChannelList) ProtoMessage() {}
 
 func (x *ChannelList) ProtoReflect() protoreflect.Message {
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[34]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1884,12 +1946,19 @@ func (x *ChannelList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChannelList.ProtoReflect.Descriptor instead.
 func (*ChannelList) Descriptor() ([]byte, []int) {
-	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{34}
+	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ChannelList) GetChannels() []string {
 	if x != nil {
 		return x.Channels
+	}
+	return nil
+}
+
+func (x *ChannelList) GetCounts() []*ChannelSubscribers {
+	if x != nil {
+		return x.Counts
 	}
 	return nil
 }
@@ -1904,7 +1973,7 @@ type PublishRequest struct {
 
 func (x *PublishRequest) Reset() {
 	*x = PublishRequest{}
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[35]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1916,7 +1985,7 @@ func (x *PublishRequest) String() string {
 func (*PublishRequest) ProtoMessage() {}
 
 func (x *PublishRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[35]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1929,7 +1998,7 @@ func (x *PublishRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishRequest.ProtoReflect.Descriptor instead.
 func (*PublishRequest) Descriptor() ([]byte, []int) {
-	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{35}
+	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *PublishRequest) GetChannel() string {
@@ -1957,7 +2026,7 @@ type HttpListener struct {
 
 func (x *HttpListener) Reset() {
 	*x = HttpListener{}
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[36]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1969,7 +2038,7 @@ func (x *HttpListener) String() string {
 func (*HttpListener) ProtoMessage() {}
 
 func (x *HttpListener) ProtoReflect() protoreflect.Message {
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[36]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1982,7 +2051,7 @@ func (x *HttpListener) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HttpListener.ProtoReflect.Descriptor instead.
 func (*HttpListener) Descriptor() ([]byte, []int) {
-	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{36}
+	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *HttpListener) GetPort() uint32 {
@@ -2016,7 +2085,7 @@ type GrpcListener struct {
 
 func (x *GrpcListener) Reset() {
 	*x = GrpcListener{}
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[37]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2028,7 +2097,7 @@ func (x *GrpcListener) String() string {
 func (*GrpcListener) ProtoMessage() {}
 
 func (x *GrpcListener) ProtoReflect() protoreflect.Message {
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[37]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2041,7 +2110,7 @@ func (x *GrpcListener) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrpcListener.ProtoReflect.Descriptor instead.
 func (*GrpcListener) Descriptor() ([]byte, []int) {
-	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{37}
+	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *GrpcListener) GetPort() uint32 {
@@ -2070,7 +2139,7 @@ type RespListener struct {
 
 func (x *RespListener) Reset() {
 	*x = RespListener{}
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[38]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2082,7 +2151,7 @@ func (x *RespListener) String() string {
 func (*RespListener) ProtoMessage() {}
 
 func (x *RespListener) ProtoReflect() protoreflect.Message {
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[38]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2095,7 +2164,7 @@ func (x *RespListener) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RespListener.ProtoReflect.Descriptor instead.
 func (*RespListener) Descriptor() ([]byte, []int) {
-	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{38}
+	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RespListener) GetPort() uint32 {
@@ -2137,7 +2206,7 @@ type Listeners struct {
 
 func (x *Listeners) Reset() {
 	*x = Listeners{}
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[39]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2149,7 +2218,7 @@ func (x *Listeners) String() string {
 func (*Listeners) ProtoMessage() {}
 
 func (x *Listeners) ProtoReflect() protoreflect.Message {
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[39]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2162,7 +2231,7 @@ func (x *Listeners) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Listeners.ProtoReflect.Descriptor instead.
 func (*Listeners) Descriptor() ([]byte, []int) {
-	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{39}
+	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *Listeners) GetHttp() *HttpListener {
@@ -2196,7 +2265,7 @@ type TlsCertificate struct {
 
 func (x *TlsCertificate) Reset() {
 	*x = TlsCertificate{}
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[40]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2208,7 +2277,7 @@ func (x *TlsCertificate) String() string {
 func (*TlsCertificate) ProtoMessage() {}
 
 func (x *TlsCertificate) ProtoReflect() protoreflect.Message {
-	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[40]
+	mi := &file_ssdiskdb_v1_admin_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2221,7 +2290,7 @@ func (x *TlsCertificate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TlsCertificate.ProtoReflect.Descriptor instead.
 func (*TlsCertificate) Descriptor() ([]byte, []int) {
-	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{40}
+	return file_ssdiskdb_v1_admin_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *TlsCertificate) GetCertPem() string {
@@ -2321,9 +2390,10 @@ const file_ssdiskdb_v1_admin_proto_rawDesc = "" +
 	"\x06action\x18\x01 \x01(\tR\x06action\x12\x1d\n" +
 	"\n" +
 	"input_json\x18\x02 \x01(\tR\tinputJson\x12\x1c\n" +
-	"\tconfirmed\x18\x03 \x01(\bR\tconfirmed\"'\n" +
+	"\tconfirmed\x18\x03 \x01(\bR\tconfirmed\"=\n" +
 	"\x11BackupFileRequest\x12\x12\n" +
-	"\x04name\x18\x01 \x01(\tR\x04name\"\x1f\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
+	"\x05place\x18\x02 \x01(\tR\x05place\"\x1f\n" +
 	"\tFileChunk\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\"5\n" +
 	"\vUploadChunk\x12\x12\n" +
@@ -2359,9 +2429,13 @@ const file_ssdiskdb_v1_admin_proto_rawDesc = "" +
 	"\vPubSubEvent\x12\x18\n" +
 	"\achannel\x18\x01 \x01(\tR\achannel\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12\x13\n" +
-	"\x05at_ms\x18\x03 \x01(\x03R\x04atMs\")\n" +
+	"\x05at_ms\x18\x03 \x01(\x03R\x04atMs\"P\n" +
+	"\x12ChannelSubscribers\x12\x18\n" +
+	"\achannel\x18\x01 \x01(\tR\achannel\x12 \n" +
+	"\vsubscribers\x18\x02 \x01(\x04R\vsubscribers\"h\n" +
 	"\vChannelList\x12\x1a\n" +
-	"\bchannels\x18\x01 \x03(\tR\bchannels\"D\n" +
+	"\bchannels\x18\x01 \x03(\tR\bchannels\x12=\n" +
+	"\x06counts\x18\x02 \x03(\v2%.ssdiskdb.admin.v1.ChannelSubscribersR\x06counts\"D\n" +
 	"\x0ePublishRequest\x12\x18\n" +
 	"\achannel\x18\x01 \x01(\tR\achannel\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\"H\n" +
@@ -2440,7 +2514,7 @@ func file_ssdiskdb_v1_admin_proto_rawDescGZIP() []byte {
 	return file_ssdiskdb_v1_admin_proto_rawDescData
 }
 
-var file_ssdiskdb_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 41)
+var file_ssdiskdb_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
 var file_ssdiskdb_v1_admin_proto_goTypes = []any{
 	(*Empty)(nil),                  // 0: ssdiskdb.admin.v1.Empty
 	(*JsonReport)(nil),             // 1: ssdiskdb.admin.v1.JsonReport
@@ -2476,105 +2550,107 @@ var file_ssdiskdb_v1_admin_proto_goTypes = []any{
 	(*ClientActivityResponse)(nil), // 31: ssdiskdb.admin.v1.ClientActivityResponse
 	(*SubscribeRequest)(nil),       // 32: ssdiskdb.admin.v1.SubscribeRequest
 	(*PubSubEvent)(nil),            // 33: ssdiskdb.admin.v1.PubSubEvent
-	(*ChannelList)(nil),            // 34: ssdiskdb.admin.v1.ChannelList
-	(*PublishRequest)(nil),         // 35: ssdiskdb.admin.v1.PublishRequest
-	(*HttpListener)(nil),           // 36: ssdiskdb.admin.v1.HttpListener
-	(*GrpcListener)(nil),           // 37: ssdiskdb.admin.v1.GrpcListener
-	(*RespListener)(nil),           // 38: ssdiskdb.admin.v1.RespListener
-	(*Listeners)(nil),              // 39: ssdiskdb.admin.v1.Listeners
-	(*TlsCertificate)(nil),         // 40: ssdiskdb.admin.v1.TlsCertificate
+	(*ChannelSubscribers)(nil),     // 34: ssdiskdb.admin.v1.ChannelSubscribers
+	(*ChannelList)(nil),            // 35: ssdiskdb.admin.v1.ChannelList
+	(*PublishRequest)(nil),         // 36: ssdiskdb.admin.v1.PublishRequest
+	(*HttpListener)(nil),           // 37: ssdiskdb.admin.v1.HttpListener
+	(*GrpcListener)(nil),           // 38: ssdiskdb.admin.v1.GrpcListener
+	(*RespListener)(nil),           // 39: ssdiskdb.admin.v1.RespListener
+	(*Listeners)(nil),              // 40: ssdiskdb.admin.v1.Listeners
+	(*TlsCertificate)(nil),         // 41: ssdiskdb.admin.v1.TlsCertificate
 }
 var file_ssdiskdb_v1_admin_proto_depIdxs = []int32{
 	15, // 0: ssdiskdb.admin.v1.KeysPageResponse.entries:type_name -> ssdiskdb.admin.v1.KeyEntry
 	19, // 1: ssdiskdb.admin.v1.CatalogResponse.operations:type_name -> ssdiskdb.admin.v1.Operation
 	26, // 2: ssdiskdb.admin.v1.ServerList.servers:type_name -> ssdiskdb.admin.v1.Server
 	30, // 3: ssdiskdb.admin.v1.ClientActivityResponse.clients:type_name -> ssdiskdb.admin.v1.ClientSeen
-	36, // 4: ssdiskdb.admin.v1.Listeners.http:type_name -> ssdiskdb.admin.v1.HttpListener
-	37, // 5: ssdiskdb.admin.v1.Listeners.grpc:type_name -> ssdiskdb.admin.v1.GrpcListener
-	38, // 6: ssdiskdb.admin.v1.Listeners.resp:type_name -> ssdiskdb.admin.v1.RespListener
-	8,  // 7: ssdiskdb.admin.v1.SSDiskDBAdmin.Info:input_type -> ssdiskdb.admin.v1.InfoRequest
-	0,  // 8: ssdiskdb.admin.v1.SSDiskDBAdmin.Health:input_type -> ssdiskdb.admin.v1.Empty
-	9,  // 9: ssdiskdb.admin.v1.SSDiskDBAdmin.Usage:input_type -> ssdiskdb.admin.v1.UsageRequest
-	0,  // 10: ssdiskdb.admin.v1.SSDiskDBAdmin.Stats:input_type -> ssdiskdb.admin.v1.Empty
-	0,  // 11: ssdiskdb.admin.v1.SSDiskDBAdmin.MetricsText:input_type -> ssdiskdb.admin.v1.Empty
-	10, // 12: ssdiskdb.admin.v1.SSDiskDBAdmin.CheckIntegrity:input_type -> ssdiskdb.admin.v1.CheckIntegrityRequest
-	0,  // 13: ssdiskdb.admin.v1.SSDiskDBAdmin.Compact:input_type -> ssdiskdb.admin.v1.Empty
-	11, // 14: ssdiskdb.admin.v1.SSDiskDBAdmin.SetReadOnly:input_type -> ssdiskdb.admin.v1.SetReadOnlyRequest
-	0,  // 15: ssdiskdb.admin.v1.SSDiskDBAdmin.CacheStats:input_type -> ssdiskdb.admin.v1.Empty
-	12, // 16: ssdiskdb.admin.v1.SSDiskDBAdmin.CacheInvalidate:input_type -> ssdiskdb.admin.v1.CachePrefixRequest
-	13, // 17: ssdiskdb.admin.v1.SSDiskDBAdmin.CacheWarm:input_type -> ssdiskdb.admin.v1.CacheWarmRequest
-	14, // 18: ssdiskdb.admin.v1.SSDiskDBAdmin.KeysPage:input_type -> ssdiskdb.admin.v1.KeysPageRequest
-	17, // 19: ssdiskdb.admin.v1.SSDiskDBAdmin.CallUnscoped:input_type -> ssdiskdb.admin.v1.CallUnscopedRequest
-	5,  // 20: ssdiskdb.admin.v1.SSDiskDBAdmin.Flush:input_type -> ssdiskdb.admin.v1.ConfirmRequest
-	0,  // 21: ssdiskdb.admin.v1.SSDiskDBAdmin.Catalog:input_type -> ssdiskdb.admin.v1.Empty
-	21, // 22: ssdiskdb.admin.v1.SSDiskDBAdmin.ManageBackups:input_type -> ssdiskdb.admin.v1.ManageBackupsRequest
-	0,  // 23: ssdiskdb.admin.v1.SSDiskDBAdmin.BackupNow:input_type -> ssdiskdb.admin.v1.Empty
-	0,  // 24: ssdiskdb.admin.v1.SSDiskDBAdmin.BackupStatus:input_type -> ssdiskdb.admin.v1.Empty
-	22, // 25: ssdiskdb.admin.v1.SSDiskDBAdmin.DownloadBackup:input_type -> ssdiskdb.admin.v1.BackupFileRequest
-	24, // 26: ssdiskdb.admin.v1.SSDiskDBAdmin.UploadBackup:input_type -> ssdiskdb.admin.v1.UploadChunk
-	25, // 27: ssdiskdb.admin.v1.SSDiskDBAdmin.BackupToFile:input_type -> ssdiskdb.admin.v1.FileOperationRequest
-	25, // 28: ssdiskdb.admin.v1.SSDiskDBAdmin.RestoreFromFile:input_type -> ssdiskdb.admin.v1.FileOperationRequest
-	25, // 29: ssdiskdb.admin.v1.SSDiskDBAdmin.VerifyBackupFile:input_type -> ssdiskdb.admin.v1.FileOperationRequest
-	25, // 30: ssdiskdb.admin.v1.SSDiskDBAdmin.ExportData:input_type -> ssdiskdb.admin.v1.FileOperationRequest
-	25, // 31: ssdiskdb.admin.v1.SSDiskDBAdmin.ImportData:input_type -> ssdiskdb.admin.v1.FileOperationRequest
-	0,  // 32: ssdiskdb.admin.v1.SSDiskDBAdmin.ListServers:input_type -> ssdiskdb.admin.v1.Empty
-	29, // 33: ssdiskdb.admin.v1.SSDiskDBAdmin.UpsertServer:input_type -> ssdiskdb.admin.v1.UpsertServerRequest
-	28, // 34: ssdiskdb.admin.v1.SSDiskDBAdmin.RemoveServer:input_type -> ssdiskdb.admin.v1.ServerAddress
-	28, // 35: ssdiskdb.admin.v1.SSDiskDBAdmin.ToggleServerBlocked:input_type -> ssdiskdb.admin.v1.ServerAddress
-	28, // 36: ssdiskdb.admin.v1.SSDiskDBAdmin.ReissueServerKey:input_type -> ssdiskdb.admin.v1.ServerAddress
-	0,  // 37: ssdiskdb.admin.v1.SSDiskDBAdmin.ClientActivity:input_type -> ssdiskdb.admin.v1.Empty
-	6,  // 38: ssdiskdb.admin.v1.SSDiskDBAdmin.RateLimitActivity:input_type -> ssdiskdb.admin.v1.TopRequest
-	32, // 39: ssdiskdb.admin.v1.SSDiskDBAdmin.SubscribeEvents:input_type -> ssdiskdb.admin.v1.SubscribeRequest
-	7,  // 40: ssdiskdb.admin.v1.SSDiskDBAdmin.PubSubChannels:input_type -> ssdiskdb.admin.v1.PatternRequest
-	35, // 41: ssdiskdb.admin.v1.SSDiskDBAdmin.Publish:input_type -> ssdiskdb.admin.v1.PublishRequest
-	0,  // 42: ssdiskdb.admin.v1.SSDiskDBAdmin.GetListeners:input_type -> ssdiskdb.admin.v1.Empty
-	40, // 43: ssdiskdb.admin.v1.SSDiskDBAdmin.SetTlsCertificate:input_type -> ssdiskdb.admin.v1.TlsCertificate
-	0,  // 44: ssdiskdb.admin.v1.SSDiskDBAdmin.ClearTlsCertificate:input_type -> ssdiskdb.admin.v1.Empty
-	0,  // 45: ssdiskdb.admin.v1.SSDiskDBAdmin.Shutdown:input_type -> ssdiskdb.admin.v1.Empty
-	1,  // 46: ssdiskdb.admin.v1.SSDiskDBAdmin.Info:output_type -> ssdiskdb.admin.v1.JsonReport
-	1,  // 47: ssdiskdb.admin.v1.SSDiskDBAdmin.Health:output_type -> ssdiskdb.admin.v1.JsonReport
-	1,  // 48: ssdiskdb.admin.v1.SSDiskDBAdmin.Usage:output_type -> ssdiskdb.admin.v1.JsonReport
-	1,  // 49: ssdiskdb.admin.v1.SSDiskDBAdmin.Stats:output_type -> ssdiskdb.admin.v1.JsonReport
-	2,  // 50: ssdiskdb.admin.v1.SSDiskDBAdmin.MetricsText:output_type -> ssdiskdb.admin.v1.Text
-	1,  // 51: ssdiskdb.admin.v1.SSDiskDBAdmin.CheckIntegrity:output_type -> ssdiskdb.admin.v1.JsonReport
-	0,  // 52: ssdiskdb.admin.v1.SSDiskDBAdmin.Compact:output_type -> ssdiskdb.admin.v1.Empty
-	0,  // 53: ssdiskdb.admin.v1.SSDiskDBAdmin.SetReadOnly:output_type -> ssdiskdb.admin.v1.Empty
-	1,  // 54: ssdiskdb.admin.v1.SSDiskDBAdmin.CacheStats:output_type -> ssdiskdb.admin.v1.JsonReport
-	3,  // 55: ssdiskdb.admin.v1.SSDiskDBAdmin.CacheInvalidate:output_type -> ssdiskdb.admin.v1.Count
-	3,  // 56: ssdiskdb.admin.v1.SSDiskDBAdmin.CacheWarm:output_type -> ssdiskdb.admin.v1.Count
-	16, // 57: ssdiskdb.admin.v1.SSDiskDBAdmin.KeysPage:output_type -> ssdiskdb.admin.v1.KeysPageResponse
-	18, // 58: ssdiskdb.admin.v1.SSDiskDBAdmin.CallUnscoped:output_type -> ssdiskdb.admin.v1.CallResult
-	0,  // 59: ssdiskdb.admin.v1.SSDiskDBAdmin.Flush:output_type -> ssdiskdb.admin.v1.Empty
-	20, // 60: ssdiskdb.admin.v1.SSDiskDBAdmin.Catalog:output_type -> ssdiskdb.admin.v1.CatalogResponse
-	1,  // 61: ssdiskdb.admin.v1.SSDiskDBAdmin.ManageBackups:output_type -> ssdiskdb.admin.v1.JsonReport
-	1,  // 62: ssdiskdb.admin.v1.SSDiskDBAdmin.BackupNow:output_type -> ssdiskdb.admin.v1.JsonReport
-	1,  // 63: ssdiskdb.admin.v1.SSDiskDBAdmin.BackupStatus:output_type -> ssdiskdb.admin.v1.JsonReport
-	23, // 64: ssdiskdb.admin.v1.SSDiskDBAdmin.DownloadBackup:output_type -> ssdiskdb.admin.v1.FileChunk
-	0,  // 65: ssdiskdb.admin.v1.SSDiskDBAdmin.UploadBackup:output_type -> ssdiskdb.admin.v1.Empty
-	1,  // 66: ssdiskdb.admin.v1.SSDiskDBAdmin.BackupToFile:output_type -> ssdiskdb.admin.v1.JsonReport
-	1,  // 67: ssdiskdb.admin.v1.SSDiskDBAdmin.RestoreFromFile:output_type -> ssdiskdb.admin.v1.JsonReport
-	1,  // 68: ssdiskdb.admin.v1.SSDiskDBAdmin.VerifyBackupFile:output_type -> ssdiskdb.admin.v1.JsonReport
-	1,  // 69: ssdiskdb.admin.v1.SSDiskDBAdmin.ExportData:output_type -> ssdiskdb.admin.v1.JsonReport
-	1,  // 70: ssdiskdb.admin.v1.SSDiskDBAdmin.ImportData:output_type -> ssdiskdb.admin.v1.JsonReport
-	27, // 71: ssdiskdb.admin.v1.SSDiskDBAdmin.ListServers:output_type -> ssdiskdb.admin.v1.ServerList
-	26, // 72: ssdiskdb.admin.v1.SSDiskDBAdmin.UpsertServer:output_type -> ssdiskdb.admin.v1.Server
-	4,  // 73: ssdiskdb.admin.v1.SSDiskDBAdmin.RemoveServer:output_type -> ssdiskdb.admin.v1.Removed
-	26, // 74: ssdiskdb.admin.v1.SSDiskDBAdmin.ToggleServerBlocked:output_type -> ssdiskdb.admin.v1.Server
-	26, // 75: ssdiskdb.admin.v1.SSDiskDBAdmin.ReissueServerKey:output_type -> ssdiskdb.admin.v1.Server
-	31, // 76: ssdiskdb.admin.v1.SSDiskDBAdmin.ClientActivity:output_type -> ssdiskdb.admin.v1.ClientActivityResponse
-	1,  // 77: ssdiskdb.admin.v1.SSDiskDBAdmin.RateLimitActivity:output_type -> ssdiskdb.admin.v1.JsonReport
-	33, // 78: ssdiskdb.admin.v1.SSDiskDBAdmin.SubscribeEvents:output_type -> ssdiskdb.admin.v1.PubSubEvent
-	34, // 79: ssdiskdb.admin.v1.SSDiskDBAdmin.PubSubChannels:output_type -> ssdiskdb.admin.v1.ChannelList
-	3,  // 80: ssdiskdb.admin.v1.SSDiskDBAdmin.Publish:output_type -> ssdiskdb.admin.v1.Count
-	39, // 81: ssdiskdb.admin.v1.SSDiskDBAdmin.GetListeners:output_type -> ssdiskdb.admin.v1.Listeners
-	0,  // 82: ssdiskdb.admin.v1.SSDiskDBAdmin.SetTlsCertificate:output_type -> ssdiskdb.admin.v1.Empty
-	0,  // 83: ssdiskdb.admin.v1.SSDiskDBAdmin.ClearTlsCertificate:output_type -> ssdiskdb.admin.v1.Empty
-	0,  // 84: ssdiskdb.admin.v1.SSDiskDBAdmin.Shutdown:output_type -> ssdiskdb.admin.v1.Empty
-	46, // [46:85] is the sub-list for method output_type
-	7,  // [7:46] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	34, // 4: ssdiskdb.admin.v1.ChannelList.counts:type_name -> ssdiskdb.admin.v1.ChannelSubscribers
+	37, // 5: ssdiskdb.admin.v1.Listeners.http:type_name -> ssdiskdb.admin.v1.HttpListener
+	38, // 6: ssdiskdb.admin.v1.Listeners.grpc:type_name -> ssdiskdb.admin.v1.GrpcListener
+	39, // 7: ssdiskdb.admin.v1.Listeners.resp:type_name -> ssdiskdb.admin.v1.RespListener
+	8,  // 8: ssdiskdb.admin.v1.SSDiskDBAdmin.Info:input_type -> ssdiskdb.admin.v1.InfoRequest
+	0,  // 9: ssdiskdb.admin.v1.SSDiskDBAdmin.Health:input_type -> ssdiskdb.admin.v1.Empty
+	9,  // 10: ssdiskdb.admin.v1.SSDiskDBAdmin.Usage:input_type -> ssdiskdb.admin.v1.UsageRequest
+	0,  // 11: ssdiskdb.admin.v1.SSDiskDBAdmin.Stats:input_type -> ssdiskdb.admin.v1.Empty
+	0,  // 12: ssdiskdb.admin.v1.SSDiskDBAdmin.MetricsText:input_type -> ssdiskdb.admin.v1.Empty
+	10, // 13: ssdiskdb.admin.v1.SSDiskDBAdmin.CheckIntegrity:input_type -> ssdiskdb.admin.v1.CheckIntegrityRequest
+	0,  // 14: ssdiskdb.admin.v1.SSDiskDBAdmin.Compact:input_type -> ssdiskdb.admin.v1.Empty
+	11, // 15: ssdiskdb.admin.v1.SSDiskDBAdmin.SetReadOnly:input_type -> ssdiskdb.admin.v1.SetReadOnlyRequest
+	0,  // 16: ssdiskdb.admin.v1.SSDiskDBAdmin.CacheStats:input_type -> ssdiskdb.admin.v1.Empty
+	12, // 17: ssdiskdb.admin.v1.SSDiskDBAdmin.CacheInvalidate:input_type -> ssdiskdb.admin.v1.CachePrefixRequest
+	13, // 18: ssdiskdb.admin.v1.SSDiskDBAdmin.CacheWarm:input_type -> ssdiskdb.admin.v1.CacheWarmRequest
+	14, // 19: ssdiskdb.admin.v1.SSDiskDBAdmin.KeysPage:input_type -> ssdiskdb.admin.v1.KeysPageRequest
+	17, // 20: ssdiskdb.admin.v1.SSDiskDBAdmin.CallUnscoped:input_type -> ssdiskdb.admin.v1.CallUnscopedRequest
+	5,  // 21: ssdiskdb.admin.v1.SSDiskDBAdmin.Flush:input_type -> ssdiskdb.admin.v1.ConfirmRequest
+	0,  // 22: ssdiskdb.admin.v1.SSDiskDBAdmin.Catalog:input_type -> ssdiskdb.admin.v1.Empty
+	21, // 23: ssdiskdb.admin.v1.SSDiskDBAdmin.ManageBackups:input_type -> ssdiskdb.admin.v1.ManageBackupsRequest
+	0,  // 24: ssdiskdb.admin.v1.SSDiskDBAdmin.BackupNow:input_type -> ssdiskdb.admin.v1.Empty
+	0,  // 25: ssdiskdb.admin.v1.SSDiskDBAdmin.BackupStatus:input_type -> ssdiskdb.admin.v1.Empty
+	22, // 26: ssdiskdb.admin.v1.SSDiskDBAdmin.DownloadBackup:input_type -> ssdiskdb.admin.v1.BackupFileRequest
+	24, // 27: ssdiskdb.admin.v1.SSDiskDBAdmin.UploadBackup:input_type -> ssdiskdb.admin.v1.UploadChunk
+	25, // 28: ssdiskdb.admin.v1.SSDiskDBAdmin.BackupToFile:input_type -> ssdiskdb.admin.v1.FileOperationRequest
+	25, // 29: ssdiskdb.admin.v1.SSDiskDBAdmin.RestoreFromFile:input_type -> ssdiskdb.admin.v1.FileOperationRequest
+	25, // 30: ssdiskdb.admin.v1.SSDiskDBAdmin.VerifyBackupFile:input_type -> ssdiskdb.admin.v1.FileOperationRequest
+	25, // 31: ssdiskdb.admin.v1.SSDiskDBAdmin.ExportData:input_type -> ssdiskdb.admin.v1.FileOperationRequest
+	25, // 32: ssdiskdb.admin.v1.SSDiskDBAdmin.ImportData:input_type -> ssdiskdb.admin.v1.FileOperationRequest
+	0,  // 33: ssdiskdb.admin.v1.SSDiskDBAdmin.ListServers:input_type -> ssdiskdb.admin.v1.Empty
+	29, // 34: ssdiskdb.admin.v1.SSDiskDBAdmin.UpsertServer:input_type -> ssdiskdb.admin.v1.UpsertServerRequest
+	28, // 35: ssdiskdb.admin.v1.SSDiskDBAdmin.RemoveServer:input_type -> ssdiskdb.admin.v1.ServerAddress
+	28, // 36: ssdiskdb.admin.v1.SSDiskDBAdmin.ToggleServerBlocked:input_type -> ssdiskdb.admin.v1.ServerAddress
+	28, // 37: ssdiskdb.admin.v1.SSDiskDBAdmin.ReissueServerKey:input_type -> ssdiskdb.admin.v1.ServerAddress
+	0,  // 38: ssdiskdb.admin.v1.SSDiskDBAdmin.ClientActivity:input_type -> ssdiskdb.admin.v1.Empty
+	6,  // 39: ssdiskdb.admin.v1.SSDiskDBAdmin.RateLimitActivity:input_type -> ssdiskdb.admin.v1.TopRequest
+	32, // 40: ssdiskdb.admin.v1.SSDiskDBAdmin.SubscribeEvents:input_type -> ssdiskdb.admin.v1.SubscribeRequest
+	7,  // 41: ssdiskdb.admin.v1.SSDiskDBAdmin.PubSubChannels:input_type -> ssdiskdb.admin.v1.PatternRequest
+	36, // 42: ssdiskdb.admin.v1.SSDiskDBAdmin.Publish:input_type -> ssdiskdb.admin.v1.PublishRequest
+	0,  // 43: ssdiskdb.admin.v1.SSDiskDBAdmin.GetListeners:input_type -> ssdiskdb.admin.v1.Empty
+	41, // 44: ssdiskdb.admin.v1.SSDiskDBAdmin.SetTlsCertificate:input_type -> ssdiskdb.admin.v1.TlsCertificate
+	0,  // 45: ssdiskdb.admin.v1.SSDiskDBAdmin.ClearTlsCertificate:input_type -> ssdiskdb.admin.v1.Empty
+	0,  // 46: ssdiskdb.admin.v1.SSDiskDBAdmin.Shutdown:input_type -> ssdiskdb.admin.v1.Empty
+	1,  // 47: ssdiskdb.admin.v1.SSDiskDBAdmin.Info:output_type -> ssdiskdb.admin.v1.JsonReport
+	1,  // 48: ssdiskdb.admin.v1.SSDiskDBAdmin.Health:output_type -> ssdiskdb.admin.v1.JsonReport
+	1,  // 49: ssdiskdb.admin.v1.SSDiskDBAdmin.Usage:output_type -> ssdiskdb.admin.v1.JsonReport
+	1,  // 50: ssdiskdb.admin.v1.SSDiskDBAdmin.Stats:output_type -> ssdiskdb.admin.v1.JsonReport
+	2,  // 51: ssdiskdb.admin.v1.SSDiskDBAdmin.MetricsText:output_type -> ssdiskdb.admin.v1.Text
+	1,  // 52: ssdiskdb.admin.v1.SSDiskDBAdmin.CheckIntegrity:output_type -> ssdiskdb.admin.v1.JsonReport
+	0,  // 53: ssdiskdb.admin.v1.SSDiskDBAdmin.Compact:output_type -> ssdiskdb.admin.v1.Empty
+	0,  // 54: ssdiskdb.admin.v1.SSDiskDBAdmin.SetReadOnly:output_type -> ssdiskdb.admin.v1.Empty
+	1,  // 55: ssdiskdb.admin.v1.SSDiskDBAdmin.CacheStats:output_type -> ssdiskdb.admin.v1.JsonReport
+	3,  // 56: ssdiskdb.admin.v1.SSDiskDBAdmin.CacheInvalidate:output_type -> ssdiskdb.admin.v1.Count
+	3,  // 57: ssdiskdb.admin.v1.SSDiskDBAdmin.CacheWarm:output_type -> ssdiskdb.admin.v1.Count
+	16, // 58: ssdiskdb.admin.v1.SSDiskDBAdmin.KeysPage:output_type -> ssdiskdb.admin.v1.KeysPageResponse
+	18, // 59: ssdiskdb.admin.v1.SSDiskDBAdmin.CallUnscoped:output_type -> ssdiskdb.admin.v1.CallResult
+	0,  // 60: ssdiskdb.admin.v1.SSDiskDBAdmin.Flush:output_type -> ssdiskdb.admin.v1.Empty
+	20, // 61: ssdiskdb.admin.v1.SSDiskDBAdmin.Catalog:output_type -> ssdiskdb.admin.v1.CatalogResponse
+	1,  // 62: ssdiskdb.admin.v1.SSDiskDBAdmin.ManageBackups:output_type -> ssdiskdb.admin.v1.JsonReport
+	1,  // 63: ssdiskdb.admin.v1.SSDiskDBAdmin.BackupNow:output_type -> ssdiskdb.admin.v1.JsonReport
+	1,  // 64: ssdiskdb.admin.v1.SSDiskDBAdmin.BackupStatus:output_type -> ssdiskdb.admin.v1.JsonReport
+	23, // 65: ssdiskdb.admin.v1.SSDiskDBAdmin.DownloadBackup:output_type -> ssdiskdb.admin.v1.FileChunk
+	0,  // 66: ssdiskdb.admin.v1.SSDiskDBAdmin.UploadBackup:output_type -> ssdiskdb.admin.v1.Empty
+	1,  // 67: ssdiskdb.admin.v1.SSDiskDBAdmin.BackupToFile:output_type -> ssdiskdb.admin.v1.JsonReport
+	1,  // 68: ssdiskdb.admin.v1.SSDiskDBAdmin.RestoreFromFile:output_type -> ssdiskdb.admin.v1.JsonReport
+	1,  // 69: ssdiskdb.admin.v1.SSDiskDBAdmin.VerifyBackupFile:output_type -> ssdiskdb.admin.v1.JsonReport
+	1,  // 70: ssdiskdb.admin.v1.SSDiskDBAdmin.ExportData:output_type -> ssdiskdb.admin.v1.JsonReport
+	1,  // 71: ssdiskdb.admin.v1.SSDiskDBAdmin.ImportData:output_type -> ssdiskdb.admin.v1.JsonReport
+	27, // 72: ssdiskdb.admin.v1.SSDiskDBAdmin.ListServers:output_type -> ssdiskdb.admin.v1.ServerList
+	26, // 73: ssdiskdb.admin.v1.SSDiskDBAdmin.UpsertServer:output_type -> ssdiskdb.admin.v1.Server
+	4,  // 74: ssdiskdb.admin.v1.SSDiskDBAdmin.RemoveServer:output_type -> ssdiskdb.admin.v1.Removed
+	26, // 75: ssdiskdb.admin.v1.SSDiskDBAdmin.ToggleServerBlocked:output_type -> ssdiskdb.admin.v1.Server
+	26, // 76: ssdiskdb.admin.v1.SSDiskDBAdmin.ReissueServerKey:output_type -> ssdiskdb.admin.v1.Server
+	31, // 77: ssdiskdb.admin.v1.SSDiskDBAdmin.ClientActivity:output_type -> ssdiskdb.admin.v1.ClientActivityResponse
+	1,  // 78: ssdiskdb.admin.v1.SSDiskDBAdmin.RateLimitActivity:output_type -> ssdiskdb.admin.v1.JsonReport
+	33, // 79: ssdiskdb.admin.v1.SSDiskDBAdmin.SubscribeEvents:output_type -> ssdiskdb.admin.v1.PubSubEvent
+	35, // 80: ssdiskdb.admin.v1.SSDiskDBAdmin.PubSubChannels:output_type -> ssdiskdb.admin.v1.ChannelList
+	3,  // 81: ssdiskdb.admin.v1.SSDiskDBAdmin.Publish:output_type -> ssdiskdb.admin.v1.Count
+	40, // 82: ssdiskdb.admin.v1.SSDiskDBAdmin.GetListeners:output_type -> ssdiskdb.admin.v1.Listeners
+	0,  // 83: ssdiskdb.admin.v1.SSDiskDBAdmin.SetTlsCertificate:output_type -> ssdiskdb.admin.v1.Empty
+	0,  // 84: ssdiskdb.admin.v1.SSDiskDBAdmin.ClearTlsCertificate:output_type -> ssdiskdb.admin.v1.Empty
+	0,  // 85: ssdiskdb.admin.v1.SSDiskDBAdmin.Shutdown:output_type -> ssdiskdb.admin.v1.Empty
+	47, // [47:86] is the sub-list for method output_type
+	8,  // [8:47] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_ssdiskdb_v1_admin_proto_init() }
@@ -2588,7 +2664,7 @@ func file_ssdiskdb_v1_admin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_ssdiskdb_v1_admin_proto_rawDesc), len(file_ssdiskdb_v1_admin_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   41,
+			NumMessages:   42,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -218,7 +218,7 @@ impl ObjectStorage {
     }
     /// Download to a sibling temporary file and publish only on success.
     pub fn download(&self, name: &str, path: &Path) -> Result<u64> {
-        let mut response = self.send(Method::GET, Some(name), "", None)?;
+        let mut response = self.open(name)?;
         let expected = response.content_length();
         atomic_file(path, |out| {
             let n = io::copy(&mut response, out).map_err(error)?;
@@ -227,6 +227,10 @@ impl ObjectStorage {
             }
             Ok(n)
         })
+    }
+    /// Open a signed object response without copying it into the local backup directory.
+    pub fn open(&self, name: &str) -> Result<Response> {
+        self.send(Method::GET, Some(name), "", None)
     }
     /// Delete one object.
     pub fn remove(&self, name: &str) -> Result<()> {

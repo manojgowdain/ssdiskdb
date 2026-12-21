@@ -11,6 +11,49 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-21 · Step 7.13 Routes: Pub/Sub · office
+- **Changed:** Verified the in-tree Pub/Sub implementation (no code edits
+  needed): `dashboard/internal/server/pubsub.go`, `pubsub_test.go`, `auth.go`,
+  `local.go`, `dashboard/go.mod`, `dashboard/check_pubsub.py`,
+  `dashboard/test-ui.py`, `dashboard/internal/engine/pb/admin.pb.go`,
+  `proto/ssdiskdb/v1/admin.proto`, `engine/crates/ssdb-core/src/pubsub.rs`,
+  `engine/crates/ssdb-server/src/admin.rs`, and
+  `node-sdk/dashboard/ui/src/pages/GoBackend.test.tsx`.
+- **Check:** `go test -C dashboard ./...` and `go vet -C dashboard ./...` → passed.
+  `node node-sdk/scripts/check-proto.cjs` → passed (`data.proto: 26 RPCs`,
+  `admin.proto: 39 RPCs`).
+  `$env:NO_COLOR="1"; <managed-python> dashboard/test-ui.py` → passed
+  (backup routes, `check_pubsub` SSE pattern/counts/validation/disconnect, and
+  all 6 live React tests in `GoBackend.test.tsx`, including Pub/Sub publishing
+  and receiving via SSE).
+- **Notes for next session:** Next is 7.14 Routes: Connect. Set `NO_COLOR=1`
+  when running `dashboard/test-ui.py` so `tracing_subscriber` does not emit
+  ANSI escapes into the piped engine startup line parsed by
+  `tests-resp-transports.py`. Note: `cargo test -p ssdb-core pubsub --offline`
+  was not re-run in this sandboxed shell because CMake could not locate the
+  VS 2022 Build Tools instance; the existing `engine/target/debug/ssdiskdb-server.exe`
+  was already built after the `pubsub.rs` and `admin.rs` edits and passed the
+  live acceptance suite.
+
+## 2026-12-21 · Step 7.12 Routes: backups · office
+- **Changed:** dashboard backup handlers, engine client, generated admin.pb.go,
+  dashboard main, check_backup.py, check_accounts.py and test-ui.py;
+  Node UI GoBackend.test.tsx, admin.proto, Rust admin.rs and object_storage.rs.
+  Made remote downloads stream directly without creating local copies,
+  mapped invalid transfers and duplicate/missing files to HTTP errors, bounded
+  gRPC receive windows, and set a 32 MiB default Go runtime soft memory
+  limit (GOMEMLIMIT overrides it).
+- **Check:** PowerShell with SSDB_TEST_LARGE_BACKUP=1 and the managed Python
+  ran dashboard/test-ui.py successfully. Verified SHA-256 equality for
+  1,073,758,242 bytes uploaded and downloaded, with dashboard peak RSS
+  95,264,768 bytes (<100 MB). The separate normal test-ui.py run passed
+  backup management, remote-object fixture, role checks and all five live
+  React tests. dashboard go test ./..., go vet ./..., Rust server build,
+  Node scripts/check-proto.cjs and npm test (287/287) passed.
+- **Notes for next session:** 7.13 Routes: Pub/Sub. Large-transfer checks
+  run separately from account password hashing and UI acceptance. The new
+  optional DownloadBackup place field defaults to local for older callers.
+
 ## 2026-12-20 · Step 7.11 Routes: storage · home
 - **Changed:** storage.go, maintenance and rate limit routes, GoBackend.test.tsx. **Check:** python dashboard/test-ui.py passed four live page tests including Storage and integrity checks.
 - **Next:** 7.12 Routes: backups.

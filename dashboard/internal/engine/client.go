@@ -59,7 +59,13 @@ func Open(address, tokenFile string) (*Client, error) {
 		defer cancel()
 		return next(ctx, method, req, reply, cc, opts...)
 	}
-	conn, err := grpc.NewClient("passthrough:///"+net.JoinHostPort(host, port), grpc.WithTransportCredentials(insecure.NewCredentials()), grpc.WithUnaryInterceptor(auth), grpc.WithStreamInterceptor(stream))
+	// The admin listener is on loopback. Fixed, modest HTTP/2 windows avoid
+	// growing receive buffers during long streamed backup downloads.
+	conn, err := grpc.NewClient("passthrough:///"+net.JoinHostPort(host, port),
+		grpc.WithTransportCredentials(insecure.NewCredentials()),
+		grpc.WithInitialWindowSize(256<<10),
+		grpc.WithInitialConnWindowSize(1<<20),
+		grpc.WithUnaryInterceptor(auth), grpc.WithStreamInterceptor(stream))
 	if err != nil {
 		return nil, err
 	}

@@ -52,10 +52,10 @@
 - [x] **7.11 Routes: storage.** `/api/storage`, `/api/maintenance`,
   `/api/ratelimits`.
   **Check:** the UI Storage tests pass.
-- [ ] **7.12 Routes: backups.** `/api/backups`, `/api/backups/file` upload
+- [x] **7.12 Routes: backups.** `/api/backups`, `/api/backups/file` upload
   and download, streamed.
   **Check:** a 1 GB backup round-trips with flat memory use (< 100 MB).
-- [ ] **7.13 Routes: Pub/Sub.** `/api/pubsub/events` (SSE bridged from the
+- [x] **7.13 Routes: Pub/Sub.** `/api/pubsub/events` (SSE bridged from the
   engine stream), channels, publish.
   **Check:** the UI PubSub page receives a published message.
 - [ ] **7.14 Routes: Connect.** `/api/connection`, `/api/connection/tls`
