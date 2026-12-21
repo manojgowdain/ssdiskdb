@@ -1,0 +1,15 @@
+[Unit]
+Description=SSDiskDB dashboard
+After=network-online.target ssdiskdb-engine.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/ssdiskdb-dashboard -data-dir /var/lib/ssdiskdb/dashboard -engine-admin 127.0.0.1:8973 -port 8970
+Restart=on-failure
+RestartSec=2
+User=ssdiskdb
+Group=ssdiskdb
+
+[Install]
+WantedBy=multi-user.target

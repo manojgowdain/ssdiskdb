@@ -6,8 +6,8 @@
 **Last updated:** 2026-12-21 (home)
 **Branch:** `rust-1.0.0`
 **Current phase:** Phase 9: Go CLI
-**Last step done:** 9.1 Go CLI skeleton
-**Next step:** **9.3 Lifecycle** ([phase-09-go-cli.md](phases/phase-09-go-cli.md))
+**Last step done:** 9.3 Lifecycle
+**Next step:** **9.4 Service on Linux** ([phase-09-go-cli.md](phases/phase-09-go-cli.md))
 **Dashboard track (user, 2026-12-17):** Phase 7 (Go dashboard backend) is
 complete (17 / 17). Phase 8 is complete. Next is Phase 9.1 Go CLI skeleton.
 
@@ -24,7 +24,7 @@ complete (17 / 17). Phase 8 is complete. Next is Phase 9.1 Go CLI skeleton.
 | [6 Rust server](phases/phase-06-rust-server.md) | 21 / 21 | ✅ Done 2026-12-20 |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 17 / 17 | ✅ Done 2026-12-21 |
 | [8 Frontend](phases/phase-08-frontend.md) | 2 / 2 | ✅ Done 2026-12-21 |
-| [9 Go CLI](phases/phase-09-go-cli.md) | 2 / 14 | ⏳ |
+| [9 Go CLI](phases/phase-09-go-cli.md) | 3 / 14 | ⏳ |
 | [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 0 / 3 | ⏳ |
 | [11 Other SDKs](phases/phase-11-other-sdks.md) | 0 / 7 | ⏳ |
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 9 | ⏳ (runs before 12 and 13) |
@@ -33,8 +33,8 @@ complete (17 / 17). Phase 8 is complete. Next is Phase 9.1 Go CLI skeleton.
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| **To 1.0.0** (phases 0–11, 14) | **111 / 143** | |
-| **All** | **111 / 196** | |
+| **To 1.0.0** (phases 0–11, 14) | **112 / 143** | |
+| **All** | **112 / 196** | |
 
 ## Decisions in force (plan section J)
 

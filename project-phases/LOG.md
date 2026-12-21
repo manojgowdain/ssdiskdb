@@ -1347,3 +1347,8 @@ step stops on a blocker.
 - Added Cobra command tree, golden help/version coverage, and placeholders for the complete 1.0 command surface. Cobra dependency fetched successfully after approval.
 - Next: implement lifecycle commands in 9.3.
 
+## 2026-12-21 — 9.3 Lifecycle (home)
+
+- Check: Windows CLI start, health, status and stop for engine plus dashboard passed.
+- Next: 9.4 Linux service integration.
+

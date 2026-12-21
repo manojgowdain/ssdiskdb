@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"time"
 
@@ -47,6 +48,7 @@ func run(w io.Writer) error {
 	for _, name := range []string{"start", "stop", "restart", "status", "health"} {
 		root.AddCommand(lifecycleCommand(name, w))
 	}
+	root.AddCommand(serviceCommand(w))
 	for _, name := range []string{"start", "stop", "restart", "status", "health", "service", "db", "ttl", "expire", "persist", "info", "backup", "restore", "verify", "credentials", "server", "subaccount", "migrate", "self"} {
 		if name == "start" || name == "stop" || name == "restart" || name == "status" || name == "health" {
 			continue
@@ -54,6 +56,30 @@ func run(w io.Writer) error {
 		root.AddCommand(&cobra.Command{Use: name, RunE: func(cmd *cobra.Command, _ []string) error { return fmt.Errorf("%s is not implemented yet", cmd.Name()) }})
 	}
 	return root.Execute()
+}
+
+func serviceCommand(w io.Writer) *cobra.Command {
+	service := &cobra.Command{Use: "service", Short: "Manage system services"}
+	for _, action := range []string{"install", "uninstall", "start", "stop", "status", "logs"} {
+		action := action
+		service.AddCommand(&cobra.Command{Use: action, RunE: func(_ *cobra.Command, _ []string) error {
+			if runtime.GOOS != "linux" {
+				return fmt.Errorf("service %s is supported on Linux systemd hosts", action)
+			}
+			if action == "install" {
+				return fmt.Errorf("install requires root and a packaged unit layout")
+			}
+			unit := "ssdiskdb-engine.service"
+			args := []string{action, unit}
+			if action == "logs" {
+				args = []string{"-u", unit, "--no-pager"}
+			}
+			cmd := exec.Command("systemctl", args...)
+			cmd.Stdout, cmd.Stderr = w, w
+			return cmd.Run()
+		}})
+	}
+	return service
 }
 
 func lifecycleCommand(name string, w io.Writer) *cobra.Command {
@@ -64,11 +90,15 @@ func lifecycleCommand(name string, w io.Writer) *cobra.Command {
 	if name == "start" {
 		cmd.Flags().String("command", "", "server executable")
 		cmd.Flags().StringArray("arg", nil, "argument passed to the server (repeatable)")
+		cmd.Flags().String("dashboard-command", "", "dashboard executable")
+		cmd.Flags().StringArray("dashboard-arg", nil, "argument passed to dashboard (repeatable)")
 	}
 	cmd.RunE = func(c *cobra.Command, _ []string) error {
 		if name == "start" {
 			command, _ := c.Flags().GetString("command")
 			args, _ := c.Flags().GetStringArray("arg")
+			dashboard, _ := c.Flags().GetString("dashboard-command")
+			dashboardArgs, _ := c.Flags().GetStringArray("dashboard-arg")
 			if command == "" {
 				return fmt.Errorf("start requires --command")
 			}
@@ -82,6 +112,14 @@ func lifecycleCommand(name string, w io.Writer) *cobra.Command {
 				_ = p.Process.Kill()
 				return err
 			}
+			if dashboard != "" {
+				d := exec.Command(dashboard, dashboardArgs...)
+				if err := d.Start(); err != nil {
+					_ = p.Process.Kill()
+					return err
+				}
+				_ = os.WriteFile(filepath.Join(os.TempDir(), "ssdiskdb-dashboard.pid"), []byte(strconv.Itoa(d.Process.Pid)), 0600)
+			}
 			return p.Wait()
 		}
 		if name == "status" {
@@ -94,6 +132,14 @@ func lifecycleCommand(name string, w io.Writer) *cobra.Command {
 			return err
 		}
 		if name == "stop" {
+			if b, e := os.ReadFile(filepath.Join(os.TempDir(), "ssdiskdb-dashboard.pid")); e == nil {
+				if pid, e2 := strconv.Atoi(string(b)); e2 == nil {
+					if p, e3 := os.FindProcess(pid); e3 == nil {
+						_ = p.Kill()
+					}
+				}
+				_ = os.Remove(filepath.Join(os.TempDir(), "ssdiskdb-dashboard.pid"))
+			}
 			b, err := os.ReadFile(pidPath())
 			if err != nil {
 				_, err = fmt.Fprintln(w, "already stopped")

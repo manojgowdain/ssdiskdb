@@ -11,7 +11,7 @@
   0.5 installer) or `--path`; `/etc/ssdiskdb/config.toml`; `ssdiskdb
   config get/set`.
   **Check:** unit tests.
-- [ ] **9.3 Lifecycle.** `start` (runs server + dashboard in the
+- [x] **9.3 Lifecycle.** `start` (runs server + dashboard in the
   foreground), `stop`, `restart`, `status`, `health`.
   **Check:** start → health ok → stop on Linux and Windows.
 - [ ] **9.4 Service on Linux.** `service install/uninstall/start/stop/
