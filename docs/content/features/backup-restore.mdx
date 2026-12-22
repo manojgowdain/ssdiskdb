@@ -44,7 +44,7 @@ ssdiskdb backups                          # list backups here and in the bucket
 ssdiskdb backups create [--encrypt] [--upload]
 ssdiskdb backups restore <name> --yes [--merge]
 ssdiskdb backups schedule --every 1440 --keep 7 [--upload]
-ssdiskdb backups connect --endpoint <url> --region <region> --bucket <name> [--folder <path>]
+ssdiskdb backups connect [--endpoint <url>] --region <region> --bucket <name> [--folder <path>] [--addressing virtual|path]
 ```
 
 What managed backups add:

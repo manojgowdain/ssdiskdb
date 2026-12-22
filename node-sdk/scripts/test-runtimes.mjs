@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Step 10.3: the 1.0 client on Node, Bun and Deno against a disposable Rust
-// server (ssdiskdb-server), over the canonical ssdiskdb:// URI (gRPC) and the
-// ssdiskdb+http:// alias, plus the REST examples with plain fetch.
+// server (ssdiskdb-server), over the canonical ssdiskdb:// URI (gRPC), the
+// ssdiskdb+http:// alias and the plain URI with { type: "http" } (step 10.4),
+// plus the REST examples with plain fetch.
 //
 //   npm run build && node scripts/test-runtimes.mjs [path/to/ssdiskdb-server] [--runtimes node,bun,deno]
 //
@@ -51,6 +52,8 @@ try {
   const key = "ssdb_corpus_app_a_0000000000000001";
   const canonical = `ssdiskdb://${key}@127.0.0.1:${grpc}/app-a`;
   const httpAlias = `ssdiskdb+http://${key}@127.0.0.1:${http}/app-a`;
+  // Step 10.4: the plain URI with connect(uri, { type: "http" }).
+  const plainHttp = `ssdiskdb://${key}@127.0.0.1:${http}/app-a`;
   const node = pathToFileURL(join(sdkDir, "dist", "esm", "index.js")).href;
   const source = pathToFileURL(join(sdkDir, "mod.ts")).href;
   const deno = ["run", "--node-modules-dir=none", `--config=${join(sdkDir, "deno.json")}`, "--no-lock", "--allow-net", "--allow-env", "--allow-read"];
@@ -65,7 +68,7 @@ try {
     const make = commands[runtime];
     if (!make) fail(`unknown runtime ${runtime} (node, bun or deno)`);
     for (const [label, file, rest] of [
-      ["feature suite", "tests/runtimes/shared.mjs", [`${runtime}-grpc=${canonical}`, `${runtime}-http=${httpAlias}`]],
+      ["feature suite", "tests/runtimes/shared.mjs", [`${runtime}-grpc=${canonical}`, `${runtime}-http=${httpAlias}`, `${runtime}-type-http:http=${plainHttp}`]],
       ["REST examples", "tests/runtimes/rest.mjs", [`http://127.0.0.1:${http}`, "app-a", key, canonical]],
     ]) {
       const [cmd, argv] = make(file, rest);

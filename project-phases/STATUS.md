@@ -6,9 +6,9 @@
 **Last updated:** 2026-12-22 (office)
 **Branch:** `main` (user, 2026-12-22: `main` now points at the 1.0.0 work, the
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
-**Current phase:** Phase 9: Go CLI (Phase 10 finished first, see below)
-**Last step done:** 9.12 Redis migration, part 2
-**Next step:** **9.13 Self-management** ([phase-09-go-cli.md](phases/phase-09-go-cli.md))
+**Current phase:** Phases 9 and 10 done; Phase 14 benchmark steps (14.9–14.11) next, then Phase 11
+**Last step done:** 9.9 Backup schedule
+**Next step:** **14.9 Benchmark 2** ([phase-14-release.md](phases/phase-14-release.md))
 **Dashboard track (user, 2026-12-17):** Phase 7 (Go dashboard backend) is
 complete (17 / 17). Phase 8 is complete.
 **Order change (user, 2026-12-22):** Phase 10 (Node SDK 1.0) runs now, before
@@ -16,6 +16,7 @@ complete (17 / 17). Phase 8 is complete.
 work; CI, Docker image, release, conformance and engine test scripts use it
 there). `node-sdk/` is now the 1.0 client only: gRPC and HTTP transports, types,
 no engine, server, dashboard or CLI.
+**New steps (user, 2026-12-22):** 10.4 transport option (`connect(uri, { type: "grpc" | "http" | "https" })`, browsers default to HTTPS) and 14.9–14.11 benchmark 2 published in the docs and the dashboard (plan G.3 and G.9). Order: finish 9.13–9.14, then 10.4, then 14.9–14.11, then Phase 11.
 **Docs deploy (user, 2026-12-22):** automatic deploy on push to `main` is paused
 in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when ready.
 
@@ -32,17 +33,17 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [6 Rust server](phases/phase-06-rust-server.md) | 21 / 21 | ✅ Done 2026-12-20 |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 17 / 17 | ✅ Done 2026-12-21 |
 | [8 Frontend](phases/phase-08-frontend.md) | 2 / 2 | ✅ Done 2026-12-21 |
-| [9 Go CLI](phases/phase-09-go-cli.md) | 11 / 14 | ⏳ |
-| [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 3 / 3 | ✅ Done 2026-12-22 |
+| [9 Go CLI](phases/phase-09-go-cli.md) | 14 / 14 | ✅ Done 2026-12-22 |
+| [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 4 / 4 | ✅ Done 2026-12-22 |
 | [11 Other SDKs](phases/phase-11-other-sdks.md) | 0 / 7 | ⏳ |
-| [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 9 | ⏳ (runs before 12 and 13) |
+| [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 12 | ⏳ (runs before 12 and 13; 14.9–14.11 right after Phase 9) |
 | [12 All-in-one modules](phases/phase-12-new-modules.md) | 0 / 9 | ⏳ after 1.0 |
 | [13 Security](phases/phase-13-security.md) | 0 / 6 | ⏳ after 1.0 |
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| **To 1.0.0** (phases 0–11, 14) | **123 / 142** | |
-| **All** | **123 / 196** | |
+| **To 1.0.0** (phases 0–11, 14) | **127 / 146** | |
+| **All** | **127 / 200** | |
 
 ## Decisions in force (plan section J)
 
@@ -79,14 +80,8 @@ and plan section K. Phase order after 1.0: 12, 13, 15, 16, 17.
 
 ## Blockers
 
-- **9.9 Backup schedule (not ticked):** the `backups` commands are written and
-  `bash cli/test-backups.sh` passes 32/32 on Windows and in Linux Docker against
-  the loopback fixture `cli/s3-fixture.mjs`, but the Check is "against MinIO" and
-  no MinIO image is on this machine. To finish: `docker pull
-  minio/minio:RELEASE.2025-09-07T16-13-09Z`, start it, then run the script with
-  `SSDISKDB_TEST_S3`, `SSDISKDB_TEST_BUCKET`, `AWS_ACCESS_KEY_ID` and
-  `AWS_SECRET_ACCESS_KEY` set (see the script header).
-- Steps 9.13–9.14 still need the remaining Go CLI implementation.
+None. The follow-ups (backup files through the sandboxed service, the service's Redis
+listener) are done (LOG, 2026-12-22).
 
 ## Machine notes
 

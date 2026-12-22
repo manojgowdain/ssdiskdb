@@ -27,8 +27,26 @@ await db.close();
 | `127.0.0.1:8972`, `localhost:8972`, `[::1]:8972` | gRPC in plaintext, straight to the engine's gRPC port |
 | `db.internal:8972` (any other host with a port) | gRPC over TLS on that port |
 
-Add `?tls=true` or `?tls=false` to override that choice. The older forms
-still work:
+Add `?tls=true` or `?tls=false` to override that choice.
+
+### HTTP or HTTPS instead of gRPC
+
+gRPC is the default, so the URI needs no `+grpc`. To use the REST API (the
+engine's HTTP port, 8971) instead, keep the same URI and pass `type`:
+
+```ts
+const db = await connect("ssdiskdb://<api-key>@127.0.0.1:8971/<server-id>", { type: "http" });
+const remote = await connect("ssdiskdb://<api-key>@db.example.com/<server-id>", { type: "https" });
+```
+
+| `type` | Transport |
+|---|---|
+| `"grpc"` (default in Node.js, Bun and Deno) | gRPC, as in the table above |
+| `"http"` | HTTP at `http://<host>[:port]` |
+| `"https"` | HTTPS at `https://<host>[:port]` |
+
+The older forms still work. A `type` that disagrees with one of them is an
+error:
 
 | URI | Transport |
 |---|---|
@@ -40,8 +58,30 @@ Create the API key and server ID in the SSDiskDB dashboard (Allowed servers),
 or with the `ssdiskdb` command-line tool. Connection errors and
 `redactConnectionString(uri)` never show the API key.
 
-Browsers do not run this package. Call the REST API (`/v1`) from your backend,
-and keep the API key out of public JavaScript.
+### In a browser
+
+Browsers cannot open gRPC connections. Bundlers (Vite, webpack, esbuild) pick
+the package's browser build, which has no gRPC code; it is also
+`@manojgowdain/ssdiskdb/browser`. There the default `type` is `"https"`
+(`"http"` for `localhost` and `127.0.0.1`), and `type: "grpc"` throws an
+error. Binary values come back as `Uint8Array` instead of `Buffer`.
+
+```ts
+import { connect } from "@manojgowdain/ssdiskdb"; // the browser build, in a browser bundle
+const db = await connect("ssdiskdb://<api-key>@db.example.com/<server-id>"); // HTTPS
+```
+
+The engine must allow the page's origin: start it with
+`--cors-origins https://your.app` (or `SSDISKDB_CORS_ORIGINS`). An API key in
+browser code is visible to everyone who opens the page, so give the browser a
+key of its own (its own server ID) that you can block or reissue, and keep
+other keys on your servers.
+
+### Redis clients
+
+Redis libraries do not use this package or `ssdiskdb://`: they connect to the
+engine's Redis (RESP) listener with `redis://` (or `rediss://` with TLS), for
+example `redis://127.0.0.1:6379` when the engine runs with `--resp-port 6379`.
 
 ## Coming from 0.x
 
@@ -51,7 +91,7 @@ Those calls now throw an error that says so. Applications that need the
 embedded database can stay on 0.x, which remains on npm.
 
 In 0.x, `ssdiskdb://…` meant HTTP (port 8971). In 1.x it means gRPC (port
-8972): change the port, or write `ssdiskdb+http://…` to keep HTTP. The
+8972): change the port, or pass `{ type: "http" }` (or write `ssdiskdb+http://…`) to keep HTTP. The
 [upgrade guide](https://ssdiskdb.js.org/guides/upgrade-to-1-0/#node-sdk) has
 before and after examples.
 

@@ -30,6 +30,8 @@ type filesAPI interface {
 	ExportData(ctx context.Context, in *pb.FileOperationRequest, opts ...grpc.CallOption) (*pb.JsonReport, error)
 	ImportData(ctx context.Context, in *pb.FileOperationRequest, opts ...grpc.CallOption) (*pb.JsonReport, error)
 	KeysPage(ctx context.Context, in *pb.KeysPageRequest, opts ...grpc.CallOption) (*pb.KeysPageResponse, error)
+	StreamFileOut(ctx context.Context, in *pb.StreamFileRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[pb.StreamFileChunk], error)
+	StreamFileIn(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[pb.StreamFileUpload, pb.JsonReport], error)
 }
 
 // openFiles connects to the engine; tests replace it.
@@ -166,11 +168,17 @@ func backupCommands() []*cobra.Command {
 			options["passphrase"] = pass
 		}
 		return callFiles(t, func(ctx context.Context, api filesAPI) error {
-			res, err := api.BackupToFile(ctx, &pb.FileOperationRequest{Path: file, OptionsJson: optionsJSON(options)})
+			raw, err := streamOut(ctx, api, "backup", optionsJSON(options), file)
+			if usePath(err) {
+				var res *pb.JsonReport
+				if res, err = api.BackupToFile(ctx, &pb.FileOperationRequest{Path: file, OptionsJson: optionsJSON(options)}); err == nil {
+					raw, err = res.GetJson(), engineWroteVisibly(file)
+				}
+			}
 			if err != nil {
 				return err
 			}
-			r := decode(res.GetJson())
+			r := decode(raw)
 			extra := ""
 			if r.flag("encrypted") {
 				extra += ", encrypted"
@@ -178,7 +186,7 @@ func backupCommands() []*cobra.Command {
 			if r.flag("compressed") {
 				extra += ", gzip"
 			}
-			return show(cmd.OutOrStdout(), asJSON, res.GetJson(), fmt.Sprintf("Backup written: %s (%s records, %s bytes%s)", r.text("path"), r.text("records"), r.text("bytes"), extra))
+			return show(cmd.OutOrStdout(), asJSON, raw, fmt.Sprintf("Backup written: %s (%s records, %s bytes%s)", r.text("path"), r.text("records"), r.text("bytes"), extra))
 		})
 	})
 	backup.Flags().Bool("encrypt", false, "encrypt with the backup passphrase")
@@ -209,12 +217,18 @@ func backupCommands() []*cobra.Command {
 			return fmt.Sprintf("Restored %s records from %s (%s; %s already expired)", r.text("restored"), path, r.text("mode"), r.text("skippedExpired"))
 		}
 		err = callFiles(t, func(ctx context.Context, api filesAPI) error {
-			res, err := api.RestoreFromFile(ctx, &pb.FileOperationRequest{Path: file, OptionsJson: optionsJSON(options), Confirmed: true})
+			raw, err := streamIn(ctx, api, "restore", optionsJSON(options), true, file)
+			if usePath(err) {
+				var res *pb.JsonReport
+				if res, err = api.RestoreFromFile(ctx, &pb.FileOperationRequest{Path: file, OptionsJson: optionsJSON(options), Confirmed: true}); err == nil {
+					raw = res.GetJson()
+				}
+			}
 			if err != nil {
 				return err
 			}
-			r := decode(res.GetJson())
-			return show(cmd.OutOrStdout(), asJSON, res.GetJson(), sentence(r, r.text("path"))+".")
+			r := decode(raw)
+			return show(cmd.OutOrStdout(), asJSON, raw, sentence(r, r.text("path"))+".")
 		})
 		if err == nil || !engineDown(err) || t.DataDir == "" {
 			return err
@@ -270,11 +284,17 @@ func backupCommands() []*cobra.Command {
 			options["passphrase"] = pass
 		}
 		return callFiles(t, func(ctx context.Context, api filesAPI) error {
-			res, err := api.VerifyBackupFile(ctx, &pb.FileOperationRequest{Path: file, OptionsJson: optionsJSON(options)})
+			raw, err := streamIn(ctx, api, "verify", optionsJSON(options), false, file)
+			if usePath(err) {
+				var res *pb.JsonReport
+				if res, err = api.VerifyBackupFile(ctx, &pb.FileOperationRequest{Path: file, OptionsJson: optionsJSON(options)}); err == nil {
+					raw = res.GetJson()
+				}
+			}
 			if err != nil {
 				return err
 			}
-			r := decode(res.GetJson())
+			r := decode(raw)
 			var text string
 			switch {
 			case !r.flag("ok"):
@@ -284,7 +304,7 @@ func backupCommands() []*cobra.Command {
 			default:
 				text = fmt.Sprintf("OK: %s records, created %s (checksum only; set SSDISKDB_BACKUP_PASSPHRASE to verify encrypted content)", r.text("records"), r.text("createdAt"))
 			}
-			if err := show(cmd.OutOrStdout(), asJSON, res.GetJson(), text); err != nil {
+			if err := show(cmd.OutOrStdout(), asJSON, raw, text); err != nil {
 				return err
 			}
 			if !r.flag("ok") {
@@ -301,12 +321,18 @@ func backupCommands() []*cobra.Command {
 			return err
 		}
 		return callFiles(t, func(ctx context.Context, api filesAPI) error {
-			res, err := api.ExportData(ctx, &pb.FileOperationRequest{Path: file})
+			raw, err := streamOut(ctx, api, "export", "", file)
+			if usePath(err) {
+				var res *pb.JsonReport
+				if res, err = api.ExportData(ctx, &pb.FileOperationRequest{Path: file}); err == nil {
+					raw, err = res.GetJson(), engineWroteVisibly(file)
+				}
+			}
 			if err != nil {
 				return err
 			}
-			r := decode(res.GetJson())
-			return show(cmd.OutOrStdout(), asJSON, res.GetJson(), fmt.Sprintf("Exported %s records to %s", r.text("records"), r.text("path")))
+			r := decode(raw)
+			return show(cmd.OutOrStdout(), asJSON, raw, fmt.Sprintf("Exported %s records to %s", r.text("records"), r.text("path")))
 		})
 	})
 
@@ -323,12 +349,19 @@ func backupCommands() []*cobra.Command {
 			mode = "replace"
 		}
 		return callFiles(t, func(ctx context.Context, api filesAPI) error {
-			res, err := api.ImportData(ctx, &pb.FileOperationRequest{Path: file, OptionsJson: optionsJSON(map[string]any{"mode": mode}), Confirmed: true})
+			options := optionsJSON(map[string]any{"mode": mode})
+			raw, err := streamIn(ctx, api, "import", options, true, file)
+			if usePath(err) {
+				var res *pb.JsonReport
+				if res, err = api.ImportData(ctx, &pb.FileOperationRequest{Path: file, OptionsJson: options, Confirmed: true}); err == nil {
+					raw = res.GetJson()
+				}
+			}
 			if err != nil {
 				return err
 			}
-			r := decode(res.GetJson())
-			return show(cmd.OutOrStdout(), asJSON, res.GetJson(), fmt.Sprintf("Imported %s records from %s (%s already expired).", r.text("imported"), r.text("path"), r.text("skippedExpired")))
+			r := decode(raw)
+			return show(cmd.OutOrStdout(), asJSON, raw, fmt.Sprintf("Imported %s records from %s (%s already expired).", r.text("imported"), r.text("path"), r.text("skippedExpired")))
 		})
 	})
 	imp.Flags().Bool("yes", false, "confirm that keys are overwritten")
@@ -395,4 +428,19 @@ func backupCommands() []*cobra.Command {
 	scan.Flags().String("type", "", "only keys of this type")
 	scan.Flags().String("cursor", "", "continue from this cursor")
 	return commands
+}
+
+// engineWroteVisibly is visibleCheck; tests replace it. Only used with engines
+// that do not have the streaming calls (see filestream.go).
+var engineWroteVisibly = visibleCheck
+
+// visibleCheck checks that a file the engine reports as written is there
+// for this program too. A system service runs the engine as its own user with a
+// private /tmp and hidden home folders, so it can write where the caller cannot
+// look. (A folder this user cannot enter is not reported: the file may be there.)
+func visibleCheck(file string) error {
+	if _, err := os.Stat(file); errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("the engine reports %s as written, but it is not visible here: the background service runs in its own sandbox (private /tmp, no access to home folders). Write to a folder the service can reach, such as /var/lib/ssdiskdb/backups, or use 'ssdiskdb backups create' and 'ssdiskdb backups fetch'", file)
+	}
+	return nil
 }

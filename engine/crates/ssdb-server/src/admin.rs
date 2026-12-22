@@ -697,6 +697,115 @@ impl SsDiskDbAdmin for AdminService {
             tokio_stream::wrappers::ReceiverStream::new(rx),
         )))
     }
+    type StreamFileOutStream =
+        Pin<Box<dyn tokio_stream::Stream<Item = Result<StreamFileChunk, Status>> + Send>>;
+    async fn stream_file_out(
+        &self,
+        r: Request<StreamFileRequest>,
+    ) -> Rpc<Self::StreamFileOutStream> {
+        self.auth(&r)?;
+        use tokio::io::AsyncReadExt;
+        let r = r.into_inner();
+        let (dir, path) = self.backups.stream_file()?;
+        let mut report = match r.operation.as_str() {
+            "backup" => {
+                self.backups
+                    .write(&path, &options(&r.options_json)?)
+                    .await?
+            }
+            "export" => self.backups.export(&path).await?,
+            _ => {
+                return Err(Status::invalid_argument(
+                    "operation must be backup or export",
+                ));
+            }
+        };
+        if let Some(o) = report.as_object_mut() {
+            o.remove("path");
+        }
+        let mut file = tokio::fs::File::open(&path).await.map_err(internal)?;
+        let (tx, rx) = tokio::sync::mpsc::channel(4);
+        tokio::spawn(async move {
+            // The temporary folder lives until the last byte is sent (or the caller leaves).
+            let _dir = dir;
+            let mut buffer = vec![0; 65536];
+            loop {
+                match file.read(&mut buffer).await {
+                    Ok(0) => {
+                        let _ = tx
+                            .send(Ok(StreamFileChunk {
+                                data: vec![],
+                                report_json: report.to_string(),
+                            }))
+                            .await;
+                        break;
+                    }
+                    Ok(n) => {
+                        let chunk = StreamFileChunk {
+                            data: buffer[..n].to_vec(),
+                            report_json: String::new(),
+                        };
+                        if tx.send(Ok(chunk)).await.is_err() {
+                            break;
+                        }
+                    }
+                    Err(e) => {
+                        let _ = tx.send(Err(internal(e))).await;
+                        break;
+                    }
+                }
+            }
+        });
+        Ok(Response::new(Box::pin(
+            tokio_stream::wrappers::ReceiverStream::new(rx),
+        )))
+    }
+    async fn stream_file_in(
+        &self,
+        r: Request<tonic::Streaming<StreamFileUpload>>,
+    ) -> Rpc<JsonReport> {
+        self.auth(&r)?;
+        use tokio::io::AsyncWriteExt;
+        let mut stream = r.into_inner();
+        let first = stream
+            .message()
+            .await?
+            .ok_or_else(|| Status::invalid_argument("Missing operation"))?;
+        let operation = first.operation.clone();
+        if !matches!(operation.as_str(), "restore" | "verify" | "import") {
+            return Err(Status::invalid_argument(
+                "operation must be restore, verify or import",
+            ));
+        }
+        if operation != "verify" && !first.confirmed {
+            return Err(Status::invalid_argument(format!(
+                "{operation} requires confirmation"
+            )));
+        }
+        let opt = options(&first.options_json)?;
+        let (_dir, path) = self.backups.stream_file()?;
+        let mut file = tokio::fs::File::create(&path).await.map_err(internal)?;
+        file.write_all(&first.data).await.map_err(internal)?;
+        while let Some(chunk) = stream.message().await? {
+            if !chunk.operation.is_empty() || !chunk.options_json.is_empty() {
+                return Err(Status::invalid_argument(
+                    "operation and options may only be supplied once",
+                ));
+            }
+            file.write_all(&chunk.data).await.map_err(internal)?;
+        }
+        file.sync_all().await.map_err(internal)?;
+        drop(file);
+        let mut report = match operation.as_str() {
+            "restore" => self.backups.restore(&path, &opt).await?,
+            "verify" => self.backups.verify(&path, &opt).await?,
+            _ => self.backups.import(&path, &opt).await?,
+        };
+        if let Some(o) = report.as_object_mut() {
+            o.remove("path");
+        }
+        json_report(report)
+    }
     async fn upload_backup(&self, r: Request<tonic::Streaming<UploadChunk>>) -> Rpc<Empty> {
         self.auth(&r)?;
         use tokio::io::AsyncWriteExt;

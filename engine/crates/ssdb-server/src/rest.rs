@@ -400,19 +400,24 @@ pub(crate) async fn rest(
         }
     };
     if let Some(origin) = allowed {
-        let h = response.headers_mut();
-        h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin.parse().unwrap());
-        h.insert(header::VARY, "Origin".parse().unwrap());
-        h.insert(
-            header::ACCESS_CONTROL_ALLOW_METHODS,
-            "GET, POST, PUT, DELETE, OPTIONS".parse().unwrap(),
-        );
-        h.insert(
-            header::ACCESS_CONTROL_ALLOW_HEADERS,
-            "Authorization, Content-Type, X-API-Key, X-Server-Id"
-                .parse()
-                .unwrap(),
-        );
+        add_cors(response.headers_mut(), &origin);
     }
     response
+}
+/// The CORS headers for an allowed origin (`--cors-origins`), on /v1 and /api.
+pub(crate) fn add_cors(h: &mut HeaderMap, origin: &str) {
+    if let Ok(value) = origin.parse() {
+        h.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, value);
+    }
+    h.insert(header::VARY, "Origin".parse().unwrap());
+    h.insert(
+        header::ACCESS_CONTROL_ALLOW_METHODS,
+        "GET, POST, PUT, DELETE, OPTIONS".parse().unwrap(),
+    );
+    h.insert(
+        header::ACCESS_CONTROL_ALLOW_HEADERS,
+        "Authorization, Content-Type, X-API-Key, X-Server-Id"
+            .parse()
+            .unwrap(),
+    );
 }

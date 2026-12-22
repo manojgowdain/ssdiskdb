@@ -37,7 +37,7 @@ describe("LineChart", () => {
     // A late sample from long before the window, after newer ones, as a restarted poller can send.
     const mixed = [100_000, 102_000, 1_000, 104_000];
     const { container } = render(
-      <LineChart title="Ops" times={mixed} series={[{ id: "ops", label: "ops/s", color: "#338ced", values: [1, 2, 900, 3] }]} windowMs={120_000} />
+      <LineChart title="Ops" times={mixed} series={[{ id: "ops", label: "ops/s", color: "#338ced", values: [1, 2, 900, 3] }]} windowMs={60_000} />
     );
     const svg = container.querySelector("svg")!;
     const xs = [...(svg.querySelector("path.chart-line")!.getAttribute("d") ?? "").matchAll(/[ML](-?[\d.]+),/g)].map((m) => Number(m[1]));

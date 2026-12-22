@@ -144,6 +144,16 @@ impl<S: Storage> Manager<S> {
         }
         let previous = settings(&self.db.lock().unwrap())?;
         let old = &previous["storage"];
+        // AWS S3 needs only a region: store the endpoint it implies, so status shows it.
+        let region = storage["region"].as_str().map(str::trim).unwrap_or("");
+        if storage["endpoint"]
+            .as_str()
+            .is_none_or(|e| e.trim().is_empty())
+            && !region.is_empty()
+            && region != "auto"
+        {
+            storage["endpoint"] = Json::String(format!("https://s3.{region}.amazonaws.com"));
+        }
         if storage["secretAccessKey"].as_str().unwrap_or("").is_empty()
             && storage["accessKeyId"] == old["accessKeyId"]
             && storage["endpoint"]
@@ -152,6 +162,11 @@ impl<S: Storage> Manager<S> {
                 == old["endpoint"].as_str().map(|s| s.trim_end_matches('/'))
         {
             storage["secretAccessKey"] = old["secretAccessKey"].clone();
+            if storage["sessionToken"].as_str().unwrap_or("").is_empty()
+                && !old["sessionToken"].is_null()
+            {
+                storage["sessionToken"] = old["sessionToken"].clone();
+            }
         }
         let checked = tokio::task::spawn_blocking(move || -> Result<Json> {
             let client = crate::object_storage::ObjectStorage::new(&storage)?;

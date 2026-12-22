@@ -167,6 +167,21 @@ func TestBackupsConnectReadsKeysFromEnvironment(t *testing.T) {
 	if s["endpoint"] != "http://127.0.0.1:9000" || s["prefix"] != "prod" || s["accessKeyId"] != "id" || s["secretAccessKey"] != "secret" {
 		t.Fatalf("connect input = %v", s)
 	}
+	if _, ok := s["sessionToken"]; ok {
+		t.Fatalf("no AWS_SESSION_TOKEN, but a token was sent: %v", s)
+	}
+	// AWS S3 needs only the region; temporary keys bring a session token.
+	t.Setenv("AWS_SESSION_TOKEN", "token")
+	if _, err := runBackups(t, fake, "connect", "--region", "eu-west-1", "--bucket", "b", "--addressing", "path"); err != nil {
+		t.Fatalf("connect to AWS by region: %v", err)
+	}
+	s = fake.input(t, 1)["storage"].(map[string]any)
+	if _, ok := s["endpoint"]; ok || s["region"] != "eu-west-1" || s["sessionToken"] != "token" || s["addressing"] != "path" {
+		t.Fatalf("AWS connect input = %v", s)
+	}
+	if _, err := runBackups(t, fake, "connect", "--region", "auto", "--bucket", "b"); err == nil || !strings.Contains(err.Error(), "--endpoint is required for Cloudflare R2") {
+		t.Fatalf("R2 without --endpoint: %v", err)
+	}
 	out, err = runBackups(t, fake, "disconnect")
 	if err != nil || out != "Disconnected. Backups already in the bucket stay there.\n" {
 		t.Fatalf("disconnect = %q, %v", out, err)

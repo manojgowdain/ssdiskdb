@@ -143,7 +143,7 @@ the rest) keeps its name and arguments.
 
 | 0.x connection string | 1.0 equivalent |
 |---|---|
-| `ssdiskdb://<key>@127.0.0.1:8971/my-app` (HTTP) | `ssdiskdb://<key>@127.0.0.1:8972/my-app` (gRPC), or `ssdiskdb+http://<key>@127.0.0.1:8971/my-app` to stay on HTTP |
+| `ssdiskdb://<key>@127.0.0.1:8971/my-app` (HTTP) | `ssdiskdb://<key>@127.0.0.1:8972/my-app` (gRPC), or `connect("ssdiskdb://<key>@127.0.0.1:8971/my-app", { type: "http" })` to stay on HTTP |
 | `ssdiskdb+grpc://<key>@127.0.0.1:8972/my-app` | unchanged |
 | `ssdiskdb+https://<key>@db.example.com/my-app` | unchanged, or `ssdiskdb://<key>@db.example.com/my-app` for gRPC over TLS on 443 |
 
@@ -151,6 +151,18 @@ A host with no port uses TLS on port 443, a loopback host with a port uses
 plaintext, and any other host with a port uses TLS. Add `?tls=true` or
 `?tls=false` to choose. If a 1.0 client reaches the HTTP port with a gRPC
 URI, the error says so.
+
+**Choosing HTTP or HTTPS.** Keep the plain `ssdiskdb://` URI and pass
+`type`: `connect(uri, { type: "http" })` or `{ type: "https" }` uses the REST
+API on the engine's HTTP port (8971); `"grpc"` is the default, so no URI needs
+`+grpc`. The `ssdiskdb+http://`, `ssdiskdb+https://` and `ssdiskdb+grpc://`
+forms keep working.
+
+**In a browser** the package uses its browser build (no gRPC code): the
+default is HTTPS (HTTP for `localhost`), and `type: "grpc"` is refused because
+browsers cannot open gRPC connections. Start the engine with
+`--cors-origins <your page's origin>`. Redis libraries keep their own
+`redis://` or `rediss://` URL to the engine's Redis port.
 
 Applications that need the embedded database can stay on 0.x, which remains
 on npm.

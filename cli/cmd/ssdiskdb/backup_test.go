@@ -17,6 +17,24 @@ import (
 	"google.golang.org/grpc/status"
 )
 
+// The fake engines here write no files; TestEngineWroteVisibly covers the check.
+func init() { engineWroteVisibly = func(string) error { return nil } }
+
+func TestEngineWroteVisibly(t *testing.T) {
+	check := visibleCheck
+	dir := t.TempDir()
+	if err := check(filepath.Join(dir, "missing.ssdb")); err == nil || !strings.Contains(err.Error(), "not visible here") {
+		t.Fatalf("missing file: %v", err)
+	}
+	present := filepath.Join(dir, "b.ssdb")
+	if err := os.WriteFile(present, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := check(present); err != nil {
+		t.Fatal(err)
+	}
+}
+
 type fakeFiles struct {
 	calls   map[string][]*pb.FileOperationRequest
 	replies map[string]string
@@ -50,6 +68,14 @@ func (f *fakeFiles) ImportData(_ context.Context, in *pb.FileOperationRequest, _
 func (f *fakeFiles) KeysPage(_ context.Context, in *pb.KeysPageRequest, _ ...grpc.CallOption) (*pb.KeysPageResponse, error) {
 	f.pages = append(f.pages, in)
 	return f.page, f.err
+}
+
+// fakeFiles is an engine from before the streaming calls: the commands fall back to paths.
+func (f *fakeFiles) StreamFileOut(context.Context, *pb.StreamFileRequest, ...grpc.CallOption) (grpc.ServerStreamingClient[pb.StreamFileChunk], error) {
+	return nil, status.Error(codes.Unimplemented, "unknown method StreamFileOut")
+}
+func (f *fakeFiles) StreamFileIn(context.Context, ...grpc.CallOption) (grpc.ClientStreamingClient[pb.StreamFileUpload, pb.JsonReport], error) {
+	return nil, status.Error(codes.Unimplemented, "unknown method StreamFileIn")
 }
 
 func runFiles(t *testing.T, fake *fakeFiles, args ...string) (string, error) {

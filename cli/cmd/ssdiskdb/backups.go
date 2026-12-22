@@ -171,10 +171,14 @@ func backupsCommand() *cobra.Command {
 		Long: `Manage the engine's backup folder, its schedule and copies in S3-compatible storage.
 
 Endpoints for connect:
-  AWS S3         https://s3.<region>.amazonaws.com
+  AWS S3         leave out --endpoint; give --region (the bucket's region)
   Cloudflare R2  https://<account-id>.r2.cloudflarestorage.com   (region: auto)
   Backblaze B2   https://s3.<region>.backblazeb2.com
-  MinIO          http://localhost:9000                           (region: us-east-1)`,
+  MinIO          http://localhost:9000                           (region: us-east-1)
+
+Keys come from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, and AWS_SESSION_TOKEN
+for temporary credentials (these expire, so scheduled uploads stop with them).
+Backups larger than 64 MiB are uploaded in parts, so there is no 5 GiB limit.`,
 		Args: cobra.NoArgs,
 	}
 	flags := parent.PersistentFlags()
@@ -368,12 +372,25 @@ Endpoints for connect:
 			return errors.New("connect reads the storage keys from the environment: set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY (other users could read keys on the command line)")
 		}
 		storage := map[string]any{"accessKeyId": id, "secretAccessKey": secret}
-		for _, flag := range []string{"endpoint", "region", "bucket"} {
+		if token := os.Getenv("AWS_SESSION_TOKEN"); token != "" {
+			storage["sessionToken"] = token
+		}
+		for _, flag := range []string{"region", "bucket"} {
 			value, _ := cmd.Flags().GetString(flag)
 			if value == "" {
 				return fmt.Errorf("--%s is required. See: ssdiskdb backups --help", flag)
 			}
 			storage[flag] = value
+		}
+		endpoint, _ := cmd.Flags().GetString("endpoint")
+		if endpoint == "" && storage["region"] == "auto" {
+			return errors.New("--endpoint is required for Cloudflare R2 (only AWS S3 can be found from the region alone). See: ssdiskdb backups --help")
+		}
+		if endpoint != "" {
+			storage["endpoint"] = endpoint
+		}
+		if addressing, _ := cmd.Flags().GetString("addressing"); addressing != "" {
+			storage["addressing"] = addressing
 		}
 		storage["prefix"], _ = cmd.Flags().GetString("folder")
 		raw, err := b.manage("connect", map[string]any{"storage": storage}, false)
@@ -383,7 +400,8 @@ Endpoints for connect:
 		_ = raw
 		return b.done(cmd, json.RawMessage(`{"connected":true}`), fmt.Sprintf("Connected to %s. The keys can write, list and delete.", storage["bucket"]))
 	}}
-	connect.Flags().String("endpoint", "", "storage URL")
+	connect.Flags().String("endpoint", "", "storage URL (leave out for AWS S3: https://s3.<region>.amazonaws.com)")
+	connect.Flags().String("addressing", "", "virtual (bucket in the host name) or path (bucket in the path); default: virtual for AWS, path elsewhere")
 	connect.Flags().String("region", "", "region (auto for Cloudflare R2)")
 	connect.Flags().String("bucket", "", "bucket name")
 	connect.Flags().String("folder", "", "folder (prefix) in the bucket")

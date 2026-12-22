@@ -25,6 +25,12 @@ func unescapeName(name string) string {
 	return strings.NewReplacer("%3A", ":", "%25", "%").Replace(name)
 }
 
+// namespaceMatches reports whether a key of server passes the namespace filter;
+// an empty filter or "all" (as the 0.x API and the Keys page send it) keeps every key.
+func namespaceMatches(filter, server string) bool {
+	return filter == "" || strings.EqualFold(filter, "all") || server == filter
+}
+
 func listData(w http.ResponseWriter, r *http.Request, target dataTarget, ns string) {
 	q := r.URL.Query()
 	page, limit := 0, 100
@@ -73,7 +79,7 @@ func listData(w http.ResponseWriter, r *http.Request, target dataTarget, ns stri
 					}
 				}
 			}
-			if filter := q.Get("namespace"); filter != "" && server != filter {
+			if !namespaceMatches(q.Get("namespace"), server) {
 				continue
 			}
 			typ := typeNames[k.kind]

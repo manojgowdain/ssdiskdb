@@ -37,6 +37,24 @@ Without a port, the Node.js client uses 443 for `ssdiskdb+https://` and 80 for `
 A connection string contains the API key, which gives full access to its server ID's keys. Put it in an environment variable (`SSDISKDB_URL`) or a secret store, never in Git or in code that runs in a browser. If a key leaks, issue a new one with **New key** under Allowed servers.
 :::
 
+## Node.js 1.0: one URI, choose the transport {#node-type}
+
+The 1.0 Node.js client (also Bun and Deno) takes the plain
+`ssdiskdb://<api-key>@<host>[:port]/<server-id>` and a `type`:
+
+```js
+await connect("ssdiskdb://<api-key>@db.example.com:8972/saas");                    // gRPC, the default
+await connect("ssdiskdb://<api-key>@db.example.com:8971/saas", { type: "http" });  // REST over HTTP
+await connect("ssdiskdb://<api-key>@db.example.com/saas", { type: "https" });      // REST over HTTPS (443)
+```
+
+No `+grpc` is needed. In a browser the default is `https` (`http` for
+`localhost`) and `type: "grpc"` is refused, because browsers cannot open gRPC
+connections. The `ssdiskdb+…://` forms below still work; a `type` that
+disagrees with one of them is an error. Redis libraries use `redis://` or
+`rediss://` to the Redis port. The other SDKs get the same option in their
+1.0 releases.
+
 ## Which one should I use? {#choose}
 
 | Your situation | Use |

@@ -119,11 +119,11 @@ ssdiskdb backups restore <name> --yes [--merge]      # saves the current data fi
 ssdiskdb backups delete <name> --yes [--remote]
 ssdiskdb backups schedule --every <minutes> [--keep <n>] [--upload]
 ssdiskdb backups schedule --off
-ssdiskdb backups connect --endpoint <url> --region <region> --bucket <name> [--folder <path>]
+ssdiskdb backups connect [--endpoint <url>] --region <region> --bucket <name> [--folder <path>] [--addressing virtual|path]
 ssdiskdb backups disconnect                          # forgets the keys; stored backups stay
 ```
 
-These work on the server's backups folder (`<database folder>/backups`) and the same settings as the dashboard's Backups page. Passphrases come from `SSDISKDB_BACKUP_PASSPHRASE` or `--passphrase-file <file>`; storage keys from `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`. `restore` first saves the current data as `before-restore-<time>.ssdbak`, encrypted with the same passphrase when the restored backup is encrypted. The schedule's retention only deletes `auto-*` backups. Step by step: [Back up to S3, R2 or B2](/guides/backup-to-s3/).
+These work on the server's backups folder (`<database folder>/backups`) and the same settings as the dashboard's Backups page. Passphrases come from `SSDISKDB_BACKUP_PASSPHRASE` or `--passphrase-file <file>`; storage keys from `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` (and `AWS_SESSION_TOKEN` for temporary keys). Leave out `--endpoint` for AWS S3. `restore` first saves the current data as `before-restore-<time>.ssdbak`, encrypted with the same passphrase when the restored backup is encrypted. The schedule's retention only deletes `auto-*` backups. Step by step: [Back up to S3, R2 or B2](/guides/backup-to-s3/).
 
 ## Data {#data}
 

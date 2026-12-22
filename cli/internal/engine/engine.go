@@ -73,6 +73,15 @@ func Resolve(t Target) (Target, error) {
 	return t, nil
 }
 
+// DefaultDataDir is the data folder used when none is given: SSDISKDB_DATA_DIR,
+// the service home's data folder, or ~/.ssdiskdb/data.
+func DefaultDataDir() string {
+	if dirs := dataDirs(); len(dirs) > 0 {
+		return dirs[0]
+	}
+	return filepath.Join(".ssdiskdb", "data")
+}
+
 func dataDirs() []string {
 	var dirs []string
 	if dir := os.Getenv("SSDISKDB_DATA_DIR"); dir != "" {
@@ -118,9 +127,14 @@ func Open(t Target) (*Client, error) {
 		ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token, "x-ssdiskdb-actor", actor)
 		return next(ctx, method, req, reply, cc, opts...)
 	}
+	// Streams (backup files, pub/sub) carry the same token.
+	stream := func(ctx context.Context, desc *grpc.StreamDesc, cc *grpc.ClientConn, method string, next grpc.Streamer, opts ...grpc.CallOption) (grpc.ClientStream, error) {
+		ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+token, "x-ssdiskdb-actor", actor)
+		return next(ctx, desc, cc, method, opts...)
+	}
 	conn, err := grpc.NewClient("passthrough:///"+net.JoinHostPort(host, port),
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithUnaryInterceptor(auth))
+		grpc.WithUnaryInterceptor(auth), grpc.WithStreamInterceptor(stream))
 	if err != nil {
 		return nil, err
 	}

@@ -158,8 +158,22 @@ impl Config {
                 let value = match name {
                     "port" | "grpc_port" | "admin_port" | "cache" | "cache_max_bytes"
                     | "resp_port" | "backup_interval" | "backup_keep" | "bloom_bits_per_key"
-                    | "block_cache_size" => toml::Value::Integer(value.parse()?),
-                    "read_only" => toml::Value::Boolean(value.parse()?),
+                    | "block_cache_size" => toml::Value::Integer(
+                        value
+                            .parse::<u64>()
+                            .ok()
+                            .filter(|n| *n > 0 || name.ends_with("port"))
+                            .and_then(|n| i64::try_from(n).ok())
+                            .ok_or_else(|| {
+                                format!(
+                                    "--{} (or SSDISKDB_{env}) must be a positive whole number, not {value:?}",
+                                    name.replace('_', "-")
+                                )
+                            })?,
+                    ),
+                    "read_only" => toml::Value::Boolean(value.parse().map_err(|_| {
+                        format!("--read-only (or SSDISKDB_{env}) must be true or false, not {value:?}")
+                    })?),
                     _ => toml::Value::String(value),
                 };
                 table.insert(name.into(), value);
@@ -179,12 +193,18 @@ impl Config {
         if !matches!(self.cache_policy.as_str(), "lru" | "lfu") {
             return Err("Invalid cache policy".into());
         }
-        if self.cache == Some(0)
-            || self.cache_max_bytes == Some(0)
-            || self.backup_interval == Some(0)
-            || self.backup_keep == Some(0)
-        {
-            return Err("Numeric options must be positive".into());
+        for (flag, value) in [
+            ("--cache", self.cache),
+            ("--cache-max-bytes", self.cache_max_bytes),
+            (
+                "--backup-interval",
+                self.backup_interval.map(|n| n as usize),
+            ),
+            ("--backup-keep", self.backup_keep),
+        ] {
+            if value == Some(0) {
+                return Err(format!("{flag} must be a positive whole number").into());
+            }
         }
         if self.tls_key.is_some() != self.tls_cert.is_some()
             || self.resp_key.is_some() != self.resp_cert.is_some()

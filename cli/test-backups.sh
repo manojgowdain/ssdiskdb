@@ -2,8 +2,11 @@
 # Step 9.9 check: `ssdiskdb backups` (list, create, schedule, connect, upload, fetch,
 # restore, delete, disconnect) with the Go CLI, a throwaway Rust engine and S3-compatible
 # storage: SSDISKDB_TEST_S3=<endpoint> (with AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and
-# the bucket in SSDISKDB_TEST_BUCKET, for example MinIO), else the loopback fixture
-# cli/s3-fixture.mjs (needs node). Needs ssdiskdb and ssdiskdb-server on PATH, and curl.
+# the bucket in SSDISKDB_TEST_BUCKET, for example MinIO, SeaweedFS or AWS S3 itself; with
+# SSDISKDB_TEST_S3_CREATE=1 the script creates the bucket and removes it, and what is in
+# it, at the end; SSDISKDB_TEST_S3_REGION defaults to us-east-1), else the loopback
+# fixture cli/s3-fixture.mjs (needs node). Needs ssdiskdb and ssdiskdb-server on PATH,
+# and curl (7.75 or later for SSDISKDB_TEST_S3_CREATE).
 #   bash cli/test-backups.sh
 set -u
 cd "$(dirname "$0")/.."
@@ -12,10 +15,18 @@ DATA=$(mktemp -d "${TMPDIR:-/tmp}/ssdb-backups-XXXX")
 PORT=${SSDISKDB_TEST_PORT:-19001}
 ADMIN=${SSDISKDB_TEST_ADMIN_PORT:-19003}
 LOG=$(mktemp "${TMPDIR:-/tmp}/ssdb-backups-log-XXXX")
-ENGINE= FIXTURE=
+ENGINE= FIXTURE= CREATED=
+REGION=${SSDISKDB_TEST_S3_REGION:-us-east-1}
+s3() { curl -sS --aws-sigv4 "aws:amz:$REGION:s3" --user "$AWS_ACCESS_KEY_ID:$AWS_SECRET_ACCESS_KEY" "$@"; }
 cleanup() {
   [ -n "$ENGINE" ] && { kill "$ENGINE" 2>/dev/null; wait "$ENGINE" 2>/dev/null; }
   [ -n "$FIXTURE" ] && kill "$FIXTURE" 2>/dev/null
+  if [ -n "$CREATED" ]; then
+    for key in $(s3 "$S3/$BUCKET?list-type=2" | grep -o '<Key>[^<]*</Key>' | sed 's/<[^>]*>//g'); do
+      s3 -X DELETE "$S3/$BUCKET/$key" >/dev/null
+    done
+    s3 -X DELETE "$S3/$BUCKET" >/dev/null && echo "removed bucket $BUCKET"
+  fi
   rm -rf "$DATA" "$LOG" "$LOG.s3"
 }
 trap cleanup EXIT
@@ -31,6 +42,12 @@ export SSDISKDB_DATA_DIR="$DATA" SSDISKDB_ADMIN_PORT="$ADMIN"
 
 if [ -n "${SSDISKDB_TEST_S3:-}" ]; then
   S3=$SSDISKDB_TEST_S3; BUCKET=${SSDISKDB_TEST_BUCKET:-ssdiskdb-test}
+  if [ "${SSDISKDB_TEST_S3_CREATE:-}" = 1 ]; then
+    BUCKET=${SSDISKDB_TEST_BUCKET:-ssdiskdb-test-$$}
+    code=$(s3 -o /dev/null -w '%{http_code}' -X PUT "$S3/$BUCKET")
+    [ "$code" = 200 ] || { echo "could not create bucket $BUCKET: HTTP $code"; exit 1; }
+    CREATED=1
+  fi
   echo "storage: $S3 (bucket $BUCKET)"
 else
   BUCKET=test-bucket
@@ -69,7 +86,14 @@ t "list shows it here"      0 "  $NAME .*  here$"                  -- ssdiskdb b
 
 t "connect needs keys"      1 'set AWS_ACCESS_KEY_ID'              -- env -u AWS_ACCESS_KEY_ID ssdiskdb backups connect --endpoint "$S3" --region us-east-1 --bucket "$BUCKET"
 t "connect needs --bucket"  1 '--bucket is required'               -- ssdiskdb backups connect --endpoint "$S3" --region us-east-1
-t "connect"                 0 "^Connected to $BUCKET\. "           -- ssdiskdb backups connect --endpoint "$S3" --region us-east-1 --bucket "$BUCKET" --folder ssdb-cli-test
+t "R2 needs --endpoint"     1 '--endpoint is required for Cloudflare R2' -- ssdiskdb backups connect --region auto --bucket "$BUCKET"
+t "bad addressing"          1 'addressing must be'                 -- ssdiskdb backups connect --endpoint "$S3" --region "$REGION" --bucket "$BUCKET" --addressing sideways
+if [ -z "$FIXTURE" ]; then
+  # Real storage checks signatures: a wrong secret fails the connection probe and nothing is saved.
+  t "wrong secret refused"  1 'HTTP 403'                           -- env AWS_SECRET_ACCESS_KEY=wrong-secret ssdiskdb backups connect --endpoint "$S3" --region "$REGION" --bucket "$BUCKET"
+  t "still not connected"   0 '^Backups in [^ ]+$'                 -- bash -c 'ssdiskdb backups list | head -1'
+fi
+t "connect"                 0 "^Connected to $BUCKET\. "           -- ssdiskdb backups connect --endpoint "$S3" --region "$REGION" --bucket "$BUCKET" --folder ssdb-cli-test --addressing path
 t "list names the bucket"   0 "^Backups in .* and $BUCKET \("     -- ssdiskdb backups list
 t "upload"                  0 "^Uploaded $NAME$"                   -- ssdiskdb backups upload "$NAME"
 t "here + storage"          0 "  $NAME .*  here \+ storage$"      -- ssdiskdb backups list

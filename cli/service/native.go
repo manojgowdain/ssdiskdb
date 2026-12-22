@@ -125,6 +125,16 @@ func prepareNativeConfig(home string) (nativeConfig, error) {
 			return cfg, err
 		}
 	}
+	// A new installation turns on the Redis listener (see redis.go); an existing file is kept.
+	if _, err := os.Lstat(cfg.configPath()); os.IsNotExist(err) {
+		config, err := redisConfig()
+		if err != nil {
+			return cfg, err
+		}
+		if err := os.WriteFile(cfg.configPath(), []byte(config), 0600); err != nil {
+			return cfg, err
+		}
+	}
 	data, err := json.MarshalIndent(cfg, "", "  ")
 	if err != nil {
 		return cfg, err
@@ -150,8 +160,31 @@ func (c nativeConfig) logPath(role string) string {
 	return filepath.Join(c.Home, "logs", role+".log")
 }
 
+func (c nativeConfig) configPath() string { return filepath.Join(c.Home, "config.toml") }
+
 func (c nativeConfig) serverArgs() []string {
-	return []string{"start", "--path", c.dataDir(), "--port", strconv.Itoa(c.ServerPort), "--grpc-port", strconv.Itoa(c.GRPCPort), "--admin-port", strconv.Itoa(c.AdminPort)}
+	args := []string{"start", "--path", c.dataDir(), "--port", strconv.Itoa(c.ServerPort), "--grpc-port", strconv.Itoa(c.GRPCPort), "--admin-port", strconv.Itoa(c.AdminPort)}
+	// Installations from before the config file start without it.
+	if _, err := os.Stat(c.configPath()); err == nil {
+		args = append(args, "--config", c.configPath())
+	}
+	return args
+}
+
+// engineConfigPath is the installed service's engine config file, or "".
+func engineConfigPath() string {
+	defaultHome := ""
+	if runtime.GOOS == "darwin" && os.Geteuid() == 0 {
+		defaultHome = "/Library/Application Support/SSDiskDB"
+	}
+	home, err := nativeHome(defaultHome)
+	if err != nil {
+		return ""
+	}
+	if _, err := os.Stat(manifestPath(home)); err != nil {
+		return ""
+	}
+	return filepath.Join(home, "config.toml")
 }
 
 func (c nativeConfig) dashboardArgs() []string {

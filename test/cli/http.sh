@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Plain HTTP /v1 tests with curl. bash http.sh  (reads ../.env)
+# Plain HTTP /v1 tests with curl. bash http.sh  (reads ../.env unless SSDISKDB_TEST_ENV_SET=1;
+# SSDISKDB_HTTP_URL names the engine, default http://127.0.0.1:8971)
 set -u
 cd "$(dirname "$0")"
-set -a; . ../.env; set +a
-B=http://127.0.0.1:8971/v1
+[ "${SSDISKDB_TEST_ENV_SET:-}" = 1 ] || { set -a; . ../.env; set +a; }
+B=${SSDISKDB_HTTP_URL:-http://127.0.0.1:8971}/v1
 A=(-u "$SSDISKDB_SERVER_ID:$SSDISKDB_API_KEY")
 P=e2e:curl
-pass=0; fail=0; out=../results/http.log; : > "$out"
+pass=0; fail=0; mkdir -p ../results; out=../results/http.log; : > "$out"
 
 # check <label> <expected status> <grep -E pattern for body or ''> <curl args...>
 check() {

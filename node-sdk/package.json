@@ -15,6 +15,10 @@
   "types": "./dist/esm/index.d.ts",
   "exports": {
     ".": {
+      "browser": {
+        "types": "./dist/esm/browser.d.ts",
+        "default": "./dist/esm/browser.js"
+      },
       "import": {
         "types": "./dist/esm/index.d.ts",
         "default": "./dist/esm/index.js"
@@ -24,7 +28,17 @@
         "default": "./dist/cjs/index.js"
       },
       "default": "./dist/esm/index.js"
-    }
+    },
+    "./browser": {
+      "types": "./dist/esm/browser.d.ts",
+      "import": "./dist/esm/browser.js",
+      "require": {
+        "types": "./dist/cjs/browser.d.ts",
+        "default": "./dist/cjs/browser.js"
+      },
+      "default": "./dist/esm/browser.js"
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",

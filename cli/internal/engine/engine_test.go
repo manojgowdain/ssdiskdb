@@ -2,10 +2,18 @@ package engine
 
 import (
 	"bytes"
+	"context"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/manojgowdain/ssdiskdb/cli/internal/engine/pb"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
 )
 
 func TestResolveDefaults(t *testing.T) {
@@ -66,5 +74,59 @@ func TestGeneratedClientMatchesDashboard(t *testing.T) {
 		if !bytes.Equal(norm(mine), norm(theirs)) {
 			t.Errorf("cli/internal/engine/pb/%s differs from dashboard/internal/engine/pb/%s: copy it again", name, name)
 		}
+	}
+}
+
+// tokenCheck answers one unary and one streaming call, each only with the token.
+type tokenCheck struct {
+	pb.UnimplementedSSDiskDBAdminServer
+}
+
+func authorized(ctx context.Context) error {
+	md, _ := metadata.FromIncomingContext(ctx)
+	if got := md.Get("authorization"); len(got) != 1 || got[0] != "Bearer secret-token" {
+		return status.Error(codes.Unauthenticated, "Authentication required")
+	}
+	return nil
+}
+func (tokenCheck) Health(ctx context.Context, _ *pb.Empty) (*pb.JsonReport, error) {
+	return &pb.JsonReport{Json: `{"status":"ok"}`}, authorized(ctx)
+}
+func (tokenCheck) StreamFileOut(_ *pb.StreamFileRequest, stream grpc.ServerStreamingServer[pb.StreamFileChunk]) error {
+	if err := authorized(stream.Context()); err != nil {
+		return err
+	}
+	return stream.Send(&pb.StreamFileChunk{ReportJson: "{}"})
+}
+
+// Unary and streaming calls both carry the admin token (streams once did not).
+func TestOpenSendsTheTokenOnStreams(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := grpc.NewServer()
+	pb.RegisterSSDiskDBAdminServer(server, tokenCheck{})
+	go func() { _ = server.Serve(listener) }()
+	defer server.Stop()
+	token := filepath.Join(t.TempDir(), "admin.token")
+	if err := os.WriteFile(token, []byte("secret-token\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Open(Target{Admin: listener.Addr().String(), TokenFile: token})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = c.Close() }()
+	ctx := context.Background()
+	if _, err := c.Health(ctx, &pb.Empty{}); err != nil {
+		t.Fatalf("unary: %v", err)
+	}
+	stream, err := c.StreamFileOut(ctx, &pb.StreamFileRequest{Operation: "export"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := stream.Recv(); err != nil {
+		t.Fatalf("stream: %v", err)
 	}
 }

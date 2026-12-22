@@ -84,6 +84,18 @@ impl Backups {
         }
         Ok(path)
     }
+    /// A private temporary folder in the backups folder (removed when dropped) and the
+    /// file path to use in it, for StreamFileOut and StreamFileIn. Its name starts with a
+    /// dot, so listings, which only show valid backup names, never include it.
+    pub(crate) fn stream_file(&self) -> Result<(tempfile::TempDir, PathBuf)> {
+        std::fs::create_dir_all(&self.dir).map_err(internal)?;
+        let dir = tempfile::Builder::new()
+            .prefix(".stream-")
+            .tempdir_in(&self.dir)
+            .map_err(internal)?;
+        let path = dir.path().join("file");
+        Ok((dir, path))
+    }
     pub(crate) async fn write(&self, path: &Path, opt: &Json) -> Result<Json> {
         let start = self.core.now();
         let result = self
@@ -220,6 +232,7 @@ impl Backups {
             }
             if let Some(o) = storage.as_object_mut() {
                 o.remove("secretAccessKey");
+                o.remove("sessionToken");
             }
             report["storage"] = storage;
         }

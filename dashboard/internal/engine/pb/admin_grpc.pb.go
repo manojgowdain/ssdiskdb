@@ -56,7 +56,8 @@
 //
 // CLI command → RPC (plan E.4):
 //   info, health, usage, check, compact, readonly → Info, Health, Usage, CheckIntegrity, Compact, SetReadOnly
-//   backup, restore, verify, export, import       → BackupToFile, RestoreFromFile, VerifyBackupFile, ExportData, ImportData
+//   backup, export                                → StreamFileOut (BackupToFile, ExportData with older engines)
+//   restore, verify, import                       → StreamFileIn (RestoreFromFile, VerifyBackupFile, ImportData with older engines)
 //   backups …                                    → ManageBackups, BackupNow, BackupStatus
 //   server …                                     → ListServers, UpsertServer, RemoveServer, ToggleServerBlocked, ReissueServerKey
 //   db methods / db call                         → Catalog / CallUnscoped
@@ -110,6 +111,8 @@ const (
 	SSDiskDBAdmin_VerifyBackupFile_FullMethodName    = "/ssdiskdb.admin.v1.SSDiskDBAdmin/VerifyBackupFile"
 	SSDiskDBAdmin_ExportData_FullMethodName          = "/ssdiskdb.admin.v1.SSDiskDBAdmin/ExportData"
 	SSDiskDBAdmin_ImportData_FullMethodName          = "/ssdiskdb.admin.v1.SSDiskDBAdmin/ImportData"
+	SSDiskDBAdmin_StreamFileOut_FullMethodName       = "/ssdiskdb.admin.v1.SSDiskDBAdmin/StreamFileOut"
+	SSDiskDBAdmin_StreamFileIn_FullMethodName        = "/ssdiskdb.admin.v1.SSDiskDBAdmin/StreamFileIn"
 	SSDiskDBAdmin_ListServers_FullMethodName         = "/ssdiskdb.admin.v1.SSDiskDBAdmin/ListServers"
 	SSDiskDBAdmin_UpsertServer_FullMethodName        = "/ssdiskdb.admin.v1.SSDiskDBAdmin/UpsertServer"
 	SSDiskDBAdmin_RemoveServer_FullMethodName        = "/ssdiskdb.admin.v1.SSDiskDBAdmin/RemoveServer"
@@ -177,6 +180,12 @@ type SSDiskDBAdminClient interface {
 	VerifyBackupFile(ctx context.Context, in *FileOperationRequest, opts ...grpc.CallOption) (*JsonReport, error)
 	ExportData(ctx context.Context, in *FileOperationRequest, opts ...grpc.CallOption) (*JsonReport, error)
 	ImportData(ctx context.Context, in *FileOperationRequest, opts ...grpc.CallOption) (*JsonReport, error)
+	// The five operations above for a caller that cannot share files with the engine:
+	// on another machine, or outside the sandbox of the engine's background service
+	// (systemd PrivateTmp, ProtectHome). The engine works on a private temporary file
+	// in its backups folder, removes it afterwards, and leaves "path" out of reports.
+	StreamFileOut(ctx context.Context, in *StreamFileRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[StreamFileChunk], error)
+	StreamFileIn(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[StreamFileUpload, JsonReport], error)
 	// Allowed servers (API keys). Only the engine writes this table (J-1).
 	ListServers(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*ServerList, error)
 	UpsertServer(ctx context.Context, in *UpsertServerRequest, opts ...grpc.CallOption) (*Server, error)
@@ -471,6 +480,38 @@ func (c *sSDiskDBAdminClient) ImportData(ctx context.Context, in *FileOperationR
 	return out, nil
 }
 
+func (c *sSDiskDBAdminClient) StreamFileOut(ctx context.Context, in *StreamFileRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[StreamFileChunk], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &SSDiskDBAdmin_ServiceDesc.Streams[2], SSDiskDBAdmin_StreamFileOut_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[StreamFileRequest, StreamFileChunk]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type SSDiskDBAdmin_StreamFileOutClient = grpc.ServerStreamingClient[StreamFileChunk]
+
+func (c *sSDiskDBAdminClient) StreamFileIn(ctx context.Context, opts ...grpc.CallOption) (grpc.ClientStreamingClient[StreamFileUpload, JsonReport], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &SSDiskDBAdmin_ServiceDesc.Streams[3], SSDiskDBAdmin_StreamFileIn_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[StreamFileUpload, JsonReport]{ClientStream: stream}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type SSDiskDBAdmin_StreamFileInClient = grpc.ClientStreamingClient[StreamFileUpload, JsonReport]
+
 func (c *sSDiskDBAdminClient) ListServers(ctx context.Context, in *Empty, opts ...grpc.CallOption) (*ServerList, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ServerList)
@@ -543,7 +584,7 @@ func (c *sSDiskDBAdminClient) RateLimitActivity(ctx context.Context, in *TopRequ
 
 func (c *sSDiskDBAdminClient) SubscribeEvents(ctx context.Context, in *SubscribeRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[PubSubEvent], error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	stream, err := c.cc.NewStream(ctx, &SSDiskDBAdmin_ServiceDesc.Streams[2], SSDiskDBAdmin_SubscribeEvents_FullMethodName, cOpts...)
+	stream, err := c.cc.NewStream(ctx, &SSDiskDBAdmin_ServiceDesc.Streams[4], SSDiskDBAdmin_SubscribeEvents_FullMethodName, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -671,6 +712,12 @@ type SSDiskDBAdminServer interface {
 	VerifyBackupFile(context.Context, *FileOperationRequest) (*JsonReport, error)
 	ExportData(context.Context, *FileOperationRequest) (*JsonReport, error)
 	ImportData(context.Context, *FileOperationRequest) (*JsonReport, error)
+	// The five operations above for a caller that cannot share files with the engine:
+	// on another machine, or outside the sandbox of the engine's background service
+	// (systemd PrivateTmp, ProtectHome). The engine works on a private temporary file
+	// in its backups folder, removes it afterwards, and leaves "path" out of reports.
+	StreamFileOut(*StreamFileRequest, grpc.ServerStreamingServer[StreamFileChunk]) error
+	StreamFileIn(grpc.ClientStreamingServer[StreamFileUpload, JsonReport]) error
 	// Allowed servers (API keys). Only the engine writes this table (J-1).
 	ListServers(context.Context, *Empty) (*ServerList, error)
 	UpsertServer(context.Context, *UpsertServerRequest) (*Server, error)
@@ -777,6 +824,12 @@ func (UnimplementedSSDiskDBAdminServer) ExportData(context.Context, *FileOperati
 }
 func (UnimplementedSSDiskDBAdminServer) ImportData(context.Context, *FileOperationRequest) (*JsonReport, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ImportData not implemented")
+}
+func (UnimplementedSSDiskDBAdminServer) StreamFileOut(*StreamFileRequest, grpc.ServerStreamingServer[StreamFileChunk]) error {
+	return status.Errorf(codes.Unimplemented, "method StreamFileOut not implemented")
+}
+func (UnimplementedSSDiskDBAdminServer) StreamFileIn(grpc.ClientStreamingServer[StreamFileUpload, JsonReport]) error {
+	return status.Errorf(codes.Unimplemented, "method StreamFileIn not implemented")
 }
 func (UnimplementedSSDiskDBAdminServer) ListServers(context.Context, *Empty) (*ServerList, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListServers not implemented")
@@ -1273,6 +1326,24 @@ func _SSDiskDBAdmin_ImportData_Handler(srv interface{}, ctx context.Context, dec
 	return interceptor(ctx, in, info, handler)
 }
 
+func _SSDiskDBAdmin_StreamFileOut_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(StreamFileRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(SSDiskDBAdminServer).StreamFileOut(m, &grpc.GenericServerStream[StreamFileRequest, StreamFileChunk]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type SSDiskDBAdmin_StreamFileOutServer = grpc.ServerStreamingServer[StreamFileChunk]
+
+func _SSDiskDBAdmin_StreamFileIn_Handler(srv interface{}, stream grpc.ServerStream) error {
+	return srv.(SSDiskDBAdminServer).StreamFileIn(&grpc.GenericServerStream[StreamFileUpload, JsonReport]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type SSDiskDBAdmin_StreamFileInServer = grpc.ClientStreamingServer[StreamFileUpload, JsonReport]
+
 func _SSDiskDBAdmin_ListServers_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(Empty)
 	if err := dec(in); err != nil {
@@ -1679,6 +1750,16 @@ var SSDiskDBAdmin_ServiceDesc = grpc.ServiceDesc{
 		{
 			StreamName:    "UploadBackup",
 			Handler:       _SSDiskDBAdmin_UploadBackup_Handler,
+			ClientStreams: true,
+		},
+		{
+			StreamName:    "StreamFileOut",
+			Handler:       _SSDiskDBAdmin_StreamFileOut_Handler,
+			ServerStreams: true,
+		},
+		{
+			StreamName:    "StreamFileIn",
+			Handler:       _SSDiskDBAdmin_StreamFileIn_Handler,
 			ClientStreams: true,
 		},
 		{

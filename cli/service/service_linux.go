@@ -96,8 +96,15 @@ func install(ctx context.Context, out io.Writer) error {
 	if err := os.MkdirAll(configDir, 0755); err != nil {
 		return err
 	}
-	if err := createFile(filepath.Join(configDir, "config.toml"), []byte("# SSDiskDB engine configuration\n"), 0640, 0, gid); err != nil {
-		return err
+	// A new installation turns on the Redis listener; an existing file is kept.
+	if _, err := os.Lstat(engineConfigFile); os.IsNotExist(err) {
+		config, err := redisConfig()
+		if err != nil {
+			return err
+		}
+		if err := createFile(engineConfigFile, []byte(config), 0640, 0, gid); err != nil {
+			return err
+		}
 	}
 	for _, unit := range units {
 		data, err := templates.ReadFile(unit)
@@ -124,6 +131,18 @@ func install(ctx context.Context, out io.Writer) error {
 		}
 	}
 	return nil
+}
+
+// engineConfigFile holds the engine's settings, including the Redis password,
+// so only root and the ssdiskdb group can read it.
+var engineConfigFile = filepath.Join(configDir, "config.toml")
+
+// engineConfigPath is the installed service's engine config file, or "".
+func engineConfigPath() string {
+	if _, err := os.Stat(filepath.Join(unitDir, serverUnit)); err != nil {
+		return ""
+	}
+	return engineConfigFile
 }
 
 func serviceAccount(ctx context.Context, out io.Writer) (int, int, error) {

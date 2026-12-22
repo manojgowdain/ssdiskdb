@@ -329,4 +329,26 @@ mod tests {
         assert_eq!(c.port, 9002);
         assert!(c.core_options().sync);
     }
+    #[test]
+    fn bad_numbers_name_the_flag() {
+        for bad in ["0", "-5", "lots", "1.5"] {
+            let err = config::Config::load(["--cache".into(), bad.into()], Default::default())
+                .err()
+                .expect("refused")
+                .to_string();
+            assert!(err.contains("--cache"), "{bad}: {err}");
+        }
+        let env = [("SSDISKDB_CACHE_ENTRIES".into(), "lots".into())].into();
+        let err = config::Config::load(Vec::<String>::new(), env)
+            .err()
+            .expect("refused")
+            .to_string();
+        assert!(err.contains("SSDISKDB_CACHE_ENTRIES"), "{err}");
+        let ok = config::Config::load(
+            ["--cache".into(), "100".into(), "--port".into(), "0".into()],
+            Default::default(),
+        )
+        .unwrap();
+        assert_eq!(ok.cache, Some(100));
+    }
 }

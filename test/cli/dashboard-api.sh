@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Dashboard HTTP API check: signs in with the admin from ../.env (never printed) and reads each page's API.
-set -u; cd "$(dirname "$0")"; set -a; . ../.env; set +a
-J=$(mktemp); B=http://127.0.0.1:8971; trap 'rm -f "$J"' EXIT
-out=../results/dashboard-api.log; : > "$out"; pass=0; fail=0
+# SSDISKDB_TEST_ENV_SET=1 takes the settings from the environment instead; SSDISKDB_DASHBOARD_URL
+# names the dashboard (0.5 served it on 8971; the 1.0 dashboard listens on 8970).
+set -u; cd "$(dirname "$0")"; [ "${SSDISKDB_TEST_ENV_SET:-}" = 1 ] || { set -a; . ../.env; set +a; }
+J=$(mktemp); B=${SSDISKDB_DASHBOARD_URL:-http://127.0.0.1:8971}; trap 'rm -f "$J"' EXIT
+mkdir -p ../results; out=../results/dashboard-api.log; : > "$out"; pass=0; fail=0
 chk() { local label=$1 want=$2 pat=$3; shift 3; local r c b; r=$(curl -s -b "$J" -c "$J" -w $'\n%{http_code}' "$@"); c=${r##*$'\n'}; b=${r%$'\n'*}
   if [ "$c" = "$want" ] && { [ -z "$pat" ] || grep -qE -- "$pat" <<<"$b"; }; then pass=$((pass+1)); echo "PASS $label" | tee -a "$out"; else fail=$((fail+1)); echo "FAIL $label — $c: ${b:0:200}" | tee -a "$out"; fi; }
 chk "unauthenticated /api/overview -> 401" 401 '' "$B/api/overview"
@@ -20,3 +22,4 @@ chk "stats"                                200 '' "$B/api/stats"
 chk "logout"                               200 '' -X POST "$B/api/logout"
 chk "after logout -> 401"                  401 '' "$B/api/overview"
 echo "dashboard-api: $pass passed, $fail failed" | tee -a "$out"
+exit $fail

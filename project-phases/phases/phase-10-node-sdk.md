@@ -28,7 +28,7 @@
   against the Rust server using the canonical SDK URI and gRPC.
   **Check:** green across Node, Bun and Deno. The standalone browser/HTTP
   REST examples work with the REST API.
-- [ ] **10.4 Transport option (owner, 2026-12-22).** `connect(uri, { type:
+- [x] **10.4 Transport option (owner, 2026-12-22).** `connect(uri, { type:
   "grpc" | "http" | "https" })` on the plain `ssdiskdb://` URI (plan G.3):
   gRPC by default in Node, Bun and Deno with no `+grpc` needed; `http` and
   `https` use the REST API on port 8971. In a browser the default is

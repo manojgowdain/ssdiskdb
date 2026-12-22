@@ -46,14 +46,16 @@ A local database folder is locked by the process that opens it. Other processes 
 
 ## Connect to a server {#remote}
 
-The same client connects to a running server: the dashboard's port over HTTP or HTTPS, or gRPC. Every method works the same way.
+The same client connects to a running server over gRPC (the default), HTTP or HTTPS. Every method works the same way.
 
 ```js
 import { connect } from "@manojgowdain/ssdiskdb";
 
-const db = await connect(`ssdiskdb://${process.env.API_KEY}@db.internal:8971/my-app`);       // HTTP
-// ssdiskdb+https://<api-key>@db.example.com:8971/my-app                                  // HTTPS
-// ssdiskdb+grpc://<api-key>@db.internal:8972/my-app                                      // gRPC
+const uri = `ssdiskdb://${process.env.API_KEY}@db.internal:8972/my-app`;
+const db = await connect(uri);                                             // gRPC (1.0 default)
+// connect("ssdiskdb://<api-key>@db.internal:8971/my-app", { type: "http" })   // HTTP
+// connect("ssdiskdb://<api-key>@db.example.com/my-app", { type: "https" })    // HTTPS
+// In a browser the default is HTTPS (HTTP for localhost); gRPC is refused there.
 ```
 
 `my-app` is a server ID and the key is its API key: create both with `ssdiskdb server add my-app` on the database server. The client then works inside that server ID's namespace.

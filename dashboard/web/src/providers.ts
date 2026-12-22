@@ -15,7 +15,7 @@ export const PROVIDERS: Provider[] = [
     id: "aws", label: "AWS S3",
     field: { label: "Region", placeholder: "eu-west-1", hint: "The region of the bucket, shown next to its name in the S3 console." },
     endpoint: (region) => `https://s3.${region}.amazonaws.com`,
-    help: "Use an IAM access key that may list the bucket, and put, get and delete objects in it."
+    help: "Use an IAM access key that may list the bucket, put, get and delete objects in it, and abort multipart uploads (large backups go up in parts)."
   },
   {
     id: "r2", label: "Cloudflare R2",

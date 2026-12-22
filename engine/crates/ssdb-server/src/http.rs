@@ -29,23 +29,58 @@ pub(crate) fn router(
     origins: Vec<String>,
     heartbeats: Activity,
 ) -> Router {
+    let state = HttpState {
+        core,
+        auth,
+        origins: Arc::new(origins),
+        heartbeats,
+        token: token.filter(|s| !s.is_empty()).map(Arc::from),
+    };
+    // The HTTP transport of the SDKs; browsers reach it with CORS, as /v1.
+    let api = Router::new()
+        .route("/api/handshake", get(handshake))
+        .route("/api/heartbeat", post(heartbeat))
+        .route("/api/rpc", post(rpc))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            api_cors,
+        ));
     Router::new()
         .route("/v1/", axum::routing::any(crate::rest::rest))
         .route("/v1", axum::routing::any(crate::rest::rest))
         .route("/v1/{*path}", axum::routing::any(crate::rest::rest))
         .route("/health", get(health))
         .route("/metrics", get(metrics))
-        .route("/api/handshake", get(handshake))
-        .route("/api/heartbeat", post(heartbeat))
-        .route("/api/rpc", post(rpc))
+        .merge(api)
         .layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024))
-        .with_state(HttpState {
-            core,
-            auth,
-            origins: Arc::new(origins),
-            heartbeats,
-            token: token.filter(|s| !s.is_empty()).map(Arc::from),
-        })
+        .with_state(state)
+}
+/// CORS for /api: a preflight from an allowed origin gets 204 (403 from any
+/// other origin), and answers to an allowed origin carry the CORS headers.
+async fn api_cors(
+    State(state): State<HttpState>,
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let origin = request
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
+    let allowed = origin.filter(|o| state.origins.iter().any(|allow| allow == o));
+    let mut response = if request.method() == axum::http::Method::OPTIONS {
+        if allowed.is_some() {
+            StatusCode::NO_CONTENT.into_response()
+        } else {
+            StatusCode::FORBIDDEN.into_response()
+        }
+    } else {
+        next.run(request).await
+    };
+    if let Some(origin) = allowed {
+        crate::rest::add_cors(response.headers_mut(), &origin);
+    }
+    response
 }
 async fn health(State(state): State<HttpState>) -> Response {
     let status = match state.core.health().await {

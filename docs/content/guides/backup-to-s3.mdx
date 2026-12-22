@@ -210,14 +210,14 @@ Replace `my-backups` with your bucket and `ssdiskdb/production` with your folder
     {
       "Sid": "ReadWriteDeleteBackups",
       "Effect": "Allow",
-      "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject"],
+      "Action": ["s3:PutObject", "s3:GetObject", "s3:DeleteObject", "s3:AbortMultipartUpload"],
       "Resource": "arn:aws:s3:::my-backups/ssdiskdb/production/*"
     }
   ]
 }
 ```
 
-Attach it to an IAM user (or role) used only for SSDiskDB, and create an access key for that user. Turning on S3 versioning or Object Lock on the bucket gives you a further safety net against deletion.
+Attach it to an IAM user (or role) used only for SSDiskDB, and create an access key for that user. `s3:AbortMultipartUpload` lets the server remove the parts of an upload that failed halfway; without it a failed large upload leaves parts behind, which a bucket lifecycle rule can also clean up. Turning on S3 versioning or Object Lock on the bucket gives you a further safety net against deletion.
 
 #### Make a Cloudflare R2 API token {#r2-token}
 
@@ -244,7 +244,7 @@ SSDiskDB then **tests the keys**: it writes a small file named `ssdiskdb-connect
 | `The secret access key is wrong` | Paste the secret again. |
 | `These keys are not allowed to do that in this bucket` | The keys lack one of the [permissions](#permissions). |
 | `This server's clock is wrong` | Set the server's clock; signed requests depend on it. |
-| `… answered 301 … Check the region and endpoint` | The region does not match the bucket. |
+| `… The bucket is in region <name>: connect with that region` | The region does not match the bucket's; connect again with the region named. |
 | `Endpoint must not include the bucket or a path` | Remove the bucket name from the address. |
 
 ### Connect in a terminal {#connect-cli}
@@ -256,13 +256,19 @@ read -r -p "Access key ID: " AWS_ACCESS_KEY_ID
 read -r -s -p "Secret access key: " AWS_SECRET_ACCESS_KEY; echo
 export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
 
-ssdiskdb backups connect --endpoint https://s3.eu-west-1.amazonaws.com \
-  --region eu-west-1 --bucket my-backups --folder ssdiskdb/production
+# AWS S3: the region is enough (the endpoint is https://s3.<region>.amazonaws.com)
+ssdiskdb backups connect --region eu-west-1 --bucket my-backups --folder ssdiskdb/production
 ```
 
 It answers `Connected to <bucket>. The keys can write, list and delete.`
 
-In PowerShell, set them with `$env:AWS_ACCESS_KEY_ID = "…"` and `$env:AWS_SECRET_ACCESS_KEY = "…"` in the same window. More examples:
+In PowerShell, set them with `$env:AWS_ACCESS_KEY_ID = "…"` and `$env:AWS_SECRET_ACCESS_KEY = "…"` in the same window.
+
+**Temporary AWS credentials** (from AWS SSO, `aws sts assume-role` or an IAM role) also need `AWS_SESSION_TOKEN`, which `connect` reads too. They expire after a few hours, and scheduled uploads fail from then on, so for scheduled backups use a long-lived access key of an IAM user limited by the [policy above](#aws-policy).
+
+**Addressing.** AWS S3 is reached the way AWS recommends, with the bucket in the host name (`https://my-backups.s3.eu-west-1.amazonaws.com`). Bucket names with dots stay in the path, because TLS certificates do not cover their host names. Other services get the bucket in the path, which all of them accept. `--addressing virtual` or `--addressing path` overrides this.
+
+More examples:
 
 ```bash
 # Cloudflare R2
@@ -292,7 +298,7 @@ To change the connection, choose **Change** in the dashboard. If you keep the sa
 | Delete the copy on the server | **Delete** next to "This server" | `ssdiskdb backups delete <name> --yes` |
 | Delete the copy in the bucket | **Delete** next to "Bucket" | `ssdiskdb backups delete <name> --yes --remote` |
 
-Deleting one copy leaves the other. One upload can hold at most 5 GB; for a larger backup, download it and use your provider's own upload tool.
+Deleting one copy leaves the other. Backups larger than 64 MiB are uploaded in parts (S3 multipart upload), so there is no 5 GB limit; if an upload fails halfway, its parts are removed from the bucket.
 
 ## Frequently asked questions {#faq}
 

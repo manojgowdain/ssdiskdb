@@ -56,7 +56,8 @@
 //
 // CLI command → RPC (plan E.4):
 //   info, health, usage, check, compact, readonly → Info, Health, Usage, CheckIntegrity, Compact, SetReadOnly
-//   backup, restore, verify, export, import       → BackupToFile, RestoreFromFile, VerifyBackupFile, ExportData, ImportData
+//   backup, export                                → StreamFileOut (BackupToFile, ExportData with older engines)
+//   restore, verify, import                       → StreamFileIn (RestoreFromFile, VerifyBackupFile, ImportData with older engines)
 //   backups …                                    → ManageBackups, BackupNow, BackupStatus
 //   server …                                     → ListServers, UpsertServer, RemoveServer, ToggleServerBlocked, ReissueServerKey
 //   db methods / db call                         → Catalog / CallUnscoped
@@ -121,6 +122,12 @@ service SSDiskDBAdmin {
   rpc VerifyBackupFile(FileOperationRequest) returns (JsonReport); // verify(file, passphrase)
   rpc ExportData(FileOperationRequest) returns (JsonReport);      // exportData(file)
   rpc ImportData(FileOperationRequest) returns (JsonReport);      // importData(file, options); needs confirmed
+  // The five operations above for a caller that cannot share files with the engine:
+  // on another machine, or outside the sandbox of the engine's background service
+  // (systemd PrivateTmp, ProtectHome). The engine works on a private temporary file
+  // in its backups folder, removes it afterwards, and leaves "path" out of reports.
+  rpc StreamFileOut(StreamFileRequest) returns (stream StreamFileChunk); // "backup" or "export"
+  rpc StreamFileIn(stream StreamFileUpload) returns (JsonReport);        // "restore", "verify" or "import"
 
   // Allowed servers (API keys). Only the engine writes this table (J-1).
   rpc ListServers(Empty) returns (ServerList);
@@ -228,6 +235,20 @@ message FileOperationRequest {
   string path = 1;         // a path on the engine host
   string options_json = 2; // BackupOptions, RestoreOptions, ImportOptions or {passphrase}
   bool confirmed = 3;
+}
+message StreamFileRequest {
+  string operation = 1;    // "backup" (options_json: BackupOptions) or "export"
+  string options_json = 2;
+}
+message StreamFileChunk {
+  bytes data = 1;
+  string report_json = 2;  // the last message only: the operation's report
+}
+message StreamFileUpload {
+  string operation = 1;    // first message only: "restore", "verify" or "import"
+  string options_json = 2; // first message only: RestoreOptions, {passphrase} or ImportOptions
+  bool confirmed = 3;      // first message only; restore and import need it
+  bytes data = 4;
 }
 
 message Server {

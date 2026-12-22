@@ -32,9 +32,9 @@
 - [x] **9.8 Backup files.** `backup`, `restore`, `verify`, `export`,
   `import`, `scan`.
   **Check:** backup → verify → restore round-trip.
-- [ ] **9.9 Backup schedule.** `backups …` subcommands (schedule, retention,
+- [x] **9.9 Backup schedule.** `backups …` subcommands (schedule, retention,
   S3/R2).
-  **Check:** against MinIO.
+  **Check:** against MinIO or another S3-compatible server (run against SeaweedFS 3.97; MinIO could not be pulled).
 - [x] **9.10 Accounts and keys.** `credentials`, `subaccount` (dashboard
   store or API), `server` (engine admin).
   **Check:** the ports of `cli.test.js` account parts pass.
@@ -44,10 +44,10 @@
 - [x] **9.12 Redis migration, part 2.** `migrate redis` (dry run,
   conflicts, retries, TTLs, report) and `migrate verify`.
   **Check:** the `redis-migration.test.js` scenarios pass.
-- [ ] **9.13 Self-management.** `self update [--version]`, `self rollback`,
+- [x] **9.13 Self-management.** `self update [--version]`, `self rollback`,
   `self uninstall [--purge-data]`, using the install layout from G.8.
   **Check:** install 1.0.0-rc1 → update to rc2 → rollback → uninstall in a
   container.
-- [ ] **9.14 CLI test port.** All `sdk/tests/cli*.test.js` and
+- [x] **9.14 CLI test port.** All `sdk/tests/cli*.test.js` and
   `test/cli/*.sh` cases run against the Go CLI.
   **Check:** all green.

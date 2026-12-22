@@ -6,12 +6,10 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
-	"time"
+	"strings"
 
 	"github.com/manojgowdain/ssdiskdb/cli/internal/version"
 	"github.com/manojgowdain/ssdiskdb/cli/service"
@@ -35,6 +33,21 @@ func run(w io.Writer) error {
 	root.SetOut(w)
 	root.SetErr(w)
 	root.SetArgs(os.Args[1:])
+	root.Version = version.Version
+	root.SetVersionTemplate("ssdiskdb {{.Version}}\n")
+	// An unknown command is an error with the 0.x message, not cobra's own.
+	root.Args = cobra.ArbitraryArgs
+	root.RunE = func(cmd *cobra.Command, args []string) error {
+		if len(args) == 0 {
+			return cmd.Help()
+		}
+		msg := fmt.Sprintf("Unknown command: %s", args[0])
+		if s := cmd.SuggestionsFor(args[0]); len(s) > 0 {
+			msg += fmt.Sprintf(" (did you mean %s?)", strings.Join(s, ", "))
+		}
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "%s\nRun 'ssdiskdb --help' to see the commands.\n", msg)
+		return exitCode(1)
+	}
 	root.AddCommand(&cobra.Command{Use: "version", Short: "Print versions", RunE: func(cmd *cobra.Command, _ []string) error {
 		_, err := fmt.Fprintf(cmd.OutOrStdout(), "ssdiskdb %s\nserver %s\ndashboard %s\n", version.Version, version.Version, version.Version)
 		return err
@@ -42,16 +55,14 @@ func run(w io.Writer) error {
 	config := &cobra.Command{Use: "config", Short: "Read or update configuration"}
 	var configPath string
 	config.PersistentFlags().StringVar(&configPath, "path", defaultConfigPath(), "configuration file")
-	config.AddCommand(&cobra.Command{Use: "get", RunE: func(cmd *cobra.Command, _ []string) error {
+	config.AddCommand(&cobra.Command{Use: "get", Short: "Print the configuration file", RunE: func(cmd *cobra.Command, _ []string) error {
 		return runConfig(cmd.OutOrStdout(), []string{"--path", configPath, "get"})
 	}})
-	config.AddCommand(&cobra.Command{Use: "set key=value", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	config.AddCommand(&cobra.Command{Use: "set key=value", Short: "Write a setting to the configuration file", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		return runConfig(cmd.OutOrStdout(), []string{"--path", configPath, "set", args[0]})
 	}})
 	root.AddCommand(config)
-	for _, name := range []string{"start", "stop", "restart", "status", "health"} {
-		root.AddCommand(lifecycleCommand(name, w))
-	}
+	root.AddCommand(lifecycleCommands(w)...)
 	root.AddCommand(serviceCommand(w))
 	root.AddCommand(dbCommand(), ttlCommand("ttl"), ttlCommand("expire"), ttlCommand("persist"))
 	root.AddCommand(maintenanceCommands()...)
@@ -64,9 +75,20 @@ func run(w io.Writer) error {
 }
 
 func serviceCommand(w io.Writer) *cobra.Command {
-	command := &cobra.Command{Use: "service", Short: "Manage system services"}
+	command := &cobra.Command{Use: "service", Short: "Run SSDiskDB in the background and after reboots"}
+	shorts := map[string]string{
+		"install":   "Install the engine and dashboard as system services and start them",
+		"uninstall": "Stop and remove the services (data is kept)",
+		"start":     "Start the services",
+		"stop":      "Stop the services",
+		"status":    "Show whether the services are running",
+		"logs":      "Show the services' recent logs",
+	}
+	command.AddCommand(&cobra.Command{Use: "url", Short: "Print the addresses to connect to", Args: cobra.NoArgs, RunE: func(*cobra.Command, []string) error {
+		return printServiceURLs(w)
+	}})
 	for _, action := range []string{"install", "uninstall", "start", "stop", "status", "logs"} {
-		command.AddCommand(&cobra.Command{Use: action, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+		command.AddCommand(&cobra.Command{Use: action, Short: shorts[action], Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 			return service.Run(cmd.Context(), w, action)
 		}})
 	}
@@ -76,125 +98,30 @@ func serviceCommand(w io.Writer) *cobra.Command {
 	return command
 }
 
-func lifecycleCommand(name string, w io.Writer) *cobra.Command {
-	cmd := &cobra.Command{Use: name}
-	if name == "health" {
-		cmd.Flags().Int("port", 8970, "HTTP health port")
+// printServiceURLs prints where the dashboard, the REST API, SDK clients and
+// Redis clients connect (ports from the SSDISKDB_* variables, as the service uses them).
+func printServiceURLs(w io.Writer) error {
+	port := func(env string, def int) int {
+		if v, err := strconv.Atoi(os.Getenv(env)); err == nil && v > 0 {
+			return v
+		}
+		return def
 	}
-	if name == "start" {
-		cmd.Flags().String("command", "", "server executable")
-		cmd.Flags().StringArray("arg", nil, "argument passed to the server (repeatable)")
-		cmd.Flags().String("dashboard-command", "", "dashboard executable")
-		cmd.Flags().StringArray("dashboard-arg", nil, "argument passed to dashboard (repeatable)")
+	_, err := fmt.Fprintf(w, "Dashboard: http://127.0.0.1:%d\nREST API:  http://127.0.0.1:%d/v1\nClients:   ssdiskdb://<api-key>@127.0.0.1:%d/<server-id>\n",
+		port("SSDISKDB_DASHBOARD_PORT", 8970), port("SSDISKDB_PORT", 8971), port("SSDISKDB_GRPC_PORT", 8972))
+	if err == nil {
+		if resp := port("SSDISKDB_RESP_PORT", 0); resp > 0 {
+			_, err = fmt.Fprintf(w, "Redis:     redis://127.0.0.1:%d\n", resp)
+		} else if redis := service.RedisURL(); redis != "" {
+			// From the installed service's config file, with its password.
+			_, err = fmt.Fprintf(w, "Redis:     %s\n", redis)
+		}
 	}
-	cmd.RunE = func(c *cobra.Command, _ []string) error {
-		if name == "start" {
-			command, _ := c.Flags().GetString("command")
-			args, _ := c.Flags().GetStringArray("arg")
-			dashboard, _ := c.Flags().GetString("dashboard-command")
-			dashboardArgs, _ := c.Flags().GetStringArray("dashboard-arg")
-			if command == "" {
-				return fmt.Errorf("start requires --command")
-			}
-			_ = os.WriteFile(commandPath(), []byte(command), 0600)
-			p := exec.Command(command, args...)
-			p.Stdout, p.Stderr = w, w
-			if err := p.Start(); err != nil {
-				return err
-			}
-			if err := os.WriteFile(pidPath(), []byte(strconv.Itoa(p.Process.Pid)), 0600); err != nil {
-				_ = p.Process.Kill()
-				return err
-			}
-			if dashboard != "" {
-				d := exec.Command(dashboard, dashboardArgs...)
-				if err := d.Start(); err != nil {
-					_ = p.Process.Kill()
-					return err
-				}
-				_ = os.WriteFile(filepath.Join(os.TempDir(), "ssdiskdb-dashboard.pid"), []byte(strconv.Itoa(d.Process.Pid)), 0600)
-			}
-			return p.Wait()
-		}
-		if name == "status" {
-			b, err := os.ReadFile(pidPath())
-			if err != nil {
-				_, err = fmt.Fprintln(w, "stopped")
-				return err
-			}
-			_, err = fmt.Fprintf(w, "running (pid %s)\n", b)
-			return err
-		}
-		if name == "stop" {
-			if b, e := os.ReadFile(filepath.Join(os.TempDir(), "ssdiskdb-dashboard.pid")); e == nil {
-				if pid, e2 := strconv.Atoi(string(b)); e2 == nil {
-					if p, e3 := os.FindProcess(pid); e3 == nil {
-						_ = p.Kill()
-					}
-				}
-				_ = os.Remove(filepath.Join(os.TempDir(), "ssdiskdb-dashboard.pid"))
-			}
-			b, err := os.ReadFile(pidPath())
-			if err != nil {
-				_, err = fmt.Fprintln(w, "already stopped")
-				return err
-			}
-			pid, err := strconv.Atoi(string(b))
-			if err == nil {
-				if p, e := os.FindProcess(pid); e == nil {
-					_ = p.Kill()
-				}
-			}
-			_ = os.Remove(pidPath())
-			_, err = fmt.Fprintln(w, "stopped")
-			return err
-		}
-		if name == "restart" {
-			command, err := os.ReadFile(commandPath())
-			if err != nil {
-				return fmt.Errorf("restart unavailable: no previous start command")
-			}
-			if b, e := os.ReadFile(pidPath()); e == nil {
-				if pid, e2 := strconv.Atoi(string(b)); e2 == nil {
-					if p, e3 := os.FindProcess(pid); e3 == nil {
-						_ = p.Kill()
-					}
-				}
-				_ = os.Remove(pidPath())
-			}
-			args, _ := c.Flags().GetStringArray("arg")
-			p := exec.Command(string(command), args...)
-			p.Stdout, p.Stderr = w, w
-			if err := p.Start(); err != nil {
-				return err
-			}
-			if err := os.WriteFile(pidPath(), []byte(strconv.Itoa(p.Process.Pid)), 0600); err != nil {
-				_ = p.Process.Kill()
-				return err
-			}
-			return p.Wait()
-		}
-		if name == "health" {
-			p, _ := c.Flags().GetInt("port")
-			client := http.Client{Timeout: 2 * time.Second}
-			resp, err := client.Get(fmt.Sprintf("http://127.0.0.1:%d/health", p))
-			if err != nil {
-				return fmt.Errorf("unhealthy: %w", err)
-			}
-			defer func() { _ = resp.Body.Close() }()
-			if resp.StatusCode >= 300 {
-				return fmt.Errorf("unhealthy: HTTP %d", resp.StatusCode)
-			}
-			_, err = fmt.Fprintln(w, "ok")
-			return err
-		}
-		return fmt.Errorf("%s requires server integration", name)
+	if err == nil {
+		_, err = fmt.Fprintln(w, "Create a server id and its API key with: ssdiskdb server add <server-id>")
 	}
-	return cmd
+	return err
 }
-
-func pidPath() string     { return filepath.Join(os.TempDir(), "ssdiskdb.pid") }
-func commandPath() string { return filepath.Join(os.TempDir(), "ssdiskdb.command") }
 
 func runConfig(w io.Writer, args []string) error {
 	fs := flag.NewFlagSet("config", flag.ContinueOnError)
