@@ -92,7 +92,8 @@ func (a *authAPI) localData(w http.ResponseWriter, r *http.Request, id identity)
 		for _, op := range res.Operations {
 			if op.DashboardVisible && !op.Maintenance {
 				var args []any
-				json.Unmarshal([]byte(op.ExampleArgsJson), &args)
+				// Bad example JSON falls back to no arguments below.
+				_ = json.Unmarshal([]byte(op.ExampleArgsJson), &args)
 				if args == nil {
 					args = []any{}
 				}
@@ -106,7 +107,7 @@ func (a *authAPI) localData(w http.ResponseWriter, r *http.Request, id identity)
 			sendData(w, nil, err)
 			return
 		}
-		w.Write([]byte("OK"))
+		_, _ = w.Write([]byte("OK"))
 	case "GET /api/keys", "POST /api/keys", "DELETE /api/keys", "POST /api/keys/ttl", "GET /api/overview", "POST /api/operations":
 		serveData(w, r.WithContext(ctx), t, "", id.role)
 	default:

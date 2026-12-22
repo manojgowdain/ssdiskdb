@@ -178,7 +178,7 @@ func TestUIContractRoutesAgainstGo(t *testing.T) {
 	}
 	gs := grpc.NewServer()
 	pb.RegisterSSDiskDBAdminServer(gs, &contractAdmin{})
-	go gs.Serve(ln)
+	go func() { _ = gs.Serve(ln) }()
 	t.Cleanup(gs.Stop)
 
 	tokenFile := filepath.Join(t.TempDir(), "admin.token")
@@ -277,30 +277,30 @@ func TestUIContractRoutesAgainstGo(t *testing.T) {
 				t.Errorf("unexpected keys payload: %s", b)
 			}
 		}},
-		"POST /api/keys":           {target: "/api/keys", body: `{"type":"string","key":"k","value":"v"}`, contentType: "application/json", wantStatus: 200},
-		"DELETE /api/keys":         {target: "/api/keys", body: `{"key":"s:k"}`, contentType: "application/json", wantStatus: 200},
-		"POST /api/keys/ttl":       {target: "/api/keys/ttl", body: `{"key":"s:k","ttl":60000}`, contentType: "application/json", wantStatus: 200},
-		"POST /api/flush":          {target: "/api/flush", wantStatus: 200},
-		"GET /api/operations":      {target: "/api/operations", wantStatus: 200},
-		"POST /api/operations":     {target: "/api/operations", body: `{"method":"dbsize","args":[],"confirmed":true}`, contentType: "application/json", wantStatus: 200},
-		"GET /api/ratelimits":      {target: "/api/ratelimits", wantStatus: 200},
-		"GET /api/storage":         {target: "/api/storage", wantStatus: 200},
-		"POST /api/maintenance":    {target: "/api/maintenance", body: `{"action":"check"}`, contentType: "application/json", wantStatus: 200},
-		"GET /api/backups":         {target: "/api/backups", wantStatus: 200},
-		"POST /api/backups":        {target: "/api/backups", body: `{"action":"create"}`, contentType: "application/json", wantStatus: 200},
-		"POST /api/backups/file":   {target: "/api/backups/file?name=test.ssdbak", body: "backup-bytes", contentType: "application/octet-stream", wantStatus: 200},
-		"GET /api/backups/file":    {target: "/api/backups/file?name=test.ssdbak&place=local", wantStatus: 200},
-		"GET /api/servers":         {target: "/api/servers", wantStatus: 200},
-		"POST /api/servers":        {target: "/api/servers", body: `{"address":"app-2"}`, contentType: "application/json", wantStatus: 200},
-		"DELETE /api/servers":      {target: "/api/servers", body: `{"address":"app-2"}`, contentType: "application/json", wantStatus: 200},
+		"POST /api/keys":                 {target: "/api/keys", body: `{"type":"string","key":"k","value":"v"}`, contentType: "application/json", wantStatus: 200},
+		"DELETE /api/keys":               {target: "/api/keys", body: `{"key":"s:k"}`, contentType: "application/json", wantStatus: 200},
+		"POST /api/keys/ttl":             {target: "/api/keys/ttl", body: `{"key":"s:k","ttl":60000}`, contentType: "application/json", wantStatus: 200},
+		"POST /api/flush":                {target: "/api/flush", wantStatus: 200},
+		"GET /api/operations":            {target: "/api/operations", wantStatus: 200},
+		"POST /api/operations":           {target: "/api/operations", body: `{"method":"dbsize","args":[],"confirmed":true}`, contentType: "application/json", wantStatus: 200},
+		"GET /api/ratelimits":            {target: "/api/ratelimits", wantStatus: 200},
+		"GET /api/storage":               {target: "/api/storage", wantStatus: 200},
+		"POST /api/maintenance":          {target: "/api/maintenance", body: `{"action":"check"}`, contentType: "application/json", wantStatus: 200},
+		"GET /api/backups":               {target: "/api/backups", wantStatus: 200},
+		"POST /api/backups":              {target: "/api/backups", body: `{"action":"create"}`, contentType: "application/json", wantStatus: 200},
+		"POST /api/backups/file":         {target: "/api/backups/file?name=test.ssdbak", body: "backup-bytes", contentType: "application/octet-stream", wantStatus: 200},
+		"GET /api/backups/file":          {target: "/api/backups/file?name=test.ssdbak&place=local", wantStatus: 200},
+		"GET /api/servers":               {target: "/api/servers", wantStatus: 200},
+		"POST /api/servers":              {target: "/api/servers", body: `{"address":"app-2"}`, contentType: "application/json", wantStatus: 200},
+		"DELETE /api/servers":            {target: "/api/servers", body: `{"address":"app-2"}`, contentType: "application/json", wantStatus: 200},
 		"POST /api/servers/toggle-block": {target: "/api/servers/toggle-block", body: `{"address":"app-1"}`, contentType: "application/json", wantStatus: 200},
 		"POST /api/servers/reissue-key":  {target: "/api/servers/reissue-key", body: `{"address":"app-1"}`, contentType: "application/json", wantStatus: 200},
-		"GET /api/pubsub/channels": {target: "/api/pubsub/channels", wantStatus: 200},
-		"POST /api/pubsub/publish": {target: "/api/pubsub/publish", body: `{"channel":"news","message":"hi"}`, contentType: "application/json", wantStatus: 200},
-		"GET /api/connection":      {target: "/api/connection", wantStatus: 200},
-		"PUT /api/connection":      {target: "/api/connection", body: `{"domain":"db.example.com","https":"server"}`, contentType: "application/json", wantStatus: 200},
-		"POST /api/connection/tls": {target: "/api/connection/tls", body: string(tlsBody), contentType: "application/json", wantStatus: 200},
-		"DELETE /api/connection/tls": {target: "/api/connection/tls", wantStatus: 200},
+		"GET /api/pubsub/channels":       {target: "/api/pubsub/channels", wantStatus: 200},
+		"POST /api/pubsub/publish":       {target: "/api/pubsub/publish", body: `{"channel":"news","message":"hi"}`, contentType: "application/json", wantStatus: 200},
+		"GET /api/connection":            {target: "/api/connection", wantStatus: 200},
+		"PUT /api/connection":            {target: "/api/connection", body: `{"domain":"db.example.com","https":"server"}`, contentType: "application/json", wantStatus: 200},
+		"POST /api/connection/tls":       {target: "/api/connection/tls", body: string(tlsBody), contentType: "application/json", wantStatus: 200},
+		"DELETE /api/connection/tls":     {target: "/api/connection/tls", wantStatus: 200},
 	}
 
 	// Verify EVERY route referenced in UI tests has a matching Go contract spec and passes.

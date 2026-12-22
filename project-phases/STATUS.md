@@ -4,12 +4,15 @@
 > [README.md](README.md)).
 
 **Last updated:** 2026-12-22 (office)
-**Branch:** `rust-1.0.0`
+**Branch:** `main` (user, 2026-12-22: `main` now points at the 1.0.0 work, the
+old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
 **Current phase:** Phase 9: Go CLI
-**Last step done:** 9.4 Service on Linux
-**Next step:** **9.5 Service on macOS and Windows** ([phase-09-go-cli.md](phases/phase-09-go-cli.md))
+**Last step done:** 9.5 Service on macOS and Windows
+**Next step:** **9.6 Data commands** ([phase-09-go-cli.md](phases/phase-09-go-cli.md))
 **Dashboard track (user, 2026-12-17):** Phase 7 (Go dashboard backend) is
-complete (17 / 17). Phase 8 is complete. Next is Phase 9.5 Service on macOS and Windows.
+complete (17 / 17). Phase 8 is complete. Next is Phase 9.6 Data commands.
+**Docs deploy (user, 2026-12-22):** automatic deploy on push to `main` is paused
+in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when ready.
 
 ## Progress
 
@@ -24,7 +27,7 @@ complete (17 / 17). Phase 8 is complete. Next is Phase 9.5 Service on macOS and 
 | [6 Rust server](phases/phase-06-rust-server.md) | 21 / 21 | ✅ Done 2026-12-20 |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 17 / 17 | ✅ Done 2026-12-21 |
 | [8 Frontend](phases/phase-08-frontend.md) | 2 / 2 | ✅ Done 2026-12-21 |
-| [9 Go CLI](phases/phase-09-go-cli.md) | 4 / 14 | ⏳ |
+| [9 Go CLI](phases/phase-09-go-cli.md) | 5 / 14 | ⏳ |
 | [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 0 / 3 | ⏳ |
 | [11 Other SDKs](phases/phase-11-other-sdks.md) | 0 / 7 | ⏳ |
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 9 | ⏳ (runs before 12 and 13) |
@@ -33,8 +36,8 @@ complete (17 / 17). Phase 8 is complete. Next is Phase 9.5 Service on macOS and 
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| **To 1.0.0** (phases 0–11, 14) | **113 / 143** | |
-| **All** | **113 / 196** | |
+| **To 1.0.0** (phases 0–11, 14) | **114 / 143** | |
+| **All** | **114 / 196** | |
 
 ## Decisions in force (plan section J)
 
@@ -71,11 +74,8 @@ and plan section K. Phase order after 1.0: 12, 13, 15, 16, 17.
 
 ## Blockers
 
-Step 9.5 implementation is present. Windows native install, health, stop/start,
-persistence, and uninstall passed, and macOS arm64/amd64 builds and vet passed.
-The macOS LaunchAgent and LaunchDaemon runtime checks still need the native
-`native-services` CI job on a macOS runner. Keep 9.5 unchecked until they pass.
-Steps 9.6–9.14 require the remaining Go CLI implementation and integration checks.
+None for 9.6. Steps 9.6–9.14 require the remaining Go CLI implementation and
+integration checks.
 The real MinIO integration retest is blocked by access to the pinned MinIO
 image and binary. The local object-storage fixture checks passed.
 
@@ -88,8 +88,17 @@ image and binary. The local object-storage fixture checks passed.
   sudo. A system daemon runs as the invoking non-root user (or the existing
   account named by `SSDISKDB_SERVICE_USER`). Native service tests can use
   `SSDISKDB_SERVICE_HOME` and the engine/dashboard port environment variables
-  to isolate state and listeners. The CI job needs a macOS runner to complete
-  step 9.5. The normal Docker dashboard remains running separately.
+  to isolate state and listeners. CI run #120 (`22017f4`) passed the
+  `native-services` job on macos-latest (LaunchAgents and, under sudo,
+  LaunchDaemons) and windows-latest. The normal Docker dashboard remains
+  running separately.
+
+- **Office ports (2026-12-22):** the old 0.x Node service (npm
+  `@manojgowdain/ssdiskdb`, Task Scheduler) holds 8971/8972/6379 on the host,
+  and `ssdiskdb` on PATH is the 0.x CLI: its `credentials` command does not
+  touch the 1.0 dashboard. The Docker dev container publishes the dashboard on
+  8970 but the 1.0 engine on random host ports (54021 HTTP, 54022 gRPC on
+  2026-12-22). Its dashboard admin was created through the setup page.
 
 - **Linux services (2026-12-22):** Windows Docker Desktop can run a private
   cgroup namespace systemd test container. `bash cli/service/test-systemd.sh

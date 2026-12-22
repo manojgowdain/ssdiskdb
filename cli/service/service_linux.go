@@ -44,7 +44,8 @@ func Run(ctx context.Context, out io.Writer, action string) error {
 		if err != nil {
 			return err
 		}
-		defer lock.Close()
+		// Closing the file releases the flock.
+		defer func() { _ = lock.Close() }()
 		if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
 			return err
 		}
@@ -182,7 +183,9 @@ func createFile(path string, data []byte, mode os.FileMode, uid, gid int) error 
 	if err != nil {
 		return err
 	}
-	defer os.Remove(f.Name())
+	// The file is hard-linked into place below; this removes the temporary name.
+	// A failure only leaves a stray temporary file, so it is not reported.
+	defer func() { _ = os.Remove(f.Name()) }()
 	if err = f.Chown(uid, gid); err == nil {
 		err = f.Chmod(mode)
 	}

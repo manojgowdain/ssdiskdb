@@ -12,7 +12,7 @@ func TestCorpusSignIn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.Close()
+	defer func() { _ = s.Close() }()
 	for _, role := range []string{"admin", "senior", "junior"} {
 		name := "corpus-" + role
 		if got, err := s.Authenticate(ctx, name, "wrong"); err != nil || got != "" {

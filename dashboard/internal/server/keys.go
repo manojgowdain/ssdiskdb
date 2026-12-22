@@ -227,5 +227,5 @@ func mutateKey(w http.ResponseWriter, r *http.Request, target dataTarget) {
 		sendData(w, nil, err)
 		return
 	}
-	w.Write([]byte("OK"))
+	_, _ = w.Write([]byte("OK"))
 }

@@ -115,6 +115,15 @@ jobs:
         with:
           go-version-file: ${{ matrix.module }}/go.mod
           cache-dependency-path: ${{ matrix.module }}/go.mod
+      # dashboard/web embeds the built React UI (dist/, not committed).
+      - if: matrix.module == 'dashboard'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/web/package-lock.json
+      - if: matrix.module == 'dashboard'
+        run: npm --prefix web ci && npm --prefix web run build
       - run: go vet ./...
       - run: go test ./...
       - name: golangci-lint (gofmt included)

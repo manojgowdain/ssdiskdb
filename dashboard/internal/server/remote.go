@@ -42,7 +42,7 @@ func (a *authAPI) remoteLogin(w http.ResponseWriter, r *http.Request, uri string
 		return false
 	}
 	if err := a.audit(a.store.DB(), r, identity{name: strings.TrimPrefix(u.Path, "/"), role: "admin"}, "remote.login"); err != nil {
-		client.Close()
+		_ = client.Close()
 		unavailable(w)
 		return false
 	}
@@ -51,7 +51,7 @@ func (a *authAPI) remoteLogin(w http.ResponseWriter, r *http.Request, uri string
 	a.mu.Lock()
 	for k, v := range a.remotes {
 		if !v.expires.After(a.now()) {
-			v.client.Close()
+			_ = v.client.Close()
 			delete(a.remotes, k)
 		}
 	}
@@ -72,7 +72,7 @@ func (a *authAPI) remote(r *http.Request) *remoteSession {
 	defer a.mu.Unlock()
 	s := a.remotes[k]
 	if s != nil && !s.expires.After(a.now()) {
-		s.client.Close()
+		_ = s.client.Close()
 		delete(a.remotes, k)
 		return nil
 	}

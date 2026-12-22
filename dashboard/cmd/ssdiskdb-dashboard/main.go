@@ -74,7 +74,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	if err != nil {
 		return err
 	}
-	defer admin.Close()
+	defer func() { _ = admin.Close() }()
 	ln, err := net.Listen("tcp", cfg.Addr())
 	if err != nil {
 		return err
@@ -82,7 +82,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	scheme := "http"
 	tlsCfg, err := server.LoadDashboardTLS(cfg.DataDir)
 	if err != nil {
-		ln.Close()
+		_ = ln.Close()
 		return err
 	}
 	if tlsCfg != nil {
@@ -91,7 +91,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	}
 	handler, err := server.NewHandler(ctx, st, stdout, admin)
 	if err != nil {
-		ln.Close()
+		_ = ln.Close()
 		return err
 	}
 	addr := ln.Addr().String()

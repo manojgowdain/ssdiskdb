@@ -88,7 +88,7 @@ func startFakeConnectionEngine(t *testing.T, fake *fakeConnectionAdmin) *engine.
 	}
 	srv := grpc.NewServer()
 	pb.RegisterSSDiskDBAdminServer(srv, fake)
-	go srv.Serve(ln)
+	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(srv.Stop)
 
 	tokenFile := filepath.Join(t.TempDir(), "admin.token")

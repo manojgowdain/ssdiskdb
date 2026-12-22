@@ -85,7 +85,8 @@ func (a *authAPI) storage(w http.ResponseWriter, r *http.Request, id identity) {
 		out[key] = fields[key]
 	}
 	var level map[string]any
-	json.Unmarshal(fields["leveldb"], &level)
+	// Missing or bad LevelDB stats leave the fields empty.
+	_ = json.Unmarshal(fields["leveldb"], &level)
 	out["leveldb"] = map[string]any{"approximateMemoryUsage": level["approximateMemoryUsage"], "filesPerLevel": level["filesPerLevel"]}
 	if id.role == "admin" {
 		out["storagePath"] = fields["storagePath"]

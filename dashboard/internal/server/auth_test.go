@@ -19,7 +19,7 @@ func TestLocalSignInLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 	var out bytes.Buffer
 	h, err := NewHandler(ctx, st, &out)
 	if err != nil {

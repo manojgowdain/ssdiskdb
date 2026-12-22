@@ -22,7 +22,7 @@ func TestRemoteEngine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer st.Close()
+	defer func() { _ = st.Close() }()
 	_, err = st.DB().Exec("INSERT INTO admin_account VALUES(1,'operator','unused',0)")
 	if err != nil {
 		t.Fatal(err)

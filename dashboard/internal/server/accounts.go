@@ -107,7 +107,7 @@ func (a *authAPI) servers(w http.ResponseWriter, r *http.Request, id identity) {
 		serverError(w, err)
 		return
 	}
-	w.Write([]byte("OK"))
+	_, _ = w.Write([]byte("OK"))
 }
 
 func (a *authAPI) subaccounts(w http.ResponseWriter, r *http.Request, id identity) {
@@ -118,7 +118,7 @@ func (a *authAPI) subaccounts(w http.ResponseWriter, r *http.Request, id identit
 			unavailable(w)
 			return
 		}
-		defer rows.Close()
+		defer func() { _ = rows.Close() }()
 		result := []map[string]string{}
 		for rows.Next() {
 			var user, role string
@@ -178,7 +178,7 @@ func (a *authAPI) subaccounts(w http.ResponseWriter, r *http.Request, id identit
 		unavailable(w)
 		return
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	if r.Method == "POST" {
 		_, err = tx.ExecContext(ctx, "INSERT INTO subaccounts(username,password_hash,role,created_at) VALUES(?,?,?,?) ON CONFLICT(username) DO UPDATE SET password_hash=excluded.password_hash,role=excluded.role", input.Username, hash, input.Role, a.now().UnixMilli())
 	} else {
@@ -204,5 +204,5 @@ func (a *authAPI) subaccounts(w http.ResponseWriter, r *http.Request, id identit
 		unavailable(w)
 		return
 	}
-	w.Write([]byte("OK"))
+	_, _ = w.Write([]byte("OK"))
 }

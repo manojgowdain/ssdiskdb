@@ -18,7 +18,7 @@
   status/logs` with systemd units for both binaries.
   **Check:** in a systemd container: install → health → reboot of the
   container → health (`bash cli/service/test-systemd.sh SYSTEMD_IMAGE`).
-- [ ] **9.5 Service on macOS and Windows.** launchd agent and daemon;
+- [x] **9.5 Service on macOS and Windows.** launchd agent and daemon;
   Windows service or sign-in entry.
   **Check:** on CI runners: install → health → uninstall. The `native-services`
   CI job runs `python cli/service/test-native.py --bundle BUNDLE` on both

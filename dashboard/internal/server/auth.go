@@ -83,7 +83,7 @@ func reply(w http.ResponseWriter, status int, body any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(body)
+	_ = json.NewEncoder(w).Encode(body)
 }
 func problem(w http.ResponseWriter, status int, msg string) {
 	reply(w, status, map[string]string{"error": msg})
@@ -121,7 +121,7 @@ func (a *authAPI) reserve(peer string) (func(), bool) {
 		defer a.mu.Unlock()
 		times := a.attempts[peer]
 		for i, t := range times {
-			if t == now {
+			if t.Equal(now) {
 				times = append(times[:i], times[i+1:]...)
 				if len(times) == 0 {
 					delete(a.attempts, peer)
@@ -207,7 +207,7 @@ func (a *authAPI) signIn(w http.ResponseWriter, r *http.Request) {
 		unavailable(w)
 		return
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 	now := a.now()
 	if setup {
 		res, err := tx.ExecContext(ctx, "INSERT INTO admin_account(id,username,password_hash,updated_at) VALUES(1,?,?,?) ON CONFLICT(id) DO NOTHING", body.Username, passwordHash, now.UnixMilli())
@@ -283,7 +283,7 @@ func (a *authAPI) logout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie("session"); err == nil {
 		a.mu.Lock()
 		if s := a.remotes[tokenHash(c.Value)]; s != nil {
-			s.client.Close()
+			_ = s.client.Close()
 			delete(a.remotes, tokenHash(c.Value))
 		}
 		a.mu.Unlock()

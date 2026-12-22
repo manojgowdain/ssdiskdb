@@ -34,7 +34,7 @@ func TestAdminStats(t *testing.T) {
 		}
 		server := grpc.NewServer()
 		pb.RegisterSSDiskDBAdminServer(server, fake{})
-		go server.Serve(ln)
+		go func() { _ = server.Serve(ln) }()
 		defer server.Stop()
 		addr = ln.Addr().String()
 		file = filepath.Join(t.TempDir(), "token")
@@ -46,7 +46,7 @@ func TestAdminStats(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer c.Close()
+	defer func() { _ = c.Close() }()
 	stats, err := c.Stats(WithActor(context.Background(), "operator"), &pb.Empty{})
 	if err != nil || !json.Valid([]byte(stats.GetJson())) {
 		t.Fatalf("stats: %v", err)

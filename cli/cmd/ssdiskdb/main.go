@@ -173,7 +173,7 @@ func lifecycleCommand(name string, w io.Writer) *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("unhealthy: %w", err)
 			}
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			if resp.StatusCode >= 300 {
 				return fmt.Errorf("unhealthy: HTTP %d", resp.StatusCode)
 			}
@@ -187,42 +187,6 @@ func lifecycleCommand(name string, w io.Writer) *cobra.Command {
 
 func pidPath() string     { return filepath.Join(os.TempDir(), "ssdiskdb.pid") }
 func commandPath() string { return filepath.Join(os.TempDir(), "ssdiskdb.command") }
-
-func printHelp(w io.Writer) error {
-	_, err := fmt.Fprint(w, `SSDiskDB CLI - Persistent Storage. Intelligent Caching.
-
-Usage:
-  ssdiskdb <command> [options]
-
-Commands:
-  start       Starts the local database and web dashboard
-  stop        Stops a running local server
-  restart     Restarts the local server
-  status      Shows server status
-  health      Runs health checks
-  service     Manages the background service
-  config      Reads or updates configuration
-  db          Lists and runs data API operations
-  ttl         Reads a key's remaining TTL
-  expire      Sets a key's TTL
-  persist     Removes a key's expiration
-  info        Shows storage and performance information
-  backup      Creates a consistent backup
-  restore     Restores a backup
-  verify      Verifies a backup
-  credentials Creates or updates the dashboard admin account
-  server      Manages allowed remote servers
-  subaccount  Manages dashboard sub-accounts
-  migrate     Migrates data from Redis
-  self        Updates or removes this installation
-  version     Prints CLI, server and dashboard versions
-
-Global options:
-  --path <path>   Database directory (default: ~/.ssdiskdb/data)
-  --help          Show this help
-`)
-	return err
-}
 
 func runConfig(w io.Writer, args []string) error {
 	fs := flag.NewFlagSet("config", flag.ContinueOnError)

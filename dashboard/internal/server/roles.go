@@ -88,7 +88,7 @@ func (a *authAPI) dataRoute(w http.ResponseWriter, r *http.Request) {
 		problem(w, 403, "Insufficient role")
 		return
 	}
-	if id.remote != nil && !(strings.HasPrefix(r.URL.Path, "/api/keys") || r.URL.Path == "/api/overview" || r.URL.Path == "/api/stats" || r.URL.Path == "/api/operations") {
+	if id.remote != nil && !remoteRoute(r.URL.Path) {
 		problem(w, 501, "Available only on the server that owns the database")
 		return
 	}
@@ -112,4 +112,10 @@ func (a *authAPI) dataRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.localData(w, r, id)
+}
+
+// remoteRoute reports whether path is served for a remote (connected) server:
+// keys, overview, stats and operations. Everything else needs the local database.
+func remoteRoute(path string) bool {
+	return strings.HasPrefix(path, "/api/keys") || path == "/api/overview" || path == "/api/stats" || path == "/api/operations"
 }
