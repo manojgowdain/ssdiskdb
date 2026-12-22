@@ -47,18 +47,22 @@ async function reserve(orderId) {
   return result.ok ? { ok: true } : { ok: false, reason: "conflict, retry" };
 }
 
-const [first, second] = await Promise.all([reserve("A1"), reserve("B2")]);
-console.log(first, second);
+const results = await Promise.all([reserve("A1"), reserve("B2")]);
+const reserved = results.filter((r) => r.ok).length;
+const conflicts = results.filter((r) => r.reason === "conflict, retry").length;
+console.log(`reserved: ${reserved}, conflicts: ${conflicts}`);
 console.log(await db.get("stock:lamp"), await db.hget("stats", "reservations"));
 await db.close();
 ```
 
 ```text output
-{ ok: true } { ok: false, reason: 'conflict, retry' }
+reserved: 1, conflicts: 1
 0 1
 ```
 
-Both requests read `stock = 1`; only one atomic batch passes its check.
+Both requests read `stock = 1`; only one atomic batch passes its check. Which
+of the two wins depends on timing, so the code counts outcomes instead of
+naming them.
 
 ## Implementation: optimistic locking with cas {#cas}
 

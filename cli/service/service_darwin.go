@@ -183,6 +183,23 @@ func prepareDaemonOwner(cfg nativeConfig) (string, error) {
 			return "", err
 		}
 	}
+	// The engine reads config.toml (Redis port and password) as the service
+	// account. It was written by root with mode 0600, so hand it to that
+	// account; group access would expose the password to the whole group
+	// (staff on macOS).
+	if info, err := os.Lstat(cfg.configPath()); err == nil {
+		if !info.Mode().IsRegular() {
+			return "", fmt.Errorf("not a regular file: %s", cfg.configPath())
+		}
+		if err := os.Chown(cfg.configPath(), uid, gid); err != nil {
+			return "", err
+		}
+		if err := os.Chmod(cfg.configPath(), 0600); err != nil {
+			return "", err
+		}
+	} else if !os.IsNotExist(err) {
+		return "", err
+	}
 	return account.Username, nil
 }
 

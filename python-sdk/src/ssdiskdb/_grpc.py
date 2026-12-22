@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import socket
 import threading
 import weakref
 from typing import Any, Callable, Optional
@@ -185,6 +186,10 @@ class GrpcTransport:
         channel.close()
         if not in_time:
             raise SSDiskDBTimeoutError(f"connecting to {self._address} timed out")
+        if self._credentials is None and _answers_http(self._address, self._connect_timeout):
+            # grpcio on Linux fails the connection itself (no request is sent) when the
+            # port speaks HTTP/1.1, so the hint must come from here as well.
+            raise SSDiskDBConnectionError(_http_port_hint(self._address))
         secure = " with TLS" if self._credentials is not None else ""
         raise SSDiskDBConnectionError(f"cannot connect to {self._address}{secure}")
 
@@ -196,11 +201,7 @@ class GrpcTransport:
         if code in (grpc.StatusCode.UNAUTHENTICATED, grpc.StatusCode.PERMISSION_DENIED):
             return AuthenticationError(message)
         if "http2 header with status: 404" in message or "Trying to connect an http1.x server" in message:
-            return SSDiskDBConnectionError(
-                f"{self._address} answers with HTTP, not gRPC. In SSDiskDB 1.0 ssdiskdb:// URLs use the gRPC port "
-                '(8972 by default); pass transport="http" to use the HTTP port',
-                outcome_unknown=False,
-            )
+            return SSDiskDBConnectionError(_http_port_hint(self._address), outcome_unknown=False)
         if code in (grpc.StatusCode.UNAVAILABLE, grpc.StatusCode.CANCELLED, grpc.StatusCode.UNKNOWN):
             sent = not any(text in message for text in _NOT_SENT)
             return SSDiskDBConnectionError(
@@ -211,3 +212,21 @@ class GrpcTransport:
         if code is grpc.StatusCode.RESOURCE_EXHAUSTED:
             return OperationError(message, status=413)
         return OperationError(message, status=500)
+
+
+def _http_port_hint(address: str) -> str:
+    return (
+        f"{address} answers with HTTP, not gRPC. In SSDiskDB 1.0 ssdiskdb:// URLs use the gRPC port "
+        '(8972 by default); pass transport="http" to use the HTTP port'
+    )
+
+
+def _answers_http(address: str, timeout: Optional[float]) -> bool:
+    """Whether a plain-text port answers an HTTP/1.1 request (an SSDiskDB HTTP port given as gRPC)."""
+    host, _, port = address.rpartition(":")
+    try:
+        with socket.create_connection((host.strip("[]"), int(port)), timeout=min(timeout or 2.0, 2.0)) as sock:
+            sock.sendall(b"GET /health HTTP/1.1\r\nHost: " + host.encode() + b"\r\nConnection: close\r\n\r\n")
+            return sock.recv(8).startswith(b"HTTP/1.")
+    except (OSError, ValueError):
+        return False
