@@ -1,5 +1,5 @@
 //! The 1.0 operations added next to the 95 frozen ones (`catalog.json`):
-//! streams (12.4) and job queues (12.5). One place for the catalog, the
+//! streams (12.4), job queues (12.5) and locks (12.6). One place for the catalog, the
 //! dashboard, `GET /v1` and the three call paths (RPC, REST, gRPC).
 use ssdb_core::{
     core::{Core, Result},
@@ -15,7 +15,10 @@ pub fn operations() -> impl Iterator<Item = (&'static str, bool, &'static str)> 
     let queues = crate::queues_api::OPERATIONS
         .iter()
         .map(|(n, r)| (*n, *r, "Queues"));
-    streams.chain(queues)
+    let locks = crate::locks_api::OPERATIONS
+        .iter()
+        .map(|(n, r)| (*n, *r, "Locks"));
+    streams.chain(queues).chain(locks)
 }
 
 /// The category of an added operation, or `None` for a frozen one.
@@ -27,6 +30,7 @@ pub fn category(name: &str) -> Option<&'static str> {
 pub fn example(name: &str) -> &'static str {
     match category(name) {
         Some("Queues") => crate::queues_api::example(name),
+        Some("Locks") => crate::locks_api::example(name),
         _ => crate::streams_api::example(name),
     }
 }
@@ -40,6 +44,7 @@ pub async fn call<S: Storage>(
 ) -> Result<Value> {
     match category(name) {
         Some("Queues") => crate::queues_api::call(core, prefix, name, args).await,
+        Some("Locks") => crate::locks_api::call(core, prefix, name, args).await,
         _ => crate::streams_api::call(core, prefix, name, args).await,
     }
 }

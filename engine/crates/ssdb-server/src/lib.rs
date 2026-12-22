@@ -14,6 +14,7 @@ mod control;
 pub mod errors;
 pub mod grpc;
 pub mod http;
+pub mod locks_api;
 pub mod queues_api;
 mod resp;
 mod rest;

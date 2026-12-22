@@ -85,11 +85,12 @@ pub fn escape_key_name(name: &str) -> String {
 }
 
 /// Prefixes of records that belong to a logical key but are not data of their
-/// own: stream consumer groups (`xg:`, 12.3) and job queues (`q:`, 12.5). The
-/// name after the prefix is escaped with [`escape_key_name`].
-pub const SIDE_RECORD_PREFIXES: [&str; 2] = ["xg", "q"];
+/// own: stream consumer groups (`xg:`, 12.3), job queues (`q:`, 12.5), locks
+/// (`lk:`) and leader elections (`le:`, 12.6). The name after the prefix is
+/// escaped with [`escape_key_name`].
+pub const SIDE_RECORD_PREFIXES: [&str; 4] = ["xg", "q", "lk", "le"];
 
-/// The logical name of a side record (`xg:<escaped>` or `q:<escaped>`).
+/// The logical name of a side record (`<prefix>:<escaped name>`).
 pub fn parse_side_record_key(raw_key: &str) -> Option<String> {
     let (kind, rest) = raw_key.split_once(':')?;
     SIDE_RECORD_PREFIXES

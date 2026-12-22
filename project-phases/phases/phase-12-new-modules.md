@@ -41,7 +41,7 @@
 - [x] **12.5 Job queues (BullMQ-style).** Delay, priority, attempts and
   backoff, visibility timeout, ack/fail, dead letters, cron jobs, progress,
   results, `jobId` dedupe, per-queue rate limit, pause/resume.
-- [ ] **12.6 Locks and coordination.** Leases with fencing tokens, renew,
+- [x] **12.6 Locks and coordination.** Leases with fencing tokens, renew,
   `withLock`, semaphores, read/write locks, leader election.
 - [ ] **12.7 Keyspace events.** Redis-style notifications as pub/sub
   subjects, configurable like `notify-keyspace-events`.

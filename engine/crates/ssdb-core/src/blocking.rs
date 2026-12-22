@@ -22,6 +22,8 @@ pub enum WaitKey {
     ZSet(String),
     /// A job queue (`q:<escaped name>`, step 12.5).
     Queue(String),
+    /// Any record, by its full storage key (locks and elections, step 12.6).
+    Record(String),
     /// A stream (`x:<name>`).
     Stream(String),
 }
@@ -33,6 +35,7 @@ impl WaitKey {
             Self::Stream(n) => (keys::storage_key("x", n, None).into_bytes(), true),
             Self::ZSet(n) => (keys::storage_key("z", n, Some("")).into_bytes(), false),
             Self::Queue(n) => (crate::queue::queue_key(n).into_bytes(), true),
+            Self::Record(key) => (key.clone().into_bytes(), true),
         }
     }
 }

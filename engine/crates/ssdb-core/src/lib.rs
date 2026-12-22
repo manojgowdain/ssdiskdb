@@ -14,6 +14,7 @@ pub mod bits;
 pub mod blocking;
 pub mod cache;
 pub mod codec;
+pub mod coord;
 pub mod core;
 pub mod cron;
 pub mod dispatch;

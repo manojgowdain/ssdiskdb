@@ -1,0 +1,68 @@
+---
+title: "Locks in SSDiskDB: Leases, Fencing and Leaders"
+description: "Coordinate workers with SSDiskDB: exclusive locks with leases and fencing tokens, semaphores, read/write locks, blocking acquire and leader election over HTTP and gRPC."
+keywords: ["SSDiskDB distributed lock","fencing token","semaphore","read write lock","leader election","Redlock alternative"]
+slug: /features/locks/
+sidebar_position: 17
+---
+
+Locks make sure only one worker (or N workers) does something at a time:
+charge an invoice once, run the nightly report on one node, limit calls to a
+slow service.
+
+## How it works {#how-it-works}
+
+- A lock is a **lease**: the owner holds it for `ttl` milliseconds, renews it
+  while working and releases it when done. If the owner crashes, the lease
+  runs out and someone else can take it.
+- Every new lease gets a **fencing token**, a number that only goes up. Pass
+  it along with your writes; a store that remembers the highest token it has
+  seen can refuse a write from an owner whose lease already ran out
+  (`lockValid [name, token]` checks one).
+- **Semaphores:** `limit: N` lets N owners hold the lock at once.
+- **Read/write locks:** `mode: "read"` holders share the lock; a `write`
+  holder excludes readers and other writers.
+- **Leader election:** `leaderElect` makes one candidate of a group the
+  leader until its lease ends or it resigns; call it again before the lease
+  ends to stay leader.
+- Taking a lock you already hold renews it with the same token. With
+  `block` (at most 60 seconds) the call waits until the lock is free.
+
+The operations are part of the native API: HTTP (`POST /v1/<operation>`),
+gRPC `Call` and the dashboard's Operations page. Lock names are private to
+each server ID.
+
+## Example {#example}
+
+```bash
+U=my-app:<api-key>; H=http://localhost:8971/v1
+curl -u $U $H/lockAcquire -d '["invoice-42", "worker-1", {"ttl": 30000, "block": 5000}]'
+# {"result": {"token": 7, "expiresAt": 1798000030000}}   (null when taken)
+curl -u $U $H/lockRenew   -d '["invoice-42", "worker-1", 30000]'
+curl -u $U $H/lockRelease -d '["invoice-42", "worker-1"]'
+
+curl -u $U $H/leaderElect -d '["nightly-report", "node-1", {"ttl": 15000}]'
+curl -u $U $H/leaderGet   -d '["nightly-report"]'
+```
+
+## Operations {#operations}
+
+| Operation | Arguments | Result |
+|---|---|---|
+| `lockAcquire` | `[name, owner, {ttl = 30000, limit = 1, mode = "write", block}]` | `{token, expiresAt}` or `null` |
+| `lockRenew` | `[name, owner, ttl]` | `{token, expiresAt}`, or `null` if the lease was lost |
+| `lockRelease` | `[name, owner]` | whether the owner held it |
+| `lockValid` | `[name, token]` | whether the token is a current lease |
+| `lockInfo` | `[name]` | `{fence, holders: [{owner, token, mode, acquiredAt, expiresAt}]}` |
+| `leaderElect` | `[group, candidate, {ttl = 30000, block}]` | `{token, expiresAt}` when leader, else `null` |
+| `leaderGet` | `[group]` | `{leader, token, expiresAt}` or `null` |
+| `leaderResign` | `[group, candidate]` | whether it was leader |
+
+## Limitations and trade-offs {#limitations}
+
+- Locks live on one SSDiskDB server. They are as available as that server;
+  with the cluster (a later release) they will follow its leader.
+- A lease can run out while its owner is still working (a long pause). Use
+  the fencing token for anything that must not happen twice.
+- Typed SDK helpers (`withLock(name, fn)` that renews in the background)
+  come in a later step.
