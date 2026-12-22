@@ -7,7 +7,7 @@
   column), with an `up` and a `down` migration and a warning that 0.5
   cannot read v2.
 - [x] **13.2 Scopes.** Per-key permissions and namespace rules.
-- [ ] **13.3 Encrypted secrets.** S3 secret and similar values encrypted
+- [x] **13.3 Encrypted secrets.** S3 secret and similar values encrypted
   with a key file.
 - [ ] **13.4 Per-key request limits.** Using the engine's GCRA.
 - [ ] **13.5 Audit page.** Dashboard UI for `audit_log`.

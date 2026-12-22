@@ -97,9 +97,22 @@ pub async fn run(
     let token = admin::token_file(&config.path)?;
     let (stop, rx) = tokio::sync::watch::channel(false);
     let activity = http::Activity::default();
+    // Schema v2 keeps the object storage secret encrypted with a key file.
+    let secrets = if auth.hashed() {
+        let file = config
+            .secrets_key_file
+            .clone()
+            .unwrap_or_else(|| config.path.join(ssdb_core::secrets::KEY_FILE));
+        Some(Arc::new(
+            ssdb_core::secrets::SecretBox::load_or_create(&file).map_err(|e| e.message())?,
+        ))
+    } else {
+        None
+    };
     let backups = admin_backup::Backups::new(
         core.clone(),
         &config.path,
+        secrets,
         config
             .backup_dir
             .clone()

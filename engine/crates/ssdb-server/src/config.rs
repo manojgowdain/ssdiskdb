@@ -62,6 +62,9 @@ pub struct Config {
     /// Keyspace events to publish, like Redis' `notify-keyspace-events`
     /// (empty: none).
     pub notify_keyspace_events: String,
+    /// Key file for the secrets stored encrypted (step 13.3); default
+    /// `<path>/ssdiskdb-secrets.key`, created when missing.
+    pub secrets_key_file: Option<PathBuf>,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -92,6 +95,7 @@ impl Default for Config {
             backup_interval: None,
             backup_keep: None,
             notify_keyspace_events: String::new(),
+            secrets_key_file: None,
         }
     }
 }
@@ -155,6 +159,7 @@ impl Config {
             ("backup_interval", "BACKUP_INTERVAL_MINUTES"),
             ("backup_keep", "BACKUP_KEEP"),
             ("notify_keyspace_events", "NOTIFY_KEYSPACE_EVENTS"),
+            ("secrets_key_file", "SECRETS_KEY_FILE"),
         ] {
             if let Some(value) = flags
                 .remove(name)

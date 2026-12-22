@@ -24,5 +24,15 @@ suite("cli: end-to-end script (test/cli against a throwaway engine)", { cwd: "."
     { command: "go", args: ["build", "-o", join(bin, `ssdiskdb-dashboard${exe}`), "./cmd/ssdiskdb-dashboard"], cwd: "dashboard" },
     { command: "bash", args: ["cli/test-port.sh"], env: withBinaries },
   ] });
+// Accounts, API keys (hashed, step 13.1), scopes (13.2) and backups with an
+// encrypted object storage secret (13.3), against a throwaway engine; the
+// backups script uses the loopback S3 fixture cli/s3-fixture.mjs.
+suite("cli: accounts and backups scripts", { cwd: ".", needs: ["bash", "go", "curl", "node"], minutes: 15, tags: ["@cli"],
+  steps: [
+    { command: "go", args: ["build", "-o", join(bin, `ssdiskdb${exe}`), "./cmd/ssdiskdb"], cwd: "cli" },
+    { command: "go", args: ["build", "-o", join(bin, `ssdiskdb-dashboard${exe}`), "./cmd/ssdiskdb-dashboard"], cwd: "dashboard" },
+    { command: "bash", args: ["cli/test-accounts.sh"], env: withBinaries },
+    { command: "bash", args: ["cli/test-backups.sh"], env: withBinaries },
+  ] });
 suite("legacy 0.x embedded dashboard matches the dashboard source", { cwd: "legacy/node-0.x", needs: ["node"], minutes: 2, tags: ["@dashboard"],
   steps: [{ command: "node", args: ["scripts/embed-dashboard-ui.cjs", "--check"] }] });

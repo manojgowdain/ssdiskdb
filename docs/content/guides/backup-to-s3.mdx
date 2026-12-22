@@ -283,7 +283,9 @@ The same test (write, list, delete) runs before the connection is saved.
 
 ### How the keys are kept {#secret}
 
-The access key ID and the secret are stored **on the server**, in the database folder's settings file, and nowhere else. The secret is **never shown again**: not in the dashboard, not in `ssdiskdb backups --json`. Anyone who can read the database folder on the server can read the keys, which is one more reason to give them only the [permissions](#permissions) above.
+The access key ID and the secret are stored **on the server**, in the database folder's settings file, and nowhere else. The secret is **never shown again**: not in the dashboard, not in `ssdiskdb backups --json`.
+
+On a database folder created by SSDiskDB 1.0, the secret (and a session token) is stored **encrypted** (AES-256-GCM) with a key file, `ssdiskdb-secrets.key` in the database folder, created on first start. A copy of the settings file alone does not reveal the secret. To keep the key apart from the data, move it elsewhere and start the server with `--secrets-key-file <file>` (or `SSDISKDB_SECRETS_KEY_FILE`); without the right key file, backups to the bucket fail with a message naming it, and you reconnect the storage. A folder from 0.5 keeps the secret in plaintext until `ssdiskdb-server migrate-config up` ([details](/security/authentication/#key-storage)). Anyone who can read both the settings file and the key file can still read the secret, which is one more reason to give it only the [permissions](#permissions) above.
 
 To change the connection, choose **Change** in the dashboard. If you keep the same endpoint and access key ID, you can leave the secret empty to keep the stored one.
 

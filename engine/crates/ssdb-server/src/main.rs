@@ -9,7 +9,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--help") {
         println!(
-            "ssdiskdb-server [start] [--config <TOML>] [--path <folder>] [--host <address>] [--port <port>] [--grpc-port <port>]\nssdiskdb-server repair --path <folder>\nssdiskdb-server restore --path <folder> <backup> [--mode replace|merge]\nssdiskdb-server migrate-config up|down --path <folder> [--yes]"
+            "ssdiskdb-server [start] [--config <TOML>] [--path <folder>] [--host <address>] [--port <port>] [--grpc-port <port>]\nssdiskdb-server repair --path <folder>\nssdiskdb-server restore --path <folder> <backup> [--mode replace|merge]\nssdiskdb-server migrate-config up|down --path <folder> [--secrets-key-file <file>] [--yes]"
         );
         return Ok(());
     }
@@ -27,7 +27,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ssdb_server::run(config, ssdb_server::shutdown_signal()).await
 }
 
-/// `migrate-config up|down --path <folder> [--yes]`: moves the configuration
+/// `migrate-config up|down --path <folder> [--secrets-key-file <file>] [--yes]`: moves the configuration
 /// database between schema v1 (0.5, plaintext API keys) and v2 (hashed keys).
 fn migrate_config(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     let direction = args.get(1).map(String::as_str);
@@ -36,7 +36,7 @@ fn migrate_config(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         Some("down") => false,
         _ => {
             return Err(
-                "Usage: ssdiskdb-server migrate-config up|down --path <folder> [--yes]".into(),
+                "Usage: ssdiskdb-server migrate-config up|down --path <folder> [--secrets-key-file <file>] [--yes]".into(),
             );
         }
     };
@@ -56,7 +56,12 @@ fn migrate_config(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
         println!("{warning}\nStop the server first, then run the command again with --yes.");
         std::process::exit(2);
     }
-    let done = ssdb_server::auth::migrate(&path, up).map_err(|e| e.to_string())?;
+    let key_file = args
+        .windows(2)
+        .find(|pair| pair[0] == "--secrets-key-file")
+        .map(|pair| std::path::PathBuf::from(&pair[1]));
+    let done = ssdb_server::auth::migrate_with(&path, up, key_file.as_deref())
+        .map_err(|e| e.to_string())?;
     if done.backup.is_none() {
         println!(
             "The configuration database is already at schema v{}.",
@@ -70,6 +75,16 @@ fn migrate_config(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
     );
     if let Some(backup) = &done.backup {
         println!("The previous file is kept as {}.", backup.display());
+    }
+    if done.secrets_changed {
+        println!(
+            "{}",
+            if up {
+                "The object storage secret is now encrypted with the secrets key file."
+            } else {
+                "The object storage secret is stored in plaintext again."
+            }
+        );
     }
     for (address, key) in &done.new_keys {
         println!("New API key for {address}: {key}");

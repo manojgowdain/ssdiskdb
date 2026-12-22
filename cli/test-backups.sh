@@ -94,6 +94,9 @@ if [ -z "$FIXTURE" ]; then
   t "still not connected"   0 '^Backups in [^ ]+$'                 -- bash -c 'ssdiskdb backups list | head -1'
 fi
 t "connect"                 0 "^Connected to $BUCKET\. "           -- ssdiskdb backups connect --endpoint "$S3" --region "$REGION" --bucket "$BUCKET" --folder ssdb-cli-test --addressing path
+# The object storage secret is stored encrypted (step 13.3): not in the file or its WAL.
+t "secret not stored"       1 ''                                   -- bash -c 'cat "$DATA"/ssdiskdb-config.sqlite* | grep -aqF -- "$AWS_SECRET_ACCESS_KEY"'
+t "secrets key file"        0 ''                                   -- test -s "$DATA/ssdiskdb-secrets.key"
 t "list names the bucket"   0 "^Backups in .* and $BUCKET \("     -- ssdiskdb backups list
 t "upload"                  0 "^Uploaded $NAME$"                   -- ssdiskdb backups upload "$NAME"
 t "here + storage"          0 "  $NAME .*  here \+ storage$"      -- ssdiskdb backups list

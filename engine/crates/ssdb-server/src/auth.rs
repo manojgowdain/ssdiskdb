@@ -445,6 +445,8 @@ pub struct Migration {
     pub backup: Option<std::path::PathBuf>,
     /// Going down: the new key of each server whose key was stored hashed.
     pub new_keys: Vec<(String, String)>,
+    /// Whether the object storage secret was encrypted (up) or decrypted (down).
+    pub secrets_changed: bool,
 }
 
 /// Moves the configuration file of `folder` to schema v2 (`up`: keys hashed,
@@ -452,6 +454,17 @@ pub struct Migration {
 /// a new plaintext key, since a hash cannot be turned back). Refuses while a
 /// server runs on the folder. Takes a copy of the file first.
 pub fn migrate(folder: &Path, up: bool) -> Result<Migration> {
+    migrate_with(folder, up, None)
+}
+
+/// [`migrate`] with the secrets key file (default `<folder>/ssdiskdb-secrets.key`):
+/// `up` encrypts the stored object storage secret with it (creating it when
+/// missing), `down` decrypts it.
+pub fn migrate_with(folder: &Path, up: bool, key_file: Option<&Path>) -> Result<Migration> {
+    let key_file = key_file.map_or_else(
+        || folder.join(ssdb_core::secrets::KEY_FILE),
+        Path::to_path_buf,
+    );
     let path = folder.join(FILE);
     if !path.exists() {
         return Err(format!("{} not found", path.display()).into());
@@ -479,6 +492,7 @@ pub fn migrate(folder: &Path, up: bool) -> Result<Migration> {
     db.execute("VACUUM INTO ?1", [backup.to_string_lossy()])?;
     let tx = db.transaction()?;
     let mut new_keys = Vec::new();
+    let mut secrets_changed = false;
     if up {
         tx.execute_batch(
             "ALTER TABLE servers ADD COLUMN key_hash TEXT NOT NULL DEFAULT '';
@@ -486,7 +500,16 @@ pub fn migrate(folder: &Path, up: bool) -> Result<Migration> {
         )?;
         add_scopes_column(&tx)?;
         hash_plaintext_rows(&tx)?;
+        let key =
+            ssdb_core::secrets::SecretBox::load_or_create(&key_file).map_err(|e| e.message())?;
+        secrets_changed =
+            ssdb_core::backup_manager::seal_stored(&tx, &key).map_err(|e| e.message())?;
     } else {
+        if has_sealed_secrets(&tx)? {
+            let key = ssdb_core::secrets::SecretBox::load(&key_file).map_err(|e| e.message())?;
+            secrets_changed =
+                ssdb_core::backup_manager::open_stored(&tx, &key).map_err(|e| e.message())?;
+        }
         let hashed: Vec<String> = tx
             .prepare("SELECT address FROM servers WHERE api_key='' ORDER BY address")?
             .query_map([], |r| r.get(0))?
@@ -514,7 +537,22 @@ pub fn migrate(folder: &Path, up: bool) -> Result<Migration> {
         to,
         backup: Some(backup),
         new_keys,
+        secrets_changed,
     })
+}
+
+/// Whether the backup settings hold an encrypted object storage secret.
+fn has_sealed_secrets(db: &Connection) -> Result<bool> {
+    let text: Option<String> = db
+        .query_row(
+            "SELECT value FROM meta WHERE key='backup-manager:settings'",
+            [],
+            |r| r.get(0),
+        )
+        .optional()?;
+    Ok(text
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .is_some_and(|v| ssdb_core::secrets::has_sealed(&v["storage"])))
 }
 
 /// Whether the control endpoint a running server records answers.
@@ -874,5 +912,37 @@ mod tests {
             .prepare("SELECT scopes FROM servers")
             .is_ok();
         assert!(!has_scopes, "down drops the scopes column");
+    }
+
+    #[test]
+    fn migrate_seals_and_opens_the_storage_secret() {
+        let dir = corpus_copy();
+        let stored =
+            r#"{"storage":{"region":"auto","accessKeyId":"AKIA","secretAccessKey":"s3-secret"}}"#;
+        let settings = |dir: &Path| -> String {
+            Connection::open(dir.join(FILE))
+                .unwrap()
+                .query_row(
+                    "SELECT value FROM meta WHERE key='backup-manager:settings'",
+                    [],
+                    |r| r.get(0),
+                )
+                .unwrap()
+        };
+        Connection::open(dir.path().join(FILE))
+            .unwrap()
+            .execute(
+                "INSERT OR REPLACE INTO meta VALUES('backup-manager:settings',?1)",
+                [stored],
+            )
+            .unwrap();
+        let key_file = dir.path().join("elsewhere.key");
+        let up = migrate_with(dir.path(), true, Some(&key_file)).unwrap();
+        assert!(up.secrets_changed && key_file.exists());
+        assert!(!settings(dir.path()).contains("s3-secret"));
+        // Down needs the same key file.
+        assert!(migrate_with(dir.path(), false, Some(&dir.path().join("missing.key"))).is_err());
+        let down = migrate_with(dir.path(), false, Some(&key_file)).unwrap();
+        assert!(down.secrets_changed && settings(dir.path()).contains("s3-secret"));
     }
 }

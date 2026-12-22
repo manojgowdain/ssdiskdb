@@ -65,6 +65,27 @@ fn put(db: &Connection, key: &str, value: &str) -> Result<()> {
 fn settings(db: &Connection) -> Result<Json> {
     get(db, SETTINGS)?.map_or(Ok(json!({})), |s| serde_json::from_str(&s).map_err(error))
 }
+/// Seals the object storage secrets stored in plaintext. Returns whether
+/// anything changed.
+pub fn seal_stored(db: &Connection, key: &crate::secrets::SecretBox) -> Result<bool> {
+    let mut data = settings(db)?;
+    if data["storage"].is_object() && key.seal_fields(&mut data["storage"])? {
+        put(db, SETTINGS, &data.to_string())?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+/// Decrypts the stored object storage secrets (going back to schema v1).
+/// Returns whether anything changed.
+pub fn open_stored(db: &Connection, key: &crate::secrets::SecretBox) -> Result<bool> {
+    let mut data = settings(db)?;
+    if crate::secrets::has_sealed(&data["storage"]) {
+        key.open_fields(&mut data["storage"])?;
+        put(db, SETTINGS, &data.to_string())?;
+        return Ok(true);
+    }
+    Ok(false)
+}
 fn config(db: &Connection) -> Result<(Schedule, Option<u64>, Json)> {
     let data = settings(db)?;
     let s = &data["schedule"];
@@ -100,15 +121,32 @@ pub struct Manager<S: Storage> {
     busy: tokio::sync::Mutex<()>,
     changed: Notify,
     last_error: Mutex<Option<String>>,
+    /// Seals the stored object storage secrets (step 13.3); None for a
+    /// schema v1 (0.5) configuration file, which keeps them in plaintext.
+    secrets: Option<Arc<crate::secrets::SecretBox>>,
 }
 impl<S: Storage> Manager<S> {
     /// Attach to the engine meta table, preserving all unrelated settings.
     pub fn new(core: Arc<Core<S>>, db: Connection, dir: PathBuf, fixed: bool) -> Result<Self> {
+        Self::with_secrets(core, db, dir, fixed, None)
+    }
+    /// [`Self::new`] with a key for the stored secrets: values stored in
+    /// plaintext are sealed now.
+    pub fn with_secrets(
+        core: Arc<Core<S>>,
+        db: Connection,
+        dir: PathBuf,
+        fixed: bool,
+        secrets: Option<Arc<crate::secrets::SecretBox>>,
+    ) -> Result<Self> {
         db.execute_batch(
             "CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)",
         )
         .map_err(error)?;
         config(&db)?;
+        if let Some(key) = &secrets {
+            seal_stored(&db, key)?;
+        }
         Ok(Self {
             core,
             db: Mutex::new(db),
@@ -117,7 +155,21 @@ impl<S: Storage> Manager<S> {
             busy: Default::default(),
             changed: Notify::new(),
             last_error: Default::default(),
+            secrets,
         })
+    }
+    /// Stored object storage settings with their secrets decrypted.
+    fn opened(&self, mut storage: Json) -> Result<Json> {
+        match &self.secrets {
+            Some(key) => key.open_fields(&mut storage)?,
+            None if crate::secrets::has_sealed(&storage) => {
+                return Err(error(
+                    "The object storage secret is encrypted, but this server has no secrets key (configuration schema v1)",
+                ));
+            }
+            None => {}
+        }
+        Ok(storage)
     }
     /// Prevent managed file operations from overlapping automatic backups.
     pub async fn exclusive(&self) -> tokio::sync::MutexGuard<'_, ()> {
@@ -125,7 +177,8 @@ impl<S: Storage> Manager<S> {
     }
     /// Connected storage configuration, only for the trusted management service.
     pub fn storage_settings(&self) -> Result<Json> {
-        Ok(config(&self.db.lock().unwrap())?.2)
+        let storage = config(&self.db.lock().unwrap())?.2;
+        self.opened(storage)
     }
     /// Return the schedule and last attempt time in epoch milliseconds.
     pub fn status(&self) -> Result<(Schedule, Option<u64>)> {
@@ -143,7 +196,7 @@ impl<S: Storage> Manager<S> {
             return Err(error("Expected object storage settings"));
         }
         let previous = settings(&self.db.lock().unwrap())?;
-        let old = &previous["storage"];
+        let old = &self.opened(previous["storage"].clone())?;
         // AWS S3 needs only a region: store the endpoint it implies, so status shows it.
         let region = storage["region"].as_str().map(str::trim).unwrap_or("");
         if storage["endpoint"]
@@ -189,6 +242,10 @@ impl<S: Storage> Manager<S> {
         let object = data
             .as_object_mut()
             .ok_or_else(|| error("Invalid backup settings"))?;
+        let mut checked = checked;
+        if let Some(key) = &self.secrets {
+            key.seal_fields(&mut checked)?;
+        }
         object.insert("storage".into(), checked);
         put(&db, SETTINGS, &data.to_string())
     }
@@ -241,6 +298,13 @@ impl<S: Storage> Manager<S> {
             }
             put(&db, LAST, &now.to_string())?;
             (s, storage)
+        };
+        let storage = match self.opened(storage) {
+            Ok(storage) => storage,
+            Err(e) => {
+                *self.last_error.lock().unwrap() = Some(e.to_string());
+                return Err(e);
+            }
         };
         let outcome = self.create(now, s, storage).await;
         *self.last_error.lock().unwrap() = outcome.as_ref().err().map(|e| e.to_string());
@@ -372,4 +436,61 @@ async fn backup_manager_schedule() {
             .count(),
         1
     );
+}
+#[tokio::test]
+async fn backup_manager_seals_the_storage_secret() {
+    let core = Arc::new(
+        Core::open(ssdb_storage::MemStorage::new(), Default::default())
+            .await
+            .unwrap(),
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("meta.sqlite");
+    let stored =
+        r#"{"storage":{"region":"auto","accessKeyId":"AKIA","secretAccessKey":"s3-secret"}}"#;
+    let db = Connection::open(&file).unwrap();
+    db.execute_batch("CREATE TABLE meta(key TEXT PRIMARY KEY,value TEXT NOT NULL)")
+        .unwrap();
+    put(&db, SETTINGS, stored).unwrap();
+    drop(db);
+    let key = Arc::new(
+        crate::secrets::SecretBox::load_or_create(&dir.path().join(crate::secrets::KEY_FILE))
+            .unwrap(),
+    );
+    let open = |secrets| {
+        Manager::with_secrets(
+            core.clone(),
+            Connection::open(&file).unwrap(),
+            dir.path().into(),
+            false,
+            secrets,
+        )
+        .unwrap()
+    };
+    // With a key: sealed on disk at once, plaintext to the trusted callers.
+    let m = open(Some(key.clone()));
+    let raw = get(&m.db.lock().unwrap(), SETTINGS).unwrap().unwrap();
+    assert!(
+        !raw.contains("s3-secret") && raw.contains("enc:v1:"),
+        "{raw}"
+    );
+    assert_eq!(
+        m.storage_settings().unwrap()["secretAccessKey"],
+        "s3-secret"
+    );
+    assert_eq!(m.storage_settings().unwrap()["accessKeyId"], "AKIA");
+    drop(m);
+    // Without the key (a v1 file): a clear error, never the sealed text.
+    let m = open(None);
+    let refused = m.storage_settings().unwrap_err().message();
+    assert!(refused.contains("no secrets key"), "{refused}");
+    drop(m);
+    // Going back to v1 decrypts it.
+    let db = Connection::open(&file).unwrap();
+    assert!(open_stored(&db, &key).unwrap());
+    assert_eq!(
+        get(&db, SETTINGS).unwrap().unwrap(),
+        serde_json::from_str::<Json>(stored).unwrap().to_string()
+    );
+    assert!(!open_stored(&db, &key).unwrap(), "nothing left to open");
 }

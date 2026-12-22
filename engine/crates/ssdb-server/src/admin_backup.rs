@@ -53,12 +53,18 @@ pub struct Backups {
 }
 impl Backups {
     /// Initialize against the existing engine SQLite file.
-    pub fn new(core: Arc<Core<LevelStorage>>, folder: &Path, dir: PathBuf) -> Result<Self> {
+    pub fn new(
+        core: Arc<Core<LevelStorage>>,
+        folder: &Path,
+        secrets: Option<Arc<ssdb_core::secrets::SecretBox>>,
+        dir: PathBuf,
+    ) -> Result<Self> {
         let db =
             rusqlite::Connection::open(folder.join("ssdiskdb-config.sqlite")).map_err(internal)?;
         db.busy_timeout(std::time::Duration::from_secs(5))
             .map_err(internal)?;
-        let manager = Manager::new(core.clone(), db, dir.clone(), false).map_err(internal)?;
+        let manager = Manager::with_secrets(core.clone(), db, dir.clone(), false, secrets)
+            .map_err(internal)?;
         Ok(Self {
             core,
             manager: Arc::new(manager),

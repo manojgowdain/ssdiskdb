@@ -40,6 +40,7 @@ pub mod queue;
 pub mod rate_limit;
 pub mod restore;
 pub mod scan;
+pub mod secrets;
 pub mod set;
 pub mod stats;
 pub mod stream;

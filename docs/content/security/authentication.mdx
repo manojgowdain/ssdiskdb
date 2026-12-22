@@ -88,7 +88,11 @@ convert it. Stop the server, then:
 ssdiskdb-server migrate-config up --path /var/lib/ssdiskdb --yes
 ```
 
-It first keeps a copy of the file (`ssdiskdb-config.sqlite.pre-v2.bak`).
+It first keeps a copy of the file (`ssdiskdb-config.sqlite.pre-v2.bak`;
+it still holds the old plaintext values, so delete it once the server runs).
+`up` also encrypts the stored object storage secret with the secrets key file
+(`--secrets-key-file <file>`, by default `ssdiskdb-secrets.key` in the folder;
+[details](/guides/backup-to-s3/#secret)), and `down` decrypts it again.
 **SSDiskDB 0.5 cannot read the result.** To go back (for example before
 downgrading to 0.5), `migrate-config down` restores schema v1; a hash cannot
 be turned back into its key, so every server then gets a new key, printed
