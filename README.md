@@ -18,7 +18,7 @@ your data, your API and your tools:
 | Dashboard backend | Node.js, same process as the engine | **Go** (`ssdiskdb-dashboard`), the same React UI, its own SQLite file |
 | CLI | Node.js | **Go** (`ssdiskdb`) |
 | App protocols | HTTP RPC, REST `/v1`, gRPC, Redis protocol | the same, unchanged, on the same port 8971 |
-| SDKs | Node.js (embedded or remote), Python, Go | Node.js, Python, Go and **Rust**, all remote clients of the server |
+| SDKs | Node.js (embedded or remote), Python, Go | Node.js, Python, Go, **Rust** and **Java**, all remote clients of the server (gRPC by default, or HTTP) |
 | Install | `install.sh` installs Node.js and the npm package | `install.sh` installs the server, the dashboard and the CLI together, one download |
 
 **What stays the same:** existing 0.5 data folders, backups and API keys
@@ -265,9 +265,15 @@ Read https://ssdiskdb.js.org/ai/ and integrate SSDiskDB into this project.
 - **Operations:** configurable write durability (fsync), read-only mode, health
   and integrity checks, LevelDB repair and compaction, latency percentiles and a
   Prometheus `/metrics` endpoint.
+- **Messaging (1.0):** Pub/Sub with NATS-style subjects (`orders.*`,
+  `orders.>`), binary messages and request/reply, over the Redis protocol,
+  gRPC and HTTP (Server-Sent Events for browsers); blocking commands
+  (`BLPOP`, `BLMOVE`, `BZPOPMIN`, `XREAD BLOCK`) that wake on the write;
+  stream consumer groups (`XGROUP`, `XREADGROUP`, `XACK`, `XPENDING`,
+  `XAUTOCLAIM`) and age-based stream retention (`MAXAGE`).
 - **Remote access** over the HTTP API (OpenAPI 3.1), gRPC and the Redis
   protocol (RESP2 and RESP3), with per-application API keys and isolated
-  namespaces; native clients for Node.js, Python and Go.
+  namespaces; native clients for Node.js, Python, Go, Rust and Java.
 - **Security:** no default credentials, password-protected dashboard accounts
   with admin, senior and junior roles, login throttling, TLS for every
   transport.
@@ -280,11 +286,16 @@ Read https://ssdiskdb.js.org/ai/ and integrate SSDiskDB into this project.
 
 | Folder | What it holds |
 | --- | --- |
-| [`legacy/node-0.x/`](legacy/node-0.x/) | The npm/JSR package: the library, the `ssdiskdb` CLI and the dashboard. Its [README](legacy/node-0.x/README.md) is the full API guide. |
-| [`python-sdk/`](python-sdk/) | The Python client, on [PyPI](https://pypi.org/project/ssdiskdb/) (`pip install ssdiskdb`). |
-| [`go-sdk/`](go-sdk/) | Working copy of the Go client, released from [ssdiskdb-go](https://github.com/manojgowdain/ssdiskdb-go) (`go get github.com/manojgowdain/ssdiskdb-go`). |
-| [`docs/`](docs/) | The documentation site, <https://ssdiskdb.js.org> (Docusaurus). |
-| `test.js` | An end-to-end test of every feature against a running server. Set `DB_URL` in `.env.local` (`ssdiskdb+grpc://…@localhost:8972/<id>` or `ssdiskdb://…@localhost:8971/<id>`), then run `node test.js`. |
+| [`engine/`](engine/) | The 1.0 database server, `ssdiskdb-server` (Rust, LevelDB): HTTP/REST, gRPC and Redis protocol |
+| [`dashboard/`](dashboard/) | The 1.0 dashboard, `ssdiskdb-dashboard` (Go backend, React UI in `dashboard/web/`) |
+| [`cli/`](cli/) | The 1.0 command line, `ssdiskdb` (Go) |
+| [`node-sdk/`](node-sdk/), [`python-sdk/`](python-sdk/), [`go-sdk/`](go-sdk/), [`rust-sdk/`](rust-sdk/), [`java-sdk/`](java-sdk/) | The 1.0 clients (gRPC by default, or HTTP). Python is on [PyPI](https://pypi.org/project/ssdiskdb/); Go is released from [ssdiskdb-go](https://github.com/manojgowdain/ssdiskdb-go) |
+| [`proto/`](proto/), [`api-spec/`](api-spec/) | The gRPC and REST contracts |
+| [`conformance/`](conformance/), [`test/`](test/) | The error contract and the cross-language suites every client must pass |
+| [`playwright/`](playwright/) | **One run for the whole project**: the engine's HTTP API and the dashboard in a real browser, plus every suite above, in one report |
+| [`legacy/node-0.x/`](legacy/node-0.x/) | The 0.x npm/JSR package: the library, the `ssdiskdb` CLI and the dashboard. Its [README](legacy/node-0.x/README.md) is the full 0.x API guide |
+| [`docs/`](docs/) | The documentation site, <https://ssdiskdb.js.org> (Docusaurus) |
+| [`project-phases/`](project-phases/) | Build status, step checklists and session log for 1.0.0 |
 
 ## Links
 
@@ -299,6 +310,36 @@ Read https://ssdiskdb.js.org/ai/ and integrate SSDiskDB into this project.
 ## Development
 
 ```bash
-cd legacy/node-0.x && npm ci && npm run build && npm test   # library, CLI and dashboard
-cd docs && npm ci && npm start                  # documentation site on http://localhost:3000
+cd engine && cargo build -p ssdb-server && cargo test --workspace   # the 1.0 server
+cd node-sdk && npm ci && npm test                                    # the 1.0 Node.js client
+cd legacy/node-0.x && npm ci && npm run build && npm test            # the 0.x library, CLI and dashboard
+cd docs && npm ci && npm start                                       # documentation site on http://localhost:3000
 ```
+
+### Testing everything
+
+[`playwright/`](playwright/) tests the whole project in one run and one HTML
+report. It starts the real server and dashboard on free ports in a temporary
+folder, then:
+
+- **`api`** checks the engine's HTTP API, Pub/Sub over HTTP (live streams,
+  request/reply) and the dashboard's JSON API;
+- **`dashboard`** drives the dashboard in Chromium: sign-in, every page, and
+  the main task on each page;
+- **`suites`** runs every existing suite as one test each: the engine (fmt,
+  clippy, tests), every SDK, the dashboard and CLI, and the 14 conformance
+  suites. A suite whose toolchain is missing is skipped with the reason.
+
+```bash
+npm --prefix dashboard/web ci && npm --prefix dashboard/web run build   # once: the UI the dashboard embeds
+cd playwright && npm ci && npx playwright install chromium               # once
+npm run test:api && npm run test:ui                                     # seconds
+SSDB_E2E_STACK=0 npx playwright test --project=suites                   # every suite (long)
+npx playwright test --project=suites --grep @python                     # one area: @engine @sdk @python @go @rust @java @dashboard @cli @conformance
+npm run report                                                          # open the report
+```
+
+GitHub CI runs it on every push (job **Playwright (whole project)**) and
+keeps the report as a build artifact. When code changes, its tests in
+`playwright/` change in the same commit; see the
+[plan](docs/superpowers/plans/2026-12-22-playwright-e2e.md).
