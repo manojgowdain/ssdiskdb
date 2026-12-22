@@ -11,7 +11,7 @@ const target=path.join(root,"engine","target");
 const suffix=process.platform==="win32"?".exe":"";
 const exe=path.join(target,"debug","ssdiskdb-server"+suffix);
 const grpcurl=path.join(target,"grpcurl"+suffix);
-const {toWire,fromWire}=require(path.join(root,"node-sdk","dist","cjs","core","wire-json.js"));
+const {toWire,fromWire}=require(path.join(root,"legacy","node-0.x","dist","cjs","core","wire-json.js"));
 async function openDb(t){
     const storagePath=mkdtempSync(path.join(os.tmpdir(),"ssdb-redis-suite-"));
     let child,address,token,respAddress;
@@ -56,5 +56,5 @@ async function openDb(t){
     });
     return {db,storagePath};
 }
-const helper=require.resolve(path.join(root,"node-sdk","tests","helpers.cjs"));
+const helper=require.resolve(path.join(root,"legacy","node-0.x","tests","helpers.cjs"));
 require.cache[helper]={id:helper,filename:helper,loaded:true,exports:{openDb}};

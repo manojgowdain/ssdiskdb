@@ -1,4 +1,4 @@
-//! The record envelope, identical to SSDiskDB 0.5 (`node-sdk/core/codec.ts`).
+//! The record envelope, identical to SSDiskDB 0.5 (`legacy/node-0.x/core/codec.ts`).
 //!
 //! ```text
 //! [flags: 1 byte][expiresAt: 8 bytes, u64 big-endian, ms since the epoch][payload]

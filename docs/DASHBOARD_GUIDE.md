@@ -2,7 +2,7 @@
 
 Internal summary of the browser dashboard ("SSDiskDB Insights"). The public,
 illustrated guide is `docs/content/developer-tools/dashboard.md` (`/dashboard/`).
-Source: `node-sdk/dashboard/server.ts` (HTTP API) and `node-sdk/dashboard/ui/src` (React UI).
+Source: `legacy/node-0.x/dashboard/server.ts` (HTTP API) and `legacy/node-0.x/dashboard/ui/src` (React UI).
 
 The dashboard is served by the SSDiskDB server; the browser never opens
 LevelDB. Start it with `ssdiskdb start`, `ssdiskdb service install`, or:

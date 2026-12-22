@@ -586,7 +586,7 @@ Behaviour changes to plan for:
 - RESP `TTL` answers in seconds.
 - New dashboard usernames may only use letters, digits, `.`, `_`, `@` and `-`.
 
-The [changelog](https://github.com/manojgowdain/ssdiskdb/blob/main/node-sdk/CHANGELOG.md) has the full list.
+The [changelog](https://github.com/manojgowdain/ssdiskdb/blob/main/legacy/node-0.x/CHANGELOG.md) has the full list.
 
 ## Redis compatibility {#compatibility}
 
@@ -623,11 +623,11 @@ Other languages can generate gRPC stubs from `proto/ssdiskdb.proto`, or generate
 -   [Scoped npm package](https://www.npmjs.com/package/@manojgowdain/ssdiskdb)
 -   [JSR package](https://jsr.io/@manojgowdain/ssdiskdb)
 -   [LevelDB project](https://github.com/google/leveldb)
--   [README and API detail](https://github.com/manojgowdain/ssdiskdb/blob/main/node-sdk/README.md)
+-   [README and API detail](https://github.com/manojgowdain/ssdiskdb/blob/main/legacy/node-0.x/README.md)
 -   [Documentation audit](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/DOCUMENTATION_AUDIT.md)
 -   [Documentation feature matrix](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/DOCUMENTATION_FEATURE_MATRIX.md)
 -   [Redis parity matrix](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/REDIS_PARITY_MATRIX.md)
--   [Historical benchmark results](https://github.com/manojgowdain/ssdiskdb/blob/main/node-sdk/benchmark/results.md)
+-   [Historical benchmark results](https://github.com/manojgowdain/ssdiskdb/blob/main/legacy/node-0.x/benchmark/results.md)
 -   [Production roadmap](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/PRODUCTION_ROADMAP.md)
 -   [Distributed architecture proposal](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/DISTRIBUTED_ARCHITECTURE.md)
 -   [Maintainer website](https://manojgowda.in/)

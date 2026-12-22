@@ -1,5 +1,5 @@
 //! `Core`: the data model on a [`Storage`], the Rust form of 0.5's `DatabaseCore`
-//! (`node-sdk/core/index.ts`): the record layer, `get`, `set`, `del`, `exists` (5.6) and the TTL
+//! (`legacy/node-0.x/core/index.ts`): the record layer, `get`, `set`, `del`, `exists` (5.6) and the TTL
 //! operations (5.7), the TTL sweeper (5.8), string operations (5.9), key operations (5.10);
 //! the other operations come in the next steps of
 //! phase 5.
@@ -37,7 +37,7 @@ pub const FIELD_KEYS_MARKER: &str = "config:format:field_keys_v2";
 /// Marker of the 0.5 sorted-set score index.
 pub const ZSET_INDEX_MARKER: &str = "config:format:zset_index_v1";
 
-/// How often 0.5's TTL sweeper runs (`DEFAULT_INTERVAL` in `node-sdk/core/ttl.ts`), in ms.
+/// How often 0.5's TTL sweeper runs (`DEFAULT_INTERVAL` in `legacy/node-0.x/core/ttl.ts`), in ms.
 pub const DEFAULT_SWEEP_INTERVAL_MS: u64 = 1000;
 /// How many `ttl/` rows one sweep looks at, at most (`DEFAULT_BATCH`).
 pub const DEFAULT_SWEEP_BATCH: usize = 500;
@@ -77,7 +77,7 @@ impl Drop for SweeperHandle {
     }
 }
 
-/// Reads `ttl/<expiresAt>/<full key>` (`parseIndexKey` in `node-sdk/core/ttl.ts`).
+/// Reads `ttl/<expiresAt>/<full key>` (`parseIndexKey` in `legacy/node-0.x/core/ttl.ts`).
 fn parse_ttl_index_key(index_key: &str) -> Option<(u64, &str)> {
     let rest = index_key.strip_prefix("ttl/")?;
     let (at, full_key) = rest.split_once('/')?;
@@ -781,7 +781,7 @@ impl<S: Storage> Core<S> {
         Ok(self.set_key_expiry(key, None).await? > 0)
     }
 
-    /// One pass of the TTL sweeper (`runCleanup` in `node-sdk/core/ttl.ts`): looks at up to
+    /// One pass of the TTL sweeper (`runCleanup` in `legacy/node-0.x/core/ttl.ts`): looks at up to
     /// `batch_size` due `ttl/` rows, oldest first. Under the key's lock, a record whose expiry
     /// is still the row's is deleted with its `zs:` row; the `ttl/` row goes either way (a
     /// stale row, left by an overwrite or a moved expiry, deletes nothing else). Like 0.5,

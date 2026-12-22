@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
-const dist = path.resolve(root, "..", "dashboard", "web", "dist");
+const dist = path.resolve(root, "..", "..", "dashboard", "web", "dist");
 const output = path.join(root, "dashboard", "ui-assets.generated.ts");
 const TYPES = {
   ".html": "text/html; charset=utf-8",

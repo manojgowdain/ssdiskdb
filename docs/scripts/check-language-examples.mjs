@@ -13,7 +13,7 @@
 // A following ```text output block, if any, must equal what the program prints.
 // Every program runs in a freshly emptied namespace.
 //
-//   (cd ../node-sdk && npm run build)
+//   (cd ../legacy/node-0.x && npm run build)
 //   node scripts/check-language-examples.mjs                 # runs the Python examples
 //   node scripts/check-language-examples.mjs --go-out <dir>  # also writes each Go example
 //                                                            # to <dir>/exNNN/main.go
@@ -28,7 +28,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = join(root, "..");
-const cli = join(repo, "node-sdk", "dist", "cjs", "cli", "index.js");
+const cli = join(repo, "legacy", "node-0.x", "dist", "cjs", "cli", "index.js");
 const PLACEHOLDER = "ssdiskdb://<api-key>@localhost:8971/my-app";
 const args = process.argv.slice(2);
 const flag = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };

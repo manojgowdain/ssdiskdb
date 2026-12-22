@@ -1,4 +1,4 @@
-// Embeds proto/ssdiskdb.proto into core/grpc/proto-schema.generated.ts as the
+// Embeds proto/ssdiskdb.proto into src/grpc/proto-schema.generated.ts as the
 // JSON form that @grpc/proto-loader's fromJSON() accepts, so the gRPC client and
 // server never read a file at runtime. Deno and JSR need this: there the package
 // is a set of https modules, so no path to the .proto file exists.
@@ -10,7 +10,7 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const source = path.join(root, "proto", "ssdiskdb.proto");
-const output = path.join(root, "core", "grpc", "proto-schema.generated.ts");
+const output = path.join(root, "src", "grpc", "proto-schema.generated.ts");
 
 // The protobufjs that @grpc/proto-loader itself uses.
 const loaderDir = path.dirname(require.resolve("@grpc/proto-loader/package.json"));

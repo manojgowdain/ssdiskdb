@@ -6,7 +6,7 @@
 // transports disagree. Go examples are written to go-sdk/docs_examples_test.go,
 // so that `go vet` compiles them.
 //
-//   (cd ../node-sdk && npm run build) && npm run api:reference
+//   (cd ../legacy/node-0.x && npm run build) && npm run api:reference
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,7 +21,7 @@ import { EXAMPLES, PAGES } from "./api-examples.mjs";
 const run = promisify(execFile);
 const docs = join(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = join(docs, "..");
-const requireFromSdk = createRequire(join(repo, "node-sdk", "package.json"));
+const requireFromSdk = createRequire(join(repo, "legacy", "node-0.x", "package.json"));
 const { connect } = requireFromSdk("./dist/cjs/core/index.js");
 const { DATA_OPERATIONS, getDataOperation } = requireFromSdk("./dist/cjs/core/operation-catalog.js");
 const { OPERATION_DOCS } = requireFromSdk("./dist/cjs/core/operation-docs.js");
@@ -56,7 +56,7 @@ db.config.upsertServer(SERVER_ID, { apiKey: API_KEY });
 const native = await connect(`ssdiskdb://${API_KEY}@127.0.0.1:${port}/${SERVER_ID}`);
 const redis = createClient({ url: `redis://${SERVER_ID}:${API_KEY}@${respAddress}`, RESP: 2 });
 await redis.connect();
-const proto = grpc.loadPackageDefinition(protoLoader.loadSync(join(repo, "node-sdk", "proto", "ssdiskdb.proto"), { keepCase: true }));
+const proto = grpc.loadPackageDefinition(protoLoader.loadSync(join(repo, "legacy", "node-0.x", "proto", "ssdiskdb.proto"), { keepCase: true }));
 const stub = new proto.ssdiskdb.v1.SSDiskDB(`127.0.0.1:${grpcPort}`, grpc.credentials.createInsecure());
 const metadata = new grpc.Metadata();
 metadata.set("authorization", `Bearer ${API_KEY}`);
@@ -136,7 +136,7 @@ for (const { name } of DATA_OPERATIONS) {
     results[name].redis = reply(example.show ?? answer);
   }
   await reset();
-  const { stdout } = await run(process.execPath, [join(repo, "node-sdk/dist/cjs/cli/index.js"), "db", "call", name, JSON.stringify(example.args), "--remote", `http://127.0.0.1:${port}`, "--apiKey", API_KEY, "--serverId", SERVER_ID, "--yes"]);
+  const { stdout } = await run(process.execPath, [join(repo, "legacy/node-0.x/dist/cjs/cli/index.js"), "db", "call", name, JSON.stringify(example.args), "--remote", `http://127.0.0.1:${port}`, "--apiKey", API_KEY, "--serverId", SERVER_ID, "--yes"]);
   results[name].cli = example.show === undefined ? stdout.trim() : String(example.show);
 }
 
@@ -243,7 +243,7 @@ sidebar_label: "${page.label}"
 sidebar_position: ${index + 2}
 ---
 
-{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or node-sdk/core/operation-docs.ts instead. */}
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or legacy/node-0.x/core/operation-docs.ts instead. */}
 
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
@@ -321,7 +321,7 @@ slug: /commands/${name}/
 sidebar_label: "${name}"
 ---
 
-{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or node-sdk/core/operation-docs.ts instead. */}
+{/* Written by scripts/generate-api-reference.mjs. Change scripts/api-examples.mjs or legacy/node-0.x/core/operation-docs.ts instead. */}
 
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";

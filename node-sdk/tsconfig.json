@@ -5,15 +5,13 @@
     "moduleResolution": "Node",
     "declaration": true,
     "outDir": "./dist/esm",
-    "rootDir": ".",
+    "rootDir": "./src",
     "strict": true,
     "rewriteRelativeImportExtensions": true,
     "esModuleInterop": true,
     "skipLibCheck": true
   },
   "include": [
-    "core",
-    "cli",
-    "dashboard/*.ts"
+    "src"
   ]
 }

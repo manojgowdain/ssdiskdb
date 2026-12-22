@@ -1,5 +1,5 @@
 //! Per-key async locks, sharded: the Rust form of 0.5's `withKeyLock` / `withKeyLocks`
-//! (`node-sdk/core/index.ts`).
+//! (`legacy/node-0.x/core/index.ts`).
 //!
 //! A key maps to one of a fixed number of shards (a hash of its bytes), and each shard is a
 //! FIFO-fair `tokio::sync::Mutex`, so writers of one key run one at a time, in arrival order,

@@ -1,10 +1,7 @@
 {
   "name": "@manojgowdain/ssdiskdb",
-  "version": "0.5.1",
-  "bin": {
-    "ssdiskdb": "dist/cjs/cli/index.js"
-  },
-  "description": "Persistent Storage. Intelligent Caching. A disk-first key-value database built on LevelDB with persistent storage, intelligent caching, multiple data structures and Redis-compatible connectivity",
+  "version": "1.0.0-dev",
+  "description": "SSDiskDB client for Node.js, Bun and Deno: connect to ssdiskdb-server over gRPC or HTTP. Persistent Storage. Intelligent Caching.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/manojgowdain/ssdiskdb.git"
@@ -13,20 +10,20 @@
     "url": "https://github.com/manojgowdain/ssdiskdb/issues"
   },
   "homepage": "https://ssdiskdb.js.org/",
-  "main": "./dist/cjs/core/index.js",
-  "module": "./dist/esm/core/index.js",
-  "types": "./dist/esm/core/index.d.ts",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
   "exports": {
     ".": {
       "import": {
-        "types": "./dist/esm/core/index.d.ts",
-        "default": "./dist/esm/core/index.js"
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
       },
       "require": {
-        "types": "./dist/cjs/core/index.d.ts",
-        "default": "./dist/cjs/core/index.js"
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
       },
-      "default": "./dist/esm/core/index.js"
+      "default": "./dist/esm/index.js"
     }
   },
   "files": [
@@ -36,50 +33,30 @@
   ],
   "scripts": {
     "build": "node scripts/sync-proto.cjs && tsc && tsc -p tsconfig.cjs.json && node scripts/write-package-markers.cjs",
-    "test": "node scripts/run-node-tests.cjs",
     "typecheck": "tsc --noEmit",
-    "test:package": "node scripts/test-npm-pack.cjs",
-    "benchmark": "npm run build && node benchmark/local.cjs && node benchmark/grpc.cjs",
-    "build:dashboard": "npm --prefix ../dashboard/web run build && node scripts/embed-dashboard-ui.cjs",
-    "test:dashboard": "npm --prefix ../dashboard/web test"
+    "test": "node --test tests/client.test.js tests/package.test.js"
   },
   "keywords": [
-    "ssdb",
-    "ssdb-client",
-    "ssdb-driver",
+    "ssdiskdb",
     "database",
     "key-value",
     "cache",
-    "ssd-cache",
-    "persistent-cache",
-    "leveldb",
-    "ttl",
-    "storage",
-    "nosql",
+    "client",
+    "grpc",
     "redis-alternative",
-    "redis-compatible",
-    "disk-first",
-    "backup",
-    "promise-based",
-    "typescript",
-    "json-serialization"
+    "typescript"
   ],
   "license": "Apache-2.0",
   "dependencies": {
     "@grpc/grpc-js": "^1.14.5",
-    "@grpc/proto-loader": "^0.8.1",
-    "better-sqlite3": "~12.4.1",
-    "level": "^10.0.0"
+    "@grpc/proto-loader": "^0.8.1"
   },
   "devDependencies": {
-    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^24.0.0",
-    "redis": "^6.4.0",
     "typescript": "^5.9.0"
   },
-  "directories": {
-    "doc": "docs",
-    "test": "tests"
+  "engines": {
+    "node": ">=20.19"
   },
   "author": {
     "name": "Manoj Gowda",

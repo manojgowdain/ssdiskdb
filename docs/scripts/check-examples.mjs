@@ -2,7 +2,7 @@
 // checks its output against the ```text block that follows it (if any), so
 // articles never show invented output.
 //
-//   (cd ../node-sdk && npm run build) && node scripts/check-examples.mjs [file-filter]
+//   (cd ../legacy/node-0.x && npm run build) && node scripts/check-examples.mjs [file-filter]
 import { readFileSync, readdirSync, mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
@@ -11,7 +11,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const sdk = join(root, "..", "node-sdk");
+const sdk = join(root, "..", "legacy", "node-0.x");
 const sdkEntry = pathToFileURL(join(sdk, "dist", "esm", "core", "index.js")).href;
 const requireFromSdk = createRequire(join(sdk, "package.json"));
 const filter = process.argv[2];

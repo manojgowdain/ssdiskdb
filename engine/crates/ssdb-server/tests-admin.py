@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix="ssdb-admin-check-") as directory:
         name=report(call("ManageBackups",{"action":"create","inputJson":"{}"}))["name"]
         downloaded=data/"downloaded.ssdbak"
         downloaded.write_bytes(base64.b64decode(call("DownloadBackup",{"name":name})["data"]))
-        subprocess.run(["node","-e","require('./node-sdk/dist/cjs/core/backup.js').verifyBackup(process.argv[1]).then(r=>{console.log(r);if(!r.ok||!r.contentVerified||r.records!==1)process.exitCode=1})",str(downloaded)],cwd=root,check=True)
+        subprocess.run(["node","-e","require('./legacy/node-0.x/dist/cjs/core/backup.js').verifyBackup(process.argv[1]).then(r=>{console.log(r);if(!r.ok||!r.contentVerified||r.records!==1)process.exitCode=1})",str(downloaded)],cwd=root,check=True)
         call("UploadBackup",{"name":"uploaded.ssdbak","data":base64.b64encode(downloaded.read_bytes()).decode()})
         assert report(call("VerifyBackupFile",{"path":str(downloaded)}))["ok"]
         assert len(report(call("ManageBackups",{"action":"list"}))["backups"])==2

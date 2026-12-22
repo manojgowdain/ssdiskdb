@@ -14,7 +14,7 @@ Clients
                        │
           operation catalog + service layer (allowlist, read-only, confirmations)
                        │
-DatabaseCore (node-sdk/core/index.ts)
+DatabaseCore (legacy/node-0.x/core/index.ts)
   ├─ instrumentation: one wrapper per catalog operation (read-only/maintenance
   │    rejection, MULTI queueing, latency histograms); nested calls run on an
   │    "inner view" and are not measured twice
@@ -70,17 +70,17 @@ describe, never backed up, and rebuilt on restore or by
 
 | Path | Responsibility |
 | --- | --- |
-| `node-sdk/core/index.ts` | DatabaseCore, `SSDiskDB` class, `connect()`, migrations, HTTP client |
-| `node-sdk/core/keys.ts`, `codec.ts` | Key encodings, score index, record envelope |
-| `node-sdk/core/cache.ts`, `ttl.ts`, `metrics.ts`, `storage.ts`, `backup.ts` | Engine components above |
-| `node-sdk/core/operation-catalog.ts`, `service.ts` | Data catalog, maintenance list, dispatch |
-| `node-sdk/core/namespace.ts` | Scoped client for remote callers (fails closed for unmapped operations) |
-| `node-sdk/core/resp/commands.ts`, `server.ts`, `client.ts` | Redis command layer, RESP2 listener, RESP client |
-| `node-sdk/core/migrate/redis.ts` | Redis migration, verification, command analysis |
-| `node-sdk/core/grpc/` | gRPC server and client |
-| `node-sdk/core/control.ts` | Loopback CLI control channel |
-| `node-sdk/dashboard/` | Dashboard server (HTTP RPC, `/health`, `/metrics`) and React UI |
-| `node-sdk/cli/index.ts` | `ssdiskdb` CLI |
+| `legacy/node-0.x/core/index.ts` | DatabaseCore, `SSDiskDB` class, `connect()`, migrations, HTTP client |
+| `legacy/node-0.x/core/keys.ts`, `codec.ts` | Key encodings, score index, record envelope |
+| `legacy/node-0.x/core/cache.ts`, `ttl.ts`, `metrics.ts`, `storage.ts`, `backup.ts` | Engine components above |
+| `legacy/node-0.x/core/operation-catalog.ts`, `service.ts` | Data catalog, maintenance list, dispatch |
+| `legacy/node-0.x/core/namespace.ts` | Scoped client for remote callers (fails closed for unmapped operations) |
+| `legacy/node-0.x/core/resp/commands.ts`, `server.ts`, `client.ts` | Redis command layer, RESP2 listener, RESP client |
+| `legacy/node-0.x/core/migrate/redis.ts` | Redis migration, verification, command analysis |
+| `legacy/node-0.x/core/grpc/` | gRPC server and client |
+| `legacy/node-0.x/core/control.ts` | Loopback CLI control channel |
+| `legacy/node-0.x/dashboard/` | Dashboard server (HTTP RPC, `/health`, `/metrics`) and React UI |
+| `legacy/node-0.x/cli/index.ts` | `ssdiskdb` CLI |
 
 ## Constraints
 

@@ -1,4 +1,4 @@
-# Only node-sdk/ is copied into the image; keep the build context small.
+# Only legacy/node-0.x/ is copied into the image; keep the build context small.
 **/node_modules
 **/dist
 **/*.tsbuildinfo
@@ -8,8 +8,8 @@
 .claude
 .superpowers
 docs
-node-sdk/dashboard/ui
-node-sdk/tests
-node-sdk/benchmark
+legacy/node-0.x/dashboard/ui
+legacy/node-0.x/tests
+legacy/node-0.x/benchmark
 ssdb-local-db
 scratch-*

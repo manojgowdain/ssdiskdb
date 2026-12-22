@@ -251,7 +251,7 @@ def test_async_client_has_every_method():
 
 def test_operations_match_the_servers_catalog():
     """In a checkout of the repository: every operation is covered, and called as the right kind (read or write)."""
-    catalog = Path(__file__).parents[2] / "node-sdk" / "core" / "operation-catalog.ts"
+    catalog = Path(__file__).parents[2] / "legacy" / "node-0.x" / "core" / "operation-catalog.ts"
     if not catalog.exists():
         pytest.skip("not in a repository checkout")
     text = catalog.read_text(encoding="utf-8").split("ADMIN_OPERATIONS")[0]

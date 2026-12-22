@@ -1,6 +1,6 @@
 # Comparing the Rust core with Node 0.5
 
-Build the shipping package in `node-sdk` first. Use a Node executable matching
+Build the 0.x package in `legacy/node-0.x` first. Use a Node executable matching
 the native SQLite module. The runner uses `SSDB_TEST_NODE20` if set, otherwise
 it runs `node` on PATH. Run these checks from `engine/`.
 

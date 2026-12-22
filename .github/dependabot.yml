@@ -1,7 +1,16 @@
 version: 2
 updates:
+  # The 1.0 client (remote only).
   - package-ecosystem: npm
-    directory: /sdk
+    directory: /node-sdk
+    schedule:
+      interval: weekly
+    groups:
+      grpc:
+        patterns: ["@grpc/*"]
+
+  - package-ecosystem: npm
+    directory: /legacy/node-0.x
     schedule:
       interval: weekly
     groups:
@@ -13,7 +22,7 @@ updates:
         update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   - package-ecosystem: npm
-    directory: /node-sdk/dashboard/ui
+    directory: /legacy/node-0.x/dashboard/ui
     schedule:
       interval: weekly
     groups:

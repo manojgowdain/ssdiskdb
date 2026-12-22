@@ -2,6 +2,6 @@
 *.sh text eol=lf
 # The embedded dashboard must build to the same bytes on every OS.
 dashboard/web/** text=auto eol=lf
-node-sdk/dashboard/ui-assets.generated.ts text eol=lf
+legacy/node-0.x/dashboard/ui-assets.generated.ts text eol=lf
 # The conformance corpus is compared byte for byte (LevelDB CURRENT, dumps, backups): never convert line endings.
 conformance/corpus/** -text

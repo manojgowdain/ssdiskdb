@@ -24,8 +24,8 @@ with tempfile.TemporaryDirectory(prefix="ssdb-runtime-") as folder:
         env=dict(os.environ,SSDISKDB_API_KEY=key,SSDISKDB_SERVER_ID="app-a",SSDISKDB_URL=f"ssdiskdb://{key}@127.0.0.1:{http}/app-a",SSDISKDB_GRPC_URL=f"ssdiskdb+grpc://{key}@127.0.0.1:{grpc}/app-a",SSDISKDB_EMBEDDED="0")
         # The published JSR 0.5.0 predates rateLimit and omits its protobuf
         # file. Use the current shipping source without altering the suite.
-        imports=json.loads((root/"node-sdk/deno.json").read_text())["imports"]
-        imports["jsr:@manojgowdain/ssdiskdb@0.5.0"]=(root/"node-sdk/mod.ts").as_uri()
+        imports=json.loads((root/"legacy/node-0.x/deno.json").read_text())["imports"]
+        imports["jsr:@manojgowdain/ssdiskdb@0.5.0"]=(root/"legacy/node-0.x/mod.ts").as_uri()
         mapping=pathlib.Path(folder)/"imports.json"
         mapping.write_text(json.dumps({"imports":imports}),encoding="utf8")
         commands=[(["bun","run","run.mjs"],root/"test/bun"),(["deno","run","--import-map",str(mapping),"--allow-net","--allow-env","--allow-read","--allow-write=../results","run.ts"],root/"test/deno")]

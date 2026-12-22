@@ -10,7 +10,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const sdk = path.resolve(__dirname, "..", "..", "node-sdk");
+const sdk = path.resolve(__dirname, "..", "..", "legacy", "node-0.x");
 const { Level } = require(require.resolve("level", { paths: [sdk] }));
 
 /** The LevelDB folder inside a database folder (0.5 keeps it at the top level). */

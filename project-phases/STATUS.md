@@ -6,11 +6,16 @@
 **Last updated:** 2026-12-22 (office)
 **Branch:** `main` (user, 2026-12-22: `main` now points at the 1.0.0 work, the
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
-**Current phase:** Phase 9: Go CLI
-**Last step done:** 9.6 Data commands
-**Next step:** **9.7 Maintenance** ([phase-09-go-cli.md](phases/phase-09-go-cli.md))
+**Current phase:** Phase 10: Node SDK 1.0 (taken before 9.7, see below)
+**Last step done:** 10.1 Separate the client
+**Next step:** **10.2 New `connect()`** ([phase-10-node-sdk.md](phases/phase-10-node-sdk.md)), then 10.3, then back to **9.7 Maintenance**
 **Dashboard track (user, 2026-12-17):** Phase 7 (Go dashboard backend) is
-complete (17 / 17). Phase 8 is complete. Next is Phase 9.7 Maintenance.
+complete (17 / 17). Phase 8 is complete.
+**Order change (user, 2026-12-22):** Phase 10 (Node SDK 1.0) runs now, before
+9.7–9.14. The 0.x package moved from `node-sdk/` to `legacy/node-0.x/` (no new
+work; CI, Docker image, release, conformance and engine test scripts use it
+there). `node-sdk/` is now the 1.0 client only: gRPC and HTTP transports, types,
+no engine, server, dashboard or CLI.
 **Docs deploy (user, 2026-12-22):** automatic deploy on push to `main` is paused
 in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when ready.
 
@@ -27,8 +32,8 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [6 Rust server](phases/phase-06-rust-server.md) | 21 / 21 | ✅ Done 2026-12-20 |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 17 / 17 | ✅ Done 2026-12-21 |
 | [8 Frontend](phases/phase-08-frontend.md) | 2 / 2 | ✅ Done 2026-12-21 |
-| [9 Go CLI](phases/phase-09-go-cli.md) | 6 / 14 | ⏳ |
-| [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 0 / 3 | ⏳ |
+| [9 Go CLI](phases/phase-09-go-cli.md) | 6 / 14 | ⏳ (resumes at 9.7 after Phase 10) |
+| [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 1 / 3 | ⏳ |
 | [11 Other SDKs](phases/phase-11-other-sdks.md) | 0 / 7 | ⏳ |
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 9 | ⏳ (runs before 12 and 13) |
 | [12 All-in-one modules](phases/phase-12-new-modules.md) | 0 / 9 | ⏳ after 1.0 |
@@ -36,8 +41,8 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| **To 1.0.0** (phases 0–11, 14) | **115 / 143** | |
-| **All** | **115 / 196** | |
+| **To 1.0.0** (phases 0–11, 14) | **116 / 143** | |
+| **All** | **116 / 196** | |
 
 ## Decisions in force (plan section J)
 
@@ -74,7 +79,7 @@ and plan section K. Phase order after 1.0: 12, 13, 15, 16, 17.
 
 ## Blockers
 
-None for 9.7. Steps 9.7–9.14 require the remaining Go CLI implementation and
+None for 10.2. Steps 9.7–9.14 require the remaining Go CLI implementation and
 integration checks.
 The real MinIO integration retest is blocked by access to the pinned MinIO
 image and binary. The local object-storage fixture checks passed.

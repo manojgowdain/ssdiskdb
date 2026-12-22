@@ -86,7 +86,7 @@ if __name__=="__main__":
             with socket.create_connection(("127.0.0.1",ports["resp"])) as other:
                 assert redis(other,"AUTH",ids[1],keys[1])==b"+OK\r\n"
                 assert redis(other,"GET","shared")==b"$-1\r\n"
-            subprocess.run(["bun",str(root/"node-sdk/tests/runtimes/bun-redis.ts"),f"redis://{ids[0]}:{keys[0]}@127.0.0.1:{ports['resp']}"],check=True)
+            subprocess.run(["bun",str(root/"legacy/node-0.x/tests/runtimes/bun-redis.ts"),f"redis://{ids[0]}:{keys[0]}@127.0.0.1:{ports['resp']}"],check=True)
             assert call("get",["greeting"])=="hello"
             print("Bun RedisClient and REST/gRPC/RESP isolation passed.")
         def run(*args):subprocess.run([openssl,*map(str,args)],check=True,capture_output=True)

@@ -1,3 +1,3 @@
-export * from "./core/index.ts";
+export * from "./src/index.ts";
 // `export *` skips the default export; npm users write `import SSDiskDB from ...`, so JSR must too.
-export { default } from "./core/index.ts";
+export { default } from "./src/index.ts";

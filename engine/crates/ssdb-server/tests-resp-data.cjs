@@ -1,6 +1,6 @@
 // Strings, TTL, and hashes from the Redis compatibility scenarios.
 const assert=require('node:assert/strict');
-const {createClient}=require('../../../node-sdk/node_modules/redis');
+const {createClient}=require('../../../legacy/node-0.x/node_modules/redis');
 (async()=>{
 for(const RESP of [2,3]){
  const redis=createClient({url:'redis://127.0.0.1:'+process.argv[2],RESP,socket:{reconnectStrategy:false}});

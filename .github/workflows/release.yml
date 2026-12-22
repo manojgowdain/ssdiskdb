@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag such as v0.4.0 (matching node-sdk/package.json) to publish:
+# Push a tag such as v0.4.0 (matching legacy/node-0.x/package.json) to publish:
 #   npm  @manojgowdain/ssdiskdb  (with provenance; needs the NPM_TOKEN secret)
 #   JSR  @manojgowdain/ssdiskdb  (OIDC; link the JSR package to this repository first)
 #   GHCR ghcr.io/<owner>/ssdiskdb:<version> and :latest
@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 30
     defaults:
       run:
-        working-directory: sdk
+        working-directory: legacy/node-0.x
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -31,7 +31,7 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: node-sdk/package-lock.json
+          cache-dependency-path: legacy/node-0.x/package-lock.json
       - id: version
         name: Tag matches package.json, jsr.json and deno.json
         run: |
@@ -40,7 +40,7 @@ jobs:
           for file in package.json jsr.json deno.json; do
             actual="$(node -p "require('./$file').version")"
             if [ "$actual" != "$version" ]; then
-              echo "::error file=node-sdk/$file::version $actual does not match tag $GITHUB_REF_NAME"
+              echo "::error file=legacy/node-0.x/$file::version $actual does not match tag $GITHUB_REF_NAME"
               exit 1
             fi
           done
@@ -59,7 +59,7 @@ jobs:
       id-token: write
     defaults:
       run:
-        working-directory: sdk
+        working-directory: legacy/node-0.x
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,7 +67,7 @@ jobs:
           node-version: "22"
           registry-url: https://registry.npmjs.org
           cache: npm
-          cache-dependency-path: node-sdk/package-lock.json
+          cache-dependency-path: legacy/node-0.x/package-lock.json
       - run: npm ci
       - run: npm run build
       - run: npm publish --provenance --access public
@@ -83,7 +83,7 @@ jobs:
       id-token: write
     defaults:
       run:
-        working-directory: sdk
+        working-directory: legacy/node-0.x
     steps:
       - uses: actions/checkout@v4
       - uses: denoland/setup-deno@v2

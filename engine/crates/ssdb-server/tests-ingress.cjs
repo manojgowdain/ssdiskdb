@@ -2,7 +2,7 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const https=require("node:https");
-const {connect}=require("../../../node-sdk/dist/cjs/core/index.js");
+const {connect}=require("../../../legacy/node-0.x/dist/cjs/core/index.js");
 const ca=fs.readFileSync(process.argv[2]);
 const target=process.argv[3];
 const apiKey="ssdb_corpus_app_a_0000000000000001", serverId="app-a";

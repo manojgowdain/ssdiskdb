@@ -128,7 +128,7 @@ async fn exchange_node() {
     assert_eq!(std::fs::read_to_string(&output).unwrap(), expected);
     if let Ok(node) = std::env::var("SSDB_TEST_NODE20") {
         let returned = dir.path().join("node.jsonl");
-        assert!(std::process::Command::new(node).args(["-e",r#"const {connect}=require('../../../node-sdk/dist/cjs/core/index.js');(async()=>{const db=await connect(process.argv[1]);try{await db.importData(process.argv[2],{mode:'replace'});await db.exportData(process.argv[3])}finally{await db.close()}})()"#]).arg(dir.path().join("db")).arg(&output).arg(&returned).status().unwrap().success());
+        assert!(std::process::Command::new(node).args(["-e",r#"const {connect}=require('../../../legacy/node-0.x/dist/cjs/core/index.js');(async()=>{const db=await connect(process.argv[1]);try{await db.importData(process.argv[2],{mode:'replace'});await db.exportData(process.argv[3])}finally{await db.close()}})()"#]).arg(dir.path().join("db")).arg(&output).arg(&returned).status().unwrap().success());
         assert_eq!(std::fs::read_to_string(returned).unwrap(), expected);
     }
     std::fs::write(&output, "{}\n").unwrap();

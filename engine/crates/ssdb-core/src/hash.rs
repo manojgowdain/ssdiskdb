@@ -1,6 +1,6 @@
 //! Hashes, as 0.5 stores them: one record per field, `h:<escaped name>:<field>`, each with
 //! its own expiry. `hset`, `hget`, `hdel`, `hgetall`, `hmget`, `hmset`, `hexists`, `hlen`,
-//! `hkeys`, `hvals` and `hincrby` (`node-sdk/core/index.ts`).
+//! `hkeys`, `hvals` and `hincrby` (`legacy/node-0.x/core/index.ts`).
 //!
 //! **0.5 behaviour kept for parity:** `hset` and `hmset` do not read the field they replace,
 //! so an old TTL index row stays behind (the sweeper checks the record first); `hgetall`,

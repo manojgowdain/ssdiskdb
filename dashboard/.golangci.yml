@@ -7,7 +7,7 @@ linters:
     rules:
       # ST1005 wants lowercase error strings. The dashboard's errors are
       # sentences shown to people as-is in API responses and the UI, and
-      # they keep the 0.5 wording (node-sdk/core/config-store.ts).
+      # they keep the 0.5 wording (legacy/node-0.x/core/config-store.ts).
       - linters: [staticcheck]
         text: "ST1005"
 formatters:

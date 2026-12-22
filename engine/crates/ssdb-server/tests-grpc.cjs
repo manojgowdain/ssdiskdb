@@ -1,7 +1,7 @@
 "use strict";
 const assert=require("node:assert/strict");
-const grpc=require("../../../node-sdk/node_modules/@grpc/grpc-js");
-const {connect}=require("../../../node-sdk/dist/cjs/core/index.js");
+const grpc=require("../../../legacy/node-0.x/node_modules/@grpc/grpc-js");
+const {connect}=require("../../../legacy/node-0.x/dist/cjs/core/index.js");
 const address=process.env.SSDB_TEST_GRPC;
 const opts={grpcTarget:address,apiKey:"ssdb_corpus_app_a_0000000000000001",serverId:"app-a"};
 (async()=>{

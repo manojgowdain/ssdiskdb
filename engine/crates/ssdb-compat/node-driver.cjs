@@ -6,9 +6,9 @@ const os = require("node:os");
 const path = require("node:path");
 const readline = require("node:readline");
 const { once } = require("node:events");
-const { connect } = require("../../../node-sdk/dist/cjs/core/index.js");
-const { DATA_OPERATIONS } = require("../../../node-sdk/dist/cjs/core/operation-catalog.js");
-const { fromWire, toWire } = require("../../../node-sdk/dist/cjs/core/wire-json.js");
+const { connect } = require("../../../legacy/node-0.x/dist/cjs/core/index.js");
+const { DATA_OPERATIONS } = require("../../../legacy/node-0.x/dist/cjs/core/operation-catalog.js");
+const { fromWire, toWire } = require("../../../legacy/node-0.x/dist/cjs/core/wire-json.js");
 const catalog = new Set(DATA_OPERATIONS.map(o => o.name));
 const epoch = 1700000000000;
 

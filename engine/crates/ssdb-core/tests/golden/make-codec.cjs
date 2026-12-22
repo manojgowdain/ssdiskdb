@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes codec.json: how Node 0.5's node-sdk/core/codec.ts decodes every record of the 0.5 corpus
+// Writes codec.json: how Node 0.5's legacy/node-0.x/core/codec.ts decodes every record of the 0.5 corpus
 // (conformance/corpus/*.dump), for the Rust port (ssdb-core/src/codec.rs).
 //
 //   node engine/crates/ssdb-core/tests/golden/make-codec.cjs

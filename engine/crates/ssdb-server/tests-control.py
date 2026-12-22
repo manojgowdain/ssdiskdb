@@ -12,7 +12,7 @@ import tempfile
 root=Path(__file__).resolve().parents[3]
 exe=root/"engine/target/debug"/("ssdiskdb-server.exe" if os.name=="nt" else "ssdiskdb-server")
 node=os.environ.get("SSDB_TEST_NODE20","node")
-cli=root/"node-sdk/dist/cjs/cli/index.js"
+cli=root/"legacy/node-0.x/dist/cjs/cli/index.js"
 with tempfile.TemporaryDirectory(prefix="ssdb-control-") as folder:
     p=subprocess.Popen([str(exe),"--path",folder,"--port","0","--grpc-port","0","--admin-port","0"],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name=="nt" else 0)
     try:

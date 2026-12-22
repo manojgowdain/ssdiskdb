@@ -280,7 +280,7 @@ Read https://ssdiskdb.js.org/ai/ and integrate SSDiskDB into this project.
 
 | Folder | What it holds |
 | --- | --- |
-| [`node-sdk/`](node-sdk/) | The npm/JSR package: the library, the `ssdiskdb` CLI and the dashboard. Its [README](node-sdk/README.md) is the full API guide. |
+| [`legacy/node-0.x/`](legacy/node-0.x/) | The npm/JSR package: the library, the `ssdiskdb` CLI and the dashboard. Its [README](legacy/node-0.x/README.md) is the full API guide. |
 | [`python-sdk/`](python-sdk/) | The Python client, on [PyPI](https://pypi.org/project/ssdiskdb/) (`pip install ssdiskdb`). |
 | [`go-sdk/`](go-sdk/) | Working copy of the Go client, released from [ssdiskdb-go](https://github.com/manojgowdain/ssdiskdb-go) (`go get github.com/manojgowdain/ssdiskdb-go`). |
 | [`docs/`](docs/) | The documentation site, <https://ssdiskdb.js.org> (Docusaurus). |
@@ -299,6 +299,6 @@ Read https://ssdiskdb.js.org/ai/ and integrate SSDiskDB into this project.
 ## Development
 
 ```bash
-cd node-sdk && npm ci && npm run build && npm test   # library, CLI and dashboard
+cd legacy/node-0.x && npm ci && npm run build && npm test   # library, CLI and dashboard
 cd docs && npm ci && npm start                  # documentation site on http://localhost:3000
 ```

@@ -13,7 +13,7 @@
 //   SSDISKDB_OTHER_URL  optional: a second server ID on the same server; enables the isolation checks
 //   SSDISKDB_REDIS_MAIN_URL optional: the RESP main keyspace (listener password); enables one more check
 //   CONFORMANCE_SUITES  optional: comma list of suites to run (default: all), see SUITES below
-//   CONFORMANCE_CLIENT  optional: "local" (default) tests the working-copy clients (node-sdk/, python-sdk/,
+//   CONFORMANCE_CLIENT  optional: "local" (default) tests the working-copy clients (legacy/node-0.x/, python-sdk/,
 //                       go-sdk/), without touching any package.json, go.mod or lock file; "npm" tests the
 //                       published packages (npm, PyPI, the Go module in go.mod, JSR)
 //   CONFORMANCE_PYTHON  optional: the Python used to create test/python/.venv (default py on Windows, else python3)
@@ -61,20 +61,20 @@ const once = (fn) => (cwd) => { if (!installed.has(cwd)) installed.set(cwd, fn(c
 const isLink = (p) => { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } }; // junctions count
 const markerOf = (file) => { try { return readFileSync(file, "utf8").trim(); } catch { return ""; } };
 function needSdkDist() {
-  if (!existsSync(join(root, "node-sdk", "dist"))) fail("node-sdk/dist is missing: run `cd node-sdk && npm run build` first");
+  if (!existsSync(join(root, "legacy", "node-0.x", "dist"))) fail("legacy/node-0.x/dist is missing: run `cd legacy/node-0.x && npm run build` first");
 }
 
-/** test/node: npm ci, then the JS client the run asks for (a link to node-sdk/, or the published package). */
+/** test/node: npm ci, then the JS client the run asks for (a link to legacy/node-0.x/, or the published package). */
 const installNode = once(async (cwd) => {
   const pkg = join(cwd, "node_modules", "@manojgowdain", "ssdiskdb");
   const npmFlags = ["--no-audit", "--no-fund"];
   if (!existsSync(join(cwd, "node_modules")) || (client === "npm" && isLink(pkg))) {
     if (await run("npm", ["ci", ...npmFlags], { cwd })) return false;
   }
-  // A link left by an older checkout (sdk/ was renamed node-sdk/) points nowhere: link again.
+  // A link left by an older checkout (sdk/ was renamed legacy/node-0.x/) points nowhere: link again.
   if (client === "local" && (!isLink(pkg) || !existsSync(join(pkg, "package.json")))) {
     needSdkDist();
-    if (await run("npm", ["install", "--no-save", ...npmFlags, "../../node-sdk"], { cwd })) return false;
+    if (await run("npm", ["install", "--no-save", ...npmFlags, "../../legacy/node-0.x"], { cwd })) return false;
   }
   return true;
 });
@@ -104,7 +104,7 @@ const installGo = once(async (cwd) => {
   return true;
 });
 
-/** test/bun: bun install, then a link to node-sdk/ in place of the published package. */
+/** test/bun: bun install, then a link to legacy/node-0.x/ in place of the published package. */
 const installBun = once(async (cwd) => {
   const pkg = join(cwd, "node_modules", "@manojgowdain", "ssdiskdb");
   if (!existsSync(join(cwd, "node_modules")) || (client === "npm" && isLink(pkg))) {
@@ -114,20 +114,20 @@ const installBun = once(async (cwd) => {
   if (client === "local" && (!isLink(pkg) || !existsSync(join(pkg, "package.json")))) {
     needSdkDist();
     rmSync(pkg, { recursive: true, force: true });
-    symlinkSync(join(root, "node-sdk"), pkg, "junction");
+    symlinkSync(join(root, "legacy", "node-0.x"), pkg, "junction");
   }
   return true;
 });
 
-/** test/deno: an import map in test/deno/tmp sends the JSR import to node-sdk/mod.ts (local client). */
+/** test/deno: an import map in test/deno/tmp sends the JSR import to legacy/node-0.x/mod.ts (local client). */
 const installDeno = once(async (cwd) => {
   if (client === "npm") return true;
   mkdirSync(join(cwd, "tmp"), { recursive: true });
-  const sdkConfig = JSON.parse(readFileSync(join(root, "node-sdk", "deno.json"), "utf8"));
+  const sdkConfig = JSON.parse(readFileSync(join(root, "legacy", "node-0.x", "deno.json"), "utf8"));
   const map = { imports: { ...sdkConfig.imports } };
   for (const file of [join(cwd, "test.ts"), join(cwd, "run.ts")]) {
     for (const [, spec] of readFileSync(file, "utf8").matchAll(/"(jsr:@manojgowdain\/ssdiskdb[^"]*)"/g)) {
-      map.imports[spec] = pathToFileURL(join(root, "node-sdk", "mod.ts")).href;
+      map.imports[spec] = pathToFileURL(join(root, "legacy", "node-0.x", "mod.ts")).href;
     }
   }
   writeFileSync(join(cwd, "tmp", "import_map.json"), JSON.stringify(map, null, 2));
@@ -177,10 +177,10 @@ function portOpen(port) {
   });
 }
 
-/** Starts the 0.5 server from node-sdk/dist in a temporary folder with two registered server IDs. */
+/** Starts the 0.5 server from legacy/node-0.x/dist in a temporary folder with two registered server IDs. */
 async function startLocal() {
-  const cli = join(root, "node-sdk", "dist", "cjs", "cli", "index.js");
-  if (!existsSync(cli)) fail("node-sdk/dist is missing: run `cd node-sdk && npm run build` first");
+  const cli = join(root, "legacy", "node-0.x", "dist", "cjs", "cli", "index.js");
+  if (!existsSync(cli)) fail("legacy/node-0.x/dist is missing: run `cd legacy/node-0.x && npm run build` first");
   serverDir = mkdtempSync(join(tmpdir(), "ssdiskdb-conformance-"));
   // --path: serve an existing folder in place (the rollback gate passes its own temporary copy).
   const data = localPath ? resolve(localPath) : join(serverDir, "data");

@@ -17,7 +17,7 @@
 //
 // Values and reports:
 //   - `*_json` fields hold JSON in the `$ssdb` wire format
-//     (node-sdk/core/wire-json.ts), so Buffers and undefined survive.
+//     (legacy/node-0.x/core/wire-json.ts), so Buffers and undefined survive.
 //   - Large reports (info, health, usage, integrity, stats, backup overview)
 //     are JSON documents with exactly the shape the Node 0.5 methods return.
 //     They are frozen by the conformance suite, not by protobuf fields, so the

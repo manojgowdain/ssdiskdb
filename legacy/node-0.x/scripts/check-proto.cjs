@@ -9,7 +9,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
-const protoDir = path.join(root, "..", "proto", "ssdiskdb", "v1");
+const protoDir = path.join(root, "..", "..", "proto", "ssdiskdb", "v1");
 const loaderDir = path.dirname(require.resolve("@grpc/proto-loader/package.json"));
 const protobuf = require(require.resolve("protobufjs", { paths: [loaderDir] }));
 const { ADMIN_OPERATIONS } = require(path.join(root, "dist", "cjs", "core", "operation-catalog.js"));

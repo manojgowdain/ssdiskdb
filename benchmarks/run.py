@@ -16,7 +16,7 @@ import time
 root=Path(__file__).resolve().parents[1]
 rust=root/"engine/target/release"/("ssdiskdb-server.exe" if os.name=="nt" else "ssdiskdb-server")
 node=os.environ.get("SSDB_TEST_NODE20","node")
-cli=root/"node-sdk/dist/cjs/cli/index.js"
+cli=root/"legacy/node-0.x/dist/cjs/cli/index.js"
 workload=root/"benchmarks/workload.cjs"
 grpcurl=root/"engine/target"/("grpcurl.exe" if os.name=="nt" else "grpcurl")
 count=int(os.environ.get("SSDB_BENCH_COUNT","1000"))

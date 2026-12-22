@@ -5,7 +5,7 @@
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 
-- [ ] **10.1 Separate the client.** A remote-only entry point with no
+- [x] **10.1 Separate the client.** A remote-only entry point with no
   `level` or `better-sqlite3` dependency, keeping the `SSDiskDBClient`
   method signatures. The `node-sdk/` package contains only the client,
   transport, types and connection/authentication code. Exclude the engine,

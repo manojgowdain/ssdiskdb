@@ -17,7 +17,7 @@
 //
 // Values and reports:
 //   - `*_json` fields hold JSON in the `$ssdb` wire format
-//     (node-sdk/core/wire-json.ts), so Buffers and undefined survive.
+//     (legacy/node-0.x/core/wire-json.ts), so Buffers and undefined survive.
 //   - Large reports (info, health, usage, integrity, stats, backup overview)
 //     are JSON documents with exactly the shape the Node 0.5 methods return.
 //     They are frozen by the conformance suite, not by protobuf fields, so the
@@ -475,7 +475,7 @@ func (x *InfoRequest) GetCountKeys() bool {
 	return false
 }
 
-// UsageOptions of node-sdk/core/usage.ts, as JSON (top, limits, fresh).
+// UsageOptions of legacy/node-0.x/core/usage.ts, as JSON (top, limits, fresh).
 type UsageRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	OptionsJson   string                 `protobuf:"bytes,1,opt,name=options_json,json=optionsJson,proto3" json:"options_json,omitempty"`
@@ -712,7 +712,7 @@ func (x *CacheWarmRequest) GetLimit() uint32 {
 	return 0
 }
 
-// KeyPageOptions of getAllKeysPage() (node-sdk/core/index.ts).
+// KeyPageOptions of getAllKeysPage() (legacy/node-0.x/core/index.ts).
 type KeysPageRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Cursor        string                 `protobuf:"bytes,1,opt,name=cursor,proto3" json:"cursor,omitempty"` // empty: first page

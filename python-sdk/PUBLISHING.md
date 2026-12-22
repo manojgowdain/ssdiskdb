@@ -10,7 +10,7 @@ uploaded to PyPI once only; bump it and add a `CHANGELOG.md` entry for every rel
 cd python-sdk
 python -m pip install --upgrade build twine pytest mypy
 python -m mypy
-SSDISKDB_CLI=../node-sdk/dist/cjs/cli/index.js python -m pytest   # needs `npm run build` in node-sdk/ first
+SSDISKDB_CLI=../legacy/node-0.x/dist/cjs/cli/index.js python -m pytest   # needs `npm run build` in legacy/node-0.x/ first
 rm -rf dist && python -m build
 python -m twine check --strict dist/*
 ```

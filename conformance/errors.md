@@ -5,10 +5,10 @@ How each transport reports a failure **today** (Node 0.5, `852bdf0`). Every
 status, the same body shape and the same message text. The Python and Go
 clients, and users' code, match on them.
 
-Sources: `node-sdk/core/service.ts` (`OperationError`, `statusForError`),
-`node-sdk/dashboard/server.ts` (`/api/*`), `node-sdk/dashboard/http-api.ts` (`/v1`),
-`node-sdk/core/grpc/server.ts` (`mapError`), `node-sdk/core/control.ts`,
-`node-sdk/core/resp/protocol.ts`.
+Sources: `legacy/node-0.x/core/service.ts` (`OperationError`, `statusForError`),
+`legacy/node-0.x/dashboard/server.ts` (`/api/*`), `legacy/node-0.x/dashboard/http-api.ts` (`/v1`),
+`legacy/node-0.x/core/grpc/server.ts` (`mapError`), `legacy/node-0.x/core/control.ts`,
+`legacy/node-0.x/core/resp/protocol.ts`.
 
 ## 1. Error kinds raised by the engine
 

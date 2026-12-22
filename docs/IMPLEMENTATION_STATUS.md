@@ -30,7 +30,7 @@ Redis-compatible RESP2 listener. The plan and the reasoning behind it are in
 ## Verification
 
 ```powershell
-cd node-sdk
+cd legacy/node-0.x
 npm ci
 npm run build
 npm run typecheck

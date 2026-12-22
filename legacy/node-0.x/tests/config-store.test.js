@@ -100,7 +100,7 @@ test("new account usernames are limited to letters, digits and . _ @ -", () => {
 // conformance/corpus/sqlite/v0.5-config.sqlite (make-sqlite-corpus.cjs): a 0.5 configuration file
 // at schema v1. Node 0.5 must keep signing in every account in it, including the pre-0.4 SHA-256 one.
 test("every account in the SQLite corpus signs in to the 0.5 dashboard", async (t) => {
-  const corpus = path.join(__dirname, "..", "..", "conformance", "corpus", "sqlite", "v0.5-config.sqlite");
+  const corpus = path.join(__dirname, "..", "..", "..", "conformance", "corpus", "sqlite", "v0.5-config.sqlite");
   const storagePath = tempDir("ssdiskdb-sqlite-corpus-");
   // Work on a copy: signing in with the SHA-256 account rewrites its hash.
   fs.copyFileSync(corpus, path.join(storagePath, "ssdiskdb-config.sqlite"));

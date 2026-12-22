@@ -1,6 +1,6 @@
 //! Stored values and their wire form, identical to SSDiskDB 0.5.
 //!
-//! **Payload** (`decodePayloadValue` / `encodePayloadValue` in `node-sdk/core/index.ts`):
+//! **Payload** (`decodePayloadValue` / `encodePayloadValue` in `legacy/node-0.x/core/index.ts`):
 //!
 //! ```text
 //! 0x01 + bytes      a Buffer
@@ -12,7 +12,7 @@
 //! Text that is not valid JSON reads back as a string, invalid UTF-8 as U+FFFD, and the
 //! legacy text form `ssdiskdb:bytes:<base64>` as bytes.
 //!
-//! **Wire** (`node-sdk/core/wire-json.ts`): JSON in which `{"$ssdb":"undefined"}` is undefined,
+//! **Wire** (`legacy/node-0.x/core/wire-json.ts`): JSON in which `{"$ssdb":"undefined"}` is undefined,
 //! `{"$ssdb":"buffer","base64":"..."}` a Buffer, and `{"$ssdb":"object","value":{...}}` a
 //! plain object that itself has a `$ssdb` key.
 

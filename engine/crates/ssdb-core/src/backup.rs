@@ -168,7 +168,7 @@ mod tests {
             let data = std::fs::read(&path).unwrap();
             assert!(data.starts_with(b"SSDBBAK1") && data.ends_with(b"SSDBEND1"));
             if let Ok(node) = std::env::var("SSDB_TEST_NODE") {
-                let status=std::process::Command::new(node).args(["-e",r#"require('../../../node-sdk/dist/cjs/core/backup.js').verifyBackup(process.argv[1]).then(r=>{console.log(r);if(!r.contentVerified||r.records!==1)process.exitCode=1})"#]).arg(&path).status().unwrap();
+                let status=std::process::Command::new(node).args(["-e",r#"require('../../../legacy/node-0.x/dist/cjs/core/backup.js').verifyBackup(process.argv[1]).then(r=>{console.log(r);if(!r.contentVerified||r.records!==1)process.exitCode=1})"#]).arg(&path).status().unwrap();
                 assert!(status.success());
             }
         }
@@ -437,7 +437,7 @@ async fn backup_encryption() {
     db.incr("k", 1.).await.unwrap();
     db.backup_with_key(&path, true, Some(key)).await.unwrap();
     if let Ok(node) = std::env::var("SSDB_TEST_NODE") {
-        assert!(std::process::Command::new(node).args(["-e",r#"require('../../../node-sdk/dist/cjs/core/backup.js').verifyBackup(process.argv[1],{passphrase:'ssdiskdb-corpus-passphrase-v1'}).then(r=>{console.log(r);if(!r.contentVerified||r.records!==1)process.exitCode=1})"#]).arg(&path).status().unwrap().success());
+        assert!(std::process::Command::new(node).args(["-e",r#"require('../../../legacy/node-0.x/dist/cjs/core/backup.js').verifyBackup(process.argv[1],{passphrase:'ssdiskdb-corpus-passphrase-v1'}).then(r=>{console.log(r);if(!r.contentVerified||r.records!==1)process.exitCode=1})"#]).arg(&path).status().unwrap().success());
     }
     let raw = Secret::Raw(Zeroizing::new([5; 32]));
     db.backup_with_key(&path, false, Some(raw.clone()))

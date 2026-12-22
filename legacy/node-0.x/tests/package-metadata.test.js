@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
-const repo = path.resolve(root, "..");
+const repo = path.resolve(root, "..", "..");
 const readJson = (file) => JSON.parse(fs.readFileSync(path.join(root, file), "utf8"));
 
 test("npm, Deno, and JSR manifests use the scoped package identity", () => {

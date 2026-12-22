@@ -16,7 +16,9 @@ concurrency:
 
 jobs:
   sdk:
-    name: SDK (${{ matrix.os }}, Node ${{ matrix.node }})
+    # The 0.x package (embedded engine, servers, dashboard, Node CLI). It moved
+    # to legacy/node-0.x when node-sdk/ became the 1.0 client (step 10.1).
+    name: Node 0.x package (${{ matrix.os }}, Node ${{ matrix.node }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -27,14 +29,14 @@ jobs:
         node: ["20.19", "22"]
     defaults:
       run:
-        working-directory: node-sdk
+        working-directory: legacy/node-0.x
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
           cache: npm
-          cache-dependency-path: node-sdk/package-lock.json
+          cache-dependency-path: legacy/node-0.x/package-lock.json
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
@@ -55,6 +57,36 @@ jobs:
           kill "$pid" || true
       - name: Packed tarball installs and runs
         run: npm run test:package
+
+  node-client:
+    # The 1.0 Node SDK: a remote client only (plan J-3, step 10.1).
+    name: Node SDK 1.0 client (${{ matrix.os }}, Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ["20.19", "22"]
+    defaults:
+      run:
+        working-directory: node-sdk
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: node-sdk/package-lock.json
+      - run: npm ci
+      - name: node-sdk/proto is a copy of proto/ssdiskdb/v1/data.proto
+        run: node scripts/sync-proto.cjs --check
+      - name: The embedded gRPC schema matches the proto
+        run: node scripts/embed-proto.cjs --check
+      - run: npm run typecheck
+      - run: npm run build
+      # Includes the package check: npm pack ships only the client, no native modules.
+      - run: npm test
 
   engine:
     name: Engine (Rust, ${{ matrix.os }})
@@ -88,12 +120,12 @@ jobs:
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: node-sdk/package-lock.json
+          cache-dependency-path: legacy/node-0.x/package-lock.json
       - if: matrix.os == 'ubuntu-latest'
         name: Rollback gate
         working-directory: .
         run: |
-          (cd node-sdk && npm ci && npm run build)
+          (cd legacy/node-0.x && npm ci && npm run build)
           bash conformance/rollback-gate.sh
 
   go-modules:
@@ -201,16 +233,16 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: node-sdk
+        working-directory: legacy/node-0.x
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: node-sdk/package-lock.json
+          cache-dependency-path: legacy/node-0.x/package-lock.json
       - run: npm ci
-      - name: node-sdk/proto is a copy of proto/ssdiskdb/v1/data.proto
+      - name: legacy/node-0.x/proto is a copy of proto/ssdiskdb/v1/data.proto
         run: node scripts/sync-proto.cjs --check
       - name: The embedded gRPC schema matches the proto
         run: node scripts/embed-proto.cjs --check
@@ -239,7 +271,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Embedded UI in the package matches the source
-        working-directory: node-sdk
+        working-directory: legacy/node-0.x
         run: node scripts/embed-dashboard-ui.cjs --check
 
   deno:
@@ -264,14 +296,14 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: node-sdk
+        working-directory: legacy/node-0.x
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: node-sdk/package-lock.json
+          cache-dependency-path: legacy/node-0.x/package-lock.json
       - uses: oven-sh/setup-bun@v2
       - uses: denoland/setup-deno@v2
         with:
@@ -319,7 +351,7 @@ jobs:
       - run: npm run build
       # Runs the blog examples against the SDK built from this commit.
       - name: Build the SDK for the article examples
-        working-directory: node-sdk
+        working-directory: legacy/node-0.x
         run: npm ci && npm run build
       - run: npm run check:examples
 
@@ -384,16 +416,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      SSDISKDB_CLI: ${{ github.workspace }}/node-sdk/dist/cjs/cli/index.js
+      SSDISKDB_CLI: ${{ github.workspace }}/legacy/node-0.x/dist/cjs/cli/index.js
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
-          cache-dependency-path: node-sdk/package-lock.json
+          cache-dependency-path: legacy/node-0.x/package-lock.json
       - run: npm ci && npm run build
-        working-directory: node-sdk
+        working-directory: legacy/node-0.x
       # The oldest Python the runner offers (3.9 is no longer available on Ubuntu 26.04).
       - uses: actions/setup-python@v5
         with:

@@ -7,7 +7,7 @@
 // 1. Raw check (no engine, on a copy): every record of <corpus.dump> is still there with the
 //    same bytes, and the only other records are the <count> s:rollback:NNNN keys Rust wrote,
 //    in 0.5's record format.
-// 2. Engine check: Node 0.5 (node-sdk/dist) opens the folder itself, reads the Rust-written keys
+// 2. Engine check: Node 0.5 (legacy/node-0.x/dist) opens the folder itself, reads the Rust-written keys
 //    and some of the original values, and closes it.
 "use strict";
 const fs = require("node:fs");
@@ -46,7 +46,7 @@ for (let i = 0; i < count; i++) {
 console.log(`rollback-check: ${original.length} original records unchanged, ${count} Rust records in 0.5 format`);
 
 // 2. Node 0.5 opens the folder Rust wrote.
-const { connect } = require(path.join(root, "node-sdk", "dist", "cjs", "core", "index.js"));
+const { connect } = require(path.join(root, "legacy", "node-0.x", "dist", "cjs", "core", "index.js"));
 (async () => {
   const db = await connect(folder);
   try {

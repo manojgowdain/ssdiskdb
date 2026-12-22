@@ -3,7 +3,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 const root=path.resolve(__dirname,"../../..");
 const spec=require(path.join(root,"api-spec/openapi.json"));
-const catalog=require(path.join(root,"node-sdk/dist/cjs/core/operation-catalog.js"));
+const catalog=require(path.join(root,"legacy/node-0.x/dist/cjs/core/operation-catalog.js"));
 const publicOperations=Object.entries(spec.paths).filter(([route,value])=>route==="/v1/"+value.post?.operationId).map(([,value])=>value.post.operationId);
 const data=catalog.DATA_OPERATIONS.map(({name,readOnly,requiresConfirmation=false,adminOnly=false})=>({name,readOnly,requiresConfirmation,adminOnly}));
 if(data.length!==95||publicOperations.length!==data.length||data.some(o=>!publicOperations.includes(o.name)))throw Error("OpenAPI and Node data catalog differ");

@@ -15,7 +15,7 @@ from contextlib import contextmanager
 
 ROOT=Path(__file__).resolve().parents[3]
 NODE=os.environ.get("SSDB_TEST_NODE20","node")
-CLI=ROOT/"node-sdk/dist/cjs/cli/index.js"
+CLI=ROOT/"legacy/node-0.x/dist/cjs/cli/index.js"
 RUST=ROOT/"engine/target/debug"/("ssdiskdb-server.exe" if os.name=="nt" else "ssdiskdb-server")
 AUTH={"X-API-Key":"ssdb_corpus_app_a_0000000000000001","X-Server-Id":"app-a"}
 WRONG={**AUTH,"X-API-Key":"wrong"}

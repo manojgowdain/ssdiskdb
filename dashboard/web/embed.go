@@ -4,7 +4,7 @@ package web
 import "embed"
 
 // Assets contains the built dashboard files under dist/.
-// Run `npm --prefix dashboard/web run build` (or `npm --prefix node-sdk run build:dashboard`)
+// Run `npm --prefix dashboard/web run build` (or `npm --prefix legacy/node-0.x run build:dashboard`)
 // before building ssdiskdb-dashboard.
 //
 //go:embed all:dist

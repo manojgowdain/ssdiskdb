@@ -2,7 +2,7 @@
 const assert=require("node:assert/strict");
 const {execFileSync}=require("node:child_process");
 const path=require("node:path");
-const {connect}=require("../node-sdk/dist/cjs/core/index.js");
+const {connect}=require("../legacy/node-0.x/dist/cjs/core/index.js");
 const count=Number(process.env.SSDB_BENCH_COUNT||1000);
 const url=process.env.SSDB_BENCH_URL;
 const metricsURL=process.env.SSDB_BENCH_METRICS;

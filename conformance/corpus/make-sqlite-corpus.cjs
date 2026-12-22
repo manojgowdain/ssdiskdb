@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes the SQLite configuration corpus with the Node 0.5 ConfigStore (node-sdk/dist):
+// Writes the SQLite configuration corpus with the Node 0.5 ConfigStore (legacy/node-0.x/dist):
 //
 //   conformance/corpus/sqlite/v0.5-config.sqlite   an `ssdiskdb-config.sqlite` at schema v1 (user_version 1)
 //
@@ -13,17 +13,17 @@
 //   meta          connection, backup-manager:settings, backup-manager:last-run, and the
 //                 format markers a 0.5 folder carries
 // The 1.0 dashboard must import these accounts (and Node 0.5 must keep signing them in):
-// node-sdk/tests/config-store.test.js signs in with each one.
+// legacy/node-0.x/tests/config-store.test.js signs in with each one.
 "use strict";
 const crypto = require("node:crypto");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const sdk = path.resolve(__dirname, "..", "..", "node-sdk");
+const sdk = path.resolve(__dirname, "..", "..", "legacy", "node-0.x");
 const dist = path.join(sdk, "dist", "cjs", "core");
 if (!fs.existsSync(path.join(dist, "config-store.js"))) {
-  console.error("node-sdk/dist is missing: run `cd node-sdk && npm run build` first");
+  console.error("legacy/node-0.x/dist is missing: run `cd legacy/node-0.x && npm run build` first");
   process.exit(2);
 }
 const { ConfigStore, CONFIG_DB_FILENAME, hashPassword } = require(path.join(dist, "config-store.js"));

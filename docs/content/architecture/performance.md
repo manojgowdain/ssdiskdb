@@ -33,7 +33,7 @@ The small `set` difference is per-operation instrumentation (latency histograms,
 ## Measuring your workload {#measure}
 
 ```bash
-cd node-sdk && npm run build
+cd legacy/node-0.x && npm run build
 node benchmark/local.cjs 4000      # core operations
 node benchmark/phase1.cjs          # 0.5 features
 node benchmark/grpc.cjs            # over gRPC

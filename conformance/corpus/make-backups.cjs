@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes the backup corpus from v0.5-full with the Node 0.5 CLI (node-sdk/dist), then verifies each file:
+// Writes the backup corpus from v0.5-full with the Node 0.5 CLI (legacy/node-0.x/dist), then verifies each file:
 //
 //   conformance/corpus/backups/v0.5-full.plain.ssdbak      SSDBBAK1, no compression
 //   conformance/corpus/backups/v0.5-full.gzip.ssdbak       SSDBBAK1, gzip (the default)
@@ -19,7 +19,7 @@ const { execFileSync } = require("node:child_process");
 const PASSPHRASE = "ssdiskdb-corpus-passphrase-v1";
 
 const here = __dirname;
-const cli = path.resolve(here, "..", "..", "node-sdk", "dist", "cjs", "cli", "index.js");
+const cli = path.resolve(here, "..", "..", "legacy", "node-0.x", "dist", "cjs", "cli", "index.js");
 const source = path.join(here, "v0.5-full");
 const out = path.join(here, "backups");
 
@@ -32,7 +32,7 @@ function ssdiskdb(args, extraEnv = {}) {
 }
 
 function main() {
-  if (!fs.existsSync(cli)) throw new Error("node-sdk/dist is missing: run `cd node-sdk && npm run build` first");
+  if (!fs.existsSync(cli)) throw new Error("legacy/node-0.x/dist is missing: run `cd legacy/node-0.x && npm run build` first");
   if (!fs.existsSync(source)) throw new Error("v0.5-full is missing: run make-corpus.cjs full first");
   if (fs.existsSync(out)) {
     if (!process.argv.includes("--force")) throw new Error(`${out} exists; pass --force to rebuild it`);

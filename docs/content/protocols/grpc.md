@@ -10,7 +10,7 @@ SSDiskDB serves gRPC on port 8972 by default. Every data operation is available:
 
 ## The service {#service}
 
-The service definition is `proto/ssdiskdb.proto`, in the npm package and in the [repository](https://github.com/manojgowdain/ssdiskdb/blob/main/node-sdk/proto/ssdiskdb.proto). Its package is `ssdiskdb.v1` and its service `SSDiskDB`.
+The service definition is `proto/ssdiskdb.proto`, in the npm package and in the [repository](https://github.com/manojgowdain/ssdiskdb/blob/main/legacy/node-0.x/proto/ssdiskdb.proto). Its package is `ssdiskdb.v1` and its service `SSDiskDB`.
 
 | RPC | What it does |
 | --- | --- |

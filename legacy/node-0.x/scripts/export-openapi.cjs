@@ -8,7 +8,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
-const output = path.join(root, "..", "api-spec", "openapi.json");
+const output = path.join(root, "..", "..", "api-spec", "openapi.json");
 const relative = path.relative(root, output).replace(/\\/g, "/");
 const { openApiDocument } = require(path.join(root, "dist", "cjs", "dashboard", "http-api.js"));
 
