@@ -23,7 +23,7 @@ jobs:
         language: [javascript-typescript, actions]
     steps:
       - uses: actions/checkout@v4
-      - uses: github/codeql-action/init@v3
+      - uses: github/codeql-action/init@v4
         with:
           languages: ${{ matrix.language }}
           queries: security-extended
@@ -33,6 +33,6 @@ jobs:
               - "**/dist"
               - "docs/build"
               - "legacy/node-0.x/dashboard/ui-assets.generated.ts"
-      - uses: github/codeql-action/analyze@v3
+      - uses: github/codeql-action/analyze@v4
         with:
           category: /language:${{ matrix.language }}
