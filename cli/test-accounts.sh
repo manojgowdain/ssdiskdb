@@ -111,6 +111,13 @@ t "other key refused"        0 '^403$'                            -- v1 get '["s
 t "scopes need a flag"       1 'give --full'                      -- ssdiskdb server scopes app-a
 t "scopes full"              0 '^Access for app-a: full access$'  -- ssdiskdb server scopes app-a --full
 t "write allowed again"      0 '^200$'                            -- v1 set '["cache:a","x"]'
+# per-key request limits (step 13.4)
+t "rate limit"               0 'at most 2 requests per 1m0s \(burst 2\)$' -- ssdiskdb server scopes app-a --rate 2/1m
+t "first request"            0 '^200$'                            -- v1 get '["cache:a"]'
+t "second request"           0 '^200$'                            -- v1 get '["cache:a"]'
+t "over the limit"           0 '^429$'                            -- v1 get '["cache:a"]'
+t "limit removed"            0 'full access$'                     -- ssdiskdb server scopes app-a --full
+t "after removal"            0 '^200$'                            -- v1 get '["cache:a"]'
 t "reissue"                  0 '^New API key for app-a: ssdb_[0-9a-f]{32}$' -- ssdiskdb server reissue app-a
 t "old key gone"             1 ''                                 -- bash -c 'ssdiskdb server list --show-keys | grep -q ssdb_custom_key_abcdef1234'
 t "dashboard sees servers"   0 '10\.0\.0\.5'                       -- curl -s -b "$WORK/jar-admin-a-long-secret" "http://127.0.0.1:$DPORT/api/servers"

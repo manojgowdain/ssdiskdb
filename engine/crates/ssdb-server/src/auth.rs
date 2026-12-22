@@ -33,6 +33,9 @@ pub struct AuthStore {
     db: Mutex<Connection>,
     /// Schema v2: keys are stored hashed.
     hashed: bool,
+    /// Per-key request limits (step 13.4): the GCRA arrival time of each
+    /// limited server ID, in memory (a restart starts every limit afresh).
+    limits: Mutex<std::collections::HashMap<String, f64>>,
 }
 
 /// A salted SHA-256 of an API key. Generated keys carry 128 random bits, so a
@@ -166,6 +169,7 @@ impl AuthStore {
         Ok(Self {
             db: Mutex::new(db),
             hashed,
+            limits: Mutex::default(),
         })
     }
 
@@ -185,16 +189,48 @@ impl AuthStore {
         claim: Option<&str>,
         api_key: &str,
     ) -> Result<Option<String>> {
-        Ok(self.authorize(ip, claim, api_key)?.map(|caller| caller.id))
+        Ok(self.lookup(ip, claim, api_key)?.map(|caller| caller.id))
     }
 
-    /// Like [`Self::authenticate`], with the key's scopes (step 13.2).
+    /// Like [`Self::authenticate`], with the key's scopes (step 13.2), for one
+    /// request: it counts against the key's request limit (step 13.4), and
+    /// `Caller::throttled` says when it is over.
     pub fn authorize(
         &self,
         ip: &str,
         claim: Option<&str>,
         api_key: &str,
     ) -> Result<Option<Caller>> {
+        let Some(mut caller) = self.lookup(ip, claim, api_key)? else {
+            return Ok(None);
+        };
+        if let Some(rate) = caller.rules.rate() {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_millis() as u64);
+            let mut limits = self.limits.lock().map_err(|_| "Request limits poisoned")?;
+            let step = ssdb_core::rate_limit::gcra_step(
+                limits.get(&caller.id).copied(),
+                now,
+                rate.limit.into(),
+                rate.period.into(),
+                rate.burst.into(),
+                1,
+            );
+            if step.allowed {
+                if limits.len() > 100_000 {
+                    // Forget the keys whose limit is full again.
+                    limits.retain(|_, tat| *tat > now as f64);
+                }
+                limits.insert(caller.id.clone(), step.tat);
+            } else {
+                caller.throttled = Some(step.retry_after.max(1.0) as u64);
+            }
+        }
+        Ok(Some(caller))
+    }
+
+    fn lookup(&self, ip: &str, claim: Option<&str>, api_key: &str) -> Result<Option<Caller>> {
         if api_key.is_empty() {
             return Ok(None);
         }
@@ -233,7 +269,11 @@ impl AuthStore {
                 }
                 // Unreadable scopes allow nothing rather than everything.
                 let rules = Rules::parse(&scopes).unwrap_or_else(|_| Rules::none());
-                Some(Caller { id: address, rules })
+                Some(Caller {
+                    id: address,
+                    rules,
+                    throttled: None,
+                })
             };
         let claim = claim.filter(|s| !s.is_empty() && *s != "Local");
         if let Some(id) = claim {
@@ -944,5 +984,51 @@ mod tests {
         assert!(migrate_with(dir.path(), false, Some(&dir.path().join("missing.key"))).is_err());
         let down = migrate_with(dir.path(), false, Some(&key_file)).unwrap();
         assert!(down.secrets_changed && settings(dir.path()).contains("s3-secret"));
+    }
+
+    #[test]
+    fn request_limits_count_each_authorized_request() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = AuthStore::open(dir.path()).unwrap();
+        let key = store
+            .upsert_server_with(
+                "app",
+                "",
+                "allowed",
+                1,
+                Some(r#"{"rate":{"limit":2,"period":60000}}"#),
+                false,
+            )
+            .unwrap()
+            .api_key;
+        let throttled = |store: &AuthStore| {
+            store
+                .authorize("::1", Some("app"), &key)
+                .unwrap()
+                .unwrap()
+                .throttled
+        };
+        assert_eq!(throttled(&store), None);
+        // The handshake (authenticate) does not count.
+        store
+            .authenticate("::1", Some("app"), &key)
+            .unwrap()
+            .unwrap();
+        assert_eq!(throttled(&store), None);
+        let retry = throttled(&store).expect("the third request is over the limit");
+        assert!((1..=30_000).contains(&retry), "{retry}");
+        assert!(
+            store
+                .authorize("::1", Some("app"), &key)
+                .unwrap()
+                .unwrap()
+                .check_rate()
+                .is_err()
+        );
+        // Removing the limit applies at once.
+        store
+            .upsert_server_with("app", "", "", 2, Some(""), true)
+            .unwrap();
+        assert_eq!(throttled(&store), None);
     }
 }

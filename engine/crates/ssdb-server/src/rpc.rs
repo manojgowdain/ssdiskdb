@@ -15,6 +15,7 @@ pub async fn call<S: Storage>(
     name: &str,
     args: Value,
 ) -> Result<Value> {
+    caller.check_rate()?;
     let Some(op) = find_data(name) else {
         return Err(CoreError::Type(format!("Unknown operation: {name}")));
     };
@@ -112,6 +113,7 @@ mod tests {
         Caller {
             id: "app".into(),
             rules: Rules::parse(scopes).unwrap(),
+            throttled: None,
         }
     }
     fn forbidden(result: Result<Value>) -> bool {
@@ -183,6 +185,15 @@ mod tests {
                 .await
                 .is_ok()
         );
+        // Over the request limit: refused before anything runs.
+        let over = Caller {
+            throttled: Some(250),
+            ..Caller::full("app")
+        };
+        assert!(matches!(
+            call(&core, &over, "get", args(r#"["cache:a"]"#)).await,
+            Err(CoreError::Limited(250))
+        ));
         // Nothing was written by the refused calls.
         assert_eq!(
             call(&core, &full, "get", args(r#"["secret"]"#))

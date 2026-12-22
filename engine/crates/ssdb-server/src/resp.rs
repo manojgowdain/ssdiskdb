@@ -333,6 +333,8 @@ struct Context {
     identity: Option<(String, String)>,
     /// The signed-in key's scopes (step 13.2); full for the default user.
     rules: crate::access::Rules,
+    /// Set when this command is over the key's request limit (step 13.4).
+    throttled: Option<u64>,
     ip: SocketAddr,
     queued: Option<Vec<Command>>,
     queue_failed: bool,
@@ -403,6 +405,7 @@ impl Server {
                 ctx.authenticated = true;
                 ctx.identity = Some((caller.id, secret.into()));
                 ctx.rules = caller.rules;
+                ctx.throttled = None;
                 return true;
             }
             return false;
@@ -427,6 +430,8 @@ impl Server {
             let caller = crate::access::Caller {
                 id: id.clone(),
                 rules: ctx.rules.clone(),
+                // Counted once per command, at the gate.
+                throttled: None,
             };
             crate::rpc::call(&self.core, &caller, name, Value::Array(args)).await
         } else {
@@ -516,11 +521,15 @@ impl Server {
                 .auth
                 .authorize(&ctx.ip.ip().to_string(), Some(id), secret)
             {
-                Ok(Some(caller)) if caller.id == *id => ctx.rules = caller.rules,
+                Ok(Some(caller)) if caller.id == *id => {
+                    ctx.rules = caller.rules;
+                    ctx.throttled = caller.throttled;
+                }
                 _ => {
                     ctx.authenticated = false;
                     ctx.identity = None;
                     ctx.rules = crate::access::Rules::full();
+                    ctx.throttled = None;
                     ctx.clear_subscriptions();
                 }
             }
@@ -529,7 +538,13 @@ impl Server {
             return Reply::error("NOAUTH Authentication required.");
         }
         if ctx.identity.is_some() {
-            if let Err(e) = permitted(&ctx.rules, &name) {
+            let over = ctx
+                .throttled
+                .filter(|_| !matches!(name.as_str(), "QUIT" | "RESET"));
+            if let Err(e) = over
+                .map_or(Ok(()), |ms| Err(ssdb_core::core::CoreError::Limited(ms)))
+                .and_then(|()| permitted(&ctx.rules, &name))
+            {
                 if ctx.queued.is_some() {
                     ctx.queue_failed = true;
                 }
@@ -971,6 +986,7 @@ impl Server {
             lib_version: String::new(),
             identity: None,
             rules: crate::access::Rules::full(),
+            throttled: None,
             ip,
             queued: None,
             queue_failed: false,

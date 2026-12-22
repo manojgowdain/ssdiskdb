@@ -52,7 +52,9 @@ export interface AllowedServer {
 }
 
 export type Permission = "read" | "write" | "publish" | "subscribe";
-export interface Scopes { permissions?: Permission[]; keys?: string[] }
+/** Request limit (step 13.4): at most `limit` requests per `period` ms, bursts up to `burst`. */
+export interface Rate { limit: number; period: number; burst?: number }
+export interface Scopes { permissions?: Permission[]; keys?: string[]; rate?: Rate }
 
 export interface Subaccount { username: string; role: "junior" | "senior"; createdAt: string }
 

@@ -16,11 +16,16 @@ const PERMISSIONS: Array<{ id: Permission; label: string }> = [
 ];
 
 /** One line for the table: "Full access", or what is allowed. */
+const PERIODS = [{ ms: 1000, label: "second" }, { ms: 60000, label: "minute" }, { ms: 3600000, label: "hour" }];
+const per = (ms: number) => PERIODS.find((p) => p.ms === ms)?.label ?? `${ms} ms`;
+
 export function describeScopes(scopes: Scopes | null | undefined): string {
   if (!scopes) return "Full access";
   const permissions = scopes.permissions ?? PERMISSIONS.map((p) => p.id);
-  const what = permissions.length === 0 ? "No permissions" : permissions.length === 4 ? "All permissions" : permissions.join(", ");
-  return scopes.keys?.length ? `${what} · keys ${scopes.keys.join(" ")}` : what;
+  const parts = [permissions.length === 0 ? "No permissions" : permissions.length === 4 ? "All permissions" : permissions.join(", ")];
+  if (scopes.keys?.length) parts.push(`keys ${scopes.keys.join(" ")}`);
+  if (scopes.rate) parts.push(`${scopes.rate.limit} requests per ${per(scopes.rate.period)}`);
+  return parts.join(" · ");
 }
 
 /** A key the engine only shows masked ("••••" and its last characters): it stores a hash of it. */
@@ -145,12 +150,20 @@ function ScopesDialog({ server, onClose, onSaved }: { server: AllowedServer; onC
   const current = server.scopes;
   const [allowed, setAllowed] = useState<Set<Permission>>(new Set(current?.permissions ?? PERMISSIONS.map((p) => p.id)));
   const [keys, setKeys] = useState((current?.keys ?? []).join("\n"));
+  const [limit, setLimit] = useState(current?.rate ? String(current.rate.limit) : "");
+  const [period, setPeriod] = useState(current?.rate?.period ?? 1000);
   const { busy, error, run } = useSubmit();
   const save = (event: FormEvent) => {
     event.preventDefault();
     const patterns = keys.split(/[\n,]/).map((k) => k.trim()).filter(Boolean);
-    const full = allowed.size === PERMISSIONS.length && (patterns.length === 0 || patterns.includes("*"));
-    const scopes: Scopes | null = full ? null : { permissions: PERMISSIONS.map((p) => p.id).filter((p) => allowed.has(p)), ...(patterns.length ? { keys: patterns } : {}) };
+    const count = limit.trim() ? Number(limit) : 0;
+    if (limit.trim() && !(Number.isInteger(count) && count >= 1)) return void run(async () => { throw new Error("The request limit must be a whole number, 1 or more (empty for no limit)."); });
+    const full = allowed.size === PERMISSIONS.length && (patterns.length === 0 || patterns.includes("*")) && !count;
+    const scopes: Scopes | null = full ? null : {
+      permissions: PERMISSIONS.map((p) => p.id).filter((p) => allowed.has(p)),
+      ...(patterns.length ? { keys: patterns } : {}),
+      ...(count ? { rate: { limit: count, period } } : {})
+    };
     void run(async () => {
       await api.setScopes(server.address, scopes);
       onSaved(`Access for ${server.address}: ${describeScopes(scopes)}.`);
@@ -178,6 +191,19 @@ function ScopesDialog({ server, onClose, onSaved }: { server: AllowedServer; onC
           <textarea aria-label="Key patterns" rows={4} value={keys} onChange={(event) => setKeys(event.target.value)} />
         </label>
         <p className="muted">Queue, stream and lock names count as keys. A key limited to some keys cannot list or flush the whole namespace.</p>
+        <div className="toolbar">
+          <label>
+            Request limit (empty for none)
+            <input aria-label="Request limit" inputMode="numeric" value={limit} onChange={(event) => setLimit(event.target.value)} placeholder="for example 100" />
+          </label>
+          <label>
+            per
+            <select aria-label="Limit period" value={period} onChange={(event) => setPeriod(Number(event.target.value))}>
+              {PERIODS.map((p) => <option key={p.ms} value={p.ms}>{p.label}</option>)}
+            </select>
+          </label>
+        </div>
+        <p className="muted">Every request (an HTTP call, a gRPC call, a Redis command) counts one; over the limit the server answers 429, RESOURCE_EXHAUSTED or a Redis error with the time to wait.</p>
         <Notice kind="error">{error}</Notice>
       </form>
     </Modal>

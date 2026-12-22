@@ -31,6 +31,7 @@ fn status(e: CoreError) -> Status {
             Status::invalid_argument(e.message())
         }
         CoreError::Forbidden(_) => Status::permission_denied(e.message()),
+        CoreError::Limited(_) => Status::resource_exhausted(e.message()),
         CoreError::Storage(s) if matches!(s.kind(), ssdb_storage::ErrorKind::LockConflict) => {
             Status::failed_precondition(e.message())
         }
@@ -219,6 +220,11 @@ impl DataService {
             .authorize(&ip, Some(claim), secret)
             .map_err(|_| Status::internal("Internal database error"))?
             .ok_or_else(|| Status::unauthenticated("Invalid API key or server registration"))
+            .and_then(|caller| {
+                // Over the key's request limit (step 13.4).
+                caller.check_rate().map_err(status)?;
+                Ok(caller)
+            })
     }
     async fn run(
         &self,

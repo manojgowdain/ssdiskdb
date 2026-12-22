@@ -127,6 +127,26 @@ Redis connections at their next command. Scopes need configuration schema v2
 (new folders, or after `migrate-config up`); `migrate-config down` removes
 them, giving every key full access again.
 
+## Request limits per key {#request-limits}
+
+An admin can also cap how many requests one key makes, in the same
+**Access** dialog or with the CLI:
+
+```bash
+ssdiskdb server scopes reports --rate 100/1s              # 100 requests a second
+ssdiskdb server scopes reports --rate 600/1m --burst 50   # smoother: at most 50 at once
+```
+
+Every request counts one: an HTTP or REST call, a gRPC call, a Redis command
+(including `AUTH`). A batch is one request. The HTTP handshake and heartbeat do not
+count. The server uses the same GCRA as the `rateLimit` operation, with the
+state in memory: a restart starts every limit afresh. Over the limit it
+answers HTTP `429`, gRPC `RESOURCE_EXHAUSTED`, or the Redis error
+`ERR the request limit of this API key is reached: retry in <ms> ms`.
+
+`server scopes` sets the whole rule each time: give `--permissions`, `--keys`
+and `--rate` together to keep all three.
+
 ## Limitations and trade-offs {#limitations}
 
 Dashboard role checks do not replace transport API-key validation. Passwords are stored as salted scrypt hashes, sessions are stored in the database folder's SQLite file, and repeated failed sign-ins are throttled (`429` with `Retry-After`). There is no audit log. Plan network controls and secret rotation for deployment.

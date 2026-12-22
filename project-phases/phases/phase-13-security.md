@@ -9,6 +9,6 @@
 - [x] **13.2 Scopes.** Per-key permissions and namespace rules.
 - [x] **13.3 Encrypted secrets.** S3 secret and similar values encrypted
   with a key file.
-- [ ] **13.4 Per-key request limits.** Using the engine's GCRA.
+- [x] **13.4 Per-key request limits.** Using the engine's GCRA.
 - [ ] **13.5 Audit page.** Dashboard UI for `audit_log`.
 - [ ] **13.6 Tracing.** OpenTelemetry for engine and dashboard.

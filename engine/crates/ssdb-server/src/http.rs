@@ -170,6 +170,21 @@ fn identity(
         .ok()
         .flatten()
 }
+/// The server ID for the handshake and heartbeat, which do not count
+/// against the key's request limit.
+fn known(
+    state: &HttpState,
+    ip: std::net::SocketAddr,
+    headers: &HeaderMap,
+    claim: Option<&str>,
+) -> Option<String> {
+    let key = headers.get("x-api-key").and_then(|h| h.to_str().ok())?;
+    state
+        .auth
+        .authenticate(&ip.ip().to_string(), claim, key)
+        .ok()
+        .flatten()
+}
 fn claim(headers: &HeaderMap) -> Option<&str> {
     headers.get("x-server-id").and_then(|h| h.to_str().ok())
 }
@@ -178,7 +193,7 @@ async fn handshake(
     ConnectInfo(ip): ConnectInfo<std::net::SocketAddr>,
     headers: HeaderMap,
 ) -> Response {
-    if identity(&state, ip, &headers, claim(&headers)).is_none() {
+    if known(&state, ip, &headers, claim(&headers)).is_none() {
         return (
             StatusCode::FORBIDDEN,
             "Forbidden: Invalid API Key or Server ID",
@@ -197,7 +212,7 @@ async fn heartbeat(
         Ok(v) => v,
         Err(e) => return (StatusCode::BAD_REQUEST, format!("Error: {e}")).into_response(),
     };
-    let Some(id) = identity(&state, ip, &headers, text(field(&request, "serverId"))) else {
+    let Some(id) = known(&state, ip, &headers, text(field(&request, "serverId"))) else {
         return (
             StatusCode::FORBIDDEN,
             "Forbidden: Client server not allowed",
@@ -206,7 +221,7 @@ async fn heartbeat(
     };
     let now = state.core.now();
     let mut activity = state.heartbeats.lock().unwrap();
-    activity.insert(id.id, now);
+    activity.insert(id, now);
     activity.insert(ip.ip().to_string(), now);
     axum::Json(serde_json::json!({"status":"ok"})).into_response()
 }

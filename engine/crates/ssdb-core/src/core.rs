@@ -218,6 +218,8 @@ pub enum CoreError {
     ReadOnly(String),
     /// The API key's scopes do not allow this (step 13.2).
     Forbidden(String),
+    /// The API key's request limit is reached (step 13.4): retry after these ms.
+    Limited(u64),
     /// Local transaction failure.
     Transaction(&'static str),
     /// `TypeError` in 0.5: a bad argument or a wrong type (`ERR syntax error`, `WRONGTYPE ...`).
@@ -242,6 +244,7 @@ impl CoreError {
             Self::LegacyEncrypted => "LegacyEncryptedValueError",
             Self::ReadOnly(_) => "ReadOnlyError",
             Self::Forbidden(_) => "PermissionError",
+            Self::Limited(_) => "RateLimitError",
             Self::Transaction(_) | Self::Storage(_) => "Error",
         }
     }
@@ -251,6 +254,9 @@ impl CoreError {
         match self {
             Self::ReadOnly(reason) => format!("READONLY Write rejected: {reason}"),
             Self::Forbidden(reason) => format!("NOPERM {reason}"),
+            Self::Limited(ms) => {
+                format!("the request limit of this API key is reached: retry in {ms} ms")
+            }
             Self::Transaction(m) => m.to_string(),
             Self::Type(m) | Self::Range(m) | Self::Syntax(m) => m.clone(),
             Self::LegacyEncrypted => LegacyEncryptedValue.to_string(),

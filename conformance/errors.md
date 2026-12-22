@@ -22,6 +22,7 @@ Sources: `legacy/node-0.x/core/service.ts` (`OperationError`, `statusForError`),
 | `OperationError(400)`: not local | `callAdminOperation` on a remote client | `<op> is only available on a local database` |
 | `TypeError`, `RangeError`, `SyntaxError` | argument validation inside operations; JSON parsing | operation-specific, e.g. `rateLimit limit must be an integer of at least 1` |
 | `ReadOnlyError` (`code = "READONLY"`) | a write while the database is read-only | `READONLY Write rejected: the database is in read-only mode` |
+| `RateLimitError` (1.0, step 13.4) | the API key's request limit is reached | `the request limit of this API key is reached: retry in 250 ms` |
 | `PermissionError` (1.0, step 13.2) | the API key's scopes do not allow the operation, key or pub/sub call | `NOPERM this API key has no 'write' permission (set)` |
 | LevelDB `LEVEL_LOCKED` / `LEVEL_DATABASE_NOT_OPEN` | the folder is open in another process, or closed | from the binding |
 | `BackupBusyError` | a backup task already runs | backup-specific |
@@ -30,6 +31,7 @@ Sources: `legacy/node-0.x/core/service.ts` (`OperationError`, `statusForError`),
 
 `statusForError(error)`: `OperationError` → its status; `TypeError`,
 `RangeError` and `SyntaxError` → **400**; `PermissionError` → **403**;
+`RateLimitError` → **429**;
 everything else → **500**.
 
 ## 2. HTTP RPC: `/api/handshake`, `/api/heartbeat`, `/api/rpc`
@@ -86,6 +88,7 @@ Body: `{"error": "<message>"}`, `Content-Type: application/json; charset=utf-8`.
 | batch longer than the limit | `RESOURCE_EXHAUSTED` | `Batch exceeds the <n> operation limit` |
 | `OperationError(403)` | `PERMISSION_DENIED` | `<message>` |
 | `PermissionError` | `PERMISSION_DENIED` | `NOPERM <reason>` |
+| `RateLimitError` | `RESOURCE_EXHAUSTED` | `the request limit of this API key is reached: retry in <ms> ms` |
 | `OperationError(400)`, `TypeError`, `RangeError`, `SyntaxError` | `INVALID_ARGUMENT` | `<message>` |
 | `LEVEL_LOCKED`, `LEVEL_DATABASE_NOT_OPEN` | `FAILED_PRECONDITION` | `<message>` |
 | anything else (including `ReadOnlyError`) | `INTERNAL` | `Internal database error` (the real message is hidden) |
@@ -120,6 +123,7 @@ An error reply keeps its message when it starts with one of `ERR`,
 | stale `SCAN` cursor | `ERR invalid cursor; start the scan again from 0` |
 | a write in read-only mode | `READONLY Write rejected: …` |
 | the key's scopes refuse the command (step 13.2) | `NOPERM <reason>` |
+| the key's request limit is reached (step 13.4) | `ERR the request limit of this API key is reached: retry in <ms> ms` |
 
 ## 7. Rules for 1.x
 

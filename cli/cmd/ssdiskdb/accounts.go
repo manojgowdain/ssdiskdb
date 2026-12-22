@@ -428,6 +428,20 @@ var openServers = func(t engine.Target) (serversAPI, func() error, error) {
 }
 
 // shortKey hides most of an API key: ssdb_…1234.
+// parseRate reads "<count>/<duration>" (100/1s, 600/1m, 5/500ms).
+func parseRate(text string) (int64, int64, error) {
+	count, duration, ok := strings.Cut(strings.TrimSpace(text), "/")
+	n, err := strconv.ParseInt(strings.TrimSpace(count), 10, 64)
+	if !ok || err != nil || n < 1 {
+		return 0, 0, fmt.Errorf("--rate must look like 100/1s: a count of 1 or more, '/', a duration")
+	}
+	d, err := time.ParseDuration(strings.TrimSpace(duration))
+	if err != nil || d < time.Millisecond || d > 24*time.Hour {
+		return 0, 0, fmt.Errorf("--rate duration must be from 1ms to 24h, such as 1s or 1m")
+	}
+	return n, d.Milliseconds(), nil
+}
+
 func splitList(text string) []string {
 	items := []string{}
 	for _, item := range strings.Split(text, ",") {
@@ -447,6 +461,7 @@ func describeScopes(text string) string {
 	var rules struct {
 		Permissions *[]string
 		Keys        []string
+		Rate        *struct{ Limit, Period, Burst int64 }
 	}
 	if json.Unmarshal([]byte(text), &rules) != nil {
 		return text
@@ -460,6 +475,9 @@ func describeScopes(text string) string {
 	}
 	if len(rules.Keys) > 0 {
 		what += "; keys: " + strings.Join(rules.Keys, ",")
+	}
+	if r := rules.Rate; r != nil {
+		what += fmt.Sprintf("; at most %d requests per %s (burst %d)", r.Limit, time.Duration(r.Period)*time.Millisecond, r.Burst)
 	}
 	return what
 }
@@ -575,8 +593,8 @@ func serverCommand() *cobra.Command {
 				return err
 			})
 		}})
-	scopes := &cobra.Command{Use: "scopes <address> [--permissions read,write,publish,subscribe] [--keys 'cache:*,user:*'] [--full]",
-		Short: "Limit what a server's API key may do (permissions and key patterns)", Args: cobra.ArbitraryArgs,
+	scopes := &cobra.Command{Use: "scopes <address> [--permissions read,write,publish,subscribe] [--keys 'cache:*,user:*'] [--rate 100/1s [--burst n]] [--full]",
+		Short: "Limit what a server's API key may do (permissions, key patterns, request limit); each call sets the whole rule", Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			addr, err := address(args)
 			if err != nil {
@@ -585,18 +603,34 @@ func serverCommand() *cobra.Command {
 			full, _ := cmd.Flags().GetBool("full")
 			permissions, _ := cmd.Flags().GetString("permissions")
 			keys, _ := cmd.Flags().GetString("keys")
-			setPermissions, setKeys := cmd.Flags().Changed("permissions"), cmd.Flags().Changed("keys")
-			if full == (setPermissions || setKeys) {
-				return fmt.Errorf("give --full, or --permissions and/or --keys")
+			rate, _ := cmd.Flags().GetString("rate")
+			burst, _ := cmd.Flags().GetInt("burst")
+			setPermissions, setKeys, setRate := cmd.Flags().Changed("permissions"), cmd.Flags().Changed("keys"), cmd.Flags().Changed("rate")
+			if full == (setPermissions || setKeys || setRate) {
+				return fmt.Errorf("give --full, or --permissions, --keys and/or --rate")
+			}
+			if cmd.Flags().Changed("burst") && !setRate {
+				return fmt.Errorf("--burst needs --rate")
 			}
 			text := ""
 			if !full {
-				rules := map[string][]string{}
+				rules := map[string]any{}
 				if setPermissions {
 					rules["permissions"] = splitList(permissions)
 				}
 				if setKeys {
 					rules["keys"] = splitList(keys)
+				}
+				if setRate {
+					limit, period, err := parseRate(rate)
+					if err != nil {
+						return err
+					}
+					value := map[string]int64{"limit": limit, "period": period}
+					if burst > 0 {
+						value["burst"] = int64(burst)
+					}
+					rules["rate"] = value
 				}
 				b, err := json.Marshal(rules)
 				if err != nil {
@@ -616,6 +650,8 @@ func serverCommand() *cobra.Command {
 	scopes.Flags().Bool("full", false, "full access to the namespace (removes every limit)")
 	scopes.Flags().String("permissions", "", "comma-separated: read, write, publish, subscribe (empty: none)")
 	scopes.Flags().String("keys", "", "comma-separated key patterns such as 'cache:*'")
+	scopes.Flags().String("rate", "", "request limit: <count>/<duration>, such as 100/1s or 600/1m")
+	scopes.Flags().Int("burst", 0, "requests allowed at once (default: the count of --rate)")
 	parent.AddCommand(scopes)
 	list := &cobra.Command{Use: "list [--show-keys]", Short: "List allowed servers (API keys shortened unless --show-keys)", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

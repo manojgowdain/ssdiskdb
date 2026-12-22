@@ -306,6 +306,7 @@ async fn execute(
                 "This server ID and API key are not allowed",
             )
         })?;
+    id.check_rate().map_err(core_error)?;
     let query: Vec<_> = url::form_urlencoded::parse(uri.query().unwrap_or("").as_bytes())
         .into_owned()
         .collect();

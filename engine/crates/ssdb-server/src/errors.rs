@@ -7,6 +7,7 @@ pub fn status(error: &CoreError, rest: bool) -> StatusCode {
     match error {
         CoreError::ReadOnly(_) if rest => StatusCode::SERVICE_UNAVAILABLE,
         CoreError::Forbidden(_) => StatusCode::FORBIDDEN,
+        CoreError::Limited(_) => StatusCode::TOO_MANY_REQUESTS,
         CoreError::Type(_) | CoreError::Range(_) | CoreError::Syntax(_) => StatusCode::BAD_REQUEST,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     }

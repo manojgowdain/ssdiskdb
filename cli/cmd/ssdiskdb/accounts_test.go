@@ -279,6 +279,15 @@ func TestServerScopes(t *testing.T) {
 	if _, err = runCLI(t, "", "server", "scopes", "app-a"); err == nil {
 		t.Fatal("scopes without flags must fail")
 	}
+	out, err = runCLI(t, "", "server", "scopes", "app-a", "--rate", "600/1m", "--burst", "50")
+	if err != nil || fake.last.GetScopesJson() != `{"rate":{"burst":50,"limit":600,"period":60000}}` {
+		t.Fatalf("rate = %q, %v (%s)", out, err, fake.last.GetScopesJson())
+	}
+	for _, bad := range [][]string{{"--rate", "fast"}, {"--rate", "0/1s"}, {"--rate", "5/2d"}, {"--burst", "3", "--keys", "a"}} {
+		if _, err := runCLI(t, "", append([]string{"server", "scopes", "app-a"}, bad...)...); err == nil {
+			t.Fatalf("%v must fail", bad)
+		}
+	}
 }
 
 // scopedServers stores scopes like the engine (keep_key updates in place).

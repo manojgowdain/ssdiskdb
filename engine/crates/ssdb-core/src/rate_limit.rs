@@ -44,6 +44,59 @@ fn field<'a>(value: &'a Value, name: &str) -> &'a Value {
     &Value::Undefined
 }
 
+/// One GCRA decision (the arithmetic of `rateLimit`, shared with the per-key
+/// request limits of step 13.4, which keep their state in memory).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GcraStep {
+    /// Whether the request fits.
+    pub allowed: bool,
+    /// Milliseconds until it would fit; 0 when allowed, -1 when it never can.
+    pub retry_after: f64,
+    /// Milliseconds until the limit is back to full.
+    pub reset_after: u128,
+    /// Requests that fit now.
+    pub remaining: u128,
+    /// The theoretical arrival time to keep (ms), when allowed.
+    pub tat: f64,
+}
+
+/// Decides one request of `cost` against `limit` per `period` ms with
+/// `burst`, given the stored theoretical arrival time.
+pub fn gcra_step(
+    stored_tat: Option<f64>,
+    now: u64,
+    limit: u128,
+    period: u128,
+    burst: u128,
+    cost: u128,
+) -> GcraStep {
+    // One unit is 1/limit ms. Only convert to floating point at the
+    // record boundary so fractional intervals allow the entire burst.
+    let start = u128::from(now) * limit;
+    let capacity = period * burst;
+    let mut debt = 0;
+    if let Some(tat) = stored_tat.filter(|t| t.is_finite()) {
+        debt = ((tat * limit as f64).round() as u128).saturating_sub(start);
+    }
+    let ms = |units: u128| units.div_ceil(limit);
+    let requested = debt.saturating_add(period * cost);
+    let retry = if cost > burst {
+        -1.0
+    } else if requested > capacity {
+        ms(requested - capacity) as f64
+    } else {
+        debt = requested;
+        0.0
+    };
+    GcraStep {
+        allowed: retry == 0.0,
+        retry_after: retry,
+        reset_after: ms(debt),
+        remaining: capacity.saturating_sub(debt) / period,
+        tat: (start + debt) as f64 / limit as f64,
+    }
+}
+
 impl<S: Storage> Core<S> {
     pub(crate) fn rate_totals(&self) -> (u64, u64) {
         let a = self.rate_limits.lock().unwrap();
@@ -99,42 +152,23 @@ impl<S: Storage> Core<S> {
         let full = keys::storage_key("rl", key, None);
         let guard = self.locks.lock(full.as_bytes()).await;
         let now = self.now();
-        // One unit is 1/limit ms. Only convert to floating point at the
-        // record boundary so fractional intervals allow the entire burst.
-        let start = u128::from(now) * limit;
-        let capacity = period * burst;
-        let mut debt = 0;
+        let mut stored_tat = None;
         if let Some(record) = self.read_live_record(&full).await? {
             let stored = decode_payload(&record.payload)?;
             if let Value::Number(tat) = field(&stored, "tat") {
-                if tat.is_finite() {
-                    debt = ((*tat * limit as f64).round() as u128).saturating_sub(start);
-                }
+                stored_tat = Some(*tat);
             }
         }
-        let ms = |units: u128| units.div_ceil(limit);
-        let requested = debt.saturating_add(period * cost);
-        let retry = if cost > burst {
-            -1.0
-        } else if requested > capacity {
-            ms(requested - capacity) as f64
-        } else {
-            debt = requested;
-            0.0
-        };
-        let allowed = retry == 0.0;
-        let reset = ms(debt);
+        let step = gcra_step(stored_tat, now, limit, period, burst, cost);
+        let allowed = step.allowed;
         if allowed && cost > 0 {
             let value = Value::Object(vec![
-                (
-                    "tat".into(),
-                    Value::Number((start + debt) as f64 / limit as f64),
-                ),
+                ("tat".into(), Value::Number(step.tat)),
                 ("limit".into(), Value::Number(limit as f64)),
                 ("period".into(), Value::Number(period as f64)),
                 ("burst".into(), Value::Number(burst as f64)),
             ]);
-            let expiry = u64::try_from(u128::from(now) + reset.max(1))
+            let expiry = u64::try_from(u128::from(now) + step.reset_after.max(1))
                 .map_err(|_| CoreError::Range("rateLimit expiry out of range".into()))?;
             self.write_record(&full, &encode_payload(&value), Some(expiry), None)
                 .await?;
@@ -144,12 +178,9 @@ impl<S: Storage> Core<S> {
         Ok(Value::Object(vec![
             ("allowed".into(), Value::Bool(allowed)),
             ("limit".into(), Value::Number(limit as f64)),
-            (
-                "remaining".into(),
-                Value::Number((capacity.saturating_sub(debt) / period) as f64),
-            ),
-            ("retryAfter".into(), Value::Number(retry)),
-            ("resetAfter".into(), Value::Number(reset as f64)),
+            ("remaining".into(), Value::Number(step.remaining as f64)),
+            ("retryAfter".into(), Value::Number(step.retry_after)),
+            ("resetAfter".into(), Value::Number(step.reset_after as f64)),
         ]))
     }
 }

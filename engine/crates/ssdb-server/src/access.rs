@@ -22,6 +22,20 @@ pub struct Rules {
     allowed: [bool; 4],
     /// Empty: every key.
     keys: Vec<String>,
+    /// Request limit (step 13.4); None: unlimited.
+    rate: Option<Rate>,
+}
+
+/// At most `limit` requests per `period` ms, with bursts up to `burst`
+/// (the engine's GCRA, state in memory).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rate {
+    /// Requests per period.
+    pub limit: u64,
+    /// The period in milliseconds.
+    pub period: u64,
+    /// Requests allowed at once (default: `limit`).
+    pub burst: u64,
 }
 
 impl Default for Rules {
@@ -37,6 +51,8 @@ pub struct Caller {
     pub id: String,
     /// What it may do.
     pub rules: Rules,
+    /// Set when this request is over the key's limit: retry after these ms.
+    pub throttled: Option<u64>,
 }
 
 impl Caller {
@@ -45,8 +61,50 @@ impl Caller {
         Self {
             id: id.into(),
             rules: Rules::full(),
+            throttled: None,
         }
     }
+
+    /// Refuses a request over the key's request limit (step 13.4).
+    pub fn check_rate(&self) -> Result<(), CoreError> {
+        self.throttled
+            .map_or(Ok(()), |ms| Err(CoreError::Limited(ms)))
+    }
+}
+
+const MAX_PERIOD: u64 = 86_400_000;
+const MAX_LIMIT: u64 = 1_000_000_000;
+
+fn parse_rate(value: &serde_json::Value) -> Result<Rate, String> {
+    let object = value
+        .as_object()
+        .ok_or(r#"Scopes field 'rate' must be an object: {"limit": 100, "period": 1000}"#)?;
+    if let Some(field) = object
+        .keys()
+        .find(|k| !matches!(k.as_str(), "limit" | "period" | "burst"))
+    {
+        return Err(format!(
+            "Unknown rate field '{field}': use limit, period, burst"
+        ));
+    }
+    let number = |name: &str, max: u64| -> Result<Option<u64>, String> {
+        match object.get(name) {
+            None => Ok(None),
+            Some(v) => v
+                .as_u64()
+                .filter(|n| (1..=max).contains(n))
+                .map(Some)
+                .ok_or_else(|| format!("rate.{name} must be a whole number from 1 to {max}")),
+        }
+    };
+    let limit = number("limit", MAX_LIMIT)?.ok_or("rate.limit is required")?;
+    let period = number("period", MAX_PERIOD)?.ok_or("rate.period (milliseconds) is required")?;
+    let burst = number("burst", MAX_LIMIT)?.unwrap_or(limit);
+    Ok(Rate {
+        limit,
+        period,
+        burst,
+    })
 }
 
 fn denied(what: String) -> CoreError {
@@ -59,6 +117,7 @@ impl Rules {
         Self {
             allowed: [true; 4],
             keys: vec![],
+            rate: None,
         }
     }
 
@@ -67,12 +126,18 @@ impl Rules {
         Self {
             allowed: [false; 4],
             keys: vec![],
+            rate: None,
         }
     }
 
     /// Whether these rules allow everything.
     pub fn is_full(&self) -> bool {
-        self.allowed.iter().all(|a| *a) && self.keys.is_empty()
+        self.allowed.iter().all(|a| *a) && self.keys.is_empty() && self.rate.is_none()
+    }
+
+    /// The request limit, if any.
+    pub fn rate(&self) -> Option<Rate> {
+        self.rate
     }
 
     /// Parses stored or submitted scopes; an empty text is full access.
@@ -86,6 +151,10 @@ impl Rules {
         let object = value.as_object().ok_or("Scopes must be a JSON object")?;
         let mut rules = Self::full();
         for (field, value) in object {
+            if field == "rate" {
+                rules.rate = Some(parse_rate(value)?);
+                continue;
+            }
             let list = value
                 .as_array()
                 .ok_or_else(|| format!("Scopes field '{field}' must be an array of strings"))?
@@ -123,7 +192,7 @@ impl Rules {
                 }
                 _ => {
                     return Err(format!(
-                        "Unknown scopes field '{field}': use permissions, keys"
+                        "Unknown scopes field '{field}': use permissions, keys, rate"
                     ));
                 }
             }
@@ -144,6 +213,9 @@ impl Rules {
         let mut object = serde_json::json!({ "permissions": permissions });
         if !self.keys.is_empty() {
             object["keys"] = serde_json::json!(self.keys);
+        }
+        if let Some(rate) = self.rate {
+            object["rate"] = serde_json::json!({"limit": rate.limit, "period": rate.period, "burst": rate.burst});
         }
         object.to_string()
     }
@@ -236,6 +308,25 @@ mod tests {
                 && writer.check_operation("set", false).is_ok()
         );
         assert!(writer.check_whole_namespace("flush").is_ok() && writer.check_publish().is_ok());
+        let limited = Rules::parse(r#"{"rate":{"limit":10,"period":1000}}"#).unwrap();
+        assert!(!limited.is_full() && limited.check_operation("set", false).is_ok());
+        assert_eq!(
+            limited.rate(),
+            Some(Rate {
+                limit: 10,
+                period: 1000,
+                burst: 10
+            })
+        );
+        assert_eq!(Rules::parse(&limited.to_json()).unwrap(), limited);
+        for bad in [
+            r#"{"rate":{"limit":0,"period":1000}}"#,
+            r#"{"rate":{"limit":1}}"#,
+            r#"{"rate":{"limit":1,"period":1,"every":2}}"#,
+            r#"{"rate":5}"#,
+        ] {
+            assert!(Rules::parse(bad).is_err(), "{bad}");
+        }
         for bad in [
             "[]",
             "{",

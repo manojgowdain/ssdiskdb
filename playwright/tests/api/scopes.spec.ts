@@ -24,13 +24,13 @@ async function redis(user: string, key: string) {
   return { send, until, close: () => socket.end() };
 }
 
-async function setScopes(request: APIRequestContext, scopes: unknown) {
-  const response = await request.post(`${stack().dashboard.url}/api/servers/scopes`, { data: { address: ID, scopes } });
+async function setScopes(request: APIRequestContext, scopes: unknown, address = ID) {
+  const response = await request.post(`${stack().dashboard.url}/api/servers/scopes`, { data: { address, scopes } });
   expect(response.ok(), await response.text()).toBeTruthy();
 }
 
-async function unregister(request: APIRequestContext) {
-  await request.fetch(`${stack().dashboard.url}/api/servers`, { method: "DELETE", data: { address: ID } });
+async function unregister(request: APIRequestContext, address = ID) {
+  await request.fetch(`${stack().dashboard.url}/api/servers`, { method: "DELETE", data: { address } });
 }
 
 test("scopes limit operations, keys and pub/sub on HTTP and RESP", async ({ request }) => {
@@ -75,4 +75,33 @@ test("scopes limit operations, keys and pub/sub on HTTP and RESP", async ({ requ
   r.close();
   expect((await (await v1("get", ["secret"])).json()).result).toBe("2");
   await unregister(request);
+});
+
+// Step 13.4: a per-key request limit (the engine's GCRA, kept in memory).
+test("a request limit refuses with 429 on HTTP and an error on RESP", async ({ request }) => {
+  const dashboard = stack().dashboard.url;
+  for (const id of ["e2e-limited-http", "e2e-limited-resp"]) {
+    await unregister(request, id);
+    const created = await request.post(`${dashboard}/api/servers`, { data: { address: id } });
+    const { apiKey } = await created.json();
+    await setScopes(request, { rate: { limit: 3, period: 60000 } }, id);
+    if (id.endsWith("http")) {
+      const headers = { "X-Server-Id": id, "X-API-Key": apiKey };
+      for (let i = 0; i < 3; i++) expect((await request.post("/v1/get", { headers, data: ["a"] })).status()).toBe(200);
+      const over = await request.post("/v1/get", { headers, data: ["a"] });
+      expect(over.status()).toBe(429);
+      expect(await over.text()).toMatch(/retry in \d+ ms/);
+    } else {
+      // AUTH counts one, then each command one.
+      const r = await redis(id, apiKey);
+      r.send("GET", "a");
+      await r.until("\r\n");
+      r.send("GET", "a");
+      await r.until("\r\n");
+      r.send("GET", "a");
+      expect(await r.until("\r\n")).toMatch(/^-ERR the request limit of this API key is reached: retry in \d+ ms/);
+      r.close();
+    }
+    await unregister(request, id);
+  }
 });
