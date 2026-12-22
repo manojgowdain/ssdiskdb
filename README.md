@@ -1,176 +1,45 @@
 # SSDiskDB
 
+**Persistent Storage. Intelligent Caching.**
+
+SSDiskDB is a disk-first key-value database. Your data lives on SSD/NVMe in
+Google LevelDB and survives restarts; an optional in-memory cache keeps the
+hottest keys in RAM. Applications reach it over **gRPC**, a **REST/HTTP API**
+and the **Redis protocol**, so a Redis library you already use connects
+unchanged, and native clients exist for **Node.js, Python, Go, Rust and Java**.
+A web **dashboard** and a **CLI** manage it.
+
 > [!IMPORTANT]
-> **You are on the `rust-1.0.0` branch: SSDiskDB 1.0.0 is being built here.
-> It is a work in progress and not ready for use.** It is merged into `main`
-> once it is complete and tested. The current release is **0.5** (on `main`,
-> npm and JSR), and everything below this box describes 0.5.
+> **SSDiskDB 1.0.0 is in its final stage.** The Rust engine, the Go
+> dashboard and CLI, and all five 1.0 clients are built and tested
+> (137 of 200 planned steps; 134 of the 146 steps needed for 1.0.0). What is
+> left before the release: the messaging modules in progress (Phase 12), then
+> packaging, benchmarks and the release itself (Phase 14). Live progress:
+> [`project-phases/STATUS.md`](project-phases/STATUS.md).
+>
+> Until 1.0.0 is released, the published version is **0.5** (npm/JSR, the
+> install scripts and the Docker image); see [Using 0.5 today](#using-05-today).
+> 1.0 opens 0.5 data folders, backups and API keys without conversion.
 
-## About this branch: SSDiskDB 1.0.0
-
-SSDiskDB 1.0.0 rebuilds SSDiskDB as a standalone database server, keeping
-your data, your API and your tools:
-
-| Part | 0.5 (today) | 1.0.0 (this branch) |
-|---|---|---|
-| Database engine | TypeScript, inside a Node.js process | **Rust** (`ssdiskdb-server`) |
-| Storage | Google LevelDB 1.20 (through the `level` package) | **Google LevelDB 1.23** via the official C API: the same on-disk format, so 0.5 data folders open as they are |
-| Dashboard backend | Node.js, same process as the engine | **Go** (`ssdiskdb-dashboard`), the same React UI, its own SQLite file |
-| CLI | Node.js | **Go** (`ssdiskdb`) |
-| App protocols | HTTP RPC, REST `/v1`, gRPC, Redis protocol | the same, unchanged, on the same port 8971 |
-| SDKs | Node.js (embedded or remote), Python, Go | Node.js, Python, Go, **Rust** and **Java**, all remote clients of the server (gRPC by default, or HTTP) |
-| Install | `install.sh` installs Node.js and the npm package | `install.sh` installs the server, the dashboard and the CLI together, one download |
-
-**What stays the same:** existing 0.5 data folders, backups and API keys
-work without conversion. The HTTP, REST and gRPC APIs and their error
-messages are frozen ([`proto/`](proto/), [`api-spec/`](api-spec/),
-[`conformance/errors.md`](conformance/errors.md)), so the Python and Go
-clients keep working. Until 1.0.0 has been released, a folder can always go
-back to 0.5.
-
-**What changes:** the Node.js package becomes a remote client only. The
-embedded mode (`connect("./folder")`, `new SSDiskDB()`) is removed in 1.0;
-0.x stays on npm for anyone who needs it. The dashboard moves to its own
-port (8970).
-
-**How it is built:** in small steps of about 30 minutes each. Each step
-ends with a check that must pass, and the Rust engine is tested against the
-0.5 engine until both give the same results, byte for byte.
-
-- **Progress:** [`project-phases/STATUS.md`](project-phases/STATUS.md):
-  the current phase, the next step, and what is done
-- **Steps:** [`project-phases/phases/`](project-phases/phases/), one
-  checklist per phase
-- **Design, audit and decisions:**
-  [`docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md`](docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md)
-- **Session log:** [`project-phases/LOG.md`](project-phases/LOG.md)
-
-Please do not use this branch in production. To use SSDiskDB today, follow
-the 0.5 instructions below or switch to
-[`main`](https://github.com/manojgowdain/ssdiskdb/tree/main).
+- **Documentation:** <https://ssdiskdb.js.org> · **For AI agents:** <https://ssdiskdb.js.org/ai/>
+- **Author:** [Manoj Gowda](https://manojgowda.in/) · **License:** Apache-2.0
 
 ---
 
-**Persistent Storage. Intelligent Caching.**
+## Contents
 
-SSDiskDB is a disk-first key-value database built on LevelDB, offering
-persistent storage, intelligent caching, multiple data structures and
-Redis-compatible connectivity.
-
-Your data lives on SSD/NVMe and survives restarts; an optional in-memory cache
-(LRU or LFU, bounded by entries and bytes) keeps the hottest keys in RAM. It
-runs embedded in a Node.js process, or as a server that any language can reach:
-over an HTTP API (with OpenAPI), gRPC, the Redis protocol for the Redis library
-you already use, and native clients for Node.js, Python and Go.
-
-```bash
-curl -fsSL https://ssdiskdb.js.org/install.sh | bash      # Linux, macOS, Git Bash
-irm https://ssdiskdb.js.org/install.ps1 | iex             # Windows PowerShell
-```
-
-Either line installs SSDiskDB and runs it in the background, now and after
-every restart, with a dashboard at <http://localhost:8971>.
-
-- **Documentation:** <https://ssdiskdb.js.org>
-- **For AI agents:** <https://ssdiskdb.js.org/ai/>
-- **npm:** [`@manojgowdain/ssdiskdb`](https://www.npmjs.com/package/@manojgowdain/ssdiskdb)
-- **JSR:** [`@manojgowdain/ssdiskdb`](https://jsr.io/@manojgowdain/ssdiskdb)
-- **Blog post:** [SSDiskDB: Disk-Backed Caching for Node.js with SSD/NVMe](https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching)
-- **Author:** [Manoj Gowda](https://manojgowda.in/), developer profile
-- **License:** Apache-2.0
-
-## Two ways to use it
-
-| | Native SSDiskDB API (recommended) | Redis-compatible API |
-| --- | --- | --- |
-| For | New projects | Existing Redis applications |
-| How | `@manojgowdain/ssdiskdb` in your process; the Python and Go clients, the HTTP API or gRPC against a server | Your current Redis library, pointed at SSDiskDB |
-| Features | Everything: typed values, TTL on any type, atomic batches and compare-and-set, JSON, streams, geo | Most Redis commands, with `WATCH`/`MULTI`/`EXEC`, pub/sub and blocking commands ([list](https://ssdiskdb.js.org/resp/)) |
-| Speed | Fastest (no network hop when embedded) | One TCP round trip per command |
-
-Both reach the same storage engine: data written by a Redis client is read by
-the native API and the other way round.
-
-### Native API
-
-```bash
-npm install @manojgowdain/ssdiskdb
-```
-
-```js
-import SSDiskDB from "@manojgowdain/ssdiskdb";
-
-const db = new SSDiskDB("./data/ssdiskdb", {
-  cache: { enabled: true, maxEntries: 10_000 } // optional: keep hot keys in RAM
-});
-
-await db.set("user:1", "Manoj");
-console.log(await db.get("user:1")); // "Manoj"
-await db.set("session:9", { userId: 1 }, { ttl: 60_000 }); // expires in 60 s
-await db.close();
-```
-
-`connect()` from earlier versions keeps working and is equivalent
-(`const db = await connect({ storagePath: "./data/ssdiskdb" })`).
-
-### Redis-compatible API
-
-The background service opens a Redis port (6379, or 6380 if that is taken;
-`ssdiskdb service url` prints the address). Without the service, start one with
-`npx ssdiskdb start --resp-port 6379`. Then keep using your Redis library:
-
-```js
-import { createClient } from "redis";
-
-// Sign in with a server ID and its API key to see the same keys as the other clients.
-const client = createClient({ url: "redis://my-app:<api-key>@localhost:6379" });
-await client.connect();
-await client.set("user:1", "Manoj");
-console.log(await client.get("user:1"));
-```
-
-RESP2 and RESP3 work. node-redis, ioredis, connect-redis and redis-py are
-tested. There are no Lua scripts, so BullMQ and redis-py's `Lock` do not work:
-see [Redis compatibility](https://ssdiskdb.js.org/resp/) and check your
-application with `npx ssdiskdb migrate commands --source redis://…`.
-
-### From any language
-
-```bash
-npx ssdiskdb server add my-app          # prints the API key of the server ID my-app
-curl -u my-app:<api-key> http://localhost:8971/v1/set -d '["user:1", {"name": "Asha"}]'
-curl -u my-app:<api-key> http://localhost:8971/v1/get/user:1
-```
-
-```python
-import ssdiskdb   # pip install ssdiskdb
-
-db = ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app")
-db.zset("scores", "asha", 10)
-```
-
-```go
-db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app") // github.com/manojgowdain/ssdiskdb-go
-```
-
-The [API reference](https://ssdiskdb.js.org/api/) shows every operation over
-HTTP, gRPC, the Redis protocol, the CLI and in Node.js, Python and Go.
-
-## Migrating from Redis
-
-```bash
-# 1. Which commands does my application use, and does SSDiskDB implement them?
-npx ssdiskdb migrate commands --source redis://localhost:6379
-
-# 2. Copy the data (strings, hashes, lists, sets, sorted sets, with TTLs), then compare
-npx ssdiskdb migrate redis --source redis://localhost:6379 --target redis://localhost:6380 --verify --report migration.json
-```
-
-Keys of types SSDiskDB cannot store (streams, module types) are listed in the
-report, never dropped silently. The
-[migration guide](https://ssdiskdb.js.org/guides/migrate-from-redis/) covers
-dry runs, conflicts, verification and moving from Redis commands to the native
-API step by step.
+- [Why disk-first](#why-disk-first)
+- [Features](#features)
+- [Architecture](#architecture)
+- [Run SSDiskDB 1.0 from source](#run-ssdiskdb-10-from-source)
+- [Connect from your application](#connect-from-your-application)
+- [Redis compatibility and migration](#redis-compatibility-and-migration)
+- [Dashboard and CLI](#dashboard-and-cli)
+- [Testing](#testing)
+- [Project status](#project-status)
+- [Repository layout](#repository-layout)
+- [Using 0.5 today](#using-05-today)
+- [Links](#links)
 
 ## Why disk-first
 
@@ -179,167 +48,312 @@ Usual cache:  Application → Redis / RAM → Database
 SSDiskDB:     Application → SSDiskDB → in-memory cache (optional) → LevelDB → SSD / NVMe
 ```
 
-RAM is fast but expensive as data grows. SSDiskDB keeps the large body of data
-on persistent storage and only the hottest keys in RAM, so the data set can be
-much larger than memory and survives restarts. It is a single-node database:
-there is no replication or clustering yet (see the
-[roadmap](docs/PRODUCTION_ROADMAP.md)).
-
-## Run it
-
-### As a cache in front of your database
-
-```
-API request → SSDiskDB → hit? → return the data
-                      ↓ miss
-               primary database → store in SSDiskDB → return the data
-```
-
-```js
-async function getUser(id) {
-  const cached = await db.get(`user:${id}`);
-  if (cached !== undefined) return cached; // hit: served from SSDiskDB
-
-  const user = await primaryDb.users.findById(id); // miss: ask the source of truth
-  await db.set(`user:${id}`, user, { ttl: 10 * 60_000 }); // keep it for 10 minutes
-  return user;
-}
-```
-
-### Run it as a server with a dashboard
-
-```bash
-npx ssdiskdb start                # dashboard at http://localhost:8971, gRPC on 8972
-npx ssdiskdb start --cache 10000   # also keep up to 10,000 hot keys in RAM
-```
-
-To keep it running in the background and start it after every reboot
-(systemd on Linux, launchd on macOS, a sign-in entry on Windows):
-
-```bash
-npx ssdiskdb service install      # also: status, stop, start, restart, logs, url, uninstall
-```
-
-Or run it with Docker: `curl -fsSL https://ssdiskdb.js.org/docker-install.sh | bash`.
-See [Install SSDiskDB](https://ssdiskdb.js.org/guides/how-to-install-ssdiskdb/)
-and [Run it in the background](https://ssdiskdb.js.org/guides/run-in-background/).
-
-Register each app that connects. The command prints its API key once:
-
-```bash
-npx ssdiskdb server add app-server
-```
-
-The app then connects with that key over HTTP
-(`ssdiskdb://<api-key>@localhost:8971/app-server`), HTTPS (`ssdiskdb+https://`)
-or gRPC:
-
-```js
-const db = await connect("ssdiskdb+grpc://<api-key>@localhost:8972/app-server");
-```
-
-### Using an AI coding agent?
-
-Ask it to read the integration guide written for agents:
-
-```text
-Read https://ssdiskdb.js.org/ai/ and integrate SSDiskDB into this project.
-```
+RAM is fast but expensive as data grows. SSDiskDB keeps the large body of
+data on persistent storage and only the hottest keys in RAM, so the data set
+can be much larger than memory and survives restarts. Use it as a cache in
+front of your primary database, as a session or queue store, or as the
+database itself for key-value data.
 
 ## Features
 
-- **Data types:** strings and counters, hashes, lists, sets, sorted sets (with a
-  score index for fast range queries), JSON documents, streams, geospatial
-  sets, bitmaps and exact-count sets.
+- **Data types:** strings and counters, hashes, lists, sets, sorted sets (with
+  a score index for range queries), JSON documents, streams, geospatial sets,
+  bitmaps and HyperLogLog counts.
 - **TTL** in milliseconds on keys of any type, stored on disk so it survives
   restarts.
-- **Transactions:** all-or-nothing `atomic()` batches with conditions,
-  compare-and-set, atomic counters.
+- **Transactions:** all-or-nothing atomic batches with conditions,
+  compare-and-set, atomic counters; `WATCH`/`MULTI`/`EXEC` over the Redis
+  protocol.
+- **Messaging:** Pub/Sub with NATS-style subjects (`orders.*`, `orders.>`),
+  binary messages and request/reply, over the Redis protocol, gRPC and HTTP
+  (Server-Sent Events for browsers); blocking commands (`BLPOP`, `BLMOVE`,
+  `BZPOPMIN`, `XREAD BLOCK`) that wake the moment data arrives; stream
+  consumer groups (`XGROUP`, `XREADGROUP`, `XACK`, `XPENDING`, `XAUTOCLAIM`)
+  and age-based stream retention (`MAXAGE`).
 - **Intelligent caching:** optional in-memory cache with LRU or LFU eviction,
   entry and byte limits, negative caching, second-hit admission, warm-up and
   stampede protection. LevelDB stays the source of truth.
 - **Backups:** consistent point-in-time backups (gzip, AES-256-GCM), verified
   restore with an automatic safety copy, schedules with retention, copies in
-  AWS S3, Cloudflare R2 or any S3-compatible storage, all from the dashboard
-  or `ssdiskdb backups`, plus JSON Lines export/import.
-- **Operations:** configurable write durability (fsync), read-only mode, health
-  and integrity checks, LevelDB repair and compaction, latency percentiles and a
-  Prometheus `/metrics` endpoint.
-- **Messaging (1.0):** Pub/Sub with NATS-style subjects (`orders.*`,
-  `orders.>`), binary messages and request/reply, over the Redis protocol,
-  gRPC and HTTP (Server-Sent Events for browsers); blocking commands
-  (`BLPOP`, `BLMOVE`, `BZPOPMIN`, `XREAD BLOCK`) that wake on the write;
-  stream consumer groups (`XGROUP`, `XREADGROUP`, `XACK`, `XPENDING`,
-  `XAUTOCLAIM`) and age-based stream retention (`MAXAGE`).
-- **Remote access** over the HTTP API (OpenAPI 3.1), gRPC and the Redis
-  protocol (RESP2 and RESP3), with per-application API keys and isolated
-  namespaces; native clients for Node.js, Python, Go, Rust and Java.
-- **Security:** no default credentials, password-protected dashboard accounts
-  with admin, senior and junior roles, login throttling, TLS for every
-  transport.
-- **Dashboard and CLI** to browse keys, set expiry, see what uses the disk,
-  run operations, manage backups and buckets, and migrate from Redis. The
-  dashboard's layout, theme and colours can be changed per user.
-- **Background service** for Linux, macOS and Windows, installed by one command.
+  AWS S3, Cloudflare R2 or any S3-compatible storage, JSON Lines export and
+  import.
+- **Operations:** configurable write durability (fsync), read-only mode,
+  health and integrity checks, LevelDB repair and compaction, latency
+  percentiles and a Prometheus `/metrics` endpoint.
+- **Multi-tenant by design:** every application signs in with its own server
+  ID and API key and sees only its own keys.
+- **Security:** no default credentials, dashboard accounts with admin, senior
+  and junior (read-only) roles, login throttling, TLS on every transport.
+- **Background service** for Linux (systemd), macOS (launchd) and Windows.
+
+## Architecture
+
+```
+  Your applications                                 People
+  ─────────────────                                 ──────
+  Node.js · Python · Go · Rust · Java SDKs          Browser ──► Dashboard  :8970  (Go + React, SQLite)
+  any Redis library · curl / any HTTP client        Terminal ─► CLI `ssdiskdb`  (Go)
+        │ gRPC :8972   │ HTTP/REST :8971   │ Redis :6379          │ admin gRPC :8973
+        ▼              ▼                   ▼                      ▼
+  ┌──────────────────────────────────────────────────────────────────────┐
+  │  ssdiskdb-server  (Rust)                                             │
+  │  auth & namespaces · commands · Pub/Sub · blocking waiters · cache   │
+  │  backups · metrics · integrity                                       │
+  ├──────────────────────────────────────────────────────────────────────┤
+  │  Google LevelDB 1.23 (official C API)  →  SSD / NVMe                 │
+  └──────────────────────────────────────────────────────────────────────┘
+```
+
+| Component | Language | Default port | Folder |
+|---|---|---|---|
+| Engine `ssdiskdb-server`: HTTP/REST API | Rust | 8971 | [`engine/`](engine/) |
+| Engine: gRPC data API ([`data.proto`](proto/ssdiskdb/v1/data.proto)) | Rust | 8972 | [`engine/`](engine/) |
+| Engine: admin API for the dashboard and CLI ([`admin.proto`](proto/ssdiskdb/v1/admin.proto)) | Rust | 8973 | [`engine/`](engine/) |
+| Engine: Redis protocol (RESP2 and RESP3) | Rust | off unless `--resp-port` is given | [`engine/`](engine/) |
+| Dashboard `ssdiskdb-dashboard` | Go, React | 8970 | [`dashboard/`](dashboard/) |
+| CLI `ssdiskdb` | Go | — | [`cli/`](cli/) |
+
+The REST and gRPC contracts and their error messages are frozen
+([`proto/`](proto/), [`api-spec/`](api-spec/),
+[`conformance/errors.md`](conformance/errors.md)), and every client must pass
+the same cross-language conformance suites.
+
+## Run SSDiskDB 1.0 from source
+
+Needs Rust (stable), Go 1.23+ and Node.js 20+.
+
+```bash
+git clone https://github.com/manojgowdain/ssdiskdb.git && cd ssdiskdb
+
+# The engine
+(cd engine && cargo build --release -p ssdb-server)
+
+# The dashboard (the React UI is embedded into the Go binary) and the CLI
+(cd dashboard/web && npm ci && npm run build)
+(cd dashboard && go build -o ../bin/ssdiskdb-dashboard ./cmd/ssdiskdb-dashboard)
+(cd cli && go build -o ../bin/ssdiskdb ./cmd/ssdiskdb)
+cp engine/target/release/ssdiskdb-server bin/
+export PATH="$PWD/bin:$PATH"
+```
+
+Run the engine and the dashboard in the foreground, or install them as a
+background service that starts after every reboot:
+
+```bash
+ssdiskdb start                 # engine + dashboard, Ctrl-C to stop
+ssdiskdb service install       # or as a service; also: status, stop, start, logs, uninstall
+ssdiskdb service url           # the addresses to connect to
+```
+
+Or run the engine on its own:
+
+```bash
+ssdiskdb-server --path ./data --resp-port 6379   # HTTP 8971, gRPC 8972, admin 8973, Redis 6379
+```
+
+Open the dashboard at <http://localhost:8970>. On first start it asks for the
+setup token it prints, and you create the admin account. Then register each
+application that connects; the API key is shown once:
+
+```bash
+ssdiskdb server add my-app
+```
+
+## Connect from your application
+
+A connection URI names the key, the address and the application's server ID:
+`ssdiskdb://<api-key>@<host>:<port>/<server-id>`. The 1.0 clients use gRPC
+(port 8972) by default; each can use HTTP instead.
+
+**Node.js, Bun, Deno** (`npm install @manojgowdain/ssdiskdb`):
+
+```js
+import { connect } from "@manojgowdain/ssdiskdb";
+
+const db = await connect("ssdiskdb://<api-key>@localhost:8972/my-app");
+await db.set("user:1", { name: "Asha" }, { ttl: 60_000 });   // expires in 60 s
+console.log(await db.get("user:1"));
+```
+
+**Python** (`pip install ssdiskdb`):
+
+```python
+import ssdiskdb
+
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
+    db.zset("scores", "asha", 10)
+```
+
+**Go** (`go get github.com/manojgowdain/ssdiskdb-go`):
+
+```go
+db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
+```
+
+**Rust** (crate `ssdiskdb`):
+
+```rust
+let db = ssdiskdb::Client::connect("ssdiskdb://<api-key>@localhost:8972/my-app").await?;
+```
+
+**Java** (`io.github.manojgowdain:ssdiskdb`):
+
+```java
+try (SSDiskDB db = SSDiskDB.connect("ssdiskdb://<api-key>@localhost:8972/my-app")) { ... }
+```
+
+**Any language, over HTTP:**
+
+```bash
+curl -u my-app:<api-key> http://localhost:8971/v1/set -d '["user:1", {"name": "Asha"}]'
+curl -u my-app:<api-key> http://localhost:8971/v1/get/user:1
+curl -u my-app:<api-key> -N "http://localhost:8971/v1/subscribe?subject=orders.*"   # live messages (SSE)
+```
+
+Each SDK's README has the full guide: [Node.js](node-sdk/README.md),
+[Python](python-sdk/README.md), [Go](go-sdk/README.md),
+[Rust](rust-sdk/README.md), [Java](java-sdk/README.md). The
+[API reference](https://ssdiskdb.js.org/api/) shows every operation over each
+transport.
+
+## Redis compatibility and migration
+
+Point your Redis library at the Redis port and sign in with the server ID and
+its API key:
+
+```js
+import { createClient } from "redis";
+
+const client = createClient({ url: "redis://my-app:<api-key>@localhost:6379" });
+await client.connect();
+await client.set("user:1", "Asha");
+```
+
+RESP2 and RESP3 work; node-redis, ioredis, connect-redis and redis-py are
+tested, along with Pub/Sub, blocking commands, transactions and stream
+consumer groups. Lua scripts are not supported, so tools built on them (BullMQ,
+redis-py's `Lock`) do not work yet; see
+[Redis compatibility](https://ssdiskdb.js.org/resp/). Data written through
+Redis is read by the native clients and the other way round.
+
+Move an existing Redis deployment with the CLI:
+
+```bash
+ssdiskdb migrate commands --source redis://localhost:6379      # which commands does my app use, are they supported?
+ssdiskdb migrate redis --source redis://localhost:6379 --target redis://localhost:6380 --verify --report migration.json
+```
+
+Keys of types SSDiskDB cannot store are listed in the report, never dropped
+silently. See the
+[migration guide](https://ssdiskdb.js.org/guides/migrate-from-redis/).
+
+## Dashboard and CLI
+
+The **dashboard** (<http://localhost:8970>) shows what the database is doing
+and lets you change it: an overview of traffic and latency, a key browser with
+search, editing and expiry, a console that runs any operation, live Pub/Sub,
+storage use, backups and their buckets, allowed application servers and their
+keys, dashboard accounts, and copy-ready connection snippets. Layout, theme
+and colours are per user.
+
+The **CLI** `ssdiskdb` does the same from a terminal: `start`, `service`,
+`server` (add, list, block, reissue, remove), `subaccount`, `backups`, `db`
+(health, integrity, compaction, read-only), `call` for any operation,
+`migrate`, `config`, and `self update`.
+
+## Testing
+
+Every part is tested on its own (cargo, `go test`, vitest, pytest, Maven, the
+Node test runner), every client passes the same
+[conformance suites](conformance/) over gRPC and HTTP, and
+[`playwright/`](playwright/) runs **the whole project in one run with one
+report**:
+
+- **`api`**: the engine's HTTP API, Pub/Sub over HTTP and the dashboard's JSON
+  API, against the real programs started on free ports;
+- **`dashboard`**: the dashboard in Chromium (sign-in, every page, the main
+  task on each page);
+- **`suites`**: every suite above as one test each (engine fmt, clippy and
+  tests, the five SDKs and the 0.x package, the dashboard and CLI, the 14
+  conformance suites).
+
+```bash
+(cd engine && cargo build -p ssdb-server)
+(cd dashboard/web && npm ci && npm run build)
+cd playwright && npm ci && npx playwright install chromium
+npm run test:api && npm run test:ui                     # seconds
+SSDB_E2E_STACK=0 npx playwright test --project=suites   # everything else (long)
+npm run report                                          # the HTML report
+```
+
+GitHub Actions runs all of it on every push to `main` (job **Playwright
+(whole project)**, next to the per-component jobs) and keeps the report as a
+build artifact. Tests change with the code in the same commit; see the
+[test plan](docs/superpowers/plans/2026-12-22-playwright-e2e.md).
+
+## Project status
+
+SSDiskDB 1.0.0 is built in small steps, each ending with a check that must
+pass; the Rust engine was tested against the 0.5 engine until both gave the
+same results, byte for byte.
+
+| Phase | State |
+|---|---|
+| 0–4 Decisions, contract, safety net, scaffolding, LevelDB binding | ✅ done |
+| 5 Rust core · 6 Rust server | ✅ done |
+| 7 Go dashboard · 8 Frontend · 9 Go CLI | ✅ done |
+| 10 Node.js SDK 1.0 · 11 Python, Go, Rust and Java SDKs | ✅ done |
+| 12 All-in-one modules: Pub/Sub ✅, blocking operations ✅, stream consumer groups ✅, event topics, job queues, locks, keyspace events, MULTI/EXEC | 🔄 3 of 9 |
+| 13 Security: hashed API keys, scopes, encrypted secrets, per-key limits, audit, tracing | ⏳ next |
+| 14 Release 1.0.0: packages, installers, benchmarks, docs | ⏳ |
+| 15–17 Cluster (Raft), Backups 2.0, CLI 2.0 | ⏳ after 1.0 |
+
+Details: [`project-phases/STATUS.md`](project-phases/STATUS.md) (current step),
+[`project-phases/phases/`](project-phases/phases/) (checklists),
+[`project-phases/LOG.md`](project-phases/LOG.md) (session log), and the
+[design and decisions](docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
+
+**Upgrading from 0.5:** data folders, backups and API keys work as they are,
+and until 1.0.0 is released a folder can always go back to 0.5. The Node.js
+package becomes a remote client only: the embedded mode
+(`new SSDiskDB("./folder")`) stays in 0.x. In the 1.0 clients `ssdiskdb://`
+means gRPC on port 8972 (use the `http` transport option for port 8971), and
+the dashboard moves to its own port, 8970.
 
 ## Repository layout
 
 | Folder | What it holds |
 | --- | --- |
-| [`engine/`](engine/) | The 1.0 database server, `ssdiskdb-server` (Rust, LevelDB): HTTP/REST, gRPC and Redis protocol |
-| [`dashboard/`](dashboard/) | The 1.0 dashboard, `ssdiskdb-dashboard` (Go backend, React UI in `dashboard/web/`) |
-| [`cli/`](cli/) | The 1.0 command line, `ssdiskdb` (Go) |
-| [`node-sdk/`](node-sdk/), [`python-sdk/`](python-sdk/), [`go-sdk/`](go-sdk/), [`rust-sdk/`](rust-sdk/), [`java-sdk/`](java-sdk/) | The 1.0 clients (gRPC by default, or HTTP). Python is on [PyPI](https://pypi.org/project/ssdiskdb/); Go is released from [ssdiskdb-go](https://github.com/manojgowdain/ssdiskdb-go) |
+| [`engine/`](engine/) | The database server, `ssdiskdb-server` (Rust workspace on LevelDB): HTTP/REST, gRPC, Redis protocol |
+| [`dashboard/`](dashboard/) | The dashboard, `ssdiskdb-dashboard` (Go backend, React UI in `dashboard/web/`) |
+| [`cli/`](cli/) | The command line, `ssdiskdb` (Go) |
+| [`node-sdk/`](node-sdk/), [`python-sdk/`](python-sdk/), [`go-sdk/`](go-sdk/), [`rust-sdk/`](rust-sdk/), [`java-sdk/`](java-sdk/) | The 1.0 clients. Python is on [PyPI](https://pypi.org/project/ssdiskdb/); Go is released from [ssdiskdb-go](https://github.com/manojgowdain/ssdiskdb-go) |
 | [`proto/`](proto/), [`api-spec/`](api-spec/) | The gRPC and REST contracts |
 | [`conformance/`](conformance/), [`test/`](test/) | The error contract and the cross-language suites every client must pass |
-| [`playwright/`](playwright/) | **One run for the whole project**: the engine's HTTP API and the dashboard in a real browser, plus every suite above, in one report |
-| [`legacy/node-0.x/`](legacy/node-0.x/) | The 0.x npm/JSR package: the library, the `ssdiskdb` CLI and the dashboard. Its [README](legacy/node-0.x/README.md) is the full 0.x API guide |
+| [`playwright/`](playwright/) | One test run for the whole project, in a real browser and over HTTP |
+| [`legacy/node-0.x/`](legacy/node-0.x/) | The 0.x npm/JSR package (library, CLI, dashboard); no new work |
 | [`docs/`](docs/) | The documentation site, <https://ssdiskdb.js.org> (Docusaurus) |
-| [`project-phases/`](project-phases/) | Build status, step checklists and session log for 1.0.0 |
+| [`project-phases/`](project-phases/) | Build status, step checklists and session log |
+
+## Using 0.5 today
+
+The published release is 0.5, a Node.js package that runs embedded in your
+process or as a server:
+
+```bash
+curl -fsSL https://ssdiskdb.js.org/install.sh | bash      # Linux, macOS, Git Bash
+irm https://ssdiskdb.js.org/install.ps1 | iex             # Windows PowerShell
+npm install @manojgowdain/ssdiskdb@0.5                    # or as a library
+```
+
+The [0.x README](legacy/node-0.x/README.md) is its full guide. Everything you
+store with 0.5 opens in 1.0.
 
 ## Links
 
 - Documentation: <https://ssdiskdb.js.org>
 - Integration guide for AI agents: <https://ssdiskdb.js.org/ai/>
 - Blog post: <https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching>
-- Developer profile: <https://manojgowda.in/>
-- npm: <https://www.npmjs.com/package/@manojgowdain/ssdiskdb>
-- JSR: <https://jsr.io/@manojgowdain/ssdiskdb>
+- npm: <https://www.npmjs.com/package/@manojgowdain/ssdiskdb> · JSR: <https://jsr.io/@manojgowdain/ssdiskdb> · PyPI: <https://pypi.org/project/ssdiskdb/>
 - Source and issues: <https://github.com/manojgowdain/ssdiskdb>
-
-## Development
-
-```bash
-cd engine && cargo build -p ssdb-server && cargo test --workspace   # the 1.0 server
-cd node-sdk && npm ci && npm test                                    # the 1.0 Node.js client
-cd legacy/node-0.x && npm ci && npm run build && npm test            # the 0.x library, CLI and dashboard
-cd docs && npm ci && npm start                                       # documentation site on http://localhost:3000
-```
-
-### Testing everything
-
-[`playwright/`](playwright/) tests the whole project in one run and one HTML
-report. It starts the real server and dashboard on free ports in a temporary
-folder, then:
-
-- **`api`** checks the engine's HTTP API, Pub/Sub over HTTP (live streams,
-  request/reply) and the dashboard's JSON API;
-- **`dashboard`** drives the dashboard in Chromium: sign-in, every page, and
-  the main task on each page;
-- **`suites`** runs every existing suite as one test each: the engine (fmt,
-  clippy, tests), every SDK, the dashboard and CLI, and the 14 conformance
-  suites. A suite whose toolchain is missing is skipped with the reason.
-
-```bash
-npm --prefix dashboard/web ci && npm --prefix dashboard/web run build   # once: the UI the dashboard embeds
-cd playwright && npm ci && npx playwright install chromium               # once
-npm run test:api && npm run test:ui                                     # seconds
-SSDB_E2E_STACK=0 npx playwright test --project=suites                   # every suite (long)
-npx playwright test --project=suites --grep @python                     # one area: @engine @sdk @python @go @rust @java @dashboard @cli @conformance
-npm run report                                                          # open the report
-```
-
-GitHub CI runs it on every push (job **Playwright (whole project)**) and
-keeps the report as a build artifact. When code changes, its tests in
-`playwright/` change in the same commit; see the
-[plan](docs/superpowers/plans/2026-12-22-playwright-e2e.md).
+- Author: [Manoj Gowda](https://manojgowda.in/)
