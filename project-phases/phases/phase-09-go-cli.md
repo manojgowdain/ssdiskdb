@@ -23,7 +23,7 @@
   **Check:** on CI runners: install → health → uninstall. The `native-services`
   CI job runs `python cli/service/test-native.py --bundle BUNDLE` on both
   platforms, plus `--daemon` under sudo on macOS.
-- [ ] **9.6 Data commands.** `db methods`, `db call`, `ttl`, `expire`,
+- [x] **9.6 Data commands.** `db methods`, `db call`, `ttl`, `expire`,
   `persist` through the engine.
   **Check:** `test/cli/cli.sh` data part passes with the Go CLI.
 - [ ] **9.7 Maintenance.** `info`, `usage`, `check [--repair]`, `compact`,

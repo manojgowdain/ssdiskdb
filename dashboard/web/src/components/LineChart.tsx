@@ -36,7 +36,7 @@ function useWidth(fallback: number) {
  * Several series over time on one axis. Hover or focus it to read every
  * series at a point (arrow keys move along it); "Show table" lists every value.
  */
-export function LineChart({ title, times, series, windowMs, height = 240, formatValue = formatRate }: {
+export function LineChart({ title, times: allTimes, series: allSeries, windowMs, height = 240, formatValue = formatRate }: {
   title: string;
   times: number[];
   series: LineSeries[];
@@ -51,8 +51,13 @@ export function LineChart({ title, times, series, windowMs, height = 240, format
   const narrow = width < NARROW;
   const plotWidth = width - MARGIN.left - (narrow ? 10 : 84);
   const plotHeight = height - MARGIN.top - MARGIN.bottom;
-  const end = times.at(-1) ?? 0;
+  const end = allTimes.at(-1) ?? 0;
   const start = end - windowMs;
+  // Callers may keep more history than the window shows. Older samples would be
+  // drawn left of the plot (and over the page), and could set the scale.
+  const from = Math.max(0, allTimes.findIndex((at) => at >= start));
+  const times = from === 0 ? allTimes : allTimes.slice(from);
+  const series = from === 0 ? allSeries : allSeries.map((line) => ({ ...line, values: line.values.slice(from) }));
   const ticks = niceTicks(Math.max(0, ...series.flatMap((line) => line.values)));
   const top = ticks.at(-1)!;
   const x = (at: number) => MARGIN.left + ((at - start) / windowMs) * plotWidth;

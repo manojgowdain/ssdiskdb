@@ -16,6 +16,23 @@ describe("LineChart", () => {
     expect(within(legend).getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Reads/s", "Writes/s"]);
   });
 
+  it("draws only the samples inside the time window, inside the plot", () => {
+    // Four minutes of samples every 2 s, shown in a two-minute window; the oldest one is a spike.
+    const long = Array.from({ length: 121 }, (_, index) => index * 2_000);
+    const values = long.map((_, index) => (index === 0 ? 900 : 5));
+    const { container } = render(
+      <LineChart title="Ops" times={long} series={[{ id: "ops", label: "ops/s", color: "#338ced", values }]} windowMs={120_000} />
+    );
+    const svg = container.querySelector("svg")!;
+    const width = Number(svg.getAttribute("width"));
+    const xs = [...(svg.querySelector("path.chart-line")!.getAttribute("d") ?? "").matchAll(/[ML](-?[\d.]+),/g)].map((m) => Number(m[1]));
+    expect(xs.length).toBe(61);
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(44);
+    expect(Math.max(...xs)).toBeLessThanOrEqual(width);
+    // The spike left the window, so it no longer sets the scale.
+    expect(container.querySelector("svg")!.textContent).not.toMatch(/900|1,000|1000/);
+  });
+
   it("shows every value in a table view, newest first", async () => {
     render(<LineChart title="Throughput" times={times} series={series} windowMs={10_000} />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Show table" }));

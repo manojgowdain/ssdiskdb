@@ -49,7 +49,8 @@ func run(w io.Writer) error {
 		root.AddCommand(lifecycleCommand(name, w))
 	}
 	root.AddCommand(serviceCommand(w))
-	for _, name := range []string{"db", "ttl", "expire", "persist", "info", "backup", "restore", "verify", "credentials", "server", "subaccount", "migrate", "self"} {
+	root.AddCommand(dbCommand(), ttlCommand("ttl"), ttlCommand("expire"), ttlCommand("persist"))
+	for _, name := range []string{"info", "backup", "restore", "verify", "credentials", "server", "subaccount", "migrate", "self"} {
 		root.AddCommand(&cobra.Command{Use: name, RunE: func(cmd *cobra.Command, _ []string) error { return fmt.Errorf("%s is not implemented yet", cmd.Name()) }})
 	}
 	return root.Execute()

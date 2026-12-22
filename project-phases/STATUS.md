@@ -7,10 +7,10 @@
 **Branch:** `main` (user, 2026-12-22: `main` now points at the 1.0.0 work, the
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
 **Current phase:** Phase 9: Go CLI
-**Last step done:** 9.5 Service on macOS and Windows
-**Next step:** **9.6 Data commands** ([phase-09-go-cli.md](phases/phase-09-go-cli.md))
+**Last step done:** 9.6 Data commands
+**Next step:** **9.7 Maintenance** ([phase-09-go-cli.md](phases/phase-09-go-cli.md))
 **Dashboard track (user, 2026-12-17):** Phase 7 (Go dashboard backend) is
-complete (17 / 17). Phase 8 is complete. Next is Phase 9.6 Data commands.
+complete (17 / 17). Phase 8 is complete. Next is Phase 9.7 Maintenance.
 **Docs deploy (user, 2026-12-22):** automatic deploy on push to `main` is paused
 in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when ready.
 
@@ -27,7 +27,7 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [6 Rust server](phases/phase-06-rust-server.md) | 21 / 21 | ✅ Done 2026-12-20 |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 17 / 17 | ✅ Done 2026-12-21 |
 | [8 Frontend](phases/phase-08-frontend.md) | 2 / 2 | ✅ Done 2026-12-21 |
-| [9 Go CLI](phases/phase-09-go-cli.md) | 5 / 14 | ⏳ |
+| [9 Go CLI](phases/phase-09-go-cli.md) | 6 / 14 | ⏳ |
 | [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 0 / 3 | ⏳ |
 | [11 Other SDKs](phases/phase-11-other-sdks.md) | 0 / 7 | ⏳ |
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 9 | ⏳ (runs before 12 and 13) |
@@ -36,8 +36,8 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| **To 1.0.0** (phases 0–11, 14) | **114 / 143** | |
-| **All** | **114 / 196** | |
+| **To 1.0.0** (phases 0–11, 14) | **115 / 143** | |
+| **All** | **115 / 196** | |
 
 ## Decisions in force (plan section J)
 
@@ -74,7 +74,7 @@ and plan section K. Phase order after 1.0: 12, 13, 15, 16, 17.
 
 ## Blockers
 
-None for 9.6. Steps 9.6–9.14 require the remaining Go CLI implementation and
+None for 9.7. Steps 9.7–9.14 require the remaining Go CLI implementation and
 integration checks.
 The real MinIO integration retest is blocked by access to the pinned MinIO
 image and binary. The local object-storage fixture checks passed.
@@ -92,6 +92,16 @@ image and binary. The local object-storage fixture checks passed.
   `native-services` job on macos-latest (LaunchAgents and, under sudo,
   LaunchDaemons) and windows-latest. The normal Docker dashboard remains
   running separately.
+
+- **CLI checks in Docker (user, 2026-12-22: test in local Docker like GitHub
+  Actions):** run `ssdiskdb-dev:f55dc52b481f` with the repo mounted read-only
+  at `/src`, volumes `ssdb-cargo-target:/cache/target`,
+  `ssdb-cargo-registry:/usr/local/cargo/registry`, `ssdb-go-cache:/root/go`,
+  and `PATH=/usr/local/cargo/bin:/usr/local/go/bin:$PATH`
+  `CARGO_TARGET_DIR=/cache/target GOFLAGS=-buildvcs=false`. Build
+  `ssdiskdb-server` and the CLI there, copy only the scripts you need (strip
+  CR) instead of `test/`, which is 105 MB of small files and very slow over
+  the bind mount, then `bash cli/test-data.sh`.
 
 - **Office ports (2026-12-22):** the old 0.x Node service (npm
   `@manojgowdain/ssdiskdb`, Task Scheduler) holds 8971/8972/6379 on the host,
