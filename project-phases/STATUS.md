@@ -3,13 +3,13 @@
 > **Agents: update this file every time a step's Check passes** (rules in
 > [README.md](README.md)).
 
-**Last updated:** 2026-12-21 (home)
+**Last updated:** 2026-12-22 (office)
 **Branch:** `rust-1.0.0`
 **Current phase:** Phase 9: Go CLI
-**Last step done:** 9.3 Lifecycle
-**Next step:** **9.4 Service on Linux** ([phase-09-go-cli.md](phases/phase-09-go-cli.md))
+**Last step done:** 9.4 Service on Linux
+**Next step:** **9.5 Service on macOS and Windows** ([phase-09-go-cli.md](phases/phase-09-go-cli.md))
 **Dashboard track (user, 2026-12-17):** Phase 7 (Go dashboard backend) is
-complete (17 / 17). Phase 8 is complete. Next is Phase 9.1 Go CLI skeleton.
+complete (17 / 17). Phase 8 is complete. Next is Phase 9.5 Service on macOS and Windows.
 
 ## Progress
 
@@ -24,7 +24,7 @@ complete (17 / 17). Phase 8 is complete. Next is Phase 9.1 Go CLI skeleton.
 | [6 Rust server](phases/phase-06-rust-server.md) | 21 / 21 | ✅ Done 2026-12-20 |
 | [7 Go dashboard](phases/phase-07-go-dashboard.md) | 17 / 17 | ✅ Done 2026-12-21 |
 | [8 Frontend](phases/phase-08-frontend.md) | 2 / 2 | ✅ Done 2026-12-21 |
-| [9 Go CLI](phases/phase-09-go-cli.md) | 3 / 14 | ⏳ |
+| [9 Go CLI](phases/phase-09-go-cli.md) | 4 / 14 | ⏳ |
 | [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 0 / 3 | ⏳ |
 | [11 Other SDKs](phases/phase-11-other-sdks.md) | 0 / 7 | ⏳ |
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 9 | ⏳ (runs before 12 and 13) |
@@ -33,8 +33,8 @@ complete (17 / 17). Phase 8 is complete. Next is Phase 9.1 Go CLI skeleton.
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| **To 1.0.0** (phases 0–11, 14) | **112 / 143** | |
-| **All** | **112 / 196** | |
+| **To 1.0.0** (phases 0–11, 14) | **113 / 143** | |
+| **All** | **113 / 196** | |
 
 ## Decisions in force (plan section J)
 
@@ -71,9 +71,43 @@ and plan section K. Phase order after 1.0: 12, 13, 15, 16, 17.
 
 ## Blockers
 
-Steps 9.3–9.14 require the remaining Go CLI implementation and external service/system integration checks.
+Step 9.5 implementation is present. Windows native install, health, stop/start,
+persistence, and uninstall passed, and macOS arm64/amd64 builds and vet passed.
+The macOS LaunchAgent and LaunchDaemon runtime checks still need the native
+`native-services` CI job on a macOS runner. Keep 9.5 unchecked until they pass.
+Steps 9.6–9.14 require the remaining Go CLI implementation and integration checks.
+The real MinIO integration retest is blocked by access to the pinned MinIO
+image and binary. The local object-storage fixture checks passed.
 
 ## Machine notes
+
+- **Windows and macOS services (2026-12-22):** Windows Task Scheduler sign-in
+  registration was tested with freshly built native binaries, a unique test
+  service home and four disposable ports. No test task remains installed.
+  macOS LaunchAgents are selected as an ordinary user and LaunchDaemons under
+  sudo. A system daemon runs as the invoking non-root user (or the existing
+  account named by `SSDISKDB_SERVICE_USER`). Native service tests can use
+  `SSDISKDB_SERVICE_HOME` and the engine/dashboard port environment variables
+  to isolate state and listeners. The CI job needs a macOS runner to complete
+  step 9.5. The normal Docker dashboard remains running separately.
+
+- **Linux services (2026-12-22):** Windows Docker Desktop can run a private
+  cgroup namespace systemd test container. `bash cli/service/test-systemd.sh
+  ssdiskdb-systemd-check:9.4` passed with a clean container using the final CLI,
+  Rust server and Go dashboard. The image is local to the office Docker engine.
+  The test requires systemd, curl, Python 3 and all three binaries installed
+  in `/usr/local/bin`. It checks enablement, startup, both health endpoints,
+  user permissions, service logs, stop/start, reinstall, container reboot,
+  account and token persistence, and uninstall with data preserved.
+
+- **Office Docker validation (2026-12-22):** Linux development image
+  `ssdiskdb-dev:f55dc52b481f` builds the Rust engine, Go dashboard and CLI,
+  embedded React UI and Node SDK. The background dashboard is healthy at
+  `http://127.0.0.1:8970` in `ssdiskdb-dev-6642f9-local`, using a dedicated
+  test volume. Rust, Go, React, Node, all ten cross-language conformance
+  suites, live dashboard, remote isolation, CLI lifecycle, RESP TLS/mTLS
+  and 1 GiB backup streaming checks passed. See the latest [LOG](LOG.md)
+  entry for counts and test limitations.
 
 - Home dashboard checks use disposable engine and dashboard folders. Run
   `python dashboard/test-remote.py` for remote isolation and admin gRPC, and

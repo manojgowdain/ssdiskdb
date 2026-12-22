@@ -1,4 +1,6 @@
 //! Backup file operations for the authenticated management listener.
+// Preserve tonic's Status at the RPC boundary without extra heap allocation.
+#![allow(clippy::result_large_err)]
 use serde_json::{Value as Json, json};
 use ssdb_core::{
     backup::{Secret, inspect_backup, verify_backup},

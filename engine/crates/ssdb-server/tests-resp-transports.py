@@ -21,7 +21,8 @@ openssl=shutil.which("openssl") or r"C:\Program Files\Git\usr\bin\openssl.exe"
 
 @contextlib.contextmanager
 def server(folder, extra=()):
-    process=subprocess.Popen([str(exe),"--path",str(folder),"--host","127.0.0.1","--port","0","--grpc-port","0","--admin-port","0","--resp-port","0",*map(str,extra)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name=="nt" else 0)
+    # Startup addresses are parsed below. Ask tracing for plain logs on every OS.
+    process=subprocess.Popen([str(exe),"--path",str(folder),"--host","127.0.0.1","--port","0","--grpc-port","0","--admin-port","0","--resp-port","0",*map(str,extra)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,env=dict(os.environ,NO_COLOR="1"),creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name=="nt" else 0)
     try:
         line=process.stdout.readline();print(line.strip(),flush=True)
         ports={k:int(re.search(pattern,line)[1]) for k,pattern in {

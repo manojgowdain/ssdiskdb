@@ -22,12 +22,19 @@ pub mod wire;
 /// Engine version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+// Keep the existing ring provider until the engine's TLS provider can be
+// migrated across all supported platforms together.
+#[allow(deprecated)]
+fn ring_provider() -> rustls::crypto::CryptoProvider {
+    rustls::crypto::ring::default_provider()
+}
+
 /// Open the engine, start the expiry worker, and release storage on shutdown.
 pub async fn run(
     config: config::Config,
     shutdown: impl Future<Output = ()> + Send + 'static,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = ring_provider().install_default();
     let tls_pem = match (&config.tls_cert, &config.tls_key) {
         (Some(cert), Some(key)) => {
             Some((tokio::fs::read(cert).await?, tokio::fs::read(key).await?))

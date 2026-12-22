@@ -365,12 +365,12 @@ impl Server {
                 name.to_lowercase()
             ));
         }
-        if ctx.queued.is_some()
-            && !matches!(
+        if let Some(queued) = ctx.queued.as_mut().filter(|_| {
+            !matches!(
                 name.as_str(),
                 "MULTI" | "EXEC" | "DISCARD" | "QUIT" | "RESET"
             )
-        {
+        }) {
             if matches!(
                 name.as_str(),
                 "AUTH"
@@ -393,7 +393,7 @@ impl Server {
                 ctx.queue_failed = true;
                 return Reply::error(format!("unknown command '{}'", name.to_lowercase()));
             }
-            ctx.queued.as_mut().unwrap().push(command.clone());
+            queued.push(command.clone());
             return Reply::Simple("QUEUED".into());
         }
         match name.as_str() {
@@ -609,8 +609,8 @@ impl Server {
                 while at < args.len() {
                     match text(at).to_uppercase().as_str() {
                         "AUTH" if at + 2 < args.len() => {
-                            if !(self.password.is_none() && text(at + 1) == "default")
-                                && !self.sign_in(ctx, text(at + 1), text(at + 2))
+                            if !(self.password.is_none() && text(at + 1) == "default"
+                                || self.sign_in(ctx, text(at + 1), text(at + 2)))
                             {
                                 return bad_password();
                             }
@@ -839,7 +839,12 @@ async fn tls_config(config: &Config) -> io::Result<Option<tokio_rustls::TlsAccep
     let chain = rustls_pemfile::certs(&mut cert.as_slice()).collect::<io::Result<Vec<_>>>()?;
     let key = rustls_pemfile::private_key(&mut key.as_slice())?
         .ok_or_else(|| io::Error::other("Missing RESP private key"))?;
-    let builder = rustls::ServerConfig::builder();
+    let provider = rustls::crypto::CryptoProvider::get_default()
+        .cloned()
+        .unwrap_or_else(|| Arc::new(crate::ring_provider()));
+    let builder = rustls::ServerConfig::builder_with_provider(provider.clone())
+        .with_safe_default_protocol_versions()
+        .map_err(io::Error::other)?;
     let builder = if let Some(ca) = &config.resp_ca {
         let ca = tokio::fs::read(ca).await?;
         let mut roots = rustls::RootCertStore::empty();
@@ -847,7 +852,7 @@ async fn tls_config(config: &Config) -> io::Result<Option<tokio_rustls::TlsAccep
             roots.add(cert?).map_err(io::Error::other)?;
         }
         builder.with_client_cert_verifier(
-            rustls::server::WebPkiClientVerifier::builder(Arc::new(roots))
+            rustls::server::WebPkiClientVerifier::builder_with_provider(Arc::new(roots), provider)
                 .build()
                 .map_err(io::Error::other)?,
         )

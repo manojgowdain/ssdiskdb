@@ -92,69 +92,6 @@ impl AuthStore {
         Ok(None)
     }
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn corpus_auth() {
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::copy(
-            concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../../conformance/corpus/sqlite/v0.5-config.sqlite"
-            ),
-            dir.path().join(FILE),
-        )
-        .unwrap();
-        let store = AuthStore::open(dir.path()).unwrap();
-        let key = "ssdb_corpus_app_a_0000000000000001";
-        assert_eq!(
-            store
-                .authenticate("127.0.0.1", Some("app-a"), key)
-                .unwrap()
-                .as_deref(),
-            Some("app-a")
-        );
-        assert_eq!(
-            store.authenticate("::1", Some("app-a"), "wrong").unwrap(),
-            None
-        );
-        assert_eq!(
-            store
-                .authenticate("10.0.0.5", None, "ssdb_corpus_blocked_00000000000003")
-                .unwrap(),
-            None
-        );
-        let ipv6 = "ssdb_corpus_ipv6_000000000000000002";
-        assert_eq!(
-            store
-                .authenticate("::1", Some("Local"), ipv6)
-                .unwrap()
-                .as_deref(),
-            Some("::1")
-        );
-        assert_eq!(
-            store.authenticate("::1", Some("unknown"), ipv6).unwrap(),
-            None
-        );
-        let db = store.0.lock().unwrap();
-        assert_eq!(
-            db.pragma_query_value(None, "journal_mode", |r| r.get::<_, String>(0))
-                .unwrap(),
-            "wal"
-        );
-        assert_eq!(
-            db.pragma_query_value(None, "busy_timeout", |r| r.get::<_, i64>(0))
-                .unwrap(),
-            5000
-        );
-        db.pragma_update(None, "user_version", 2).unwrap();
-        drop(db);
-        drop(store);
-        assert!(AuthStore::open(dir.path()).is_err());
-    }
-}
-
 impl AuthStore {
     /// Engine-only server registry listing.
     pub fn list_servers(&self) -> Result<Vec<crate::admin::proto::Server>> {
@@ -176,7 +113,7 @@ impl AuthStore {
     ) -> Result<crate::admin::proto::Server> {
         if address.is_empty()
             || address.eq_ignore_ascii_case("local")
-            || (!address.parse::<std::net::IpAddr>().is_ok()
+            || (address.parse::<std::net::IpAddr>().is_err()
                 && (address.len() > 128
                     || !address
                         .bytes()
@@ -267,5 +204,68 @@ impl AuthStore {
                 [token],
             )?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn corpus_auth() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::copy(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../conformance/corpus/sqlite/v0.5-config.sqlite"
+            ),
+            dir.path().join(FILE),
+        )
+        .unwrap();
+        let store = AuthStore::open(dir.path()).unwrap();
+        let key = "ssdb_corpus_app_a_0000000000000001";
+        assert_eq!(
+            store
+                .authenticate("127.0.0.1", Some("app-a"), key)
+                .unwrap()
+                .as_deref(),
+            Some("app-a")
+        );
+        assert_eq!(
+            store.authenticate("::1", Some("app-a"), "wrong").unwrap(),
+            None
+        );
+        assert_eq!(
+            store
+                .authenticate("10.0.0.5", None, "ssdb_corpus_blocked_00000000000003")
+                .unwrap(),
+            None
+        );
+        let ipv6 = "ssdb_corpus_ipv6_000000000000000002";
+        assert_eq!(
+            store
+                .authenticate("::1", Some("Local"), ipv6)
+                .unwrap()
+                .as_deref(),
+            Some("::1")
+        );
+        assert_eq!(
+            store.authenticate("::1", Some("unknown"), ipv6).unwrap(),
+            None
+        );
+        let db = store.0.lock().unwrap();
+        assert_eq!(
+            db.pragma_query_value(None, "journal_mode", |r| r.get::<_, String>(0))
+                .unwrap(),
+            "wal"
+        );
+        assert_eq!(
+            db.pragma_query_value(None, "busy_timeout", |r| r.get::<_, i64>(0))
+                .unwrap(),
+            5000
+        );
+        db.pragma_update(None, "user_version", 2).unwrap();
+        drop(db);
+        drop(store);
+        assert!(AuthStore::open(dir.path()).is_err());
     }
 }

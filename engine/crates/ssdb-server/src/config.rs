@@ -9,33 +9,55 @@ use std::{collections::BTreeMap, path::PathBuf};
 #[derive(Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
+    /// Engine database directory.
     pub path: PathBuf,
+    /// Bind address for the HTTP and gRPC listeners.
     pub host: String,
+    /// HTTP data API listener port.
     pub port: u16,
+    /// Public gRPC data API listener port.
     pub grpc_port: u16,
     /// Loopback administration listener port.
     pub admin_port: u16,
+    /// Optional authentication token for metrics requests.
     pub metrics_token: Option<String>,
+    /// Allowed cross-origin HTTP clients.
     pub cors_origins: Option<String>,
+    /// Reject mutations when enabled.
     pub read_only: bool,
+    /// Write durability mode, either async or sync.
     pub durability: String,
+    /// Maximum cached entries, when the cache is enabled.
     pub cache: Option<usize>,
+    /// Cache eviction policy, either lru or lfu.
     pub cache_policy: String,
+    /// Optional maximum cache size in bytes.
     pub cache_max_bytes: Option<usize>,
     /// LevelDB Bloom filter bits per key (zero disables it).
     pub bloom_bits_per_key: u8,
     /// LevelDB block cache in bytes.
     pub block_cache_size: usize,
+    /// PEM private key for HTTP and gRPC TLS.
     pub tls_key: Option<PathBuf>,
+    /// PEM certificate chain for HTTP and gRPC TLS.
     pub tls_cert: Option<PathBuf>,
+    /// Optional Redis-compatible RESP listener port.
     pub resp_port: Option<u16>,
+    /// RESP listener bind address.
     pub resp_host: String,
+    /// Optional password for access to the main RESP namespace.
     pub resp_password: Option<String>,
+    /// PEM private key for RESP TLS.
     pub resp_key: Option<PathBuf>,
+    /// PEM certificate chain for RESP TLS.
     pub resp_cert: Option<PathBuf>,
+    /// Optional PEM CA certificates for mutual TLS on RESP.
     pub resp_ca: Option<PathBuf>,
+    /// Directory for automatic backup files.
     pub backup_dir: Option<PathBuf>,
+    /// Automatic backup interval in minutes.
     pub backup_interval: Option<u64>,
+    /// Number of automatic backups to retain.
     pub backup_keep: Option<usize>,
 }
 impl Default for Config {

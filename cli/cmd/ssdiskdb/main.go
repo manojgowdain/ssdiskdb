@@ -10,11 +10,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strconv"
 	"time"
 
 	"github.com/manojgowdain/ssdiskdb/cli/internal/version"
+	"github.com/manojgowdain/ssdiskdb/cli/service"
 	"github.com/spf13/cobra"
 )
 
@@ -49,37 +49,23 @@ func run(w io.Writer) error {
 		root.AddCommand(lifecycleCommand(name, w))
 	}
 	root.AddCommand(serviceCommand(w))
-	for _, name := range []string{"start", "stop", "restart", "status", "health", "service", "db", "ttl", "expire", "persist", "info", "backup", "restore", "verify", "credentials", "server", "subaccount", "migrate", "self"} {
-		if name == "start" || name == "stop" || name == "restart" || name == "status" || name == "health" {
-			continue
-		}
+	for _, name := range []string{"db", "ttl", "expire", "persist", "info", "backup", "restore", "verify", "credentials", "server", "subaccount", "migrate", "self"} {
 		root.AddCommand(&cobra.Command{Use: name, RunE: func(cmd *cobra.Command, _ []string) error { return fmt.Errorf("%s is not implemented yet", cmd.Name()) }})
 	}
 	return root.Execute()
 }
 
 func serviceCommand(w io.Writer) *cobra.Command {
-	service := &cobra.Command{Use: "service", Short: "Manage system services"}
+	command := &cobra.Command{Use: "service", Short: "Manage system services"}
 	for _, action := range []string{"install", "uninstall", "start", "stop", "status", "logs"} {
-		action := action
-		service.AddCommand(&cobra.Command{Use: action, RunE: func(_ *cobra.Command, _ []string) error {
-			if runtime.GOOS != "linux" {
-				return fmt.Errorf("service %s is supported on Linux systemd hosts", action)
-			}
-			if action == "install" {
-				return fmt.Errorf("install requires root and a packaged unit layout")
-			}
-			unit := "ssdiskdb-engine.service"
-			args := []string{action, unit}
-			if action == "logs" {
-				args = []string{"-u", unit, "--no-pager"}
-			}
-			cmd := exec.Command("systemctl", args...)
-			cmd.Stdout, cmd.Stderr = w, w
-			return cmd.Run()
+		command.AddCommand(&cobra.Command{Use: action, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+			return service.Run(cmd.Context(), w, action)
 		}})
 	}
-	return service
+	command.AddCommand(&cobra.Command{Use: "supervise <service-home>", Hidden: true, Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		return service.Supervise(cmd.Context(), args[0])
+	}})
+	return command
 }
 
 func lifecycleCommand(name string, w io.Writer) *cobra.Command {

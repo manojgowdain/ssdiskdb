@@ -1,4 +1,6 @@
 //! Compatibility channel for the local 0.5 CLI.
+// Compatibility calls share the admin service's tonic Status errors.
+#![allow(clippy::result_large_err)]
 use crate::admin::{
     AdminService,
     proto::{self, ss_disk_db_admin_server::SsDiskDbAdmin},

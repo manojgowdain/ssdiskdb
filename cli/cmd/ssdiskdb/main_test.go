@@ -36,6 +36,29 @@ func TestVersionIncludesComponents(t *testing.T) {
 	}
 }
 
+func TestServiceCommandsAvailable(t *testing.T) {
+	old := os.Args
+	defer func() { os.Args = old }()
+	var out bytes.Buffer
+	os.Args = []string{"ssdiskdb", "--help"}
+	if err := run(&out); err != nil {
+		t.Fatal(err)
+	}
+	if count := strings.Count(out.String(), "\n  service "); count != 1 {
+		t.Fatalf("expected one service command, got %d", count)
+	}
+	out.Reset()
+	os.Args = []string{"ssdiskdb", "service", "--help"}
+	if err := run(&out); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"install", "uninstall", "start", "stop", "status", "logs"} {
+		if !strings.Contains(out.String(), "\n  "+action+" ") {
+			t.Errorf("service help missing %s", action)
+		}
+	}
+}
+
 func TestConfigSetAndGet(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.toml")

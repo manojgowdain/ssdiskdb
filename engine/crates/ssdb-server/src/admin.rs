@@ -1,4 +1,6 @@
 //! Private engine administration service.
+// Tonic's RPC contract requires Status by value, including generated bindings.
+#![allow(clippy::result_large_err)]
 use crate::catalog::catalog;
 use sha2::{Digest, Sha256};
 use ssdb_core::{
@@ -152,6 +154,7 @@ pub struct AdminService {
 }
 impl AdminService {
     /// Create a service using a hash of its bearer token.
+    #[allow(clippy::too_many_arguments)] // Explicitly provide the engine's shared dependencies.
     pub(crate) fn new(
         core: Arc<Core<LevelStorage>>,
         token: &str,

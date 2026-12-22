@@ -300,7 +300,7 @@ impl Server {
                     .ok_or_else(|| invalid("wrong number of arguments"))?,
             )?
         };
-        if timeout < 0. || timeout > 1e9 {
+        if !(0. ..=1e9).contains(&timeout) {
             return Err(invalid("timeout is out of range"));
         }
         if name == "BLMOVE" && n != 5 || name == "BRPOPLPUSH" && n != 3 || name != "XREAD" && n < 2
@@ -1517,7 +1517,7 @@ impl Server {
                     return Err(invalid("syntax error"));
                 }
                 let mut entries = std::collections::BTreeMap::<String, f64>::new();
-                for i in 0..count {
+                for (i, weight) in weights.iter().enumerate() {
                     let v = arr(call(
                         "zrange",
                         vec![
@@ -1533,7 +1533,7 @@ impl Server {
                         .map(|item| {
                             (
                                 String::from_utf8_lossy(&bytes(field(item, "member"))).into_owned(),
-                                score(field(item, "score")) * weights[i],
+                                score(field(item, "score")) * weight,
                             )
                         })
                         .collect::<std::collections::BTreeMap<_, _>>();
@@ -1724,7 +1724,7 @@ impl Server {
                 Reply::Integer(removed as i64)
             }
             "XTRIM" if n >= 3 => {
-                let (trim, next) = trim_option(args, 1)?
+                let (trim, _) = trim_option(args, 1)?
                     .filter(|(_, next)| *next == n)
                     .ok_or_else(|| invalid("syntax error"))?;
                 let scoped = ctx.channel_prefix() + &string(&args[0])?;

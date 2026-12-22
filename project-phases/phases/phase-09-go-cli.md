@@ -14,13 +14,15 @@
 - [x] **9.3 Lifecycle.** `start` (runs server + dashboard in the
   foreground), `stop`, `restart`, `status`, `health`.
   **Check:** start → health ok → stop on Linux and Windows.
-- [ ] **9.4 Service on Linux.** `service install/uninstall/start/stop/
+- [x] **9.4 Service on Linux.** `service install/uninstall/start/stop/
   status/logs` with systemd units for both binaries.
   **Check:** in a systemd container: install → health → reboot of the
-  container → health.
+  container → health (`bash cli/service/test-systemd.sh SYSTEMD_IMAGE`).
 - [ ] **9.5 Service on macOS and Windows.** launchd agent and daemon;
   Windows service or sign-in entry.
-  **Check:** on CI runners: install → health → uninstall.
+  **Check:** on CI runners: install → health → uninstall. The `native-services`
+  CI job runs `python cli/service/test-native.py --bundle BUNDLE` on both
+  platforms, plus `--daemon` under sudo on macOS.
 - [ ] **9.6 Data commands.** `db methods`, `db call`, `ttl`, `expire`,
   `persist` through the engine.
   **Check:** `test/cli/cli.sh` data part passes with the Go CLI.

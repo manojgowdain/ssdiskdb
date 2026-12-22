@@ -1,4 +1,6 @@
 //! Typed SSDiskDB gRPC API.
+// Tonic's RPC contract requires Status by value, including generated bindings.
+#![allow(clippy::result_large_err)]
 use crate::{auth::AuthStore, rpc};
 use ssdb_core::{
     core::{Core, CoreError},

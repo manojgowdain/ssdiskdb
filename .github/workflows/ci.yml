@@ -124,6 +124,65 @@ jobs:
           version: v2.16
           working-directory: ${{ matrix.module }}
 
+  native-services:
+    name: Native SSDiskDB services (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: dashboard/go.mod
+          cache-dependency-path: |
+            dashboard/go.sum
+            cli/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm --prefix dashboard/web ci
+      - run: npm --prefix dashboard/web run build
+      - run: cargo build --locked -p ssdb-server
+        working-directory: engine
+      - name: Build native release bundle
+        shell: pwsh
+        run: |
+          $bundle = Join-Path $env:RUNNER_TEMP 'ssdb-native'
+          New-Item -ItemType Directory -Path $bundle -Force | Out-Null
+          $suffix = if ($IsWindows) { '.exe' } else { '' }
+          Copy-Item "engine/target/debug/ssdiskdb-server$suffix" $bundle
+          Push-Location dashboard
+          go build -o (Join-Path $bundle "ssdiskdb-dashboard$suffix") ./cmd/ssdiskdb-dashboard
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          Push-Location cli
+          go build -o (Join-Path $bundle "ssdiskdb$suffix") ./cmd/ssdiskdb
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+      - name: Install, health, stop/start and uninstall
+        shell: bash
+        run: python cli/service/test-native.py --bundle "$RUNNER_TEMP/ssdb-native"
+      - name: macOS system LaunchDaemon
+        if: matrix.os == 'macos-latest'
+        shell: bash
+        run: |
+          sudo -n env SSDISKDB_SERVICE_USER="$(id -un)" "$(command -v python)" \
+            cli/service/test-native.py --bundle "$RUNNER_TEMP/ssdb-native" --daemon
+
   contract:
     # proto/ and api-spec/ are the contract every implementation is tested
     # against. They are generated from the Node package: fail when the

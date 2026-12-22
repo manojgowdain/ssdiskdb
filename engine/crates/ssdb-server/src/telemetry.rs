@@ -28,8 +28,10 @@ fn platform() -> Value {
         let ticks = |t: FILETIME| (u64::from(t.dwHighDateTime) << 32) | u64::from(t.dwLowDateTime);
         let cpu = (GetProcessTimes(process, &mut creation, &mut exit, &mut kernel, &mut user) != 0)
             .then(|| (ticks(kernel) + ticks(user)) as f64 / 10_000.);
-        let mut memory = PROCESS_MEMORY_COUNTERS::default();
-        memory.cb = std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32;
+        let mut memory = PROCESS_MEMORY_COUNTERS {
+            cb: std::mem::size_of::<PROCESS_MEMORY_COUNTERS>() as u32,
+            ..Default::default()
+        };
         let rss = (GetProcessMemoryInfo(process, &mut memory, memory.cb) != 0)
             .then_some(memory.WorkingSetSize);
         let mut io = IO_COUNTERS::default();

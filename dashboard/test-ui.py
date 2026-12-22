@@ -14,15 +14,25 @@ root = Path(__file__).resolve().parents[1]
 helpers = runpy.run_path(str(root / "engine/crates/ssdb-server/tests-resp-transports.py"))
 with tempfile.TemporaryDirectory() as directory:
     folder = Path(directory)
-    binary = folder / ("dashboard.exe" if os.name == "nt" else "dashboard")
+    # Keep the executable distinct from the dashboard SQLite data directory.
+    binary = folder / ("ssdiskdb-dashboard.exe" if os.name == "nt" else "ssdiskdb-dashboard")
     subprocess.run(["go", "build", "-o", binary, "./cmd/ssdiskdb-dashboard"], cwd=root / "dashboard", check=True)
     with helpers["server"](folder / "engine") as (ports, _):
         proc = subprocess.Popen([binary, "--port", "0", "--data-dir", folder/"dashboard",
             "--engine-config-db", folder/"absent.sqlite", "--engine-admin", f"127.0.0.1:{ports['admin']}",
             "--engine-token-file", folder/"engine/admin.token"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         try:
-            token = proc.stdout.readline().split()[-1]
-            url = re.search(r'url=(http://[\w.:]+)', proc.stderr.readline())[1]
+            setup_line = proc.stdout.readline()
+            if not setup_line.strip():
+                raise RuntimeError(f"Dashboard did not emit a setup token: {proc.stderr.read()}")
+            token = setup_line.split()[-1]
+            for line in proc.stderr:
+                match = re.search(r'url=(http://[\w.:]+)', line)
+                if match:
+                    url = match[1]
+                    break
+            else:
+                raise RuntimeError("Dashboard did not report its HTTP listener")
             def api(path, body, cookie=""):
                 request = urllib.request.Request(url+path, json.dumps(body).encode(),
                     {"Content-Type":"application/json", "Cookie":cookie})

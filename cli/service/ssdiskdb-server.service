@@ -1,0 +1,25 @@
+# Managed by ssdiskdb service install.
+[Unit]
+Description=SSDiskDB engine
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/ssdiskdb-server start --config /etc/ssdiskdb/config.toml --path /var/lib/ssdiskdb/data --admin-port 8973
+User=ssdiskdb
+Group=ssdiskdb
+StateDirectory=ssdiskdb
+StateDirectoryMode=0700
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+PrivateTmp=true
+LimitNOFILE=65536
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
