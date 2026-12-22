@@ -6,7 +6,7 @@
 - [x] **13.1 Hashed API keys.** Engine SQLite schema v2 (keeps the old
   column), with an `up` and a `down` migration and a warning that 0.5
   cannot read v2.
-- [ ] **13.2 Scopes.** Per-key permissions and namespace rules.
+- [x] **13.2 Scopes.** Per-key permissions and namespace rules.
 - [ ] **13.3 Encrypted secrets.** S3 secret and similar values encrypted
   with a key file.
 - [ ] **13.4 Per-key request limits.** Using the engine's GCRA.

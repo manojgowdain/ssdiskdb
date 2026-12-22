@@ -42,6 +42,7 @@
 //   DELETE /api/servers                RemoveServer
 //   POST /api/servers/toggle-block     ToggleServerBlocked
 //   POST /api/servers/reissue-key      ReissueServerKey
+//   POST /api/servers/scopes           UpsertServer (keep_key, scopes_json)
 //   GET|POST|DELETE /api/subaccounts   (dashboard only, no RPC)
 //   GET  /api/ratelimits               RateLimitActivity
 //   GET  /api/storage                  Usage, Info, Health
@@ -1622,8 +1623,11 @@ type Server struct {
 	ApiKey         string                 `protobuf:"bytes,2,opt,name=api_key,json=apiKey,proto3" json:"api_key,omitempty"`
 	Status         string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"` // allowed | blocked
 	RegisteredAtMs int64                  `protobuf:"varint,4,opt,name=registered_at_ms,json=registeredAtMs,proto3" json:"registered_at_ms,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// Scopes (step 13.2): JSON such as {"permissions":["read"],"keys":["cache:*"]};
+	// empty means full access to the namespace.
+	ScopesJson    string `protobuf:"bytes,5,opt,name=scopes_json,json=scopesJson,proto3" json:"scopes_json,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Server) Reset() {
@@ -1682,6 +1686,13 @@ func (x *Server) GetRegisteredAtMs() int64 {
 		return x.RegisteredAtMs
 	}
 	return 0
+}
+
+func (x *Server) GetScopesJson() string {
+	if x != nil {
+		return x.ScopesJson
+	}
+	return ""
 }
 
 type ServerList struct {
@@ -1773,10 +1784,16 @@ func (x *ServerAddress) GetAddress() string {
 }
 
 type UpsertServerRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Address       string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
-	ApiKey        string                 `protobuf:"bytes,2,opt,name=api_key,json=apiKey,proto3" json:"api_key,omitempty"` // empty: generate ssdb_<32 hex>
-	Status        string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`               // empty: allowed
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Address string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	ApiKey  string                 `protobuf:"bytes,2,opt,name=api_key,json=apiKey,proto3" json:"api_key,omitempty"` // empty: generate ssdb_<32 hex>
+	Status  string                 `protobuf:"bytes,3,opt,name=status,proto3" json:"status,omitempty"`               // empty: allowed (with keep_key: unchanged)
+	// Absent: keep the server's scopes (a new server gets full access).
+	// "" sets full access. Needs schema v2 (`migrate-config up`).
+	ScopesJson *string `protobuf:"bytes,4,opt,name=scopes_json,json=scopesJson,proto3,oneof" json:"scopes_json,omitempty"`
+	// Change only status and scopes of an existing server, keep its key
+	// (api_key must be empty).
+	KeepKey       bool `protobuf:"varint,5,opt,name=keep_key,json=keepKey,proto3" json:"keep_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1830,6 +1847,20 @@ func (x *UpsertServerRequest) GetStatus() string {
 		return x.Status
 	}
 	return ""
+}
+
+func (x *UpsertServerRequest) GetScopesJson() string {
+	if x != nil && x.ScopesJson != nil {
+		return *x.ScopesJson
+	}
+	return ""
+}
+
+func (x *UpsertServerRequest) GetKeepKey() bool {
+	if x != nil {
+		return x.KeepKey
+	}
+	return false
 }
 
 type ClientSeen struct {
@@ -2587,21 +2618,27 @@ const file_ssdiskdb_v1_admin_proto_rawDesc = "" +
 	"\toperation\x18\x01 \x01(\tR\toperation\x12!\n" +
 	"\foptions_json\x18\x02 \x01(\tR\voptionsJson\x12\x1c\n" +
 	"\tconfirmed\x18\x03 \x01(\bR\tconfirmed\x12\x12\n" +
-	"\x04data\x18\x04 \x01(\fR\x04data\"}\n" +
+	"\x04data\x18\x04 \x01(\fR\x04data\"\x9e\x01\n" +
 	"\x06Server\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x17\n" +
 	"\aapi_key\x18\x02 \x01(\tR\x06apiKey\x12\x16\n" +
 	"\x06status\x18\x03 \x01(\tR\x06status\x12(\n" +
-	"\x10registered_at_ms\x18\x04 \x01(\x03R\x0eregisteredAtMs\"A\n" +
+	"\x10registered_at_ms\x18\x04 \x01(\x03R\x0eregisteredAtMs\x12\x1f\n" +
+	"\vscopes_json\x18\x05 \x01(\tR\n" +
+	"scopesJson\"A\n" +
 	"\n" +
 	"ServerList\x123\n" +
 	"\aservers\x18\x01 \x03(\v2\x19.ssdiskdb.admin.v1.ServerR\aservers\")\n" +
 	"\rServerAddress\x12\x18\n" +
-	"\aaddress\x18\x01 \x01(\tR\aaddress\"`\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\"\xb1\x01\n" +
 	"\x13UpsertServerRequest\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x17\n" +
 	"\aapi_key\x18\x02 \x01(\tR\x06apiKey\x12\x16\n" +
-	"\x06status\x18\x03 \x01(\tR\x06status\"J\n" +
+	"\x06status\x18\x03 \x01(\tR\x06status\x12$\n" +
+	"\vscopes_json\x18\x04 \x01(\tH\x00R\n" +
+	"scopesJson\x88\x01\x01\x12\x19\n" +
+	"\bkeep_key\x18\x05 \x01(\bR\akeepKeyB\x0e\n" +
+	"\f_scopes_json\"J\n" +
 	"\n" +
 	"ClientSeen\x12\x1a\n" +
 	"\bidentity\x18\x01 \x01(\tR\bidentity\x12 \n" +
@@ -2852,6 +2889,7 @@ func file_ssdiskdb_v1_admin_proto_init() {
 	if File_ssdiskdb_v1_admin_proto != nil {
 		return
 	}
+	file_ssdiskdb_v1_admin_proto_msgTypes[32].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

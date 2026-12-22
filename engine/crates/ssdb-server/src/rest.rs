@@ -1,4 +1,5 @@
 //! Public REST data API. Every data call passes through authenticated scope.
+use crate::access::Caller;
 use crate::{http::HttpState, rpc};
 use axum::{
     body::Bytes,
@@ -155,14 +156,14 @@ fn get_args(name: &str, segments: &[String], query: &[(String, String)]) -> Rest
     }
     Ok(Value::Array(args))
 }
-async fn call(state: &HttpState, id: &str, name: &str, args: Vec<Value>) -> RestResult<Value> {
+async fn call(state: &HttpState, id: &Caller, name: &str, args: Vec<Value>) -> RestResult<Value> {
     rpc::call(&state.core, id, name, Value::Array(args))
         .await
         .map_err(core_error)
 }
 async fn key_resource(
     state: &HttpState,
-    id: &str,
+    id: &Caller,
     key: &str,
     method: &Method,
     query: &[(String, String)],
@@ -292,7 +293,7 @@ async fn execute(
     let key=key.filter(|s|!s.is_empty()).ok_or_else(||error(StatusCode::UNAUTHORIZED,"Send your server ID and API key: Authorization: Bearer <api-key> with X-Server-Id, or Basic authentication"))?;
     let id = state
         .auth
-        .authenticate(&ip.ip().to_string(), claim.as_deref(), &key)
+        .authorize(&ip.ip().to_string(), claim.as_deref(), &key)
         .map_err(|_| {
             error(
                 StatusCode::INTERNAL_SERVER_ERROR,
@@ -386,7 +387,7 @@ fn pubsub_json(m: ssdb_core::pubsub::Message) -> serde_json::Value {
 /// `POST /v1/publish`, `POST /v1/request` and `GET /v1/subscribe` (SSE).
 async fn pubsub(
     state: &HttpState,
-    id: &str,
+    id: &Caller,
     name: &str,
     method: &Method,
     query: &[(String, String)],
@@ -394,7 +395,13 @@ async fn pubsub(
 ) -> RestResult<Response> {
     use axum::response::sse::{Event, KeepAlive, Sse};
     use base64::Engine;
-    let namespace = ssdb_core::keys::server_namespace_prefix(id);
+    let allowed = if name == "subscribe" {
+        id.rules.check_subscribe()
+    } else {
+        id.rules.check_publish()
+    };
+    allowed.map_err(core_error)?;
+    let namespace = ssdb_core::keys::server_namespace_prefix(&id.id);
     if name == "subscribe" {
         if method != Method::GET {
             return Err(error(

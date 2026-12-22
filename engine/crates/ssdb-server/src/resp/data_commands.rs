@@ -12,6 +12,9 @@ fn string(b: &[u8]) -> Result<String> {
 /// The key as stored: inside the signed-in server's namespace.
 fn scoped(ctx: &Context, key: &[u8]) -> Result<String> {
     let key = string(key)?;
+    if ctx.identity.is_some() {
+        ctx.rules.check_key(&key)?;
+    }
     Ok(ctx.identity.as_ref().map_or(key.clone(), |(id, _)| {
         crate::scope::Scope::new(id).key(&key)
     }))
@@ -919,18 +922,9 @@ impl Server {
                         _ => return Err(invalid("syntax error")),
                     }
                 }
-                let scope = |key: String| {
-                    ctx.identity.as_ref().map_or(key.clone(), |(id, _)| {
-                        crate::scope::Scope::new(id).key(&key)
-                    })
-                };
                 Reply::Integer(i64::from(
                     self.core
-                        .copy_key(
-                            &scope(string(&args[0])?),
-                            &scope(string(&args[1])?),
-                            replace,
-                        )
+                        .copy_key(&scoped(ctx, &args[0])?, &scoped(ctx, &args[1])?, replace)
                         .await?,
                 ))
             }

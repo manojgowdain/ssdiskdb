@@ -101,6 +101,16 @@ t "block"                    0 '^Server app-a is now blocked\.$'  -- ssdiskdb se
 t "blocked in list"          0 'app-a .*\[blocked\]'              -- ssdiskdb server list
 t "blocked key refused"      0 "^40[13]$"                         -- hs ssdb_custom_key_abcdef1234
 t "unblock"                  0 '^Server app-a is now allowed\.$'  -- ssdiskdb server block app-a
+# scopes (step 13.2)
+v1() { curl -s -o /dev/null -w "%{http_code}\n" -X POST -H "Authorization: Bearer ssdb_custom_key_abcdef1234" -H "X-Server-Id: app-a" -H "Content-Type: application/json" -d "$2" "http://127.0.0.1:$PORT/v1/$1"; }
+t "scopes read-only"         0 '^Access for app-a: permissions: read; keys: cache:\*$' -- ssdiskdb server scopes app-a --permissions read --keys 'cache:*'
+t "scopes in list"           0 'app-a .*\[permissions: read; keys: cache:\*\]' -- ssdiskdb server list
+t "scoped read allowed"      0 '^200$'                            -- v1 get '["cache:a"]'
+t "scoped write refused"     0 '^403$'                            -- v1 set '["cache:a","x"]'
+t "other key refused"        0 '^403$'                            -- v1 get '["secret"]'
+t "scopes need a flag"       1 'give --full'                      -- ssdiskdb server scopes app-a
+t "scopes full"              0 '^Access for app-a: full access$'  -- ssdiskdb server scopes app-a --full
+t "write allowed again"      0 '^200$'                            -- v1 set '["cache:a","x"]'
 t "reissue"                  0 '^New API key for app-a: ssdb_[0-9a-f]{32}$' -- ssdiskdb server reissue app-a
 t "old key gone"             1 ''                                 -- bash -c 'ssdiskdb server list --show-keys | grep -q ssdb_custom_key_abcdef1234'
 t "dashboard sees servers"   0 '10\.0\.0\.5'                       -- curl -s -b "$WORK/jar-admin-a-long-secret" "http://127.0.0.1:$DPORT/api/servers"

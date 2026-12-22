@@ -29,4 +29,25 @@ describe("the Allowed servers page with hashed keys (step 13.1)", () => {
     expect(screen.getByText(/not shown again/)).toBeInTheDocument();
 
   });
+
+  it("edits a key's access: permissions and key patterns", async () => {
+    let sent: unknown = undefined;
+    const row = { address: "web-1", apiKey: "••••9f3a", blocked: false, status: "Offline", lastHeartbeat: "Never", scopes: null as unknown };
+    server({
+      "GET /api/session": () => admin,
+      "GET /api/connection": () => null,
+      "GET /api/servers": () => [row],
+      "POST /api/servers/scopes": (body) => { sent = body; row.scopes = body.scopes; return "OK"; }
+    });
+    render(<App />);
+    const user = userEvent.setup();
+    expect(await screen.findByText("Full access")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Access" }));
+    await user.click(screen.getByRole("checkbox", { name: "Write" }));
+    await user.click(screen.getByRole("checkbox", { name: "Publish" }));
+    await user.type(screen.getByLabelText("Key patterns"), "cache:*");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/Access for web-1: read, subscribe · keys cache:\*/)).toBeInTheDocument();
+    expect(sent).toEqual({ address: "web-1", scopes: { permissions: ["read", "subscribe"], keys: ["cache:*"] } });
+  });
 });

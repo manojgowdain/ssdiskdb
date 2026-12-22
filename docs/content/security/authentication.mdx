@@ -95,6 +95,34 @@ be turned back into its key, so every server then gets a new key, printed
 once. Without `--yes` either command only explains what it would do. Both
 refuse while a server runs on the folder.
 
+## Scopes: what one key may do {#scopes}
+
+By default an API key can do everything inside its namespace. An admin can
+limit it, in the dashboard (**Allowed servers → Access**) or with the CLI:
+
+```bash
+ssdiskdb server scopes reports --permissions read --keys 'cache:*,stats:*'
+ssdiskdb server scopes reports --full    # back to full access
+```
+
+| Permission | Allows |
+|---|---|
+| `read` | operations that only read (`get`, `hgetall`, `xrange`, Redis `GET`, ...) |
+| `write` | every other data operation (`set`, `del`, queue and lock operations, ...) |
+| `publish` | publish and request (pub/sub) |
+| `subscribe` | subscribe |
+
+**Key patterns** (`*`, `?` and `[...]`, as in Redis `KEYS`) apply to the key
+names the application sees, inside its namespace. Queue, stream and lock names
+count as keys. A key limited by patterns cannot run operations that cover the
+whole namespace: listing (`keys`, `scan`, `dbsize`), `flush` and `stats`.
+
+A refused call answers HTTP `403`, gRPC `PERMISSION_DENIED`, or a Redis
+`NOPERM` error, and writes nothing. New scopes apply at once, also to open
+Redis connections at their next command. Scopes need configuration schema v2
+(new folders, or after `migrate-config up`); `migrate-config down` removes
+them, giving every key full access again.
+
 ## Limitations and trade-offs {#limitations}
 
 Dashboard role checks do not replace transport API-key validation. Passwords are stored as salted scrypt hashes, sessions are stored in the database folder's SQLite file, and repeated failed sign-ins are throttled (`429` with `Retry-After`). There is no audit log. Plan network controls and secret rotation for deployment.

@@ -168,7 +168,7 @@ pub async fn call<S: Storage>(
 
 #[cfg(test)]
 mod tests {
-    use crate::rpc::call;
+    use crate::rpc::call_full as call;
     use ssdb_core::{core::Core, value::Value};
     use ssdb_storage::MemStorage;
     use std::sync::Arc;

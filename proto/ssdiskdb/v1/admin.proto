@@ -42,6 +42,7 @@
 //   DELETE /api/servers                RemoveServer
 //   POST /api/servers/toggle-block     ToggleServerBlocked
 //   POST /api/servers/reissue-key      ReissueServerKey
+//   POST /api/servers/scopes           UpsertServer (keep_key, scopes_json)
 //   GET|POST|DELETE /api/subaccounts   (dashboard only, no RPC)
 //   GET  /api/ratelimits               RateLimitActivity
 //   GET  /api/storage                  Usage, Info, Health
@@ -256,13 +257,22 @@ message Server {
   string api_key = 2;
   string status = 3;       // allowed | blocked
   int64 registered_at_ms = 4;
+  // Scopes (step 13.2): JSON such as {"permissions":["read"],"keys":["cache:*"]};
+  // empty means full access to the namespace.
+  string scopes_json = 5;
 }
 message ServerList { repeated Server servers = 1; }
 message ServerAddress { string address = 1; }
 message UpsertServerRequest {
   string address = 1;
   string api_key = 2;      // empty: generate ssdb_<32 hex>
-  string status = 3;       // empty: allowed
+  string status = 3;       // empty: allowed (with keep_key: unchanged)
+  // Absent: keep the server's scopes (a new server gets full access).
+  // "" sets full access. Needs schema v2 (`migrate-config up`).
+  optional string scopes_json = 4;
+  // Change only status and scopes of an existing server, keep its key
+  // (api_key must be empty).
+  bool keep_key = 5;
 }
 message ClientSeen {
   string identity = 1;     // server ID or IP address

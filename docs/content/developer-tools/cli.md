@@ -154,7 +154,9 @@ ssdiskdb server add app-server                  # prints its generated API key
 ssdiskdb server add 10.0.0.5 my-custom-key      # your own key, 8 characters or more
 ssdiskdb server remove app-server
 ssdiskdb server list                            # every allowed server, keys shortened
-ssdiskdb server list --show-keys                # with the API keys in full
+ssdiskdb server list --show-keys                # with the API keys in full (0.5 folders only)
+ssdiskdb server scopes app-server --permissions read --keys 'cache:*'   # limit what the key may do
+ssdiskdb server scopes app-server --full        # remove every limit
 ssdiskdb subaccount create --username dev --password 'dev-password' --role junior
 ssdiskdb subaccount remove dev
 ssdiskdb subaccount list
@@ -162,7 +164,8 @@ ssdiskdb subaccount list
 
 - Passwords need at least 8 characters; usernames cannot contain `:`.
 - `subaccount create` and `remove` ask for the admin password, and need an admin account to exist. Roles are `junior` (read-only) and `senior` (can change data); see [roles](/dashboard/#roles).
-- `server list` shortens API keys (`ssdb_…81e2`); `--show-keys` prints them in full, so keep that output private. Passwords on the command line can end up in your shell history; prefer the dashboard's setup link or Accounts page on shared machines.
+- A server folder created by 1.0 stores only hashes of the API keys, so `server list` shows `••••` and the last four characters, and a key is printed once, by `server add` or `server reissue` ([how keys are stored](/security/authentication/#key-storage)). For a folder from 0.5, `server list` shortens API keys (`ssdb_…81e2`) and `--show-keys` prints them in full, so keep that output private.
+- `server scopes` limits one key: `--permissions` takes `read`, `write`, `publish` and `subscribe` (comma-separated), `--keys` takes key patterns such as `cache:*`. See [scopes](/security/authentication/#scopes). Passwords on the command line can end up in your shell history; prefer the dashboard's setup link or Accounts page on shared machines.
 
 These commands use the folder's settings file directly, so they work whether or not the server is running.
 

@@ -216,6 +216,8 @@ impl std::fmt::Debug for CoreOptions {
 pub enum CoreError {
     /// Client write refused by the engine.
     ReadOnly(String),
+    /// The API key's scopes do not allow this (step 13.2).
+    Forbidden(String),
     /// Local transaction failure.
     Transaction(&'static str),
     /// `TypeError` in 0.5: a bad argument or a wrong type (`ERR syntax error`, `WRONGTYPE ...`).
@@ -239,6 +241,7 @@ impl CoreError {
             Self::Syntax(_) => "SyntaxError",
             Self::LegacyEncrypted => "LegacyEncryptedValueError",
             Self::ReadOnly(_) => "ReadOnlyError",
+            Self::Forbidden(_) => "PermissionError",
             Self::Transaction(_) | Self::Storage(_) => "Error",
         }
     }
@@ -247,6 +250,7 @@ impl CoreError {
     pub fn message(&self) -> String {
         match self {
             Self::ReadOnly(reason) => format!("READONLY Write rejected: {reason}"),
+            Self::Forbidden(reason) => format!("NOPERM {reason}"),
             Self::Transaction(m) => m.to_string(),
             Self::Type(m) | Self::Range(m) | Self::Syntax(m) => m.clone(),
             Self::LegacyEncrypted => LegacyEncryptedValue.to_string(),

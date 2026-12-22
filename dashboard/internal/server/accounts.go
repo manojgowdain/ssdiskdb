@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"strings"
 	"time"
@@ -58,7 +59,12 @@ func (a *authAPI) servers(w http.ResponseWriter, r *http.Request, id identity) {
 			if id.role == "admin" {
 				key = server.ApiKey
 			}
-			rows = append(rows, map[string]any{"address": server.Address, "apiKey": key, "blocked": blocked, "status": state, "lastHeartbeat": display})
+			// Scopes (step 13.2): null means full access.
+			var scopes any
+			if server.ScopesJson != "" {
+				scopes = json.RawMessage(server.ScopesJson)
+			}
+			rows = append(rows, map[string]any{"address": server.Address, "apiKey": key, "blocked": blocked, "status": state, "lastHeartbeat": display, "scopes": scopes})
 		}
 		reply(w, 200, rows)
 		return
@@ -66,6 +72,8 @@ func (a *authAPI) servers(w http.ResponseWriter, r *http.Request, id identity) {
 	var input struct {
 		Address string
 		APIKey  *string
+		// Scopes: {"permissions":[...],"keys":[...]}; null for full access.
+		Scopes json.RawMessage
 	}
 	if !readBody(w, r, &input) {
 		return
@@ -86,6 +94,9 @@ func (a *authAPI) servers(w http.ResponseWriter, r *http.Request, id identity) {
 		}
 	case r.URL.Path == "/api/servers/toggle-block":
 		_, err = a.engine.ToggleServerBlocked(ctx, address)
+	case r.URL.Path == "/api/servers/scopes":
+		text := scopesText(input.Scopes)
+		_, err = a.engine.UpsertServer(ctx, &pb.UpsertServerRequest{Address: input.Address, KeepKey: true, ScopesJson: &text})
 	case r.URL.Path == "/api/servers/reissue-key":
 		var server *pb.Server
 		server, err = a.engine.ReissueServerKey(ctx, address)
@@ -95,6 +106,10 @@ func (a *authAPI) servers(w http.ResponseWriter, r *http.Request, id identity) {
 		}
 	default:
 		req := &pb.UpsertServerRequest{Address: input.Address}
+		if input.Scopes != nil {
+			text := scopesText(input.Scopes)
+			req.ScopesJson = &text
+		}
 		if input.APIKey != nil {
 			if len(utf16.Encode([]rune(*input.APIKey))) < 8 {
 				problem(w, 400, "API key must be at least 8 characters")
@@ -116,6 +131,15 @@ func (a *authAPI) servers(w http.ResponseWriter, r *http.Request, id identity) {
 		return
 	}
 	_, _ = w.Write([]byte("OK"))
+}
+
+// scopesText is the engine form of submitted scopes: "" (full access) for
+// null or nothing; the engine checks the rest.
+func scopesText(raw json.RawMessage) string {
+	if text := strings.TrimSpace(string(raw)); text != "" && text != "null" {
+		return text
+	}
+	return ""
 }
 
 func (a *authAPI) subaccounts(w http.ResponseWriter, r *http.Request, id identity) {

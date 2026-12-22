@@ -298,7 +298,7 @@ pub(crate) async fn names<S: Storage>(core: &Core<S>, kind: &str, prefix: &str) 
 
 #[cfg(test)]
 mod tests {
-    use crate::rpc::call;
+    use crate::rpc::call_full as call;
     use ssdb_core::{core::Core, value::Value};
     use ssdb_storage::MemStorage;
     use std::sync::Arc;

@@ -1,5 +1,5 @@
 //! Scoped operation dispatch shared by the public transports.
-use crate::{catalog::find_data, scope::Scope};
+use crate::{access::Caller, catalog::find_data, scope::Scope};
 use ssdb_core::{
     core::{Core, CoreError, Result},
     scan::{KeyPageOptions, ScanKeysOptions, ScanOptions},
@@ -7,16 +7,29 @@ use ssdb_core::{
 };
 use ssdb_storage::Storage;
 
-/// Call a catalog operation from an authenticated namespace.
-pub async fn call<S: Storage>(core: &Core<S>, id: &str, name: &str, args: Value) -> Result<Value> {
-    if find_data(name).is_none() {
+/// Call a catalog operation from an authenticated namespace, within the
+/// caller's scopes (step 13.2).
+pub async fn call<S: Storage>(
+    core: &Core<S>,
+    caller: &Caller,
+    name: &str,
+    args: Value,
+) -> Result<Value> {
+    let Some(op) = find_data(name) else {
         return Err(CoreError::Type(format!("Unknown operation: {name}")));
-    }
+    };
+    caller.rules.check_operation(name, op.read_only)?;
     let Value::Array(mut args) = args else {
         return Err(CoreError::Type("Arguments must be a JSON array".into()));
     };
-    let scope = Scope::new(id);
+    let scope = Scope::for_caller(caller);
     if crate::added::category(name).is_some() {
+        // Queue, stream and lock names count as keys; the operations without
+        // one (queueNames, ...) cover the whole namespace.
+        match args.first() {
+            Some(Value::String(object)) => caller.rules.check_key(object)?,
+            _ => caller.rules.check_whole_namespace(name)?,
+        }
         return crate::added::call(core, scope.prefix(), name, &args).await;
     }
     if scope.arguments(name, &mut args)? {
@@ -71,5 +84,111 @@ pub async fn call<S: Storage>(core: &Core<S>, id: &str, name: &str, args: Value)
         _ => Err(CoreError::Type(format!(
             "{name} is not available to namespaced clients"
         ))),
+    }
+}
+
+/// [`call`] with full access (tests).
+#[cfg(test)]
+pub async fn call_full<S: Storage>(
+    core: &Core<S>,
+    id: &str,
+    name: &str,
+    args: Value,
+) -> Result<Value> {
+    call(core, &Caller::full(id), name, args).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::access::Rules;
+    use ssdb_core::js_json;
+    use ssdb_storage::MemStorage;
+
+    fn args(text: &str) -> Value {
+        Value::from_wire(js_json::parse(text).unwrap())
+    }
+    fn caller(scopes: &str) -> Caller {
+        Caller {
+            id: "app".into(),
+            rules: Rules::parse(scopes).unwrap(),
+        }
+    }
+    fn forbidden(result: Result<Value>) -> bool {
+        matches!(result, Err(CoreError::Forbidden(_)))
+    }
+
+    #[tokio::test]
+    async fn scopes_limit_operations_and_keys() {
+        let core = Core::open(MemStorage::new(), Default::default())
+            .await
+            .unwrap();
+        let full = Caller::full("app");
+        call(&core, &full, "set", args(r#"["cache:a","1"]"#))
+            .await
+            .unwrap();
+        call(&core, &full, "set", args(r#"["secret","2"]"#))
+            .await
+            .unwrap();
+
+        let reader = caller(r#"{"permissions":["read"]}"#);
+        assert_eq!(
+            call(&core, &reader, "get", args(r#"["cache:a"]"#))
+                .await
+                .unwrap(),
+            Value::String("1".into())
+        );
+        assert!(forbidden(
+            call(&core, &reader, "set", args(r#"["cache:a","x"]"#)).await
+        ));
+        assert!(forbidden(
+            call(&core, &reader, "queueAdd", args(r#"["jobs",{}]"#)).await
+        ));
+        assert!(call(&core, &reader, "keys", args(r#"["*"]"#)).await.is_ok());
+
+        let cache = caller(r#"{"keys":["cache:*"]}"#);
+        call(&core, &cache, "set", args(r#"["cache:b","3"]"#))
+            .await
+            .unwrap();
+        assert!(forbidden(
+            call(&core, &cache, "get", args(r#"["secret"]"#)).await
+        ));
+        assert!(forbidden(
+            call(&core, &cache, "mget", args(r#"[["cache:a","secret"]]"#)).await
+        ));
+        assert!(forbidden(
+            call(&core, &cache, "rename", args(r#"["cache:a","secret"]"#)).await
+        ));
+        assert!(forbidden(
+            call(
+                &core,
+                &cache,
+                "batch",
+                args(r#"[[{"type":"put","key":"secret","value":"x"}]]"#)
+            )
+            .await
+        ));
+        assert!(forbidden(
+            call(&core, &cache, "keys", args(r#"["*"]"#)).await
+        ));
+        assert!(forbidden(call(&core, &cache, "flush", args("[]")).await));
+        assert!(forbidden(
+            call(&core, &cache, "queueNames", args("[]")).await
+        ));
+        assert!(forbidden(
+            call(&core, &cache, "queueAdd", args(r#"["jobs",{}]"#)).await
+        ));
+        assert!(
+            call(&core, &cache, "queueAdd", args(r#"["cache:jobs",{}]"#))
+                .await
+                .is_ok()
+        );
+        // Nothing was written by the refused calls.
+        assert_eq!(
+            call(&core, &full, "get", args(r#"["secret"]"#))
+                .await
+                .unwrap(),
+            Value::String("2".into())
+        );
     }
 }

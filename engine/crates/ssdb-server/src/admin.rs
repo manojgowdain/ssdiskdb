@@ -478,7 +478,14 @@ impl SsDiskDbAdmin for AdminService {
         let r = r.into_inner();
         Ok(Response::new(
             self.auth_store
-                .upsert_server(&r.address, &r.api_key, &r.status, self.core.now())
+                .upsert_server_with(
+                    &r.address,
+                    &r.api_key,
+                    &r.status,
+                    self.core.now(),
+                    r.scopes_json.as_deref(),
+                    r.keep_key,
+                )
                 .map_err(|e| Status::invalid_argument(e.to_string()))?,
         ))
     }

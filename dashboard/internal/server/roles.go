@@ -51,7 +51,7 @@ func permitted(role, method, path string) bool {
 		return writer && (method == "GET" || method == "POST" || method == "DELETE")
 	case "/api/servers/toggle-block":
 		return writer && method == "POST"
-	case "/api/servers/reissue-key", "/api/maintenance", "/api/flush":
+	case "/api/servers/reissue-key", "/api/servers/scopes", "/api/maintenance", "/api/flush":
 		return admin && method == "POST"
 	case "/api/subaccounts":
 		return admin && (method == "GET" || method == "POST" || method == "DELETE")

@@ -162,11 +162,11 @@ fn identity(
     ip: std::net::SocketAddr,
     headers: &HeaderMap,
     claim: Option<&str>,
-) -> Option<String> {
+) -> Option<crate::access::Caller> {
     let key = headers.get("x-api-key").and_then(|h| h.to_str().ok())?;
     state
         .auth
-        .authenticate(&ip.ip().to_string(), claim, key)
+        .authorize(&ip.ip().to_string(), claim, key)
         .ok()
         .flatten()
 }
@@ -206,7 +206,7 @@ async fn heartbeat(
     };
     let now = state.core.now();
     let mut activity = state.heartbeats.lock().unwrap();
-    activity.insert(id, now);
+    activity.insert(id.id, now);
     activity.insert(ip.ip().to_string(), now);
     axum::Json(serde_json::json!({"status":"ok"})).into_response()
 }

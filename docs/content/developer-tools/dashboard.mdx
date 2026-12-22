@@ -266,7 +266,8 @@ The table shows each server's status (Online when it sent a heartbeat in the las
 - **Show** / **Hide** (admin) reveals the API key.
 - **Copy URI** (admin) copies a ready-made `ssdiskdb://` connection address with the key in it.
 - **Block** / **Unblock** stops or allows the key without deleting anything.
-- **New key** (admin) issues a new API key; the old one stops working at once.
+- **Access** (admin) limits what the key may do: tick the permissions (Read, Write, Publish, Subscribe) and list key patterns such as `cache:*`. The **Access** column shows the result; see [scopes](/security/authentication/#scopes).
+- **New key** (admin) issues a new API key; the old one stops working at once. It is shown once: the server stores only a hash of it.
 - **Remove** deletes the entry. Its key stops working immediately; its data stays in the database.
 
 A server shows as Online while its client sends heartbeats. The Node.js client does so on its own; the Python and Go clients send one when you call `heartbeat`, so call it every few seconds if you want the status to show:

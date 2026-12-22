@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -427,6 +428,42 @@ var openServers = func(t engine.Target) (serversAPI, func() error, error) {
 }
 
 // shortKey hides most of an API key: ssdb_…1234.
+func splitList(text string) []string {
+	items := []string{}
+	for _, item := range strings.Split(text, ",") {
+		if item = strings.TrimSpace(item); item != "" {
+			items = append(items, item)
+		}
+	}
+	return items
+}
+
+// describeScopes renders stored scopes JSON in one line: "full access", or
+// the permissions and key patterns.
+func describeScopes(text string) string {
+	if text == "" {
+		return "full access"
+	}
+	var rules struct {
+		Permissions *[]string
+		Keys        []string
+	}
+	if json.Unmarshal([]byte(text), &rules) != nil {
+		return text
+	}
+	what := "all permissions"
+	if rules.Permissions != nil {
+		what = "permissions: " + strings.Join(*rules.Permissions, ",")
+		if len(*rules.Permissions) == 0 {
+			what = "no permissions"
+		}
+	}
+	if len(rules.Keys) > 0 {
+		what += "; keys: " + strings.Join(rules.Keys, ",")
+	}
+	return what
+}
+
 func shortKey(key string) string {
 	if strings.HasPrefix(key, "•") {
 		return key // the engine stores only a hash: it sends "••••" and the last 4 characters
@@ -538,6 +575,48 @@ func serverCommand() *cobra.Command {
 				return err
 			})
 		}})
+	scopes := &cobra.Command{Use: "scopes <address> [--permissions read,write,publish,subscribe] [--keys 'cache:*,user:*'] [--full]",
+		Short: "Limit what a server's API key may do (permissions and key patterns)", Args: cobra.ArbitraryArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			addr, err := address(args)
+			if err != nil {
+				return err
+			}
+			full, _ := cmd.Flags().GetBool("full")
+			permissions, _ := cmd.Flags().GetString("permissions")
+			keys, _ := cmd.Flags().GetString("keys")
+			setPermissions, setKeys := cmd.Flags().Changed("permissions"), cmd.Flags().Changed("keys")
+			if full == (setPermissions || setKeys) {
+				return fmt.Errorf("give --full, or --permissions and/or --keys")
+			}
+			text := ""
+			if !full {
+				rules := map[string][]string{}
+				if setPermissions {
+					rules["permissions"] = splitList(permissions)
+				}
+				if setKeys {
+					rules["keys"] = splitList(keys)
+				}
+				b, err := json.Marshal(rules)
+				if err != nil {
+					return err
+				}
+				text = string(b)
+			}
+			return with(func(ctx context.Context, api serversAPI) error {
+				s, err := api.UpsertServer(ctx, &pb.UpsertServerRequest{Address: addr, KeepKey: true, ScopesJson: &text})
+				if err != nil {
+					return err
+				}
+				_, err = fmt.Fprintf(cmd.OutOrStdout(), "Access for %s: %s\n", s.GetAddress(), describeScopes(s.GetScopesJson()))
+				return err
+			})
+		}}
+	scopes.Flags().Bool("full", false, "full access to the namespace (removes every limit)")
+	scopes.Flags().String("permissions", "", "comma-separated: read, write, publish, subscribe (empty: none)")
+	scopes.Flags().String("keys", "", "comma-separated key patterns such as 'cache:*'")
+	parent.AddCommand(scopes)
 	list := &cobra.Command{Use: "list [--show-keys]", Short: "List allowed servers (API keys shortened unless --show-keys)", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			show, _ := cmd.Flags().GetBool("show-keys")
@@ -559,7 +638,11 @@ func serverCommand() *cobra.Command {
 					if s.GetStatus() == "blocked" {
 						blocked = " [blocked]"
 					}
-					fmt.Fprintf(&b, "- %s  (API Key: %s)%s\n", s.GetAddress(), key, blocked)
+					access := ""
+					if s.GetScopesJson() != "" {
+						access = " [" + describeScopes(s.GetScopesJson()) + "]"
+					}
+					fmt.Fprintf(&b, "- %s  (API Key: %s)%s%s\n", s.GetAddress(), key, blocked, access)
 				}
 				switch {
 				case len(l.GetServers()) == 0:

@@ -7,6 +7,7 @@
 //! file stays v1 until `ssdiskdb-server migrate-config up` (0.5 cannot read
 //! v2), and `migrate-config down` goes back. Design:
 //! `docs/superpowers/specs/2026-12-23-hashed-api-keys.md`.
+use crate::access::{Caller, Rules};
 use rusqlite::{Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
 use std::{path::Path, sync::Mutex, time::Duration};
@@ -87,6 +88,22 @@ fn unhex(text: &str) -> Option<Vec<u8>> {
         .flatten()
 }
 
+fn has_column(db: &Connection, name: &str) -> Result<bool> {
+    let names: Vec<String> = db
+        .prepare("SELECT name FROM pragma_table_info('servers')")?
+        .query_map([], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(names.iter().any(|n| n == name))
+}
+
+/// Schema v2 files written before step 13.2 have no `scopes` column yet.
+fn add_scopes_column(db: &Connection) -> Result<()> {
+    if !has_column(db, "scopes")? {
+        db.execute_batch("ALTER TABLE servers ADD COLUMN scopes TEXT NOT NULL DEFAULT '';")?;
+    }
+    Ok(())
+}
+
 /// Hashes the plaintext keys of a v2 file (rows written by an older tool) and
 /// empties their `api_key`. Returns how many it hashed.
 fn hash_plaintext_rows(db: &Connection) -> Result<usize> {
@@ -123,7 +140,7 @@ impl AuthStore {
         if fresh {
             db.execute_batch(&format!(
                 "BEGIN; {V1_TABLES}
-                CREATE TABLE servers(address TEXT PRIMARY KEY,api_key TEXT NOT NULL DEFAULT '',status TEXT NOT NULL CHECK(status IN ('allowed','blocked')),registered_at INTEGER NOT NULL,key_hash TEXT NOT NULL DEFAULT '',key_hint TEXT NOT NULL DEFAULT '');
+                CREATE TABLE servers(address TEXT PRIMARY KEY,api_key TEXT NOT NULL DEFAULT '',status TEXT NOT NULL CHECK(status IN ('allowed','blocked')),registered_at INTEGER NOT NULL,key_hash TEXT NOT NULL DEFAULT '',key_hint TEXT NOT NULL DEFAULT '',scopes TEXT NOT NULL DEFAULT '');
                 PRAGMA user_version={SCHEMA}; COMMIT;"
             ))?;
             #[cfg(unix)]
@@ -134,6 +151,7 @@ impl AuthStore {
         }
         let hashed = fresh || version == 2;
         if hashed {
+            add_scopes_column(&db)?;
             let n = hash_plaintext_rows(&db)?;
             if n > 0 {
                 tracing::info!(keys = n, "hashed API keys found in plaintext");
@@ -167,14 +185,24 @@ impl AuthStore {
         claim: Option<&str>,
         api_key: &str,
     ) -> Result<Option<String>> {
+        Ok(self.authorize(ip, claim, api_key)?.map(|caller| caller.id))
+    }
+
+    /// Like [`Self::authenticate`], with the key's scopes (step 13.2).
+    pub fn authorize(
+        &self,
+        ip: &str,
+        claim: Option<&str>,
+        api_key: &str,
+    ) -> Result<Option<Caller>> {
         if api_key.is_empty() {
             return Ok(None);
         }
         let db = self.lock()?;
         let sql = if self.hashed {
-            "SELECT address,api_key,status,key_hash FROM servers WHERE address=?1"
+            "SELECT address,api_key,status,key_hash,scopes FROM servers WHERE address=?1"
         } else {
-            "SELECT address,api_key,status,'' FROM servers WHERE address=?1"
+            "SELECT address,api_key,status,'','' FROM servers WHERE address=?1"
         };
         let lookup = |id: &str| {
             db.query_row(sql, [id], |r| {
@@ -183,22 +211,30 @@ impl AuthStore {
                     r.get::<_, String>(1)?,
                     r.get::<_, String>(2)?,
                     r.get::<_, String>(3)?,
+                    r.get::<_, String>(4)?,
                 ))
             })
             .optional()
         };
-        let check = |(address, plain, status, hash): (String, String, String, String)| {
-            let matched = if !hash.is_empty() {
-                key_matches(&hash, api_key)
-            } else {
-                // Schema v1, or a v2 row an older tool wrote after start-up.
-                !plain.is_empty()
-                    && bool::from(
-                        Sha256::digest(plain.as_bytes()).ct_eq(&Sha256::digest(api_key.as_bytes())),
-                    )
+        let check =
+            |(address, plain, status, hash, scopes): (String, String, String, String, String)| {
+                let matched = if !hash.is_empty() {
+                    key_matches(&hash, api_key)
+                } else {
+                    // Schema v1, or a v2 row an older tool wrote after start-up.
+                    !plain.is_empty()
+                        && bool::from(
+                            Sha256::digest(plain.as_bytes())
+                                .ct_eq(&Sha256::digest(api_key.as_bytes())),
+                        )
+                };
+                if status != "allowed" || !matched {
+                    return None;
+                }
+                // Unreadable scopes allow nothing rather than everything.
+                let rules = Rules::parse(&scopes).unwrap_or_else(|_| Rules::none());
+                Some(Caller { id: address, rules })
             };
-            (status == "allowed" && matched).then_some(address)
-        };
         let claim = claim.filter(|s| !s.is_empty() && *s != "Local");
         if let Some(id) = claim {
             if let Some(record) = lookup(id)? {
@@ -222,9 +258,9 @@ impl AuthStore {
 impl AuthStore {
     fn select_sql(&self) -> &'static str {
         if self.hashed {
-            "SELECT address,api_key,status,registered_at,key_hint FROM servers"
+            "SELECT address,api_key,status,registered_at,key_hint,scopes FROM servers"
         } else {
-            "SELECT address,api_key,status,registered_at,'' FROM servers"
+            "SELECT address,api_key,status,registered_at,'','' FROM servers"
         }
     }
 
@@ -261,6 +297,49 @@ impl AuthStore {
         status: &str,
         now: u64,
     ) -> Result<crate::admin::proto::Server> {
+        self.upsert_server_with(address, key, status, now, None, false)
+    }
+
+    /// [`Self::upsert_server`] with scopes (absent: keep them) and `keep_key`:
+    /// change only the status and scopes of an existing server.
+    pub fn upsert_server_with(
+        &self,
+        address: &str,
+        key: &str,
+        status: &str,
+        now: u64,
+        scopes: Option<&str>,
+        keep_key: bool,
+    ) -> Result<crate::admin::proto::Server> {
+        let scopes = scopes
+            .map(|text| Rules::parse(text).map(|rules| rules.to_json()))
+            .transpose()?;
+        if scopes.is_some() && !self.hashed {
+            return Err("Scopes need configuration schema v2: stop the server and run `ssdiskdb-server migrate-config up`".into());
+        }
+        if keep_key {
+            if !key.is_empty() {
+                return Err("keep_key keeps the current key: send no api_key".into());
+            }
+            if !status.is_empty() && !matches!(status, "allowed" | "blocked") {
+                return Err("Server status must be 'allowed' or 'blocked'".into());
+            }
+            let db = self.lock()?;
+            let changed = db.execute(
+                "UPDATE servers SET status=CASE WHEN ?2='' THEN status ELSE ?2 END WHERE address=?1",
+                (address, status),
+            )?;
+            if changed == 0 {
+                return Err(format!("Server {address} is not registered").into());
+            }
+            if let Some(scopes) = &scopes {
+                db.execute(
+                    "UPDATE servers SET scopes=?1 WHERE address=?2",
+                    (scopes, address),
+                )?;
+            }
+            return Ok(self.server(&db, address)?.ok_or("Server vanished")?);
+        }
         if address.is_empty()
             || address.eq_ignore_ascii_case("local")
             || (address.parse::<std::net::IpAddr>().is_err()
@@ -282,8 +361,8 @@ impl AuthStore {
         };
         let db = self.lock()?;
         if self.hashed {
-            db.execute("INSERT INTO servers(address,api_key,status,registered_at,key_hash,key_hint) VALUES(?1,'',?2,?3,?4,?5) ON CONFLICT(address) DO UPDATE SET api_key='',status=excluded.status,key_hash=excluded.key_hash,key_hint=excluded.key_hint",
-                (address, status, now as i64, hash_key(&key)?, hint(&key)))?;
+            db.execute("INSERT INTO servers(address,api_key,status,registered_at,key_hash,key_hint,scopes) VALUES(?1,'',?2,?3,?4,?5,COALESCE(?6,'')) ON CONFLICT(address) DO UPDATE SET api_key='',status=excluded.status,key_hash=excluded.key_hash,key_hint=excluded.key_hint,scopes=COALESCE(?6,scopes)",
+                (address, status, now as i64, hash_key(&key)?, hint(&key), &scopes))?;
         } else {
             db.execute("INSERT INTO servers VALUES(?1,?2,?3,?4) ON CONFLICT(address) DO UPDATE SET api_key=excluded.api_key,status=excluded.status",(address,&key,status,now as i64))?;
         }
@@ -346,6 +425,7 @@ fn server_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<crate::admin::proto::Se
         },
         status: r.get(2)?,
         registered_at_ms: r.get(3)?,
+        scopes_json: r.get(5)?,
     })
 }
 fn random_api_key() -> Result<String> {
@@ -404,6 +484,7 @@ pub fn migrate(folder: &Path, up: bool) -> Result<Migration> {
             "ALTER TABLE servers ADD COLUMN key_hash TEXT NOT NULL DEFAULT '';
              ALTER TABLE servers ADD COLUMN key_hint TEXT NOT NULL DEFAULT '';",
         )?;
+        add_scopes_column(&tx)?;
         hash_plaintext_rows(&tx)?;
     } else {
         let hashed: Vec<String> = tx
@@ -421,6 +502,10 @@ pub fn migrate(folder: &Path, up: bool) -> Result<Migration> {
         tx.execute_batch(
             "ALTER TABLE servers DROP COLUMN key_hash; ALTER TABLE servers DROP COLUMN key_hint;",
         )?;
+        if has_column(&tx, "scopes")? {
+            // Scopes cannot be kept in v1: every key gets full access again.
+            tx.execute_batch("ALTER TABLE servers DROP COLUMN scopes;")?;
+        }
     }
     tx.pragma_update(None, "user_version", to)?;
     tx.commit()?;
@@ -697,5 +782,97 @@ mod tests {
                 [],
             )
             .unwrap();
+    }
+
+    #[test]
+    fn scopes_are_stored_and_returned() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = AuthStore::open(dir.path()).unwrap();
+        let created = store
+            .upsert_server_with(
+                "app",
+                "",
+                "allowed",
+                1,
+                Some(r#"{"permissions":["read"],"keys":["cache:*"]}"#),
+                false,
+            )
+            .unwrap();
+        assert_eq!(
+            created.scopes_json,
+            r#"{"keys":["cache:*"],"permissions":["read"]}"#
+        );
+        let caller = store
+            .authorize("::1", Some("app"), &created.api_key)
+            .unwrap()
+            .unwrap();
+        assert!(caller.rules.check_key("cache:a").is_ok() && caller.rules.check_key("x").is_err());
+        // keep_key: scopes change, the key stays.
+        let changed = store
+            .upsert_server_with("app", "", "", 2, Some(""), true)
+            .unwrap();
+        assert_eq!(
+            (changed.scopes_json.as_str(), changed.status.as_str()),
+            ("", "allowed")
+        );
+        assert!(
+            store
+                .authorize("::1", Some("app"), &created.api_key)
+                .unwrap()
+                .unwrap()
+                .rules
+                .is_full()
+        );
+        // A new key (upsert without scopes) keeps the scopes.
+        store
+            .upsert_server_with("app", "", "", 3, Some(r#"{"permissions":["write"]}"#), true)
+            .unwrap();
+        let renewed = store.upsert_server("app", "", "allowed", 4).unwrap();
+        assert_eq!(renewed.scopes_json, r#"{"permissions":["write"]}"#);
+        assert!(
+            store
+                .upsert_server_with("nobody", "", "", 5, Some(""), true)
+                .is_err()
+        );
+        assert!(
+            store
+                .upsert_server_with("app", "k-12345678", "", 5, None, true)
+                .is_err()
+        );
+        assert!(
+            store
+                .upsert_server_with("app", "", "", 5, Some(r#"{"permissions":["root"]}"#), true)
+                .is_err()
+        );
+        drop(store);
+
+        // Schema v1 has no scopes.
+        let v1 = corpus_copy();
+        let store = AuthStore::open(v1.path()).unwrap();
+        assert!(
+            store
+                .upsert_server_with("app-a", "", "", 1, Some(""), true)
+                .is_err()
+        );
+        drop(store);
+        migrate(v1.path(), true).unwrap();
+        let store = AuthStore::open(v1.path()).unwrap();
+        store
+            .upsert_server_with(
+                "app-a",
+                "",
+                "",
+                1,
+                Some(r#"{"permissions":["read"]}"#),
+                true,
+            )
+            .unwrap();
+        drop(store);
+        migrate(v1.path(), false).unwrap();
+        let has_scopes = Connection::open(v1.path().join(FILE))
+            .unwrap()
+            .prepare("SELECT scopes FROM servers")
+            .is_ok();
+        assert!(!has_scopes, "down drops the scopes column");
     }
 }

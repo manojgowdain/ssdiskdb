@@ -42,6 +42,7 @@
 //   DELETE /api/servers                RemoveServer
 //   POST /api/servers/toggle-block     ToggleServerBlocked
 //   POST /api/servers/reissue-key      ReissueServerKey
+//   POST /api/servers/scopes           UpsertServer (keep_key, scopes_json)
 //   GET|POST|DELETE /api/subaccounts   (dashboard only, no RPC)
 //   GET  /api/ratelimits               RateLimitActivity
 //   GET  /api/storage                  Usage, Info, Health

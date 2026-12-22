@@ -35,6 +35,8 @@ fn argument(args: &mut [Value], i: usize) -> Result<&mut Value> {
 pub struct Scope {
     prefix: String,
     id: String,
+    /// The API key's scopes (step 13.2): checked on every key.
+    rules: crate::access::Rules,
 }
 impl Scope {
     /// Create from the authenticated server ID.
@@ -42,6 +44,14 @@ impl Scope {
         Self {
             prefix: keys::server_namespace_prefix(id),
             id: id.into(),
+            rules: crate::access::Rules::full(),
+        }
+    }
+    /// The namespace of an authenticated caller, with its scopes.
+    pub fn for_caller(caller: &crate::access::Caller) -> Self {
+        Self {
+            rules: caller.rules.clone(),
+            ..Self::new(&caller.id)
         }
     }
     /// The namespace prefix of this server ID.
@@ -63,7 +73,9 @@ impl Scope {
         ))
     }
     fn scope(&self, value: &mut Value) -> Result<()> {
-        *value = Value::String(self.key(text(value)?));
+        let key = text(value)?;
+        self.rules.check_key(key)?;
+        *value = Value::String(self.key(key));
         Ok(())
     }
     /// Remove the namespace from returned stream keys.
@@ -99,8 +111,11 @@ impl Scope {
     pub fn arguments(&self, operation: &str, args: &mut [Value]) -> Result<bool> {
         match operation {
             "keys" | "scanKeys" | "scan" | "getAllKeys" | "getAllKeysPage" | "randomkey"
-            | "dbsize" | "flush" | "flushall" => return Ok(false),
-            "stats" => {}
+            | "dbsize" | "flush" | "flushall" => {
+                self.rules.check_whole_namespace(operation)?;
+                return Ok(false);
+            }
+            "stats" => self.rules.check_whole_namespace(operation)?,
             "rename" | "renamenx" => {
                 self.scope(argument(args, 0)?)?;
                 self.scope(argument(args, 1)?)?;
@@ -138,6 +153,7 @@ impl Scope {
             }
             "xread" => {
                 for (key, _) in object(argument(args, 0)?)? {
+                    self.rules.check_key(key)?;
                     *key = self.key(key);
                 }
             }

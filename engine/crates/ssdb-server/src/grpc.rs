@@ -30,6 +30,7 @@ fn status(e: CoreError) -> Status {
         CoreError::Type(_) | CoreError::Range(_) | CoreError::Syntax(_) => {
             Status::invalid_argument(e.message())
         }
+        CoreError::Forbidden(_) => Status::permission_denied(e.message()),
         CoreError::Storage(s) if matches!(s.kind(), ssdb_storage::ErrorKind::LockConflict) => {
             Status::failed_precondition(e.message())
         }
@@ -188,7 +189,11 @@ impl DataService {
             .max_decoding_message_size(16 * 1024 * 1024)
             .max_encoding_message_size(16 * 1024 * 1024)
     }
-    fn authorize<T>(&self, request: &Request<T>, expected: Option<&str>) -> Result<String, Status> {
+    fn authorize<T>(
+        &self,
+        request: &Request<T>,
+        expected: Option<&str>,
+    ) -> Result<crate::access::Caller, Status> {
         let claim = request
             .metadata()
             .get("x-ssdiskdb-server-id")
@@ -211,12 +216,17 @@ impl DataService {
             .map(|ip| ip.ip().to_string())
             .unwrap_or_default();
         self.auth
-            .authenticate(&ip, Some(claim), secret)
+            .authorize(&ip, Some(claim), secret)
             .map_err(|_| Status::internal("Internal database error"))?
             .ok_or_else(|| Status::unauthenticated("Invalid API key or server registration"))
     }
-    async fn run(&self, id: &str, name: &str, args: Vec<Value>) -> Result<Value, Status> {
-        rpc::call(&self.core, id, name, array(args))
+    async fn run(
+        &self,
+        caller: &crate::access::Caller,
+        name: &str,
+        args: Vec<Value>,
+    ) -> Result<Value, Status> {
+        rpc::call(&self.core, caller, name, array(args))
             .await
             .map_err(status)
     }
@@ -535,11 +545,12 @@ impl SsDiskDb for DataService {
     }
     async fn publish(&self, r: Request<PublishRequest>) -> Grpc<PublishResponse> {
         let id = self.authorize(&r, None)?;
+        id.rules.check_publish().map_err(status)?;
         let r = r.into_inner();
         let receivers = self
             .core
             .publish_subject(
-                &ssdb_core::keys::server_namespace_prefix(&id),
+                &ssdb_core::keys::server_namespace_prefix(&id.id),
                 &r.subject,
                 r.payload,
                 (!r.reply_to.is_empty()).then_some(r.reply_to.as_str()),
@@ -553,10 +564,11 @@ impl SsDiskDb for DataService {
         Pin<Box<dyn tokio_stream::Stream<Item = Result<PubSubMessage, Status>> + Send>>;
     async fn subscribe(&self, r: Request<SubscribeRequest>) -> Grpc<Self::SubscribeStream> {
         let id = self.authorize(&r, None)?;
+        id.rules.check_subscribe().map_err(status)?;
         let mut subscription = self
             .core
             .subscribe_subjects(
-                &ssdb_core::keys::server_namespace_prefix(&id),
+                &ssdb_core::keys::server_namespace_prefix(&id.id),
                 &r.into_inner().subjects,
             )
             .map_err(pubsub_status)?;
@@ -589,12 +601,13 @@ impl SsDiskDb for DataService {
     }
     async fn request(&self, r: Request<PublishRequest>) -> Grpc<PubSubMessage> {
         let id = self.authorize(&r, None)?;
+        id.rules.check_publish().map_err(status)?;
         let r = r.into_inner();
         let timeout =
             (r.timeout_ms > 0).then(|| std::time::Duration::from_millis(r.timeout_ms.into()));
         self.core
             .request(
-                &ssdb_core::keys::server_namespace_prefix(&id),
+                &ssdb_core::keys::server_namespace_prefix(&id.id),
                 &r.subject,
                 r.payload,
                 timeout,
@@ -607,8 +620,10 @@ impl SsDiskDb for DataService {
         Pin<Box<dyn tokio_stream::Stream<Item = Result<KeyValue, Status>> + Send>>;
     async fn stream_scan(&self, r: Request<ScanRequest>) -> Grpc<Self::StreamScanStream> {
         let id = self.authorize(&r, None)?;
+        id.rules.check_operation("scan", true).map_err(status)?;
+        id.rules.check_whole_namespace("scan").map_err(status)?;
         let request = r.into_inner();
-        let scope = crate::scope::Scope::new(&id);
+        let scope = crate::scope::Scope::for_caller(&id);
         let core = self.core.clone();
         let (tx, rx) = tokio::sync::mpsc::channel(32);
         tokio::spawn(async move {

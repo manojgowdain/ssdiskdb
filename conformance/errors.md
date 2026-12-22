@@ -22,13 +22,15 @@ Sources: `legacy/node-0.x/core/service.ts` (`OperationError`, `statusForError`),
 | `OperationError(400)`: not local | `callAdminOperation` on a remote client | `<op> is only available on a local database` |
 | `TypeError`, `RangeError`, `SyntaxError` | argument validation inside operations; JSON parsing | operation-specific, e.g. `rateLimit limit must be an integer of at least 1` |
 | `ReadOnlyError` (`code = "READONLY"`) | a write while the database is read-only | `READONLY Write rejected: the database is in read-only mode` |
+| `PermissionError` (1.0, step 13.2) | the API key's scopes do not allow the operation, key or pub/sub call | `NOPERM this API key has no 'write' permission (set)` |
 | LevelDB `LEVEL_LOCKED` / `LEVEL_DATABASE_NOT_OPEN` | the folder is open in another process, or closed | from the binding |
 | `BackupBusyError` | a backup task already runs | backup-specific |
 | `BackupFormatError` | a damaged or foreign backup file | backup-specific |
 | anything else | an internal failure | any |
 
 `statusForError(error)`: `OperationError` → its status; `TypeError`,
-`RangeError` and `SyntaxError` → **400**; everything else → **500**.
+`RangeError` and `SyntaxError` → **400**; `PermissionError` → **403**;
+everything else → **500**.
 
 ## 2. HTTP RPC: `/api/handshake`, `/api/heartbeat`, `/api/rpc`
 
@@ -48,7 +50,8 @@ Notes that must be kept:
   **503** on `/v1`.
 - Clients strip the `RPC Error: ` prefix (`python-sdk/_transport.py`
   `_parse`, `go-sdk/client.go`) and treat 403 as an authentication error,
-  and 502/503/504 as a proxy error.
+  and 502/503/504 as a proxy error. A `PermissionError` on `/api/rpc` is
+  therefore 403 `RPC Error: NOPERM …`: the message says which scope refused.
 
 ## 3. REST: `/v1/*`
 
@@ -82,6 +85,7 @@ Body: `{"error": "<message>"}`, `Content-Type: application/json; charset=utf-8`.
 | server ID differs from the one the key belongs to | `PERMISSION_DENIED` | `Server identity mismatch` |
 | batch longer than the limit | `RESOURCE_EXHAUSTED` | `Batch exceeds the <n> operation limit` |
 | `OperationError(403)` | `PERMISSION_DENIED` | `<message>` |
+| `PermissionError` | `PERMISSION_DENIED` | `NOPERM <reason>` |
 | `OperationError(400)`, `TypeError`, `RangeError`, `SyntaxError` | `INVALID_ARGUMENT` | `<message>` |
 | `LEVEL_LOCKED`, `LEVEL_DATABASE_NOT_OPEN` | `FAILED_PRECONDITION` | `<message>` |
 | anything else (including `ReadOnlyError`) | `INTERNAL` | `Internal database error` (the real message is hidden) |
@@ -98,8 +102,8 @@ Body: `{"error": "<message>"}`, `Content-Type: application/json; charset=utf-8`.
 ## 6. RESP (Redis protocol)
 
 An error reply keeps its message when it starts with one of `ERR`,
-`WRONGTYPE`, `NOAUTH`, `EXECABORT`, `NOPROTO`, `WRONGPASS`, `READONLY`
-followed by a space. Any other message gets an `ERR ` prefix.
+`WRONGTYPE`, `NOAUTH`, `EXECABORT`, `NOPROTO`, `WRONGPASS`, `READONLY`,
+`NOPERM`, `NOGROUP`, `BUSYGROUP` followed by a space. Any other message gets an `ERR ` prefix.
 
 | Case | Reply |
 |---|---|
@@ -115,6 +119,7 @@ followed by a space. Any other message gets an `ERR ` prefix.
 | syntax error | `ERR syntax error` |
 | stale `SCAN` cursor | `ERR invalid cursor; start the scan again from 0` |
 | a write in read-only mode | `READONLY Write rejected: …` |
+| the key's scopes refuse the command (step 13.2) | `NOPERM <reason>` |
 
 ## 7. Rules for 1.x
 

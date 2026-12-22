@@ -64,6 +64,7 @@ impl Reply {
                     "NOPROTO ",
                     "WRONGTYPE ",
                     "READONLY ",
+                    "NOPERM ",
                     "EXECABORT ",
                     "NOGROUP ",
                     "BUSYGROUP ",
@@ -215,6 +216,113 @@ fn parse(bytes: &[u8]) -> Result<Option<(Command, usize)>, &'static str> {
     }
     Ok(Some((command, at)))
 }
+/// Redis commands that only read (the scopes' `read` permission).
+const READ_COMMANDS: &[&str] = &[
+    "BITCOUNT",
+    "DBSIZE",
+    "EXISTS",
+    "EXPIRETIME",
+    "GEODIST",
+    "GEOPOS",
+    "GEOSEARCH",
+    "GET",
+    "GETBIT",
+    "GETRANGE",
+    "HEXISTS",
+    "HGET",
+    "HGETALL",
+    "HKEYS",
+    "HLEN",
+    "HMGET",
+    "HRANDFIELD",
+    "HSCAN",
+    "HSTRLEN",
+    "HVALS",
+    "KEYS",
+    "LINDEX",
+    "LLEN",
+    "LPOS",
+    "LRANGE",
+    "MGET",
+    "PEXPIRETIME",
+    "PFCOUNT",
+    "PTTL",
+    "RANDOMKEY",
+    "SCAN",
+    "SCARD",
+    "SDIFF",
+    "SINTER",
+    "SINTERCARD",
+    "SISMEMBER",
+    "SMEMBERS",
+    "SMISMEMBER",
+    "SRANDMEMBER",
+    "SSCAN",
+    "STRLEN",
+    "SUNION",
+    "TOUCH",
+    "TTL",
+    "TYPE",
+    "WATCH",
+    "XINFO",
+    "XLEN",
+    "XPENDING",
+    "XRANGE",
+    "XREAD",
+    "XREVRANGE",
+    "ZCARD",
+    "ZCOUNT",
+    "ZLEXCOUNT",
+    "ZMSCORE",
+    "ZRANDMEMBER",
+    "ZRANGE",
+    "ZRANGEBYLEX",
+    "ZRANGEBYSCORE",
+    "ZRANK",
+    "ZREVRANGE",
+    "ZREVRANGEBYSCORE",
+    "ZREVRANK",
+    "ZSCAN",
+    "ZSCORE",
+];
+/// Commands about the connection or the server, not data: no permission needed.
+const CONNECTION_COMMANDS: &[&str] = &[
+    "AUTH",
+    "CLIENT",
+    "COMMAND",
+    "CONFIG",
+    "DISCARD",
+    "ECHO",
+    "EXEC",
+    "HELLO",
+    "INFO",
+    "MULTI",
+    "PING",
+    "PUBSUB",
+    "PUNSUBSCRIBE",
+    "QUIT",
+    "RESET",
+    "SELECT",
+    "TIME",
+    "UNSUBSCRIBE",
+    "UNWATCH",
+];
+/// Whether a signed-in key's scopes allow a command (step 13.2). Key
+/// patterns are checked where each key is read (`scoped`, `rpc::call`).
+fn permitted(rules: &crate::access::Rules, name: &str) -> Result<(), ssdb_core::core::CoreError> {
+    if rules.is_full() || CONNECTION_COMMANDS.contains(&name) {
+        return Ok(());
+    }
+    match name {
+        "PUBLISH" => return rules.check_publish(),
+        "SUBSCRIBE" | "PSUBSCRIBE" => return rules.check_subscribe(),
+        "KEYS" | "SCAN" | "DBSIZE" | "RANDOMKEY" | "FLUSHDB" | "FLUSHALL" => {
+            rules.check_whole_namespace(&name.to_lowercase())?
+        }
+        _ => {}
+    }
+    rules.check_operation(&name.to_lowercase(), READ_COMMANDS.contains(&name))
+}
 struct Context {
     id: u64,
     protocol: u8,
@@ -223,6 +331,8 @@ struct Context {
     lib_name: String,
     lib_version: String,
     identity: Option<(String, String)>,
+    /// The signed-in key's scopes (step 13.2); full for the default user.
+    rules: crate::access::Rules,
     ip: SocketAddr,
     queued: Option<Vec<Command>>,
     queue_failed: bool,
@@ -286,12 +396,13 @@ struct Server {
 impl Server {
     fn sign_in(&self, ctx: &mut Context, user: &str, secret: &str) -> bool {
         if user != "default" {
-            if let Ok(Some(id)) =
+            if let Ok(Some(caller)) =
                 self.auth
-                    .authenticate(&ctx.ip.ip().to_string(), Some(user), secret)
+                    .authorize(&ctx.ip.ip().to_string(), Some(user), secret)
             {
                 ctx.authenticated = true;
-                ctx.identity = Some((id, secret.into()));
+                ctx.identity = Some((caller.id, secret.into()));
+                ctx.rules = caller.rules;
                 return true;
             }
             return false;
@@ -302,6 +413,7 @@ impl Server {
         if valid {
             ctx.authenticated = true;
             ctx.identity = None;
+            ctx.rules = crate::access::Rules::full();
         }
         valid
     }
@@ -312,7 +424,11 @@ impl Server {
         args: Vec<Value>,
     ) -> Result<Value, ssdb_core::core::CoreError> {
         if let Some((id, _)) = &ctx.identity {
-            crate::rpc::call(&self.core, id, name, Value::Array(args)).await
+            let caller = crate::access::Caller {
+                id: id.clone(),
+                rules: ctx.rules.clone(),
+            };
+            crate::rpc::call(&self.core, &caller, name, Value::Array(args)).await
         } else {
             ssdb_core::dispatch::dispatch(&self.core, name, &args).await
         }
@@ -394,18 +510,31 @@ impl Server {
         let bad_password =
             || Reply::error("WRONGPASS invalid username-password pair or user is disabled.");
         if let Some((id, secret)) = &ctx.identity {
-            if !self
+            // Checked on every command: a blocked key, a new key or new scopes
+            // apply to open connections too.
+            match self
                 .auth
-                .authenticate(&ctx.ip.ip().to_string(), Some(id), secret)
-                .is_ok_and(|v| v.as_deref() == Some(id))
+                .authorize(&ctx.ip.ip().to_string(), Some(id), secret)
             {
-                ctx.authenticated = false;
-                ctx.identity = None;
-                ctx.clear_subscriptions();
+                Ok(Some(caller)) if caller.id == *id => ctx.rules = caller.rules,
+                _ => {
+                    ctx.authenticated = false;
+                    ctx.identity = None;
+                    ctx.rules = crate::access::Rules::full();
+                    ctx.clear_subscriptions();
+                }
             }
         }
         if !ctx.authenticated && !matches!(name.as_str(), "AUTH" | "HELLO" | "QUIT" | "RESET") {
             return Reply::error("NOAUTH Authentication required.");
+        }
+        if ctx.identity.is_some() {
+            if let Err(e) = permitted(&ctx.rules, &name) {
+                if ctx.queued.is_some() {
+                    ctx.queue_failed = true;
+                }
+                return Reply::error(e.message());
+            }
         }
         if ctx.protocol == 2
             && !ctx.subscriptions.is_empty()
@@ -608,6 +737,11 @@ impl Server {
                     let Ok(key) = std::str::from_utf8(key) else {
                         return Reply::error("binary (non UTF-8) keys are not supported");
                     };
+                    if ctx.identity.is_some() {
+                        if let Err(e) = ctx.rules.check_key(key) {
+                            return Reply::error(e.message());
+                        }
+                    }
                     let key = ctx.identity.as_ref().map_or(key.to_owned(), |(id, _)| {
                         crate::scope::Scope::new(id).key(key)
                     });
@@ -836,6 +970,7 @@ impl Server {
             lib_name: String::new(),
             lib_version: String::new(),
             identity: None,
+            rules: crate::access::Rules::full(),
             ip,
             queued: None,
             queue_failed: false,

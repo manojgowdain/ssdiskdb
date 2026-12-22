@@ -257,3 +257,43 @@ func TestServerListWithHashedKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestServerScopes(t *testing.T) {
+	fake := &scopedServers{fakeServers: fakeServers{servers: []*pb.Server{{Address: "app-a", ApiKey: "••••1234", Status: "allowed"}}}}
+	old := openServers
+	openServers = func(engine.Target) (serversAPI, func() error, error) { return fake, func() error { return nil }, nil }
+	defer func() { openServers = old }()
+	out, err := runCLI(t, "", "server", "scopes", "app-a", "--permissions", "read, subscribe", "--keys", "cache:*")
+	if err != nil || out != "Access for app-a: permissions: read,subscribe; keys: cache:*\n" {
+		t.Fatalf("scopes = %q, %v", out, err)
+	}
+	if !fake.last.GetKeepKey() || fake.last.GetScopesJson() != `{"keys":["cache:*"],"permissions":["read","subscribe"]}` {
+		t.Fatalf("request = %v", fake.last)
+	}
+	if out, _ = runCLI(t, "", "server", "list"); !strings.Contains(out, "[permissions: read,subscribe; keys: cache:*]") {
+		t.Fatalf("list = %q", out)
+	}
+	if out, err = runCLI(t, "", "server", "scopes", "app-a", "--full"); err != nil || out != "Access for app-a: full access\n" || fake.last.GetScopesJson() != "" {
+		t.Fatalf("full = %q, %v", out, err)
+	}
+	if _, err = runCLI(t, "", "server", "scopes", "app-a"); err == nil {
+		t.Fatal("scopes without flags must fail")
+	}
+}
+
+// scopedServers stores scopes like the engine (keep_key updates in place).
+type scopedServers struct {
+	fakeServers
+	last *pb.UpsertServerRequest
+}
+
+func (f *scopedServers) UpsertServer(_ context.Context, in *pb.UpsertServerRequest, _ ...grpc.CallOption) (*pb.Server, error) {
+	f.last = in
+	for _, s := range f.servers {
+		if s.Address == in.GetAddress() {
+			s.ScopesJson = in.GetScopesJson()
+			return s, nil
+		}
+	}
+	return nil, nil
+}

@@ -47,7 +47,12 @@ export interface AllowedServer {
   blocked: boolean;
   apiKey: string;
   lastHeartbeat: string;
+  /** What the key may do (step 13.2); null: full access to its namespace. */
+  scopes?: Scopes | null;
 }
+
+export type Permission = "read" | "write" | "publish" | "subscribe";
+export interface Scopes { permissions?: Permission[]; keys?: string[] }
 
 export interface Subaccount { username: string; role: "junior" | "senior"; createdAt: string }
 
@@ -282,6 +287,8 @@ export const api = {
     request<string | { apiKey: string }>("/api/servers", { method: "POST", body: apiKey ? { address, apiKey } : { address } }),
   removeServer: (address: string) => request<string>("/api/servers", { method: "DELETE", body: { address } }),
   toggleServer: (address: string) => request<string>("/api/servers/toggle-block", { method: "POST", body: { address } }),
+  /** null: full access. */
+  setScopes: (address: string, scopes: Scopes | null) => request<string>("/api/servers/scopes", { method: "POST", body: { address, scopes } }),
   reissueKey: (address: string) => request<{ apiKey: string }>("/api/servers/reissue-key", { method: "POST", body: { address } }),
 
   subaccounts: () => request<Subaccount[]>("/api/subaccounts"),

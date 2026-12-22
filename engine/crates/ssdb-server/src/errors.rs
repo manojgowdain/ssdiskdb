@@ -6,6 +6,7 @@ use ssdb_core::{core::CoreError, js_json};
 pub fn status(error: &CoreError, rest: bool) -> StatusCode {
     match error {
         CoreError::ReadOnly(_) if rest => StatusCode::SERVICE_UNAVAILABLE,
+        CoreError::Forbidden(_) => StatusCode::FORBIDDEN,
         CoreError::Type(_) | CoreError::Range(_) | CoreError::Syntax(_) => StatusCode::BAD_REQUEST,
         _ => StatusCode::INTERNAL_SERVER_ERROR,
     }

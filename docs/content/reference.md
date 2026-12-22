@@ -388,10 +388,11 @@ The server identity must be registered with `ssdiskdb server add` or the dashboa
 | Method and path | Auth / role | Body |
 | --- | --- | --- |
 | `GET /api/servers` | Dashboard session | Lists registered server identities, status, and role-filtered API-key display. |
-| `POST /api/servers` | Session; junior denied | `{"address":"app-server","apiKey":"optional"}`. |
+| `POST /api/servers` | Session; junior denied | `{"address":"app-server","apiKey":"optional","scopes":{...}}` (scopes optional); with a generated key an admin gets `{"apiKey":"…"}`, shown once. |
 | `DELETE /api/servers` | Session; junior denied | `{"address":"app-server"}`. |
 | `POST /api/servers/toggle-block` | Session; junior denied | `{"address":"app-server"}`. |
 | `POST /api/servers/reissue-key` | Admin | `{"address":"app-server"}`; returns a new API key. |
+| `POST /api/servers/scopes` | Admin | `{"address":"app-server","scopes":{"permissions":["read"],"keys":["cache:*"]}}`; `"scopes":null` for full access. |
 | `GET /api/subaccounts` | Admin | Lists subaccounts. |
 | `POST /api/subaccounts` | Session plus admin password verification | `{"username":"…","password":"…","role":"junior","adminPassword":"…"}`. |
 | `DELETE /api/subaccounts` | Session plus admin password verification | `{"username":"…","adminPassword":"…"}`. |

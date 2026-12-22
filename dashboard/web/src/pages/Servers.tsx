@@ -1,12 +1,27 @@
 import { useState, type FormEvent } from "react";
-import { api, type AllowedServer } from "../api";
+import { api, type AllowedServer, type Permission, type Scopes } from "../api";
 import { buildTarget, connectionStrings } from "../snippets";
 import { copyText, EmptyState } from "../components/Feedback";
-import { ConfirmDialog } from "../components/Modal";
+import { ConfirmDialog, Modal, useSubmit } from "../components/Modal";
 import { Notice } from "../components/Notice";
 import { canWrite, errorText, useLoader, useSession } from "../session";
 
 const ADDRESS = /^[A-Za-z0-9._-]{1,128}$/;
+
+const PERMISSIONS: Array<{ id: Permission; label: string }> = [
+  { id: "read", label: "Read" },
+  { id: "write", label: "Write" },
+  { id: "publish", label: "Publish" },
+  { id: "subscribe", label: "Subscribe" }
+];
+
+/** One line for the table: "Full access", or what is allowed. */
+export function describeScopes(scopes: Scopes | null | undefined): string {
+  if (!scopes) return "Full access";
+  const permissions = scopes.permissions ?? PERMISSIONS.map((p) => p.id);
+  const what = permissions.length === 0 ? "No permissions" : permissions.length === 4 ? "All permissions" : permissions.join(", ");
+  return scopes.keys?.length ? `${what} · keys ${scopes.keys.join(" ")}` : what;
+}
 
 /** A key the engine only shows masked ("••••" and its last characters): it stores a hash of it. */
 const masked = (key: string) => key.startsWith("•");
@@ -24,6 +39,7 @@ export function Servers() {
   const [failure, setFailure] = useState<string | null>(null);
   const [removing, setRemoving] = useState<AllowedServer | null>(null);
   const [reissuing, setReissuing] = useState<AllowedServer | null>(null);
+  const [scoping, setScoping] = useState<AllowedServer | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
   // A key just created or reissued: shown once, because the engine keeps only its hash.
   const [fresh, setFresh] = useState<{ address: string; apiKey: string } | null>(null);
@@ -67,7 +83,7 @@ export function Servers() {
       <Notice kind="error">{failure ?? error}</Notice>
       <div className="table-wrap">
         <table>
-          <thead><tr><th>Server</th><th>Status</th><th>API key</th><th>Last heartbeat</th><th aria-label="Actions" /></tr></thead>
+          <thead><tr><th>Server</th><th>Status</th><th>API key</th><th>Access</th><th>Last heartbeat</th><th aria-label="Actions" /></tr></thead>
           <tbody>
             {(servers ?? []).map((server) => (
               <tr key={server.address}>
@@ -83,6 +99,7 @@ export function Servers() {
                     })}>{revealed.has(server.address) ? "Hide" : "Show"}</button>
                   )}
                 </td>
+                <td className="muted">{describeScopes(server.scopes)}</td>
                 <td className="muted">{server.lastHeartbeat === "Never" ? "Never" : new Date(server.lastHeartbeat).toLocaleString()}</td>
                 <td className="actions">
                   {admin && connectionStrings(buildTarget(window.location, connection, { serverId: server.address, apiKey: masked(keyOf(server)) ? undefined : keyOf(server) }))
@@ -95,12 +112,13 @@ export function Servers() {
                       }}>Copy {entry.id === "grpc" ? "gRPC" : entry.transport} URI</button>
                     ))}
                   {writable && <button type="button" className="ghost" onClick={() => act(() => api.toggleServer(server.address), server.blocked ? `Unblocked ${server.address}.` : `Blocked ${server.address}.`)}>{server.blocked ? "Unblock" : "Block"}</button>}
+                  {admin && <button type="button" className="ghost" onClick={() => setScoping(server)}>Access</button>}
                   {admin && <button type="button" className="ghost" onClick={() => setReissuing(server)}>New key</button>}
                   {writable && <button type="button" className="ghost danger" onClick={() => setRemoving(server)}>Remove</button>}
                 </td>
               </tr>
             ))}
-            {servers && servers.length === 0 && <tr><td colSpan={5}><EmptyState icon="servers" title="No servers are allowed yet">{writable ? "Give your app a name above, such as web-1, to create its API key." : "An admin or senior account can add one."}</EmptyState></td></tr>}
+            {servers && servers.length === 0 && <tr><td colSpan={6}><EmptyState icon="servers" title="No servers are allowed yet">{writable ? "Give your app a name above, such as web-1, to create its API key." : "An admin or senior account can add one."}</EmptyState></td></tr>}
           </tbody>
         </table>
       </div>
@@ -109,11 +127,59 @@ export function Servers() {
           message={<p>Remove <code>{removing.address}</code>? Its API key stops working immediately. Its data stays in the database.</p>}
           onConfirm={async () => { await api.removeServer(removing.address); setMessage(`Removed ${removing.address}.`); reload(); }} />
       )}
+      {scoping && (
+        <ScopesDialog server={scoping} onClose={() => setScoping(null)}
+          onSaved={(text) => { setScoping(null); setMessage(text); reload(); }} />
+      )}
       {reissuing && (
         <ConfirmDialog title="Issue a new API key" confirmLabel="Issue new key" onClose={() => setReissuing(null)}
           message={<p>The current key for <code>{reissuing.address}</code> stops working. Update the application with the new key.</p>}
           onConfirm={async () => { const { apiKey: renewed } = await api.reissueKey(reissuing.address); setFresh({ address: reissuing.address, apiKey: renewed }); setRevealed((current) => new Set(current).add(reissuing.address)); setMessage(`Issued a new key for ${reissuing.address}.`); reload(); }} />
       )}
     </section>
+  );
+}
+
+/** Edit what one API key may do: permissions and key patterns. */
+function ScopesDialog({ server, onClose, onSaved }: { server: AllowedServer; onClose: () => void; onSaved: (message: string) => void }) {
+  const current = server.scopes;
+  const [allowed, setAllowed] = useState<Set<Permission>>(new Set(current?.permissions ?? PERMISSIONS.map((p) => p.id)));
+  const [keys, setKeys] = useState((current?.keys ?? []).join("\n"));
+  const { busy, error, run } = useSubmit();
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    const patterns = keys.split(/[\n,]/).map((k) => k.trim()).filter(Boolean);
+    const full = allowed.size === PERMISSIONS.length && (patterns.length === 0 || patterns.includes("*"));
+    const scopes: Scopes | null = full ? null : { permissions: PERMISSIONS.map((p) => p.id).filter((p) => allowed.has(p)), ...(patterns.length ? { keys: patterns } : {}) };
+    void run(async () => {
+      await api.setScopes(server.address, scopes);
+      onSaved(`Access for ${server.address}: ${describeScopes(scopes)}.`);
+    });
+  };
+  return (
+    <Modal title={`Access for ${server.address}`} onClose={onClose}
+      footer={<><button type="button" className="ghost" onClick={onClose}>Cancel</button><button type="submit" form="scopes-form" disabled={busy}>Save</button></>}>
+      <form id="scopes-form" className="stack" onSubmit={save}>
+        <p className="muted">Applies to every request with this server's API key, at once, also on open connections.</p>
+        <fieldset>
+          <legend>Permissions</legend>
+          {PERMISSIONS.map((p) => (
+            <label key={p.id} className="check-label">
+              <input type="checkbox" checked={allowed.has(p.id)} onChange={(event) => setAllowed((now) => {
+                const next = new Set(now);
+                if (event.target.checked) next.add(p.id); else next.delete(p.id);
+                return next;
+              })} /> {p.label}
+            </label>
+          ))}
+        </fieldset>
+        <label>
+          Keys (patterns such as <code>cache:*</code>, one per line; empty for every key)
+          <textarea aria-label="Key patterns" rows={4} value={keys} onChange={(event) => setKeys(event.target.value)} />
+        </label>
+        <p className="muted">Queue, stream and lock names count as keys. A key limited to some keys cannot list or flush the whole namespace.</p>
+        <Notice kind="error">{error}</Notice>
+      </form>
+    </Modal>
   );
 }
