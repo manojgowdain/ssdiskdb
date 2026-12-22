@@ -209,6 +209,32 @@ func TestNoEngineFileStartsEmpty(t *testing.T) {
 	}
 }
 
+// An engine file at schema 2 (hashed API keys, step 13.1) has the same
+// accounts, so it imports like schema 1.
+func TestImportSchemaTwo(t *testing.T) {
+	ctx := context.Background()
+	src := filepath.Join(t.TempDir(), "ssdiskdb-config.sqlite")
+	copyFile(t, corpusFile(t), src)
+	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(src))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("ALTER TABLE servers ADD COLUMN key_hash TEXT NOT NULL DEFAULT ''; ALTER TABLE servers ADD COLUMN key_hint TEXT NOT NULL DEFAULT ''; PRAGMA user_version = 2"); err != nil {
+		t.Fatal(err)
+	}
+	_ = db.Close()
+	dash := filepath.Join(t.TempDir(), "dashboard")
+	store, _, err := OpenOrImport(ctx, dash, src)
+	if err != nil {
+		t.Fatalf("import of schema 2: %v", err)
+	}
+	defer func() { _ = store.Close() }()
+	var admins int
+	if err := store.DB().QueryRowContext(ctx, "SELECT COUNT(*) FROM admin_account").Scan(&admins); err != nil || admins != 1 {
+		t.Fatalf("admin accounts = %d, %v", admins, err)
+	}
+}
+
 func TestUnsupportedSchemaIsRefused(t *testing.T) {
 	ctx := context.Background()
 	src := filepath.Join(t.TempDir(), "ssdiskdb-config.sqlite")
@@ -216,7 +242,7 @@ func TestUnsupportedSchemaIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT); PRAGMA user_version = 2"); err != nil {
+	if _, err := db.Exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT); PRAGMA user_version = 3"); err != nil {
 		t.Fatal(err)
 	}
 	_ = db.Close()

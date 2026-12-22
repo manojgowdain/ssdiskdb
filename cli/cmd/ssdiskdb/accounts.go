@@ -428,6 +428,9 @@ var openServers = func(t engine.Target) (serversAPI, func() error, error) {
 
 // shortKey hides most of an API key: ssdb_…1234.
 func shortKey(key string) string {
+	if strings.HasPrefix(key, "•") {
+		return key // the engine stores only a hash: it sends "••••" and the last 4 characters
+	}
 	if len(key) >= 12 {
 		return key[:5] + "…" + key[len(key)-4:]
 	}
@@ -545,8 +548,10 @@ func serverCommand() *cobra.Command {
 				}
 				var b strings.Builder
 				b.WriteString("\nAllowed Remote Servers:\n------------------------\n")
+				hashed := false
 				for _, s := range l.GetServers() {
 					key := s.GetApiKey()
+					hashed = hashed || strings.HasPrefix(key, "•")
 					if !show {
 						key = shortKey(key)
 					}
@@ -559,6 +564,8 @@ func serverCommand() *cobra.Command {
 				switch {
 				case len(l.GetServers()) == 0:
 					b.WriteString("(No remote servers allowed yet. Access is currently deny-all.)\n")
+				case hashed:
+					b.WriteString("(The engine stores only a hash of each key, so keys cannot be shown again. `ssdiskdb server reissue <address>` prints a new one.)\n")
 				case !show:
 					b.WriteString("(Keys are shortened. Add --show-keys to print them in full.)\n")
 				}

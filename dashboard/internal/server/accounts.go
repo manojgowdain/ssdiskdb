@@ -2,6 +2,7 @@ package server
 
 import (
 	"net/http"
+	"strings"
 	"time"
 	"unicode/utf16"
 
@@ -101,7 +102,14 @@ func (a *authAPI) servers(w http.ResponseWriter, r *http.Request, id identity) {
 			}
 			req.ApiKey = *input.APIKey
 		}
-		_, err = a.engine.UpsertServer(ctx, req)
+		var server *pb.Server
+		server, err = a.engine.UpsertServer(ctx, req)
+		// The engine stores only a hash of the key (schema v2): this answer is
+		// the only time the admin can see a generated key.
+		if err == nil && id.role == "admin" && input.APIKey == nil && !strings.HasPrefix(server.ApiKey, "•") {
+			reply(w, 200, map[string]string{"apiKey": server.ApiKey})
+			return
+		}
 	}
 	if err != nil {
 		serverError(w, err)

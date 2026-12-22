@@ -8,6 +8,9 @@ import { canWrite, errorText, useLoader, useSession } from "../session";
 
 const ADDRESS = /^[A-Za-z0-9._-]{1,128}$/;
 
+/** A key the engine only shows masked ("••••" and its last characters): it stores a hash of it. */
+const masked = (key: string) => key.startsWith("•");
+
 export function Servers() {
   const { session } = useSession();
   const admin = session.role === "admin";
@@ -22,6 +25,9 @@ export function Servers() {
   const [removing, setRemoving] = useState<AllowedServer | null>(null);
   const [reissuing, setReissuing] = useState<AllowedServer | null>(null);
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  // A key just created or reissued: shown once, because the engine keeps only its hash.
+  const [fresh, setFresh] = useState<{ address: string; apiKey: string } | null>(null);
+  const keyOf = (server: AllowedServer) => (fresh?.address === server.address ? fresh.apiKey : server.apiKey);
 
   const act = async (action: () => Promise<unknown>, done: string) => {
     setFailure(null);
@@ -33,7 +39,10 @@ export function Servers() {
     const id = address.trim();
     if (!ADDRESS.test(id)) return setFailure("Use 1–128 letters, digits, dots, dashes or underscores (a server ID or an IP address).");
     if (apiKey && apiKey.length < 8) return setFailure("A custom API key needs at least 8 characters. Leave it empty to generate one.");
-    await act(() => api.addServer(id, apiKey || undefined), `Allowed ${id}.`);
+    await act(async () => {
+      const reply = await api.addServer(id, apiKey || undefined);
+      setFresh(typeof reply === "object" && reply?.apiKey ? { address: id, apiKey: reply.apiKey } : null);
+    }, `Allowed ${id}.`);
     setAddress("");
     setApiKey("");
   };
@@ -49,6 +58,12 @@ export function Servers() {
         </form>
       )}
       <Notice kind="success">{message}</Notice>
+      {fresh && !masked(fresh.apiKey) && (
+        <Notice kind="info">
+          API key for <code>{fresh.address}</code>: <code>{fresh.apiKey}</code>.{" "}
+          Copy it now: only a hash of it is stored, so it is not shown again (a new key can be issued at any time).
+        </Notice>
+      )}
       <Notice kind="error">{failure ?? error}</Notice>
       <div className="table-wrap">
         <table>
@@ -59,7 +74,7 @@ export function Servers() {
                 <td className="mono">{server.address}</td>
                 <td><span className={`badge status-${server.status.toLowerCase()}`}>{server.status}</span></td>
                 <td className="mono">
-                  {admin && revealed.has(server.address) ? server.apiKey : "••••••••"}
+                  {admin && revealed.has(server.address) ? keyOf(server) : "••••••••"}
                   {admin && (
                     <button type="button" className="ghost small" onClick={() => setRevealed((current) => {
                       const next = new Set(current);
@@ -70,7 +85,7 @@ export function Servers() {
                 </td>
                 <td className="muted">{server.lastHeartbeat === "Never" ? "Never" : new Date(server.lastHeartbeat).toLocaleString()}</td>
                 <td className="actions">
-                  {admin && connectionStrings(buildTarget(window.location, connection, { serverId: server.address, apiKey: server.apiKey }))
+                  {admin && connectionStrings(buildTarget(window.location, connection, { serverId: server.address, apiKey: masked(keyOf(server)) ? undefined : keyOf(server) }))
                     .filter((entry) => entry.id !== "redis")
                     .map((entry) => (
                       <button key={entry.id} type="button" className="ghost" title={`${entry.clients}. ${entry.note}`} onClick={async () => {
@@ -97,7 +112,7 @@ export function Servers() {
       {reissuing && (
         <ConfirmDialog title="Issue a new API key" confirmLabel="Issue new key" onClose={() => setReissuing(null)}
           message={<p>The current key for <code>{reissuing.address}</code> stops working. Update the application with the new key.</p>}
-          onConfirm={async () => { await api.reissueKey(reissuing.address); setRevealed((current) => new Set(current).add(reissuing.address)); setMessage(`Issued a new key for ${reissuing.address}.`); reload(); }} />
+          onConfirm={async () => { const { apiKey: renewed } = await api.reissueKey(reissuing.address); setFresh({ address: reissuing.address, apiKey: renewed }); setRevealed((current) => new Set(current).add(reissuing.address)); setMessage(`Issued a new key for ${reissuing.address}.`); reload(); }} />
       )}
     </section>
   );

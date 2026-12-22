@@ -87,9 +87,11 @@ t "remove unknown"           1 'not found'                        -- ssdiskdb su
 t "server list empty"        0 'Allowed Remote Servers'           -- ssdiskdb server list
 t "deny-all note"            0 'deny-all'                         -- ssdiskdb server list
 t "server add custom key"    0 '^Used API Key: ssdb_custom_key_abcdef1234$' -- ssdiskdb server add app-a ssdb_custom_key_abcdef1234
-t "list hides keys"          0 '^- app-a  \(API Key: ssdb_…1234\)$' -- ssdiskdb server list
+# A new engine folder stores only hashes of the keys (schema v2, step 13.1).
+t "list hides keys"          0 '^- app-a  \(API Key: ••••1234\)$' -- ssdiskdb server list
 t "list never prints key"    1 ''                                 -- bash -c 'ssdiskdb server list | grep -q ssdb_custom_key_abcdef1234'
-t "list --show-keys"         0 'ssdb_custom_key_abcdef1234'       -- ssdiskdb server list --show-keys
+t "keys are hashed"          0 'only a hash'                      -- ssdiskdb server list --show-keys
+t "--show-keys cannot show"  1 ''                                 -- bash -c 'ssdiskdb server list --show-keys | grep -q ssdb_custom_key_abcdef1234'
 t "server add generated key" 0 '^Used API Key: ssdb_[0-9a-f]{32}$' -- ssdiskdb server add 10.0.0.5
 t "short custom key"         1 'at least 8 characters'            -- ssdiskdb server add app-b short
 hs() { curl -s -o /dev/null -w "%{http_code}\n" -H "x-api-key: $1" -H "x-server-id: app-a" "http://127.0.0.1:$PORT/api/handshake"; }

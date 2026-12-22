@@ -14,7 +14,7 @@ SSDiskDB has separate security surfaces for dashboard accounts and sessions, rem
 
 ## How it works {#how-it-works}
 
-Remote HTTP and gRPC clients use registered API keys and server IDs. Dashboard accounts have role-based checks. gRPC, dashboard HTTPS, and RESP TLS are configured through their server APIs. Client-side value encryption was removed; protect stored data with disk encryption and file permissions.
+Remote HTTP and gRPC clients use registered API keys and server IDs; new folders store only salted hashes of the keys ([how keys are stored](/security/authentication/#key-storage)). Dashboard accounts have role-based checks. gRPC, dashboard HTTPS, and RESP TLS are configured through their server APIs. Client-side value encryption was removed; protect stored data with disk encryption and file permissions.
 
 ## Limitations and trade-offs {#limitations}
 

@@ -3,12 +3,12 @@
 > **Agents: update this file every time a step's Check passes** (rules in
 > [README.md](README.md)).
 
-**Last updated:** 2026-12-22 (office)
+**Last updated:** 2026-12-23 (office)
 **Branch:** `main` (user, 2026-12-22: `main` now points at the 1.0.0 work, the
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
 **Current phase:** Phase 13 (Security); after that 14.9–14.11 (Phase 11 is done, by the parallel session)
-**Last step done:** 12.9 SDKs and dashboard
-**Next step:** **13.1 Hashed API keys**
+**Last step done:** 13.1 Hashed API keys
+**Next step:** **13.2 Scopes**
 **Phase 11 (2026-12-22):** done in a parallel session in the same tree, not committed.
 After a change of `data.proto`, regenerate every copy: `python
 python-sdk/scripts/generate_proto.py` (Python and Java), `cargo run -p
@@ -49,12 +49,12 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [11 Other SDKs](phases/phase-11-other-sdks.md) | 7 / 7 | ✅ Done 2026-12-22 |
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 12 | ⏳ (runs before 12 and 13; 14.9–14.11 right after Phase 9) |
 | [12 All-in-one modules](phases/phase-12-new-modules.md) | 9 / 9 | ✅ Done 2026-12-23 |
-| [13 Security](phases/phase-13-security.md) | 0 / 6 | 🔄 next (moved ahead by the user) |
+| [13 Security](phases/phase-13-security.md) | 1 / 6 | 🔄 in progress (moved ahead by the user) |
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
 | **To 1.0.0** (phases 0–11, 14) | **134 / 146** | |
-| **All** | **143 / 200** | |
+| **All** | **144 / 200** | |
 
 ## Decisions in force (plan section J)
 

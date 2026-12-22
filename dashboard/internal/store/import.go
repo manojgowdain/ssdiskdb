@@ -15,11 +15,15 @@ import (
 // dashboard never writes into the engine's folder.
 const BackupFileName = "ssdiskdb-config.sqlite.pre-1.0.bak"
 
-// SourceSchemaVersion is the engine SQLite schema the import reads (0.5,
+// SourceSchemaVersion is the oldest engine SQLite schema the import reads (0.5,
 // PRAGMA user_version 1).
 const SourceSchemaVersion = 1
 
-// ErrUnsupportedSource means the engine file is not schema 1.
+// NewestSourceSchemaVersion is the newest one: schema 2 (step 13.1) only
+// changes how API keys are stored; the accounts it copies are the same.
+const NewestSourceSchemaVersion = 2
+
+// ErrUnsupportedSource means the engine file is not schema 1 or 2.
 var ErrUnsupportedSource = errors.New("unsupported engine config file")
 
 // ImportResult says what the first-run import did. Imported is false when
@@ -118,8 +122,8 @@ func snapshot(ctx context.Context, src, backup string) error {
 	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&v); err != nil {
 		return fmt.Errorf("read %s: %w", src, err)
 	}
-	if v != SourceSchemaVersion {
-		return fmt.Errorf("%w: %s has schema %d, this dashboard imports schema %d (SSDiskDB 0.5)", ErrUnsupportedSource, src, v, SourceSchemaVersion)
+	if v < SourceSchemaVersion || v > NewestSourceSchemaVersion {
+		return fmt.Errorf("%w: %s has schema %d, this dashboard imports schemas %d (SSDiskDB 0.5) to %d", ErrUnsupportedSource, src, v, SourceSchemaVersion, NewestSourceSchemaVersion)
 	}
 	// VACUUM INTO refuses an existing file; a stale one is ours, from an
 	// import that did not finish.

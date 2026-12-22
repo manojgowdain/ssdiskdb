@@ -243,3 +243,17 @@ func TestServerCommands(t *testing.T) {
 		t.Fatalf("add without address: %v", err)
 	}
 }
+
+// With schema v2 the engine lists "••••" and the last 4 characters of each key.
+func TestServerListWithHashedKeys(t *testing.T) {
+	fake := &fakeServers{servers: []*pb.Server{{Address: "app-a", ApiKey: "••••1234", Status: "allowed"}}}
+	old := openServers
+	openServers = func(engine.Target) (serversAPI, func() error, error) { return fake, func() error { return nil }, nil }
+	defer func() { openServers = old }()
+	for _, args := range [][]string{{"server", "list"}, {"server", "list", "--show-keys"}} {
+		out, err := runCLI(t, "", args...)
+		if err != nil || !strings.Contains(out, "- app-a  (API Key: ••••1234)") || !strings.Contains(out, "only a hash") {
+			t.Fatalf("%v = %q, %v", args, out, err)
+		}
+	}
+}

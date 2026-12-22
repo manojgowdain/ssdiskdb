@@ -277,8 +277,9 @@ export const api = {
   removeCertificate: () => request<ConnectionInfo>("/api/connection/tls", { method: "DELETE" }),
 
   servers: () => request<AllowedServer[]>("/api/servers"),
+  /** With a generated key, an admin gets { apiKey }: the only time it is shown when the engine stores hashes. */
   addServer: (address: string, apiKey?: string) =>
-    request<string>("/api/servers", { method: "POST", body: apiKey ? { address, apiKey } : { address } }),
+    request<string | { apiKey: string }>("/api/servers", { method: "POST", body: apiKey ? { address, apiKey } : { address } }),
   removeServer: (address: string) => request<string>("/api/servers", { method: "DELETE", body: { address } }),
   toggleServer: (address: string) => request<string>("/api/servers/toggle-block", { method: "POST", body: { address } }),
   reissueKey: (address: string) => request<{ apiKey: string }>("/api/servers/reissue-key", { method: "POST", body: { address } }),

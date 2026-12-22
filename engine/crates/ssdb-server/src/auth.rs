@@ -1,23 +1,119 @@
-//! API key authentication against the engine-owned SQLite schema v1.
+//! API key authentication against the engine-owned SQLite configuration.
+//!
+//! Schema v1 is 0.5's: `servers.api_key` holds each key in plaintext. Schema
+//! v2 (step 13.1) adds `key_hash` (`sha256$<salt hex>$<digest hex>`) and
+//! `key_hint` (the key's last 4 characters) and leaves `api_key` empty, so the
+//! file no longer holds usable keys. New folders start at v2; an existing v1
+//! file stays v1 until `ssdiskdb-server migrate-config up` (0.5 cannot read
+//! v2), and `migrate-config down` goes back. Design:
+//! `docs/superpowers/specs/2026-12-23-hashed-api-keys.md`.
 use rusqlite::{Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
 use std::{path::Path, sync::Mutex, time::Duration};
 use subtle::ConstantTimeEq;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
-const FILE: &str = "ssdiskdb-config.sqlite";
+pub(crate) const FILE: &str = "ssdiskdb-config.sqlite";
+/// The newest configuration schema this engine writes.
+pub const SCHEMA: i64 = 2;
+/// What a hashed key looks like in listings: never usable as a key.
+const MASK: &str = "••••";
+
+const V1_TABLES: &str = "CREATE TABLE meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+    CREATE TABLE admin_account(id INTEGER PRIMARY KEY CHECK(id=1),username TEXT NOT NULL,password_hash TEXT NOT NULL,updated_at INTEGER NOT NULL);
+    CREATE TABLE subaccounts(username TEXT PRIMARY KEY,password_hash TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('junior','senior')),created_at INTEGER NOT NULL);
+    CREATE TABLE sessions(token_hash TEXT PRIMARY KEY,username TEXT NOT NULL,role TEXT NOT NULL,expires_at INTEGER NOT NULL);
+    CREATE INDEX sessions_expires_at ON sessions(expires_at);
+    CREATE TABLE control_endpoint(id INTEGER PRIMARY KEY CHECK(id=1),pid INTEGER NOT NULL,host TEXT NOT NULL,port INTEGER NOT NULL,token TEXT NOT NULL,started_at INTEGER NOT NULL);
+    INSERT INTO meta VALUES ('legacy_leveldb_config_imported','1'),('namespace_prefix_v2','1'),('field_keys_v2','1');";
+
 /// Engine configuration database.
-pub struct AuthStore(Mutex<Connection>);
+pub struct AuthStore {
+    db: Mutex<Connection>,
+    /// Schema v2: keys are stored hashed.
+    hashed: bool,
+}
+
+/// A salted SHA-256 of an API key. Generated keys carry 128 random bits, so a
+/// fast hash is enough; a slow one would cost every request.
+pub(crate) fn hash_key(key: &str) -> Result<String> {
+    let mut salt = [0u8; 16];
+    getrandom::fill(&mut salt)?;
+    Ok(format!(
+        "sha256${}${}",
+        hex(&salt),
+        hex(&salted(&salt, key))
+    ))
+}
+
+fn salted(salt: &[u8], key: &str) -> [u8; 32] {
+    let mut digest = Sha256::new();
+    digest.update(salt);
+    digest.update(key.as_bytes());
+    digest.finalize().into()
+}
+
+/// Whether `key` matches a stored hash; false for anything malformed.
+fn key_matches(stored: &str, key: &str) -> bool {
+    let mut parts = stored.split('$');
+    let (Some("sha256"), Some(salt), Some(digest), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
+        return false;
+    };
+    let (Some(salt), Some(digest)) = (unhex(salt), unhex(digest)) else {
+        return false;
+    };
+    bool::from(salted(&salt, key).ct_eq(digest.as_slice()))
+}
+
+fn hint(key: &str) -> String {
+    let chars: Vec<char> = key.chars().collect();
+    chars[chars.len().saturating_sub(4)..].iter().collect()
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn unhex(text: &str) -> Option<Vec<u8>> {
+    (text.len() % 2 == 0)
+        .then(|| {
+            (0..text.len())
+                .step_by(2)
+                .map(|i| u8::from_str_radix(text.get(i..i + 2)?, 16).ok())
+                .collect()
+        })
+        .flatten()
+}
+
+/// Hashes the plaintext keys of a v2 file (rows written by an older tool) and
+/// empties their `api_key`. Returns how many it hashed.
+fn hash_plaintext_rows(db: &Connection) -> Result<usize> {
+    let rows: Vec<(String, String)> = db
+        .prepare("SELECT address,api_key FROM servers WHERE key_hash='' AND api_key<>''")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    for (address, key) in &rows {
+        db.execute(
+            "UPDATE servers SET key_hash=?1,key_hint=?2,api_key='' WHERE address=?3",
+            (hash_key(key)?, hint(key), address),
+        )?;
+    }
+    Ok(rows.len())
+}
+
 impl AuthStore {
-    /// Open a schema-v1 database, creating schema v1 only for a new file.
+    /// Open the configuration database (schema v1 or v2), creating schema v2
+    /// for a new file.
     pub fn open(folder: &Path) -> Result<Self> {
         let path = folder.join(FILE);
         let fresh = !path.exists();
         let db = Connection::open(&path)?;
         let version: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
-        if !fresh && version != 1 {
+        if !fresh && !(1..=SCHEMA).contains(&version) {
             return Err(format!(
-                "Unsupported configuration database version {version}; expected 1"
+                "Unsupported configuration database version {version}; expected 1 or 2"
             )
             .into());
         }
@@ -25,24 +121,45 @@ impl AuthStore {
         db.pragma_update(None, "journal_mode", "WAL")?;
         db.pragma_update(None, "foreign_keys", true)?;
         if fresh {
-            db.execute_batch("BEGIN;
-                CREATE TABLE meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
-                CREATE TABLE servers(address TEXT PRIMARY KEY,api_key TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('allowed','blocked')),registered_at INTEGER NOT NULL);
-                CREATE TABLE admin_account(id INTEGER PRIMARY KEY CHECK(id=1),username TEXT NOT NULL,password_hash TEXT NOT NULL,updated_at INTEGER NOT NULL);
-                CREATE TABLE subaccounts(username TEXT PRIMARY KEY,password_hash TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('junior','senior')),created_at INTEGER NOT NULL);
-                CREATE TABLE sessions(token_hash TEXT PRIMARY KEY,username TEXT NOT NULL,role TEXT NOT NULL,expires_at INTEGER NOT NULL);
-                CREATE INDEX sessions_expires_at ON sessions(expires_at);
-                CREATE TABLE control_endpoint(id INTEGER PRIMARY KEY CHECK(id=1),pid INTEGER NOT NULL,host TEXT NOT NULL,port INTEGER NOT NULL,token TEXT NOT NULL,started_at INTEGER NOT NULL);
-                INSERT INTO meta VALUES ('legacy_leveldb_config_imported','1'),('namespace_prefix_v2','1'),('field_keys_v2','1');
-                PRAGMA user_version=1; COMMIT;")?;
+            db.execute_batch(&format!(
+                "BEGIN; {V1_TABLES}
+                CREATE TABLE servers(address TEXT PRIMARY KEY,api_key TEXT NOT NULL DEFAULT '',status TEXT NOT NULL CHECK(status IN ('allowed','blocked')),registered_at INTEGER NOT NULL,key_hash TEXT NOT NULL DEFAULT '',key_hint TEXT NOT NULL DEFAULT '');
+                PRAGMA user_version={SCHEMA}; COMMIT;"
+            ))?;
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
                 std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
             }
         }
-        Ok(Self(Mutex::new(db)))
+        let hashed = fresh || version == 2;
+        if hashed {
+            let n = hash_plaintext_rows(&db)?;
+            if n > 0 {
+                tracing::info!(keys = n, "hashed API keys found in plaintext");
+            }
+        } else {
+            tracing::warn!(
+                "API keys are stored in plaintext (configuration schema v1). Stop the server and run \
+                 `ssdiskdb-server migrate-config up --path <folder>` to store only their hashes; \
+                 SSDiskDB 0.5 cannot read the result"
+            );
+        }
+        Ok(Self {
+            db: Mutex::new(db),
+            hashed,
+        })
     }
+
+    fn lock(&self) -> Result<std::sync::MutexGuard<'_, Connection>> {
+        self.db.lock().map_err(|_| "Auth database poisoned".into())
+    }
+
+    /// Whether keys are stored hashed (schema v2).
+    pub fn hashed(&self) -> bool {
+        self.hashed
+    }
+
     /// Resolve a claimed ID or client address to the registered namespace.
     pub fn authenticate(
         &self,
@@ -53,24 +170,34 @@ impl AuthStore {
         if api_key.is_empty() {
             return Ok(None);
         }
-        let db = self.0.lock().map_err(|_| "Auth database poisoned")?;
+        let db = self.lock()?;
+        let sql = if self.hashed {
+            "SELECT address,api_key,status,key_hash FROM servers WHERE address=?1"
+        } else {
+            "SELECT address,api_key,status,'' FROM servers WHERE address=?1"
+        };
         let lookup = |id: &str| {
-            db.query_row(
-                "SELECT address,api_key,status FROM servers WHERE address=?1",
-                [id],
-                |r| {
-                    Ok((
-                        r.get::<_, String>(0)?,
-                        r.get::<_, String>(1)?,
-                        r.get::<_, String>(2)?,
-                    ))
-                },
-            )
+            db.query_row(sql, [id], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                ))
+            })
             .optional()
         };
-        let check = |r: (String, String, String)| {
-            let matched = Sha256::digest(r.1.as_bytes()).ct_eq(&Sha256::digest(api_key.as_bytes()));
-            (r.2 == "allowed" && bool::from(matched)).then_some(r.0)
+        let check = |(address, plain, status, hash): (String, String, String, String)| {
+            let matched = if !hash.is_empty() {
+                key_matches(&hash, api_key)
+            } else {
+                // Schema v1, or a v2 row an older tool wrote after start-up.
+                !plain.is_empty()
+                    && bool::from(
+                        Sha256::digest(plain.as_bytes()).ct_eq(&Sha256::digest(api_key.as_bytes())),
+                    )
+            };
+            (status == "allowed" && matched).then_some(address)
         };
         let claim = claim.filter(|s| !s.is_empty() && *s != "Local");
         if let Some(id) = claim {
@@ -93,17 +220,40 @@ impl AuthStore {
     }
 }
 impl AuthStore {
-    /// Engine-only server registry listing.
+    fn select_sql(&self) -> &'static str {
+        if self.hashed {
+            "SELECT address,api_key,status,registered_at,key_hint FROM servers"
+        } else {
+            "SELECT address,api_key,status,registered_at,'' FROM servers"
+        }
+    }
+
+    fn server(
+        &self,
+        db: &Connection,
+        address: &str,
+    ) -> Result<Option<crate::admin::proto::Server>> {
+        Ok(db
+            .query_row(
+                &format!("{} WHERE address=?1", self.select_sql()),
+                [address],
+                server_row,
+            )
+            .optional()?)
+    }
+
+    /// Engine-only server registry listing. With hashed keys, `api_key` is
+    /// `••••` and the key's last 4 characters.
     pub fn list_servers(&self) -> Result<Vec<crate::admin::proto::Server>> {
-        let db = self.0.lock().map_err(|_| "Auth database poisoned")?;
-        let mut query = db
-            .prepare("SELECT address,api_key,status,registered_at FROM servers ORDER BY address")?;
+        let db = self.lock()?;
+        let mut query = db.prepare(&format!("{} ORDER BY address", self.select_sql()))?;
         let rows = query
             .query_map([], server_row)?
             .collect::<rusqlite::Result<Vec<_>>>()?;
         Ok(rows)
     }
-    /// Register or update one server with a generated key when omitted.
+    /// Register or update one server with a generated key when omitted. The
+    /// answer carries the key itself: with hashed keys the only time it is shown.
     pub fn upsert_server(
         &self,
         address: &str,
@@ -130,51 +280,70 @@ impl AuthStore {
         } else {
             key.into()
         };
-        let db = self.0.lock().map_err(|_| "Auth database poisoned")?;
-        db.execute("INSERT INTO servers VALUES(?1,?2,?3,?4) ON CONFLICT(address) DO UPDATE SET api_key=excluded.api_key,status=excluded.status",(address,key,status,now as i64))?;
-        Ok(db.query_row(
-            "SELECT address,api_key,status,registered_at FROM servers WHERE address=?1",
-            [address],
-            server_row,
-        )?)
+        let db = self.lock()?;
+        if self.hashed {
+            db.execute("INSERT INTO servers(address,api_key,status,registered_at,key_hash,key_hint) VALUES(?1,'',?2,?3,?4,?5) ON CONFLICT(address) DO UPDATE SET api_key='',status=excluded.status,key_hash=excluded.key_hash,key_hint=excluded.key_hint",
+                (address, status, now as i64, hash_key(&key)?, hint(&key)))?;
+        } else {
+            db.execute("INSERT INTO servers VALUES(?1,?2,?3,?4) ON CONFLICT(address) DO UPDATE SET api_key=excluded.api_key,status=excluded.status",(address,&key,status,now as i64))?;
+        }
+        let mut server = self.server(&db, address)?.ok_or("Server vanished")?;
+        server.api_key = key;
+        Ok(server)
     }
     /// Delete an identity registration.
     pub fn remove_server(&self, address: &str) -> Result<bool> {
         Ok(self
-            .0
-            .lock()
-            .map_err(|_| "Auth database poisoned")?
+            .lock()?
             .execute("DELETE FROM servers WHERE address=?1", [address])?
             == 1)
     }
-    /// Toggle the server's access state or replace its API key.
+    /// Toggle the server's access state or replace its API key. A new key is
+    /// in the answer (shown once with hashed keys).
     pub fn change_server(
         &self,
         address: &str,
         reissue: bool,
     ) -> Result<Option<crate::admin::proto::Server>> {
-        let db = self.0.lock().map_err(|_| "Auth database poisoned")?;
+        let db = self.lock()?;
+        let mut fresh = None;
         if reissue {
-            db.execute(
-                "UPDATE servers SET api_key=?1 WHERE address=?2",
-                (random_api_key()?, address),
-            )?;
+            let key = random_api_key()?;
+            if self.hashed {
+                db.execute(
+                    "UPDATE servers SET api_key='',key_hash=?1,key_hint=?2 WHERE address=?3",
+                    (hash_key(&key)?, hint(&key), address),
+                )?;
+            } else {
+                db.execute(
+                    "UPDATE servers SET api_key=?1 WHERE address=?2",
+                    (&key, address),
+                )?;
+            }
+            fresh = Some(key);
         } else {
             db.execute("UPDATE servers SET status=CASE status WHEN 'allowed' THEN 'blocked' ELSE 'allowed' END WHERE address=?1",[address])?;
         }
-        Ok(db
-            .query_row(
-                "SELECT address,api_key,status,registered_at FROM servers WHERE address=?1",
-                [address],
-                server_row,
-            )
-            .optional()?)
+        let server = self.server(&db, address)?;
+        Ok(server.map(|mut s| {
+            if let Some(key) = fresh {
+                s.api_key = key;
+            }
+            s
+        }))
     }
 }
 fn server_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<crate::admin::proto::Server> {
+    let key: String = r.get(1)?;
+    let key_hint: String = r.get(4)?;
     Ok(crate::admin::proto::Server {
         address: r.get(0)?,
-        api_key: r.get(1)?,
+        // A hashed key cannot be shown: its last characters say which one it is.
+        api_key: if key.is_empty() {
+            format!("{MASK}{key_hint}")
+        } else {
+            key
+        },
         status: r.get(2)?,
         registered_at_ms: r.get(3)?,
     })
@@ -182,27 +351,134 @@ fn server_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<crate::admin::proto::Se
 fn random_api_key() -> Result<String> {
     let mut bytes = [0u8; 16];
     getrandom::fill(&mut bytes)?;
-    Ok(format!(
-        "ssdb_{}",
-        bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
-    ))
+    Ok(format!("ssdb_{}", hex(&bytes)))
+}
+
+/// What `migrate-config` did.
+#[derive(Debug, Default)]
+pub struct Migration {
+    /// The schema before.
+    pub from: i64,
+    /// The schema after.
+    pub to: i64,
+    /// The copy of the file taken first, if anything changed.
+    pub backup: Option<std::path::PathBuf>,
+    /// Going down: the new key of each server whose key was stored hashed.
+    pub new_keys: Vec<(String, String)>,
+}
+
+/// Moves the configuration file of `folder` to schema v2 (`up`: keys hashed,
+/// plaintext removed) or back to v1 (`down`: every hashed key is replaced by
+/// a new plaintext key, since a hash cannot be turned back). Refuses while a
+/// server runs on the folder. Takes a copy of the file first.
+pub fn migrate(folder: &Path, up: bool) -> Result<Migration> {
+    let path = folder.join(FILE);
+    if !path.exists() {
+        return Err(format!("{} not found", path.display()).into());
+    }
+    let mut db = Connection::open(&path)?;
+    db.busy_timeout(Duration::from_secs(5))?;
+    let from: i64 = db.pragma_query_value(None, "user_version", |r| r.get(0))?;
+    if !(1..=SCHEMA).contains(&from) {
+        return Err(
+            format!("Unsupported configuration database version {from}; expected 1 or 2").into(),
+        );
+    }
+    let to = if up { 2 } else { 1 };
+    if from == to {
+        return Ok(Migration {
+            from,
+            to,
+            ..Default::default()
+        });
+    }
+    if server_running(&db) {
+        return Err("A server is running on this folder: stop it first".into());
+    }
+    let backup = backup_path(&path, if up { "pre-v2" } else { "pre-v1" });
+    db.execute("VACUUM INTO ?1", [backup.to_string_lossy()])?;
+    let tx = db.transaction()?;
+    let mut new_keys = Vec::new();
+    if up {
+        tx.execute_batch(
+            "ALTER TABLE servers ADD COLUMN key_hash TEXT NOT NULL DEFAULT '';
+             ALTER TABLE servers ADD COLUMN key_hint TEXT NOT NULL DEFAULT '';",
+        )?;
+        hash_plaintext_rows(&tx)?;
+    } else {
+        let hashed: Vec<String> = tx
+            .prepare("SELECT address FROM servers WHERE api_key='' ORDER BY address")?
+            .query_map([], |r| r.get(0))?
+            .collect::<rusqlite::Result<_>>()?;
+        for address in hashed {
+            let key = random_api_key()?;
+            tx.execute(
+                "UPDATE servers SET api_key=?1 WHERE address=?2",
+                (&key, &address),
+            )?;
+            new_keys.push((address, key));
+        }
+        tx.execute_batch(
+            "ALTER TABLE servers DROP COLUMN key_hash; ALTER TABLE servers DROP COLUMN key_hint;",
+        )?;
+    }
+    tx.pragma_update(None, "user_version", to)?;
+    tx.commit()?;
+    Ok(Migration {
+        from,
+        to,
+        backup: Some(backup),
+        new_keys,
+    })
+}
+
+/// Whether the control endpoint a running server records answers.
+fn server_running(db: &Connection) -> bool {
+    let endpoint: Option<(String, u16)> = db
+        .query_row(
+            "SELECT host,port FROM control_endpoint WHERE id=1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?)),
+        )
+        .optional()
+        .ok()
+        .flatten();
+    endpoint.is_some_and(|(host, port)| {
+        format!("{host}:{port}")
+            .parse::<std::net::SocketAddr>()
+            .is_ok_and(|address| {
+                std::net::TcpStream::connect_timeout(&address, Duration::from_millis(500)).is_ok()
+            })
+    })
+}
+
+/// `<file>.<label>.bak`, or with a number when that exists.
+fn backup_path(path: &Path, label: &str) -> std::path::PathBuf {
+    let first = path.with_extension(format!("sqlite.{label}.bak"));
+    (1..)
+        .map(|n| {
+            if n == 1 {
+                first.clone()
+            } else {
+                path.with_extension(format!("sqlite.{label}.{n}.bak"))
+            }
+        })
+        .find(|candidate| !candidate.exists())
+        .unwrap_or(first)
 }
 
 impl AuthStore {
     pub(crate) fn set_control_endpoint(&self, port: u16, token: &str, now: u64) -> Result<()> {
-        self.0.lock().map_err(|_|"Auth database poisoned")?.execute(
+        self.lock()?.execute(
             "INSERT INTO control_endpoint (id,pid,host,port,token,started_at) VALUES(1,?1,'127.0.0.1',?2,?3,?4) ON CONFLICT(id) DO UPDATE SET pid=excluded.pid,host=excluded.host,port=excluded.port,token=excluded.token,started_at=excluded.started_at",
             (std::process::id(),port,token,now as i64))?;
         Ok(())
     }
     pub(crate) fn clear_control_endpoint(&self, token: &str) -> Result<()> {
-        self.0
-            .lock()
-            .map_err(|_| "Auth database poisoned")?
-            .execute(
-                "DELETE FROM control_endpoint WHERE id=1 AND token=?1",
-                [token],
-            )?;
+        self.lock()?.execute(
+            "DELETE FROM control_endpoint WHERE id=1 AND token=?1",
+            [token],
+        )?;
         Ok(())
     }
 }
@@ -252,7 +528,7 @@ mod tests {
             store.authenticate("::1", Some("unknown"), ipv6).unwrap(),
             None
         );
-        let db = store.0.lock().unwrap();
+        let db = store.db.lock().unwrap();
         assert_eq!(
             db.pragma_query_value(None, "journal_mode", |r| r.get::<_, String>(0))
                 .unwrap(),
@@ -263,9 +539,163 @@ mod tests {
                 .unwrap(),
             5000
         );
-        db.pragma_update(None, "user_version", 2).unwrap();
+        db.pragma_update(None, "user_version", 3).unwrap();
         drop(db);
         drop(store);
         assert!(AuthStore::open(dir.path()).is_err());
+    }
+
+    fn corpus_copy() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::copy(
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../conformance/corpus/sqlite/v0.5-config.sqlite"
+            ),
+            dir.path().join(FILE),
+        )
+        .unwrap();
+        dir
+    }
+
+    fn version(dir: &Path) -> i64 {
+        Connection::open(dir.join(FILE))
+            .unwrap()
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap()
+    }
+
+    #[test]
+    fn new_folders_store_only_hashes() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = AuthStore::open(dir.path()).unwrap();
+        assert!(store.hashed());
+        let created = store.upsert_server("app", "", "allowed", 1).unwrap();
+        assert!(
+            created.api_key.starts_with("ssdb_"),
+            "the new key is shown once"
+        );
+        assert_eq!(
+            store
+                .authenticate("::1", Some("app"), &created.api_key)
+                .unwrap()
+                .as_deref(),
+            Some("app")
+        );
+        assert_eq!(
+            store
+                .authenticate("::1", Some("app"), "ssdb_wrong")
+                .unwrap(),
+            None
+        );
+        let listed = &store.list_servers().unwrap()[0];
+        assert_eq!(
+            listed.api_key,
+            format!("••••{}", &created.api_key[created.api_key.len() - 4..])
+        );
+        let raw: (String, String) = store
+            .db
+            .lock()
+            .unwrap()
+            .query_row("SELECT api_key,key_hash FROM servers", [], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .unwrap();
+        assert_eq!(raw.0, "", "no plaintext on disk");
+        assert!(raw.1.starts_with("sha256$") && !raw.1.contains(&created.api_key));
+        let renewed = store.change_server("app", true).unwrap().unwrap();
+        assert_ne!(renewed.api_key, created.api_key);
+        assert_eq!(
+            store
+                .authenticate("::1", Some("app"), &created.api_key)
+                .unwrap(),
+            None
+        );
+        assert!(
+            store
+                .authenticate("::1", Some("app"), &renewed.api_key)
+                .unwrap()
+                .is_some()
+        );
+        // A row an older tool writes in plaintext still works, and is hashed at the next start.
+        store.db.lock().unwrap().execute("INSERT INTO servers(address,api_key,status,registered_at) VALUES('old','old-key-1','allowed',1)", []).unwrap();
+        assert!(
+            store
+                .authenticate("::1", Some("old"), "old-key-1")
+                .unwrap()
+                .is_some()
+        );
+        drop(store);
+        let store = AuthStore::open(dir.path()).unwrap();
+        assert_eq!(store.list_servers().unwrap()[1].api_key, "••••ey-1");
+        assert!(
+            store
+                .authenticate("::1", Some("old"), "old-key-1")
+                .unwrap()
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn migrate_up_then_down() {
+        let dir = corpus_copy();
+        let key = "ssdb_corpus_app_a_0000000000000001";
+        let up = migrate(dir.path(), true).unwrap();
+        assert_eq!((up.from, up.to, version(dir.path())), (1, 2, 2));
+        assert!(up.backup.as_ref().is_some_and(|b| b.exists()));
+        assert_eq!(
+            migrate(dir.path(), true).unwrap().backup,
+            None,
+            "already v2: nothing to do"
+        );
+        let store = AuthStore::open(dir.path()).unwrap();
+        assert!(store.hashed());
+        assert_eq!(
+            store
+                .authenticate("::1", Some("app-a"), key)
+                .unwrap()
+                .as_deref(),
+            Some("app-a")
+        );
+        assert!(
+            store
+                .list_servers()
+                .unwrap()
+                .iter()
+                .all(|s| s.api_key.starts_with("••••"))
+        );
+        drop(store);
+
+        let down = migrate(dir.path(), false).unwrap();
+        assert_eq!((down.from, down.to, version(dir.path())), (2, 1, 1));
+        let (address, fresh) = down
+            .new_keys
+            .iter()
+            .find(|(a, _)| a == "app-a")
+            .unwrap()
+            .clone();
+        let store = AuthStore::open(dir.path()).unwrap();
+        assert!(!store.hashed());
+        assert_eq!(
+            store.authenticate("::1", Some(&address), key).unwrap(),
+            None,
+            "the old key is gone"
+        );
+        assert!(
+            store
+                .authenticate("::1", Some(&address), &fresh)
+                .unwrap()
+                .is_some()
+        );
+        // 0.5 inserts four values: the v1 shape is back.
+        store
+            .db
+            .lock()
+            .unwrap()
+            .execute(
+                "INSERT INTO servers VALUES('x','x-key-123','allowed',1)",
+                [],
+            )
+            .unwrap();
     }
 }

@@ -72,6 +72,29 @@ redis-cli --tls -u "rediss://orders-service:$SSDISKDB_API_KEY@db.internal:6379" 
 
 The address of every 1.0 client carries both values, as in `ssdiskdb://<api-key>@db.internal:8972/orders-service`. A wrong key or server ID raises `ssdiskdb.AuthenticationError` in Python and returns `ssdiskdb.ErrAuthentication` in Go. Use `https://` or `ssdiskdb+https://` when the server has a [TLS certificate](/security/tls/).
 
+## How API keys are stored {#key-storage}
+
+A server folder created by SSDiskDB 1.0 keeps only a **salted SHA-256 hash**
+of each API key (configuration schema v2), with the key's last four
+characters to tell keys apart. So a key is shown **once**: when
+`ssdiskdb server add` or the dashboard creates it, or when it is reissued.
+Listings show `••••` and those four characters. A lost key cannot be
+recovered: issue a new one.
+
+A folder that 0.5 created keeps its keys in plaintext (schema v1) until you
+convert it. Stop the server, then:
+
+```bash
+ssdiskdb-server migrate-config up --path /var/lib/ssdiskdb --yes
+```
+
+It first keeps a copy of the file (`ssdiskdb-config.sqlite.pre-v2.bak`).
+**SSDiskDB 0.5 cannot read the result.** To go back (for example before
+downgrading to 0.5), `migrate-config down` restores schema v1; a hash cannot
+be turned back into its key, so every server then gets a new key, printed
+once. Without `--yes` either command only explains what it would do. Both
+refuse while a server runs on the folder.
+
 ## Limitations and trade-offs {#limitations}
 
 Dashboard role checks do not replace transport API-key validation. Passwords are stored as salted scrypt hashes, sessions are stored in the database folder's SQLite file, and repeated failed sign-ins are throttled (`429` with `Retry-After`). There is no audit log. Plan network controls and secret rotation for deployment.

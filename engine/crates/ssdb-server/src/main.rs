@@ -9,9 +9,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if args.iter().any(|a| a == "--help") {
         println!(
-            "ssdiskdb-server [start] [--config <TOML>] [--path <folder>] [--host <address>] [--port <port>] [--grpc-port <port>]\nssdiskdb-server repair --path <folder>\nssdiskdb-server restore --path <folder> <backup> [--mode replace|merge]"
+            "ssdiskdb-server [start] [--config <TOML>] [--path <folder>] [--host <address>] [--port <port>] [--grpc-port <port>]\nssdiskdb-server repair --path <folder>\nssdiskdb-server restore --path <folder> <backup> [--mode replace|merge]\nssdiskdb-server migrate-config up|down --path <folder> [--yes]"
         );
         return Ok(());
+    }
+    if args.first().is_some_and(|arg| arg == "migrate-config") {
+        return migrate_config(&args);
     }
     tracing_subscriber::fmt().with_target(false).init();
     if args
@@ -22,4 +25,54 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let config = ssdb_server::config::Config::load(args, std::env::vars().collect())?;
     ssdb_server::run(config, ssdb_server::shutdown_signal()).await
+}
+
+/// `migrate-config up|down --path <folder> [--yes]`: moves the configuration
+/// database between schema v1 (0.5, plaintext API keys) and v2 (hashed keys).
+fn migrate_config(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
+    let direction = args.get(1).map(String::as_str);
+    let up = match direction {
+        Some("up") => true,
+        Some("down") => false,
+        _ => {
+            return Err(
+                "Usage: ssdiskdb-server migrate-config up|down --path <folder> [--yes]".into(),
+            );
+        }
+    };
+    let path = args
+        .windows(2)
+        .find(|pair| pair[0] == "--path")
+        .map(|pair| std::path::PathBuf::from(&pair[1]))
+        .ok_or("migrate-config needs --path <folder>")?;
+    let warning = if up {
+        "This stores only a hash of each API key: the keys themselves can no longer be read from the file.\n\
+         SSDiskDB 0.5 cannot read the result. `migrate-config down` goes back, but then every server gets a new key."
+    } else {
+        "Hashed API keys cannot be turned back into the old keys: every server whose key is hashed gets a NEW key,\n\
+         printed below once. Update those applications. Afterwards SSDiskDB 0.5 can read the file again."
+    };
+    if !args.iter().any(|a| a == "--yes") {
+        println!("{warning}\nStop the server first, then run the command again with --yes.");
+        std::process::exit(2);
+    }
+    let done = ssdb_server::auth::migrate(&path, up).map_err(|e| e.to_string())?;
+    if done.backup.is_none() {
+        println!(
+            "The configuration database is already at schema v{}.",
+            done.to
+        );
+        return Ok(());
+    }
+    println!(
+        "Configuration database: schema v{} -> v{}.",
+        done.from, done.to
+    );
+    if let Some(backup) = &done.backup {
+        println!("The previous file is kept as {}.", backup.display());
+    }
+    for (address, key) in &done.new_keys {
+        println!("New API key for {address}: {key}");
+    }
+    Ok(())
 }
