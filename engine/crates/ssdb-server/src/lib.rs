@@ -82,6 +82,8 @@ pub async fn run(
         )
         .await?,
     );
+    core.set_keyspace_events(&config.notify_keyspace_events)
+        .map_err(|e| e.message())?;
     let auth = Arc::new(auth::AuthStore::open(&config.path).map_err(|e| e.to_string())?);
     let sweeper = core.start_sweeper(1000, ssdb_core::core::DEFAULT_SWEEP_BATCH);
     let listener = tokio::net::TcpListener::bind((config.host.as_str(), config.port)).await?;

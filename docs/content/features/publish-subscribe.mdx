@@ -110,6 +110,14 @@ redis-cli -u "redis://my-app:<api-key>@localhost:6379" publish orders created  #
 </TabItem>
 </Tabs>
 
+## Keyspace events {#keyspace-events}
+
+The server can also publish a message whenever a key changes, like Redis'
+keyspace notifications: turn them on with `CONFIG SET notify-keyspace-events
+KEA` or `--notify-keyspace-events KEA` and subscribe to
+`__keyspace@0__:<key>` or `__keyevent@0__:<event>`. See [keyspace
+events](/resp/#keyspace-events).
+
 ## HTTP and Server-Sent Events {#http}
 
 Same authentication as the rest of the [REST API](/rest-api/) (`Authorization: Bearer <api-key>` with `X-Server-Id`, or Basic). API keys are never accepted in the URL, so browsers read the stream with `fetch`, not `EventSource`; allow the page's origin with `--cors-origins`.

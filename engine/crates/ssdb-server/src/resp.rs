@@ -317,6 +317,47 @@ impl Server {
             ssdb_core::dispatch::dispatch(&self.core, name, &args).await
         }
     }
+    /// Run a data command and publish its keyspace events (step 12.7): the
+    /// operations it calls stay quiet, the command publishes its own Redis
+    /// event names, and only when it wrote something.
+    async fn command_with_events(
+        &self,
+        ctx: &mut Context,
+        name: &str,
+        args: &[Vec<u8>],
+    ) -> Result<Reply, ssdb_core::core::CoreError> {
+        if !self.core.keyspace_enabled() {
+            return self.data_command(ctx, name, args).await;
+        }
+        let scope = |key: &str| match &ctx.identity {
+            Some((id, _)) => crate::scope::Scope::new(id).key(key),
+            None => key.to_string(),
+        };
+        let mut existed = vec![];
+        if matches!(name, "DEL" | "UNLINK") {
+            for key in args {
+                let key = String::from_utf8_lossy(key).into_owned();
+                if self.core.exists(&scope(&key)).await? {
+                    existed.push(key);
+                }
+            }
+        }
+        let scoped: Vec<(u32, String, String)> =
+            ssdb_core::keyspace::resp_events(name, args, &existed)
+                .into_iter()
+                .map(|(class, event, key)| (class, event, scope(&key)))
+                .collect();
+        let (result, wrote) =
+            ssdb_core::keyspace::as_resp_command(self.data_command(ctx, name, args)).await;
+        let unchanged = matches!(&result, Ok(Reply::Integer(n)) if *n <= 0)
+            && ssdb_core::keyspace::RESP_COUNTS.contains(&name);
+        if wrote && !unchanged && result.is_ok() {
+            for (class, event, key) in scoped {
+                self.core.notify_keyspace(class, &event, &key);
+            }
+        }
+        result
+    }
     async fn execute(&self, ctx: &mut Context, command: &Command) -> Reply {
         let Some(name) = command
             .first()
@@ -590,10 +631,11 @@ impl Server {
                 let mut replies = vec![];
                 for command in queue {
                     let word = String::from_utf8_lossy(&command[0]).to_uppercase();
-                    let reply = match Box::pin(self.data_command(ctx, &word, &command[1..])).await {
-                        Ok(reply) => reply,
-                        Err(e) => Reply::error(e.message()),
-                    };
+                    let reply =
+                        match Box::pin(self.command_with_events(ctx, &word, &command[1..])).await {
+                            Ok(reply) => reply,
+                            Err(e) => Reply::error(e.message()),
+                        };
                     replies.push(reply);
                 }
                 Reply::Array(replies)
@@ -743,7 +785,7 @@ impl Server {
             }
             _ => {
                 let _guard = self.gate.lock().await;
-                match Box::pin(self.data_command(ctx, &name, args)).await {
+                match Box::pin(self.command_with_events(ctx, &name, args)).await {
                     Ok(reply) => reply,
                     Err(e) => Reply::error(e.message()),
                 }
@@ -1014,6 +1056,72 @@ mod pubsub_tests {
             .await
             .unwrap();
         expect(&mut publisher, b"-ERR channel names must be UTF-8").await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn keyspace_events_use_redis_names() {
+        let (address, _stop, _dir) = start().await;
+        let mut sub = TcpStream::connect(address).await.unwrap();
+        let mut c = TcpStream::connect(address).await.unwrap();
+        c.write_all(&command(&[
+            b"CONFIG",
+            b"SET",
+            b"notify-keyspace-events",
+            b"KQ",
+        ]))
+        .await
+        .unwrap();
+        expect(&mut c, b"-ERR Invalid argument").await;
+        c.write_all(&command(&[
+            b"CONFIG",
+            b"SET",
+            b"notify-keyspace-events",
+            b"KEA",
+        ]))
+        .await
+        .unwrap();
+        expect(&mut c, b"+OK\r\n").await;
+        c.write_all(&command(&[b"CONFIG", b"GET", b"notify-*"]))
+            .await
+            .unwrap();
+        expect(&mut c, b"$22\r\nnotify-keyspace-events\r\n$3\r\nAKE\r\n").await;
+        sub.write_all(&command(&[b"PSUBSCRIBE", b"__keyevent@0__:*"]))
+            .await
+            .unwrap();
+        expect(&mut sub, b":1\r\n").await;
+        let event = |name: &str, key: &str| {
+            format!(
+                "$8\r\npmessage\r\n$16\r\n__keyevent@0__:*\r\n${}\r\n__keyevent@0__:{name}\r\n${}\r\n{key}\r\n",
+                15 + name.len(),
+                key.len()
+            )
+            .into_bytes()
+        };
+        for (cmd, reply, name, key) in [
+            (vec![&b"SET"[..], b"k", b"v"], &b"+OK"[..], "set", "k"),
+            (vec![&b"RPUSH"[..], b"src", b"a"], b":1", "rpush", "src"),
+            (
+                vec![&b"LMOVE"[..], b"src", b"dst", b"LEFT", b"RIGHT"],
+                b"$1",
+                "lpop",
+                "src",
+            ),
+            (vec![&b"SADD"[..], b"s", b"m"], b":1", "sadd", "s"),
+            (vec![&b"SADD"[..], b"s", b"m"], b":0", "", ""),
+            (vec![&b"DEL"[..], b"k", b"missing"], b":1", "del", "k"),
+        ] {
+            c.write_all(&command(&cmd)).await.unwrap();
+            expect(&mut c, reply).await;
+            if !name.is_empty() {
+                expect(&mut sub, &event(name, key)).await;
+            }
+        }
+        // LMOVE also pushed to dst; SADD of an existing member published nothing.
+        c.write_all(&command(&[b"EXPIRE", b"dst", b"100"]))
+            .await
+            .unwrap();
+        expect(&mut c, b":1").await;
+        expect(&mut sub, &event("expire", "dst")).await;
     }
 
     #[tokio::test(flavor = "multi_thread")]

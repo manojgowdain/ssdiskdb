@@ -66,6 +66,10 @@ pub async fn dispatch<S: Storage>(
     op: &str,
     args: &[Value],
 ) -> Result<Value, CoreError> {
+    core.with_native_events(op, args, run(core, op, args)).await
+}
+
+async fn run<S: Storage>(core: &Core<S>, op: &str, args: &[Value]) -> Result<Value, CoreError> {
     let key = || string(required(args, 0)?);
     Ok(match op {
         "get" => core.get(key()?).await?.unwrap_or(Value::Undefined),

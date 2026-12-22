@@ -188,7 +188,11 @@ impl<S: Storage> Core<S> {
             })
             .collect();
         let woken = self.waiters.touched_by(&batch);
+        let wrote = !batch.ops().is_empty();
         self.store.write(batch, self.sync).await?;
+        if wrote {
+            crate::keyspace::mark_written();
+        }
         for waiter in woken {
             waiter.notify_one();
         }

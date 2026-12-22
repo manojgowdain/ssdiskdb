@@ -26,6 +26,7 @@ pub mod integrity;
 pub mod js_json;
 pub mod json_doc;
 pub mod keys;
+pub mod keyspace;
 pub mod list;
 pub mod locks;
 pub mod metrics;

@@ -2492,15 +2492,39 @@ impl Server {
                     Reply::bulk(((now % 1000) * 1000).to_string()),
                 ])
             }
+            "CONFIG" if n == 3 && upper(&args[0]) == "SET" => {
+                if !String::from_utf8_lossy(&args[1]).eq_ignore_ascii_case("notify-keyspace-events")
+                {
+                    return Err(invalid(format!(
+                        "Unsupported CONFIG parameter: {}",
+                        String::from_utf8_lossy(&args[1])
+                    )));
+                }
+                self.core
+                    .set_keyspace_events(&String::from_utf8_lossy(&args[2]))
+                    .map_err(|_| {
+                        invalid("Invalid argument 'notify-keyspace-events' for CONFIG SET")
+                    })?;
+                Reply::ok()
+            }
             "CONFIG" if n >= 2 && upper(&args[0]) == "GET" => Reply::Map(
-                vec![(Reply::bulk("databases"), Reply::bulk("1"))]
-                    .into_iter()
-                    .filter(|_| {
-                        args[1..].iter().any(|p| {
-                            ssdb_core::core::glob_matches(&String::from_utf8_lossy(p), "databases")
-                        })
+                [
+                    ("databases", "1".to_string()),
+                    ("maxmemory", "0".to_string()),
+                    ("maxmemory-policy", "noeviction".to_string()),
+                    ("notify-keyspace-events", self.core.keyspace_events()),
+                ]
+                .into_iter()
+                .filter(|(param, _)| {
+                    args[1..].iter().any(|p| {
+                        ssdb_core::core::glob_matches(
+                            &String::from_utf8_lossy(p).to_lowercase(),
+                            param,
+                        )
                     })
-                    .collect(),
+                })
+                .map(|(param, value)| (Reply::bulk(param), Reply::bulk(value)))
+                .collect(),
             ),
             _ => {
                 if bounds(name).is_some() {

@@ -59,6 +59,9 @@ pub struct Config {
     pub backup_interval: Option<u64>,
     /// Number of automatic backups to retain.
     pub backup_keep: Option<usize>,
+    /// Keyspace events to publish, like Redis' `notify-keyspace-events`
+    /// (empty: none).
+    pub notify_keyspace_events: String,
 }
 impl Default for Config {
     fn default() -> Self {
@@ -88,6 +91,7 @@ impl Default for Config {
             backup_dir: None,
             backup_interval: None,
             backup_keep: None,
+            notify_keyspace_events: String::new(),
         }
     }
 }
@@ -150,6 +154,7 @@ impl Config {
             ("backup_dir", "BACKUP_DIR"),
             ("backup_interval", "BACKUP_INTERVAL_MINUTES"),
             ("backup_keep", "BACKUP_KEEP"),
+            ("notify_keyspace_events", "NOTIFY_KEYSPACE_EVENTS"),
         ] {
             if let Some(value) = flags
                 .remove(name)
@@ -190,6 +195,8 @@ impl Config {
         if !matches!(self.durability.as_str(), "async" | "sync") {
             return Err("Invalid durability".into());
         }
+        ssdb_core::keyspace::parse_flags(&self.notify_keyspace_events)
+            .map_err(|e| format!("--notify-keyspace-events: {}", e.message()))?;
         if !matches!(self.cache_policy.as_str(), "lru" | "lfu") {
             return Err("Invalid cache policy".into());
         }

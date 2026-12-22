@@ -313,6 +313,8 @@ pub struct Record {
 pub struct Core<S: Storage> {
     pub(crate) store: AsyncStorage<S>,
     pub(crate) locks: KeyLocks,
+    /// `notify-keyspace-events` flags (step 12.7).
+    pub(crate) keyspace_flags: std::sync::atomic::AtomicU32,
     clock: Clock,
     pub(crate) max_bit_offset: u64,
     pub(crate) cache: std::sync::Mutex<crate::cache::Cache>,
@@ -399,6 +401,7 @@ impl<S: Storage> Core<S> {
             rate_limits: Default::default(),
             store: AsyncStorage::new(storage),
             locks: KeyLocks::default(),
+            keyspace_flags: Default::default(),
             clock: options.clock,
         };
         let any = core
@@ -461,9 +464,17 @@ impl<S: Storage> Core<S> {
                 }
                 self.commit_batch(batch).await?;
                 self.metrics.lock().unwrap().expired_keys += 1;
+                self.notify_expired(full_key);
                 Ok(None)
             }
             _ => Ok(Some(record)),
+        }
+    }
+
+    /// Publishes an `expired` keyspace event for the logical key of a record.
+    fn notify_expired(&self, full_key: &str) {
+        if let Some(parsed) = keys::parse_storage_key(full_key) {
+            self.notify_keyspace(crate::keyspace::EXPIRED, "expired", &parsed.name);
         }
     }
 
@@ -834,6 +845,9 @@ impl<S: Storage> Core<S> {
         }
         batch.delete(index_key.to_vec());
         self.commit_batch(batch).await?;
+        if expired {
+            self.notify_expired(full_key);
+        }
         Ok(expired)
     }
 

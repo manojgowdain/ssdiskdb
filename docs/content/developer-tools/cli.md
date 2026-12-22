@@ -72,6 +72,7 @@ This opens the database, starts the dashboard on port 8971 and gRPC on port 8972
 | `--resp-key`, `--resp-cert`, `--resp-ca <file>` | `SSDISKDB_RESP_KEY`, `_CERT`, `_CA` | TLS for the Redis port; `--resp-ca` asks clients for certificates |
 | `--tls-key`, `--tls-cert <file>` | `SSDISKDB_TLS_KEY`, `SSDISKDB_TLS_CERT` | HTTPS for the dashboard and TLS for gRPC ([TLS](/security/tls/)) |
 | `--backup-dir <dir>`, `--backup-interval <minutes>`, `--backup-keep <n>` | `SSDISKDB_BACKUP_DIR`, `SSDISKDB_BACKUP_INTERVAL_MINUTES`, `SSDISKDB_BACKUP_KEEP` | A fixed backup schedule ([details](/features/backup-restore/#schedule)) |
+| `--notify-keyspace-events <flags>` | `SSDISKDB_NOTIFY_KEYSPACE_EVENTS` | Publish keyspace events, like Redis' `notify-keyspace-events` (for example `KEA`; empty, the default, publishes none) ([details](/resp/#keyspace-events)) |
 | | `SSDISKDB_BACKUP_PASSPHRASE` | Encrypts scheduled backups |
 | | `SSDISKDB_USERNAME`, `SSDISKDB_PASSWORD` | Create the admin account on first start, if none exists |
 | | `SSDISKDB_METRICS_TOKEN` | Bearer token for `GET /metrics` ([Monitoring](/monitoring/)) |

@@ -302,7 +302,7 @@ Each family links to its page in the [API reference](/api/), which shows every o
 | `SELECT 0` | Any other index answers `ERR DB index is out of range`. |
 | `INFO [section]` | Sections `Server` and `Persistence`; `Keyspace` with `INFO keyspace`, `INFO all` or `INFO everything`. Reports `redis_version:7.0.0`; `expires` and `avg_ttl` in `Keyspace` are always 0. |
 | `COMMAND COUNT`, `COMMAND LIST`, `COMMAND INFO`, `COMMAND DOCS` | `COUNT` and `LIST` are real. `INFO` answers nil for each name, `DOCS` an empty map, and `COMMAND` alone an empty array. |
-| `CONFIG GET pattern [pattern ...]` | Knows three settings: `databases` (1), `maxmemory` (0) and `maxmemory-policy` (`noeviction`). `CONFIG SET` and the rest answer an error: settings are fixed when the server starts. |
+| `CONFIG GET pattern [pattern ...]`, `CONFIG SET notify-keyspace-events flags` | `CONFIG GET` knows four settings: `databases` (1), `maxmemory` (0), `maxmemory-policy` (`noeviction`) and `notify-keyspace-events`. `CONFIG SET` changes only `notify-keyspace-events` ([keyspace events](#keyspace-events)); other settings are fixed when the server starts. |
 | `TIME` | |
 | `DBSIZE` | Keys in the connection's keyspace. |
 | `FLUSHDB [ASYNC\|SYNC]`, `FLUSHALL [ASYNC\|SYNC]` | Both erase the connection's keyspace; see [Sign in](#sign-in). The option is ignored. |
@@ -509,6 +509,37 @@ Paths are JSONPath (`$`, `$.a.b`) or the legacy form (`.`, `.a.b`). The other Re
 - Channel names and messages must be UTF-8 text.
 - Messages are not stored: a subscriber that is not connected misses them.
 - A subscriber that falls more than 32 MiB behind in reading is disconnected, as Redis does with slow subscribers.
+
+## Keyspace events {#keyspace-events}
+
+SSDiskDB publishes Redis-style keyspace notifications. They are off by
+default. Turn them on with `CONFIG SET notify-keyspace-events KEA` (lost on
+restart, as in Redis) or with the server option `--notify-keyspace-events KEA`
+(`SSDISKDB_NOTIFY_KEYSPACE_EVENTS`). The flags are Redis' own: `K` and `E`
+choose the `__keyspace@0__:<key>` and `__keyevent@0__:<event>` channels;
+`g $ l s h z x t d` (or `A` for all of them) choose the classes. `e`, `m` and
+`n` are accepted, but SSDiskDB never sends those events: it never evicts
+keys, and it doesn't report key misses or new keys.
+
+```bash
+redis-cli CONFIG SET notify-keyspace-events KEA
+redis-cli PSUBSCRIBE '__keyevent@0__:*'   # then, in another shell: redis-cli SET user:1 x
+```
+
+- Event names are Redis' own (`set`, `del`, `expire`, `expired`, `lpush`,
+  `rename_from`, `hset`, `zadd`, `xadd`, `json.set`, …). A command that
+  changes nothing (a `SET NX` that loses, `SADD` of a member that is already
+  there) publishes nothing.
+- Writes through the SSDiskDB API (HTTP, gRPC, SDKs) publish too, named after
+  the operation (`zset` publishes `zadd`). Events are also ordinary pub/sub
+  messages, so Server-Sent Events and gRPC subscribers receive them.
+- Events stay inside the server ID's namespace: an app hears only about its
+  own keys, without the namespace prefix. The setting itself applies to the
+  whole server.
+- `expired` is published when the sweeper or a read removes an expired key.
+- Not published (yet): blocking pops' own command names (they publish
+  `lpop`/`rpop`), the `atomic` and `batch` operations, and the 1.0 queue,
+  lock and stream-group operations.
 
 ## Blocking commands {#blocking}
 
