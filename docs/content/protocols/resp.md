@@ -488,12 +488,13 @@ Paths are JSONPath (`$`, `$.a.b`) or the legacy form (`.`, `.a.b`). The other Re
 `MULTI` starts queueing. Each command answers `QUEUED`, and `EXEC` runs them in order and answers with all their replies.
 
 - **Queueing errors abort.** An unknown command, or one with the wrong number of arguments, is refused while queueing, and `EXEC` then answers `EXECABORT Transaction discarded because of previous errors.`
+- **All or nothing on disk.** The queued commands' writes are kept in memory while `EXEC` runs and written as one batch when it finishes, so a crash or power cut during `EXEC` leaves all of them or none. Each queued command sees the writes of the commands before it.
 - **Run-time errors do not undo.** A command that fails inside `EXEC` (for example `INCR` on text) puts its error in the reply array; the commands before and after it still run. This is how Redis behaves too.
 - **Isolation from other Redis connections.** While `EXEC` runs, no command from any other Redis connection runs: they wait until it finishes.
-- **Not isolated from other kinds of client.** Writes from the HTTP API, gRPC and the native clients are not held back and can land between two queued commands. If those clients write the same keys, use an [atomic batch](/api/transactions/) for the operations that must be all-or-nothing.
+- **Other kinds of client are not held back.** Writes from the HTTP API, gRPC and the native clients can happen while `EXEC` runs. The transaction does not see them halfway (its own writes land together at the end), and its writes win on keys both touch. `WATCH` the keys that must not change underneath: a watched key written meanwhile makes `EXEC` answer nil and write nothing.
 - **Blocking commands inside `MULTI`** (`BLPOP`, `XREAD BLOCK`, …) do not wait: they answer at once, as in Redis.
 
-**WATCH** makes `EXEC` conditional. `WATCH key` records a fingerprint of the key: every type stored under the name, its contents and its expiry. At `EXEC`, if any watched key's fingerprint has changed, `EXEC` runs nothing and answers nil, which clients report as a failed transaction (`WatchError` in redis-py, a rejected `exec()` in node-redis, `null` in ioredis). The check and the queued commands run without any other Redis connection in between.
+**WATCH** makes `EXEC` conditional. `WATCH key` records a fingerprint of the key: every type stored under the name, its contents and its expiry. At `EXEC`, if any watched key's fingerprint has changed, `EXEC` runs nothing and answers nil, which clients report as a failed transaction (`WatchError` in redis-py, a rejected `exec()` in node-redis, `null` in ioredis). The check and the queued commands run without any other Redis connection in between, and the check is repeated just before the writes are committed, so a write from another kind of client during `EXEC` also aborts it.
 
 - Writes from every client count, including the HTTP API, gRPC and native clients, and a key that expires.
 - `EXEC` and `DISCARD` clear the watched keys; so does `UNWATCH`. `WATCH` inside `MULTI` is an error.

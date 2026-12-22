@@ -358,6 +358,20 @@ impl Server {
         }
         result
     }
+    /// `Some(reply)` when a watched key changed (null array) or cannot be read.
+    async fn watch_broken(
+        &self,
+        watched: &std::collections::HashMap<String, Vec<(String, ssdb_core::core::Record)>>,
+    ) -> Option<Reply> {
+        for (key, old) in watched {
+            match self.core.fingerprint(key).await {
+                Ok(now) if now == *old => {}
+                Ok(_) => return Some(Reply::NullArray),
+                Err(e) => return Some(Reply::error(e.message())),
+            }
+        }
+        None
+    }
     async fn execute(&self, ctx: &mut Context, command: &Command) -> Reply {
         let Some(name) = command
             .first()
@@ -621,22 +635,36 @@ impl Server {
                     );
                 }
                 let _guard = self.gate.lock().await;
-                for (key, old) in watched {
-                    match self.core.fingerprint(&key).await {
-                        Ok(now) if now == old => {}
-                        Ok(_) => return Reply::NullArray,
-                        Err(e) => return Reply::error(e.message()),
-                    }
+                // Step 12.8: the queue runs with its writes staged and is committed as
+                // one batch, so a crash leaves all of it or none. WATCH is checked
+                // before and again before the commit: a write through the native API
+                // (which the RESP gate does not hold back) drops the whole transaction.
+                if let Some(reply) = self.watch_broken(&watched).await {
+                    return reply;
                 }
-                let mut replies = vec![];
-                for command in queue {
-                    let word = String::from_utf8_lossy(&command[0]).to_uppercase();
-                    let reply =
-                        match Box::pin(self.command_with_events(ctx, &word, &command[1..])).await {
-                            Ok(reply) => reply,
-                            Err(e) => Reply::error(e.message()),
-                        };
-                    replies.push(reply);
+                let (replies, staged) = self
+                    .core
+                    .run_staged(async {
+                        let mut replies = vec![];
+                        for command in queue {
+                            let word = String::from_utf8_lossy(&command[0]).to_uppercase();
+                            let reply =
+                                match Box::pin(self.command_with_events(ctx, &word, &command[1..]))
+                                    .await
+                                {
+                                    Ok(reply) => reply,
+                                    Err(e) => Reply::error(e.message()),
+                                };
+                            replies.push(reply);
+                        }
+                        replies
+                    })
+                    .await;
+                if let Some(reply) = self.watch_broken(&watched).await {
+                    return reply;
+                }
+                if let Err(e) = self.core.commit_staged(staged).await {
+                    return Reply::error(e.message());
                 }
                 Reply::Array(replies)
             }
@@ -1122,6 +1150,56 @@ mod pubsub_tests {
             .unwrap();
         expect(&mut c, b":1").await;
         expect(&mut sub, &event("expire", "dst")).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn exec_runs_staged_and_watch_aborts() {
+        let (address, _stop, _dir) = start().await;
+        let mut a = TcpStream::connect(address).await.unwrap();
+        let mut b = TcpStream::connect(address).await.unwrap();
+        for cmd in [
+            &[&b"MULTI"[..]][..],
+            &[b"SET", b"n", b"1"],
+            &[b"INCR", b"n"],
+            &[b"GET", b"n"],
+        ] {
+            a.write_all(&command(cmd)).await.unwrap();
+        }
+        a.write_all(&command(&[b"EXEC"])).await.unwrap();
+        expect(&mut a, b"*3\r\n+OK\r\n:2\r\n$1\r\n2\r\n").await;
+        // A failing command does not undo the others (as in Redis).
+        for cmd in [
+            &[&b"MULTI"[..]][..],
+            &[b"SET", b"k", b"v"],
+            &[b"INCR", b"k"],
+            &[b"SET", b"k2", b"w"],
+        ] {
+            a.write_all(&command(cmd)).await.unwrap();
+        }
+        a.write_all(&command(&[b"EXEC"])).await.unwrap();
+        expect(&mut a, b"*3\r\n+OK\r\n-ERR").await;
+        a.write_all(&command(&[b"GET", b"k2"])).await.unwrap();
+        expect(&mut a, b"$1\r\nw\r\n").await;
+        // WATCH: another client changes the key, EXEC returns null and writes nothing.
+        a.write_all(&command(&[b"WATCH", b"w"])).await.unwrap();
+        expect(&mut a, b"+OK\r\n").await;
+        b.write_all(&command(&[b"SET", b"w", b"theirs"]))
+            .await
+            .unwrap();
+        expect(&mut b, b"+OK\r\n").await;
+        for cmd in [
+            &[&b"MULTI"[..]][..],
+            &[b"SET", b"w", b"mine"],
+            &[b"SET", b"other", b"x"],
+        ] {
+            a.write_all(&command(cmd)).await.unwrap();
+        }
+        a.write_all(&command(&[b"EXEC"])).await.unwrap();
+        expect(&mut a, b"*-1\r\n").await;
+        a.write_all(&command(&[b"MGET", b"w", b"other"]))
+            .await
+            .unwrap();
+        expect(&mut a, b"*2\r\n$6\r\ntheirs\r\n$-1\r\n").await;
     }
 
     #[tokio::test(flavor = "multi_thread")]

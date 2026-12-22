@@ -177,6 +177,16 @@ impl Cache {
 }
 impl<S: Storage> Core<S> {
     pub(crate) async fn commit_batch(&self, batch: Batch) -> Result<()> {
+        if ssdb_storage::staging() {
+            // Inside MULTI/EXEC: staged, not written. Waiters and the cache are
+            // handled when the whole transaction is committed.
+            let wrote = !batch.ops().is_empty();
+            self.store.write(batch, self.sync).await?;
+            if wrote {
+                crate::keyspace::mark_written();
+            }
+            return Ok(());
+        }
         let touched: Vec<_> = batch
             .ops()
             .iter()
@@ -246,6 +256,13 @@ impl<S: Storage> Core<S> {
     pub(crate) async fn cached_get(&self, key: &str) -> Result<Option<Value>> {
         let full = keys::storage_key("s", key, None);
         let _guard = self.locks.lock(full.as_bytes()).await;
+        if ssdb_storage::staging() {
+            // Staged writes are not in the cache: read through, and cache nothing.
+            return match self.read_live_record(&full).await? {
+                Some(record) => Ok(Some(decode_payload(&record.payload)?)),
+                None => Ok(None),
+            };
+        }
         if let Some(hit) = self.cache.lock().unwrap().get(&full, self.now()) {
             return Ok(hit.map(|r| decode_payload(&r.payload)).transpose()?);
         }

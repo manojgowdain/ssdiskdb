@@ -167,4 +167,4 @@ true
 
 ## MULTI / EXEC {#multi}
 
-`multi()` queues every write until `exec()`; reads run at once. `watch()` aborts `exec()` if a watched string key changed. **Queued writes run one after another, not as one batch**: if one fails, the earlier ones stay applied, and there is no rollback. Prefer `atomic()` for new code. `multi()` exists only in the Node.js client: the Python and Go clients use `atomic()` / `Atomic` and `cas()` / `Cas` instead. Over the Redis protocol, `MULTI`/`EXEC` are per connection with the same semantics, and `WATCH` is not supported.
+`multi()` queues every write until `exec()`; reads run at once. `watch()` aborts `exec()` if a watched string key changed. **Queued writes run one after another, not as one batch**: if one fails, the earlier ones stay applied, and there is no rollback. Prefer `atomic()` for new code. `multi()` exists only in the Node.js client: the Python and Go clients use `atomic()` / `Atomic` and `cas()` / `Cas` instead. Over the Redis protocol, the SSDiskDB 1.0 server writes all of an `EXEC`'s queued writes as one batch and supports `WATCH` ([Redis transactions](/resp/#transactions)).

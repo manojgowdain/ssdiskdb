@@ -66,7 +66,9 @@ pub async fn dispatch<S: Storage>(
     op: &str,
     args: &[Value],
 ) -> Result<Value, CoreError> {
-    core.with_native_events(op, args, run(core, op, args)).await
+    // Boxed: the operation future is large, and callers nest it in task-local scopes.
+    core.with_native_events(op, args, Box::pin(run(core, op, args)))
+        .await
 }
 
 async fn run<S: Storage>(core: &Core<S>, op: &str, args: &[Value]) -> Result<Value, CoreError> {

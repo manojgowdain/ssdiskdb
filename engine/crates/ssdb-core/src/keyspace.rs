@@ -117,6 +117,8 @@ pub fn flags_to_string(flags: u32) -> String {
 tokio::task_local! {
     static WROTE: Cell<bool>;
     static RESP_COMMAND: ();
+    /// Events held back until a MULTI/EXEC transaction commits: (channel, payload).
+    static HELD: std::cell::RefCell<Vec<(String, Vec<u8>)>>;
 }
 
 /// Called by `commit_batch`: the running command wrote something.
@@ -138,6 +140,15 @@ pub async fn tracking_writes<T>(f: impl Future<Output = T>) -> (T, bool) {
 /// the RESP layer publishes the command's own Redis event afterwards.
 pub async fn as_resp_command<T>(f: impl Future<Output = T>) -> (T, bool) {
     RESP_COMMAND.scope((), tracking_writes(f)).await
+}
+
+/// Run `f` holding back the keyspace events it publishes; returns them.
+pub(crate) async fn holding_events<T>(f: impl Future<Output = T>) -> (T, Vec<(String, Vec<u8>)>) {
+    HELD.scope(std::cell::RefCell::new(vec![]), async move {
+        let out = f.await;
+        (out, HELD.with(|h| std::mem::take(&mut *h.borrow_mut())))
+    })
+    .await
 }
 
 fn in_resp_command() -> bool {
@@ -426,19 +437,26 @@ impl<S: Storage> Core<S> {
             return;
         }
         let (namespace, key) = split_namespace(raw_key);
+        let mut out = vec![];
         if flags & KEYSPACE != 0 {
-            self.publish_message(
-                &format!("{namespace}__keyspace@0__:{key}"),
+            out.push((
+                format!("{namespace}__keyspace@0__:{key}"),
                 event.as_bytes().to_vec(),
-                None,
-            );
+            ));
         }
         if flags & KEYEVENT != 0 {
-            self.publish_message(
-                &format!("{namespace}__keyevent@0__:{event}"),
+            out.push((
+                format!("{namespace}__keyevent@0__:{event}"),
                 key.as_bytes().to_vec(),
-                None,
-            );
+            ));
+        }
+        let held = HELD
+            .try_with(|h| h.borrow_mut().extend(out.iter().cloned()))
+            .is_ok();
+        if !held {
+            for (channel, payload) in out {
+                self.publish_message(&channel, payload, None);
+            }
         }
     }
 

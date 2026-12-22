@@ -21,7 +21,7 @@ mod level;
 pub mod leveldb;
 mod mem;
 
-pub use asyncs::AsyncStorage;
+pub use asyncs::{AsyncStorage, staged, staging};
 pub use level::{LevelSnapshot, LevelStorage};
 pub use mem::{MemSnapshot, MemStorage};
 

@@ -19,6 +19,7 @@ pub mod core;
 pub mod cron;
 pub mod dispatch;
 pub mod exchange;
+pub mod exec;
 mod format;
 pub mod geo;
 pub mod hash;
