@@ -2,6 +2,9 @@
 
 ## 1.0.0
 
+- Job queues, event topics, locks and leader election: `db.queue(name)` (`add`, `process(handler, concurrency=4)`,
+  ...), `db.topic(name)` (`publish`, `replay`, `group(name).consume(handler)`), `db.lock(name)`,
+  `with db.with_lock(name)` and `db.elect_leader(group)`. `db.publish(subject, message)` and `db.request(...)`.
 - **gRPC is the default transport.** `ssdiskdb://<api-key>@<host>[:<port>]/<server-id>` now means gRPC: TLS on
   port 443 without a port, otherwise the given port (the server's is 8972), with TLS except on this computer.
   `?tls=true` and `?tls=false` override that.

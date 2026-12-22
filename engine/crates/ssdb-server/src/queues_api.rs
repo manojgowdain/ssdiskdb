@@ -34,6 +34,7 @@ pub const OPERATIONS: &[(&str, bool)] = &[
     ("queueRemove", false),
     ("queueDelete", false),
     ("queueRepeats", true),
+    ("queueNames", true),
 ];
 
 /// Example arguments for the dashboard and `GET /v1`, as JSON.
@@ -50,6 +51,7 @@ pub fn example(name: &str) -> &'static str {
         "queueExtend" => r#"["emails", "1", 30000]"#,
         "queueProgress" => r#"["emails", "1", 50]"#,
         "queueGet" | "queueRetry" | "queueRemove" => r#"["emails", "1"]"#,
+        "queueNames" => "[]",
         "queueList" => r#"["emails", "dead", {"start": 0, "count": 50}]"#,
         "queueRateLimit" => r#"["emails", {"max": 10, "per": 1000}]"#,
         "queueKeep" => r#"["emails", {"completed": 100, "dead": 1000}]"#,
@@ -137,6 +139,9 @@ pub async fn call<S: Storage>(
     name: &str,
     args: &[Value],
 ) -> Result<Value> {
+    if name == "queueNames" {
+        return names(core, "q", prefix).await;
+    }
     let queue = format!("{prefix}{}", text(args, 0, "queue name")?);
     match name {
         "queueAdd" => {
@@ -280,6 +285,15 @@ async fn reserve<S: Storage>(
             () = tokio::time::sleep(pause) => {}
         }
     }
+}
+
+/// The most names `queueNames`, `streamNames` and `lockNames` return.
+pub(crate) const MAX_NAMES: usize = 1000;
+
+/// The names of one record family in the caller's namespace (step 12.9).
+pub(crate) async fn names<S: Storage>(core: &Core<S>, kind: &str, prefix: &str) -> Result<Value> {
+    let list = core.record_names(kind, prefix, MAX_NAMES).await?;
+    Ok(Value::Array(list.into_iter().map(Value::String).collect()))
 }
 
 #[cfg(test)]

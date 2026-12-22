@@ -2,6 +2,12 @@
 
 ## 1.0.0 (unreleased)
 
+- Job queues, event topics, locks and leader election: `db.queue(name)`
+  (`add`, `process(fn, { concurrency })`, ...), `db.topic(name)` (`publish`,
+  `replay`, `group(name).consume(fn)`), `db.lock(name)`, `db.withLock(name, fn)`
+  and `db.electLeader(group)`. `db.call(operation, ...args)` runs any server
+  operation. `publish`, `subscribe`, `psubscribe` and the new `request` work
+  over gRPC and HTTP (they threw in earlier 1.0 builds).
 - The package is a remote client of `ssdiskdb-server` only. The embedded
   LevelDB engine, the servers (HTTP, gRPC, RESP), the dashboard and the
   `ssdiskdb` command-line tool are no longer part of it. Its only

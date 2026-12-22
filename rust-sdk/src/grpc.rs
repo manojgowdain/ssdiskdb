@@ -4,7 +4,7 @@ use crate::{
     Error, Options, Result,
     client::Access,
     config::Target,
-    pb::{CallRequest, HandshakeRequest, ss_disk_db_client::SsDiskDbClient},
+    pb::{CallRequest, HandshakeRequest, PublishRequest, ss_disk_db_client::SsDiskDbClient},
 };
 use std::time::Duration;
 use tonic::{
@@ -90,6 +90,20 @@ impl Grpc {
             (answer, _) => answer,
         };
         Ok(answer.map_err(|status| self.error(&status, access, action))?.into_inner().result_json)
+    }
+
+    /// Publishes on a subject; returns how many subscribers received it.
+    pub async fn publish(&self, subject: &str, payload: Vec<u8>) -> Result<u64> {
+        let message = PublishRequest { subject: subject.into(), payload, reply_to: String::new(), timeout_ms: 0 };
+        let answer = self.stub.clone().publish(self.request(message)).await;
+        Ok(answer.map_err(|status| self.error(&status, Access::Write, "publish"))?.into_inner().receivers)
+    }
+
+    /// Sends a request and waits for one reply.
+    pub async fn request_reply(&self, subject: &str, payload: Vec<u8>, timeout_ms: u32) -> Result<Vec<u8>> {
+        let message = PublishRequest { subject: subject.into(), payload, reply_to: String::new(), timeout_ms };
+        let answer = self.stub.clone().request(self.request(message)).await;
+        Ok(answer.map_err(|status| self.error(&status, Access::Write, "request"))?.into_inner().payload)
     }
 
     fn error(&self, status: &Status, access: Access, action: &str) -> Error {

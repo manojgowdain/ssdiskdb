@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from ssdiskdb import MISSING, AuthenticationError, OperationError, SSDiskDB, SSDiskDBConnectionError, connect
+from ssdiskdb import MISSING, AuthenticationError, OperationError, SSDiskDB, SSDiskDBConnectionError, SSDiskDBError, connect
 
 
 def test_connect_checks_the_api_key(server_url):
@@ -296,3 +296,79 @@ def test_rate_limit(db):
     assert 1 <= results[3].retry_after <= 1000
     with pytest.raises(OperationError):
         db.rate_limit("rl:py", limit=0, period_ms=3000)
+
+
+def test_queue_process_acks_and_retries(db):
+    queue = db.queue("py-jobs")
+    queue.add({"n": 1})
+    queue.add({"n": 2, "fail": True}, attempts=2)
+
+    def handler(job):
+        if job["data"].get("fail"):
+            raise ValueError("boom")
+        return {"doubled": job["data"]["n"] * 2}
+
+    worker = queue.process(handler, concurrency=2, block=200)
+    deadline = time.monotonic() + 10
+    while queue.counts()["dead"] < 1 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    worker.stop()
+    assert queue.list("completed")[0]["result"] == {"doubled": 2}
+    dead = queue.list("dead")[0]
+    assert (dead["error"], dead["attemptsMade"]) == ("boom", 2)
+    assert queue.delete()
+
+
+def test_topic_group_consume_and_replay(db):
+    topic = db.topic("py-orders")
+    group = topic.group("billing")
+    assert group.create() is True
+    assert group.create() is False
+    seen = []
+    worker = group.consume(lambda entry: seen.append(entry.fields["n"]), block=200)
+    first = topic.publish({"n": 1})
+    topic.publish({"n": 2})
+    deadline = time.monotonic() + 10
+    while len(seen) < 2 and time.monotonic() < deadline:
+        time.sleep(0.05)
+    worker.stop()
+    assert seen == [1, 2]
+    assert group.pending()["count"] == 0
+    assert [entry.fields["n"] for entry in topic.replay(int(first.split("-")[0]))] == [1, 2]
+
+
+def test_locks_and_leader_election(db):
+    order = []
+
+    def work(who):
+        with db.with_lock("py-lock", ttl=2000, wait=5000) as lease:
+            order.append((who, lease["token"]))
+            time.sleep(0.1)
+            order.append((who, None))
+
+    threads = [threading.Thread(target=work, args=(who,)) for who in "ab"]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert order[1][1] is None  # the second holder waited for the first
+    assert order[2][1] > order[0][1]  # fencing tokens increase
+    lock = db.lock("py-lock", ttl=1000)
+    lease = lock.acquire()
+    assert lock.is_valid(lease["token"]) and lock.release() and not lock.is_valid(lease["token"])
+
+    one = db.elect_leader("py-leader", candidate="one", ttl=1500)
+    two = db.elect_leader("py-leader", candidate="two", ttl=1500)
+    assert one.is_leader and not two.is_leader
+    one.stop()
+    deadline = time.monotonic() + 5
+    while not two.is_leader and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert two.is_leader
+    two.stop()
+
+
+def test_publish_and_request(db):
+    assert db.publish("py.nobody", "hi") == 0
+    with pytest.raises(SSDiskDBError):
+        db.request("py.nobody", "ping", timeout_ms=200)

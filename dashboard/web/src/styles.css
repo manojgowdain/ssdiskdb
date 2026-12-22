@@ -434,3 +434,11 @@ pre.value { background: var(--bg); border: 1px solid var(--border); border-radiu
   .address-row .address-hint { grid-column: 1; }
 }
 .toolbar input[type="checkbox"], .toolbar input[type="radio"] { min-width: 0; width: 1.05rem; }
+
+/* Queues, Streams and Locks pages (step 12.9). */
+.modules { display: grid; gap: 1rem; }
+.modules-pair { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+.modules td.num, .modules th.num, .modules-pair td.num, .modules-pair th.num, .panel td.num, .panel th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num.warn { color: var(--warning); font-weight: 600; }
+.modules-table td.clip { max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.modules .tabs { margin-bottom: .8rem; }

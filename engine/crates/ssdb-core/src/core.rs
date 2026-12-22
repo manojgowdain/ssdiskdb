@@ -1308,6 +1308,46 @@ impl<S: Storage> Core<S> {
         }
         self.commit_batch(batch).await
     }
+    /// Logical names of the records of one family under `prefix`, without it,
+    /// in key order, at most `limit` (step 12.9, for the dashboard's Queues,
+    /// Streams and Locks pages). `kind` is a side-record prefix (`q`, `lk`,
+    /// `le`, whose names are escaped) or a data kind such as `x`.
+    pub async fn record_names(
+        &self,
+        kind: &str,
+        prefix: &str,
+        limit: usize,
+    ) -> Result<Vec<String>> {
+        let side = keys::SIDE_RECORD_PREFIXES.contains(&kind);
+        let start = if side {
+            format!("{kind}:{}", keys::escape_key_name(prefix))
+        } else {
+            keys::storage_key(kind, prefix, None)
+        };
+        let rows = self
+            .store
+            .iter(
+                KeyRange::prefix(start.as_bytes()),
+                Direction::Forward,
+                Some(limit),
+                None,
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .filter_map(|(key, _)| {
+                let key = std::str::from_utf8(key).ok()?;
+                let rest = key.split_once(':')?.1;
+                let name = if side {
+                    keys::unescape_key_name(rest)
+                } else {
+                    rest.to_owned()
+                };
+                name.strip_prefix(prefix).map(str::to_owned)
+            })
+            .collect())
+    }
+
     pub(crate) async fn clear_data(&self) -> Result<()> {
         let all = self
             .store

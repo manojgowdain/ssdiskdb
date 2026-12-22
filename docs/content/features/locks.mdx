@@ -6,6 +6,9 @@ slug: /features/locks/
 sidebar_position: 17
 ---
 
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
 Locks make sure only one worker (or N workers) does something at a time:
 charge an invoice once, run the nightly report on one node, limit calls to a
 slow service.
@@ -45,6 +48,68 @@ curl -u $U $H/leaderElect -d '["nightly-report", "node-1", {"ttl": 15000}]'
 curl -u $U $H/leaderGet   -d '["nightly-report"]'
 ```
 
+## From the SDKs {#sdks}
+
+`withLock` takes the lock, renews the lease in the background while your
+code runs, and releases it afterwards. `electLeader` keeps campaigning until
+stopped, so another candidate takes over when the leader goes away.
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+// Waits up to 10 s for the lock, renews it while the function runs, then releases it.
+await db.withLock("invoice-42", async ({ token }) => {
+  await chargeCard({ fencingToken: token });
+}, { ttl: 30_000 });
+
+const election = db.electLeader("nightly-report");
+setInterval(() => { if (election.isLeader) runReport(); }, 60_000);
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+with db.with_lock("invoice-42", ttl=30_000) as lease:
+    charge_card(fencing_token=lease["token"])
+
+election = db.elect_leader("nightly-report")
+if election.is_leader:
+    run_report()
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+err := db.WithLock(ctx, "invoice-42", 10*time.Second, ssdiskdb.LockOptions{TTL: 30 * time.Second},
+	func(ctx context.Context, lease ssdiskdb.Lease) error {
+		return chargeCard(ctx, lease.Token)
+	})
+
+election := db.ElectLeader(ctx, "nightly-report", "", 0)
+if election.IsLeader() { runReport() }
+```
+
+</TabItem>
+<TabItem value="rust" label="Rust">
+
+```rust
+db.with_lock("invoice-42", Duration::from_secs(30), Duration::from_secs(10), |lease| async move {
+    charge_card(lease.token).await
+}).await?;
+
+let election = db.elect_leader("nightly-report", "node-1", Duration::from_secs(15)).await;
+if election.is_leader() { run_report().await }
+```
+
+</TabItem>
+</Tabs>
+
+The dashboard's **Locks** page shows each lock and leadership, who holds it,
+its fencing token and when the lease runs out.
+
 ## Operations {#operations}
 
 | Operation | Arguments | Result |
@@ -57,6 +122,7 @@ curl -u $U $H/leaderGet   -d '["nightly-report"]'
 | `leaderElect` | `[group, candidate, {ttl = 30000, block}]` | `{token, expiresAt}` when leader, else `null` |
 | `leaderGet` | `[group]` | `{leader, token, expiresAt}` or `null` |
 | `leaderResign` | `[group, candidate]` | whether it was leader |
+| `lockNames` | `[]` | `[{name, kind: "lock" \| "election"}]` of this server ID (at most 1000 of each) |
 
 ## Limitations and trade-offs {#limitations}
 

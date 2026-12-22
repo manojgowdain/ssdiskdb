@@ -61,6 +61,11 @@ impl Http {
         answer.get_mut("result").map(Json::take).ok_or_else(foreign)
     }
 
+    /// `POST /v1/<name>` with a JSON body (publish, request).
+    pub async fn post(&self, name: &str, body: Json) -> Result<Json> {
+        self.send(Access::Write, name, Method::POST, &format!("/v1/{name}"), body.to_string().into()).await
+    }
+
     async fn send(&self, access: Access, action: &str, method: Method, path: &str, body: Bytes) -> Result<Json> {
         let mut answer = self.exchange(method.clone(), path, body.clone()).await;
         if let Err(failure) = &answer

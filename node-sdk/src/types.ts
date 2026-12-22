@@ -1,3 +1,4 @@
+import type { Queue, Topic, Lock, LockOptions, Lease, Election } from "./helpers.ts";
 // Types of the SSDiskDB 1.0 remote client. The method signatures are those of
 // the 0.x SSDiskDBClient (legacy/node-0.x/core/index.ts), without the members
 // that only a local, embedded database had: starting servers or a dashboard,
@@ -213,8 +214,24 @@ export interface SSDiskDBClient {
   discard(): Promise<true>;
   watch(keys: string[]): Promise<true>;
   unwatch(): Promise<true>;
-  publish(channel: string, message: string): Promise<number>;
-  subscribe(channel: string, listener: (message: string) => void): Promise<PubSubSubscription>;
+  /** Publishes on a subject; returns how many subscribers received it. */
+  publish(subject: string, message: string): Promise<number>;
+  /** Receives messages on a subject (NATS rules: "*" one token, ">" the rest). */
+  subscribe(subject: string, listener: (message: string, subject: string, replyTo?: string) => void): Promise<PubSubSubscription>;
+  /** Sends a request and waits for one reply. */
+  request(subject: string, message: string, options?: { timeoutMs?: number }): Promise<string>;
+  /** Runs any engine operation by name. */
+  call(operation: string, ...args: unknown[]): Promise<any>;
+  /** A job queue (step 12.9). */
+  queue<T = any>(name: string): Queue<T>;
+  /** An event topic: a stream with consumer groups. */
+  topic<F = Record<string, any>>(name: string): Topic<F>;
+  /** A distributed lock with fencing tokens. */
+  lock(name: string, options?: LockOptions): Lock;
+  /** Runs fn while holding a lock, renewing it in the background. */
+  withLock<R>(name: string, fn: (lease: Lease) => R | Promise<R>, options?: LockOptions & { wait?: number }): Promise<R>;
+  /** Campaigns for leader of a group until stopped. */
+  electLeader(group: string, options?: { candidate?: string; ttl?: number; onChange?: (isLeader: boolean) => void }): Election;
   unsubscribe(channel?: string): Promise<number>;
   psubscribe(pattern: string, listener: (channel: string, message: string) => void): Promise<PubSubSubscription>;
   punsubscribe(pattern?: string): Promise<number>;

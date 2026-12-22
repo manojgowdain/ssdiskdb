@@ -45,6 +45,7 @@ async fn every_operation() -> Result<()> {
     conditional_writes(&db).await?;
     concurrent_use(&db).await?;
     errors(&db, &url).await?;
+    helpers(&db).await?;
     db.flushall().await?;
     assert_eq!(db.dbsize().await?, 0);
     Ok(())
@@ -281,5 +282,100 @@ async fn errors(db: &Client, url: &str) -> Result<()> {
     assert!(matches!(refused, Error::Authentication(_)), "{refused:?}");
     let refused = Client::connect_with(url, options().server_id("nobody")).await.unwrap_err();
     assert!(matches!(refused, Error::Authentication(_)), "{refused:?}");
+    Ok(())
+}
+
+/// Queues, topics, locks, leader election and pub/sub (step 12.9). Part of
+/// every_operation: a flush in a test running alongside would delete its queue.
+async fn helpers(db: &Client) -> Result<()> {
+    // Queue: process() acks results; failures go dead after their attempts.
+    let queue = db.queue("rs-jobs");
+    queue.delete().await?;
+    queue.add(map([("n", 1.into())]), QueueAdd::new()).await?;
+    queue.add(map([("n", 2.into()), ("fail", true.into())]), QueueAdd::new().attempts(2)).await?;
+    let worker = queue.process(
+        |job: Job| async move {
+            let Value::Object(data) = job.data else { return Err("not an object".to_string()) };
+            if data.contains_key("fail") { Err("boom".into()) } else { Ok(Some(Value::from("done"))) }
+        },
+        Process { concurrency: 2, block: Duration::from_millis(200), ..Process::default() },
+    );
+    let deadline = std::time::Instant::now() + Duration::from_secs(10);
+    while queue.counts().await?["dead"] != 1 {
+        assert!(std::time::Instant::now() < deadline, "no dead job");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    worker.stop().await;
+    assert_eq!(queue.list("completed", 0, 10).await?[0].result, Some("done".into()));
+    let dead = &queue.list("dead", 0, 10).await?[0];
+    assert_eq!((dead.error.as_deref(), dead.attempts_made), (Some("boom"), 2));
+    queue.delete().await?;
+
+    // Topic: a consumer group reads and acks; replay reads from a time.
+    let topic = db.topic(&format!("rs-orders-{}", SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap().as_millis()));
+    let group = topic.group("billing");
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let sink = seen.clone();
+    let consumer = group
+        .consume(
+            move |entry: StreamEntry| {
+                let sink = sink.clone();
+                async move {
+                    sink.lock().unwrap().push(entry.fields["n"].clone());
+                    true
+                }
+            },
+            Duration::from_millis(200),
+        )
+        .await?;
+    assert!(!group.create("$").await?);
+    let since = SystemTime::now() - Duration::from_secs(1);
+    topic.publish([("n", 1)]).await?;
+    topic.publish([("n", 2)]).await?;
+    while seen.lock().unwrap().len() < 2 {
+        assert!(std::time::Instant::now() < deadline + Duration::from_secs(10), "entries not consumed");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    consumer.stop().await;
+    assert_eq!(group.pending().await?, 0);
+    assert_eq!(topic.replay(since, None).await?.len(), 2);
+
+    // Locks: with_lock runs one holder at a time, fencing tokens increase.
+    let order = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let run = |who: i64| {
+        let (db, order) = (db.clone(), order.clone());
+        async move {
+            db.with_lock("rs-lock", Duration::from_secs(2), Duration::from_secs(5), |lease| async move {
+                order.lock().unwrap().push(lease.token);
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                order.lock().unwrap().push(-who);
+            })
+            .await
+        }
+    };
+    let (a, b) = tokio::join!(run(1), run(2));
+    a?;
+    b?;
+    let order = order.lock().unwrap().clone();
+    assert!(order[1] < 0 && order[2] > order[0], "{order:?}");
+    let lock = db.lock("rs-lock", Duration::from_secs(1));
+    let lease = lock.acquire(Duration::ZERO).await?.expect("free");
+    assert!(lock.is_valid(lease.token).await? && lock.release().await? && !lock.is_valid(lease.token).await?);
+
+    // Leader election: one leader; the other takes over when it steps down.
+    let one = db.elect_leader("rs-leader", "one", Duration::from_millis(1500)).await;
+    let two = db.elect_leader("rs-leader", "two", Duration::from_millis(1500)).await;
+    assert!(one.is_leader() && !two.is_leader());
+    one.stop().await?;
+    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+    while !two.is_leader() {
+        assert!(std::time::Instant::now() < deadline, "two never led");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    two.stop().await?;
+
+    // Pub/sub: nobody listens.
+    assert_eq!(db.publish("rs.nobody", "hi").await?, 0);
+    assert!(db.request("rs.nobody", "ping", Duration::from_millis(200)).await.is_err());
     Ok(())
 }

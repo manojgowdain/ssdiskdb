@@ -2,6 +2,9 @@
 
 ## 1.0.0
 
+- Job queues, event topics, locks and leader election: `Client.Queue` (`Add`, `Process`, ...), `Client.Topic`
+  (`Publish`, `Replay`, `Group(name).Consume`), `Client.Lock`, `Client.WithLock` and `Client.ElectLeader`.
+  `Client.Publish` and `Client.Request`.
 - **gRPC is the default transport.** `ssdiskdb://<api-key>@<host>[:<port>]/<server-id>` now means gRPC: TLS on
   port 443 without a port, otherwise the given port (the server's is 8972), with TLS except on this computer.
   `?tls=true` and `?tls=false` override that.

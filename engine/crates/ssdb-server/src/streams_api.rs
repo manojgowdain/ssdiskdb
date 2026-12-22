@@ -30,12 +30,16 @@ pub const OPERATIONS: &[(&str, bool)] = &[
     ("xclaim", false),
     ("xautoclaim", false),
     ("xinfoGroups", true),
+    ("streamNames", true),
+    ("xrevrange", true),
 ];
 
 /// Example arguments for the dashboard and `GET /v1`, as JSON.
 pub fn example(name: &str) -> &'static str {
     match name {
         "xlen" => r#"["events"]"#,
+        "streamNames" => "[]",
+        "xrevrange" => r#"["events", "+", "-", 20]"#,
         "xdel" => r#"["events", ["1700000000000-0"]]"#,
         "xtrim" => r#"["events", {"maxage": 86400000}]"#,
         "xgroupCreate" => r#"["events", "billing", "$", {"mkstream": true}]"#,
@@ -153,6 +157,28 @@ pub async fn call<S: Storage>(
     let key =
         |i: usize| -> Result<String> { Ok(format!("{prefix}{}", text(args, i, "stream key")?)) };
     match name {
+        "streamNames" => crate::queues_api::names(core, "x", prefix).await,
+        // Newest first (end, start, count), as Redis XREVRANGE; read like RESP's.
+        "xrevrange" => {
+            let bound = |i: usize, default: &str| {
+                args.get(i)
+                    .filter(|v| !matches!(v, Value::Undefined))
+                    .cloned()
+                    .unwrap_or_else(|| Value::String(default.into()))
+            };
+            let count = match args.get(3) {
+                None | Some(Value::Undefined) => None,
+                Some(v) => Some(whole(v, "count")? as usize),
+            };
+            let mut entries = core
+                .xrange(&key(0)?, &bound(2, "-"), &bound(1, "+"), None)
+                .await?;
+            entries.reverse();
+            if let Some(count) = count {
+                entries.truncate(count);
+            }
+            Ok(Value::Array(entries))
+        }
         "xlen" => Ok(n(core.xlen(&key(0)?).await?)),
         "xdel" => Ok(n(core.xdel(&key(0)?, &ids(args, 1, "ids")?).await?)),
         "xtrim" => {

@@ -936,5 +936,446 @@
     "requiresConfirmation": true,
     "adminOnly": true,
     "exampleArgs": []
+  },
+  {
+    "name": "xlen",
+    "category": "Streams",
+    "readOnly": true,
+    "exampleArgs": [
+      "events"
+    ]
+  },
+  {
+    "name": "xdel",
+    "category": "Streams",
+    "readOnly": false,
+    "exampleArgs": [
+      "events",
+      [
+        "1700000000000-0"
+      ]
+    ]
+  },
+  {
+    "name": "xtrim",
+    "category": "Streams",
+    "readOnly": false,
+    "exampleArgs": [
+      "events",
+      {
+        "maxage": 86400000
+      }
+    ]
+  },
+  {
+    "name": "xgroupCreate",
+    "category": "Streams",
+    "readOnly": false,
+    "exampleArgs": [
+      "events",
+      "billing",
+      "$",
+      {
+        "mkstream": true
+      }
+    ]
+  },
+  {
+    "name": "xgroupDestroy",
+    "category": "Streams",
+    "readOnly": false,
+    "exampleArgs": [
+      "events",
+      "billing"
+    ]
+  },
+  {
+    "name": "xgroupSetId",
+    "category": "Streams",
+    "readOnly": false,
+    "exampleArgs": [
+      "events",
+      "billing",
+      "0-0"
+    ]
+  },
+  {
+    "name": "xgroupCreateConsumer",
+    "category": "Streams",
+    "readOnly": false,
+    "exampleArgs": [
+      "events",
+      "billing",
+      "worker-1"
+    ]
+  },
+  {
+    "name": "xgroupDelConsumer",
+    "category": "Streams",
+    "readOnly": false,
+    "exampleArgs": [
+      "events",
+      "billing",
+      "worker-1"
+    ]
+  },
+  {
+    "name": "xreadgroup",
+    "category": "Streams",
+    "readOnly": false,
+    "exampleArgs": [
+      "billing",
+      "worker-1",
+      {
+        "events": ">"
+      },
+      {
+        "block": 5000,
+        "count": 10
+      }
+    ]
+  },
+  {
+    "name": "xack",
+    "category": "Streams",
+    "readOnly": false,
+    "exampleArgs": [
+      "events",
+      "billing",
+      [
+        "1700000000000-0"
+      ]
+    ]
+  },
+  {
+    "name": "xpending",
+    "category": "Streams",
+    "readOnly": true,
+    "exampleArgs": [
+      "events",
+      "billing"
+    ]
+  },
+  {
+    "name": "xclaim",
+    "category": "Streams",
+    "readOnly": false,
+    "exampleArgs": [
+      "events",
+      "billing",
+      "worker-2",
+      60000,
+      [
+        "1700000000000-0"
+      ]
+    ]
+  },
+  {
+    "name": "xautoclaim",
+    "category": "Streams",
+    "readOnly": false,
+    "exampleArgs": [
+      "events",
+      "billing",
+      "worker-2",
+      60000,
+      "0-0",
+      {
+        "count": 10
+      }
+    ]
+  },
+  {
+    "name": "xinfoGroups",
+    "category": "Streams",
+    "readOnly": true,
+    "exampleArgs": [
+      "events"
+    ]
+  },
+  {
+    "name": "streamNames",
+    "category": "Streams",
+    "readOnly": true,
+    "exampleArgs": []
+  },
+  {
+    "name": "xrevrange",
+    "category": "Streams",
+    "readOnly": true,
+    "exampleArgs": [
+      "events",
+      "+",
+      "-",
+      20
+    ]
+  },
+  {
+    "name": "queueAdd",
+    "category": "Queues",
+    "readOnly": false,
+    "exampleArgs": [
+      "emails",
+      {
+        "to": "ana@example.com"
+      },
+      {
+        "attempts": 3,
+        "backoff": {
+          "delay": 1000,
+          "type": "exponential"
+        }
+      }
+    ]
+  },
+  {
+    "name": "queueReserve",
+    "category": "Queues",
+    "readOnly": false,
+    "exampleArgs": [
+      "emails",
+      "worker-1",
+      {
+        "block": 5000,
+        "count": 1,
+        "visibility": 30000
+      }
+    ]
+  },
+  {
+    "name": "queueAck",
+    "category": "Queues",
+    "readOnly": false,
+    "exampleArgs": [
+      "emails",
+      "1",
+      {
+        "sent": true
+      }
+    ]
+  },
+  {
+    "name": "queueFail",
+    "category": "Queues",
+    "readOnly": false,
+    "exampleArgs": [
+      "emails",
+      "1",
+      "SMTP timeout"
+    ]
+  },
+  {
+    "name": "queueExtend",
+    "category": "Queues",
+    "readOnly": false,
+    "exampleArgs": [
+      "emails",
+      "1",
+      30000
+    ]
+  },
+  {
+    "name": "queueProgress",
+    "category": "Queues",
+    "readOnly": false,
+    "exampleArgs": [
+      "emails",
+      "1",
+      50
+    ]
+  },
+  {
+    "name": "queueGet",
+    "category": "Queues",
+    "readOnly": true,
+    "exampleArgs": [
+      "emails",
+      "1"
+    ]
+  },
+  {
+    "name": "queueList",
+    "category": "Queues",
+    "readOnly": true,
+    "exampleArgs": [
+      "emails",
+      "dead",
+      {
+        "count": 50,
+        "start": 0
+      }
+    ]
+  },
+  {
+    "name": "queueCounts",
+    "category": "Queues",
+    "readOnly": true,
+    "exampleArgs": [
+      "emails"
+    ]
+  },
+  {
+    "name": "queuePause",
+    "category": "Queues",
+    "readOnly": false,
+    "exampleArgs": [
+      "emails"
+    ]
+  },
+  {
+    "name": "queueResume",
+    "category": "Queues",
+    "readOnly": false,
+    "exampleArgs": [
+      "emails"
+    ]
+  },
+  {
+    "name": "queueRateLimit",
+    "category": "Queues",
+    "readOnly": false,
+    "exampleArgs": [
+      "emails",
+      {
+        "max": 10,
+        "per": 1000
+      }
+    ]
+  },
+  {
+    "name": "queueKeep",
+    "category": "Queues",
+    "readOnly": false,
+    "exampleArgs": [
+      "emails",
+      {
+        "completed": 100,
+        "dead": 1000
+      }
+    ]
+  },
+  {
+    "name": "queueRetry",
+    "category": "Queues",
+    "readOnly": false,
+    "exampleArgs": [
+      "emails",
+      "1"
+    ]
+  },
+  {
+    "name": "queueRemove",
+    "category": "Queues",
+    "readOnly": false,
+    "exampleArgs": [
+      "emails",
+      "1"
+    ]
+  },
+  {
+    "name": "queueDelete",
+    "category": "Queues",
+    "readOnly": false,
+    "exampleArgs": [
+      "emails"
+    ]
+  },
+  {
+    "name": "queueRepeats",
+    "category": "Queues",
+    "readOnly": true,
+    "exampleArgs": [
+      "emails"
+    ]
+  },
+  {
+    "name": "queueNames",
+    "category": "Queues",
+    "readOnly": true,
+    "exampleArgs": []
+  },
+  {
+    "name": "lockAcquire",
+    "category": "Locks",
+    "readOnly": false,
+    "exampleArgs": [
+      "invoice-42",
+      "worker-1",
+      {
+        "block": 5000,
+        "ttl": 30000
+      }
+    ]
+  },
+  {
+    "name": "lockRenew",
+    "category": "Locks",
+    "readOnly": false,
+    "exampleArgs": [
+      "invoice-42",
+      "worker-1",
+      30000
+    ]
+  },
+  {
+    "name": "lockRelease",
+    "category": "Locks",
+    "readOnly": false,
+    "exampleArgs": [
+      "invoice-42",
+      "worker-1"
+    ]
+  },
+  {
+    "name": "lockValid",
+    "category": "Locks",
+    "readOnly": true,
+    "exampleArgs": [
+      "invoice-42",
+      1
+    ]
+  },
+  {
+    "name": "lockInfo",
+    "category": "Locks",
+    "readOnly": true,
+    "exampleArgs": [
+      "invoice-42"
+    ]
+  },
+  {
+    "name": "leaderElect",
+    "category": "Locks",
+    "readOnly": false,
+    "exampleArgs": [
+      "nightly-report",
+      "node-1",
+      {
+        "ttl": 15000
+      }
+    ]
+  },
+  {
+    "name": "leaderGet",
+    "category": "Locks",
+    "readOnly": true,
+    "exampleArgs": [
+      "nightly-report"
+    ]
+  },
+  {
+    "name": "leaderResign",
+    "category": "Locks",
+    "readOnly": false,
+    "exampleArgs": [
+      "nightly-report",
+      "node-1"
+    ]
+  },
+  {
+    "name": "lockNames",
+    "category": "Locks",
+    "readOnly": true,
+    "exampleArgs": []
   }
 ]

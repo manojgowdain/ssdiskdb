@@ -1010,6 +1010,33 @@ mod flush_tests {
     use ssdb_storage::MemStorage;
 
     #[tokio::test]
+    async fn record_names_list_one_namespace() {
+        let db = Core::open(MemStorage::new(), Default::default())
+            .await
+            .unwrap();
+        let (a, b) = (server_namespace_prefix("a"), server_namespace_prefix("b"));
+        for (p, name) in [(&a, "mail"), (&a, "odd:name%"), (&b, "other")] {
+            db.queue_add(&format!("{p}{name}"), &Value::Null, &AddOptions::default())
+                .await
+                .unwrap();
+        }
+        db.xadd(
+            &format!("{a}events"),
+            &Value::Object(vec![("n".into(), Value::Number(1.0))]),
+            &Value::Undefined,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            db.record_names("q", &a, 100).await.unwrap(),
+            ["mail", "odd:name%"]
+        );
+        assert_eq!(db.record_names("q", &b, 100).await.unwrap(), ["other"]);
+        assert_eq!(db.record_names("x", &a, 100).await.unwrap(), ["events"]);
+        assert_eq!(db.record_names("q", &a, 1).await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
     async fn namespace_flush_removes_queues_and_groups() {
         let db = Core::open(MemStorage::new(), Default::default())
             .await

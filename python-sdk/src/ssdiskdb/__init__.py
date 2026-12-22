@@ -11,6 +11,7 @@ from .errors import (
     SSDiskDBError,
     SSDiskDBTimeoutError,
 )
+from .helpers import Election, Lock, LockTaken, Queue, Topic, TopicGroup, Worker
 from .results import AtomicResult, KeyEntry, KeyPage, RateLimitResult, ScanKeysResult, ScanResult, StreamEntry
 
 __version__ = "1.0.0"
@@ -23,9 +24,13 @@ __all__ = [
     "AtomicResult",
     "AuthenticationError",
     "ConfigurationError",
+    "Election",
     "KeyEntry",
     "KeyPage",
+    "Lock",
+    "LockTaken",
     "OperationError",
+    "Queue",
     "RateLimitResult",
     "SSDiskDB",
     "SSDiskDBConnectionError",
@@ -34,5 +39,8 @@ __all__ = [
     "ScanKeysResult",
     "ScanResult",
     "StreamEntry",
+    "Topic",
+    "TopicGroup",
+    "Worker",
     "connect",
 ]

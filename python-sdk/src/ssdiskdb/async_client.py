@@ -6,9 +6,10 @@ import asyncio
 import functools
 from collections.abc import AsyncIterator, Coroutine
 from types import TracebackType
-from typing import TYPE_CHECKING, Any, Callable, Optional, Type, TypeVar
+from typing import TYPE_CHECKING, Any, Callable, ContextManager, Optional, Type, TypeVar
 
 from .client import SSDiskDB
+from .helpers import Election, Lock, Queue, Topic
 
 if TYPE_CHECKING:
     from typing_extensions import Concatenate, ParamSpec
@@ -100,6 +101,32 @@ class AsyncSSDiskDB:
 
     close = _async(SSDiskDB.close)
     execute = _async(SSDiskDB.execute)
+
+    # Pub/sub
+    publish = _async(SSDiskDB.publish)
+    request = _async(SSDiskDB.request)
+
+    # Queues, topics, locks: the helper objects are synchronous (their workers
+    # run in threads); call their blocking methods with asyncio.to_thread.
+    def queue(self, name: str) -> Queue:
+        """See :meth:`SSDiskDB.queue`."""
+        return self._client.queue(name)
+
+    def topic(self, name: str) -> Topic:
+        """See :meth:`SSDiskDB.topic`."""
+        return self._client.topic(name)
+
+    def lock(self, name: str, **options: Any) -> Lock:
+        """See :meth:`SSDiskDB.lock`."""
+        return self._client.lock(name, **options)
+
+    def with_lock(self, name: str, **options: Any) -> ContextManager[dict[str, Any]]:
+        """See :meth:`SSDiskDB.with_lock`."""
+        return self._client.with_lock(name, **options)
+
+    def elect_leader(self, group: str, **options: Any) -> Election:
+        """See :meth:`SSDiskDB.elect_leader`."""
+        return self._client.elect_leader(group, **options)
 
     # Connection and monitoring
     handshake = _async(SSDiskDB.handshake)

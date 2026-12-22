@@ -24,7 +24,16 @@ The SSDiskDB server has one Pub/Sub broker that every protocol shares: a message
 <Tabs groupId="language" queryString="lang">
 <TabItem value="node" label="Node.js">
 
-Over the Redis port with any Redis library (here node-redis):
+The SSDiskDB client subscribes over gRPC (a server stream) or HTTP (Server-Sent Events):
+
+```js
+const subscription = await db.subscribe("orders.*", (message, subject, replyTo) => console.log(subject, message));
+await db.publish("orders.new", "created");                  // how many subscribers received it
+const answer = await db.request("prices.get", "AAPL", { timeoutMs: 2000 });
+subscription.unsubscribe();
+```
+
+Or over the Redis port with any Redis library (here node-redis):
 
 ```js
 import { createClient } from "redis";
@@ -41,7 +50,7 @@ await pub.publish("orders", "created");
 </TabItem>
 <TabItem value="python" label="Python">
 
-The Python client has no publish or subscribe method. Use a Redis library (redis-py) against the server's [Redis port](/resp/#pubsub), where `SUBSCRIBE`, `PSUBSCRIBE` and `PUBLISH` work across processes:
+The Python client publishes and sends requests (`db.publish("orders", "created")`, `db.request("prices.get", "AAPL")`), but has no subscribe method yet. To subscribe, use a Redis library (redis-py) against the server's [Redis port](/resp/#pubsub), where `SUBSCRIBE`, `PSUBSCRIBE` and `PUBLISH` work across processes:
 
 ```python
 import redis
@@ -61,7 +70,7 @@ pubsub.unsubscribe("orders")
 </TabItem>
 <TabItem value="go" label="Go">
 
-The Go client has no publish or subscribe method. Use a Redis library (go-redis) against the server's [Redis port](/resp/#pubsub), where `SUBSCRIBE`, `PSUBSCRIBE` and `PUBLISH` work across processes:
+The Go client publishes and sends requests (`db.Publish(ctx, "orders", []byte("created"))`, `db.Request(...)`), but has no subscribe method yet. To subscribe, use a Redis library (go-redis) against the server's [Redis port](/resp/#pubsub), where `SUBSCRIBE`, `PSUBSCRIBE` and `PUBLISH` work across processes:
 
 ```go
 package main

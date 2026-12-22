@@ -102,6 +102,68 @@ so a worker can long-poll over HTTP. The other operations are `xpending`,
 `"<ms>-0"` replays from a point in time, and `xgroupSetId` moves a group back
 (`"0-0"` for everything) or forward.
 
+**From the SDKs:** `db.topic(name)` wraps these operations. `publish`
+appends, `replay` reads from a point in time, and `group(name).consume(fn)`
+runs a consumer that acks each entry after `fn` returns. An entry whose
+handler fails stays pending, so `claimIdle` (or `xautoclaim`) can hand it to
+another consumer.
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+const orders = db.topic("orders");
+await orders.publish({ id: 1042, total: 99.5 });
+
+// Creates the group if needed; each entry is acked after the handler returns.
+const consumer = orders.group("billing").consume(async (entry) => bill(entry.fields));
+const lastHour = await orders.replay(Date.now() - 3_600_000);
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+orders = db.topic("orders")
+orders.publish({"id": 1042, "total": 99.5})
+
+consumer = orders.group("billing").consume(lambda entry: bill(entry.fields))
+last_hour = orders.replay(datetime.now(timezone.utc) - timedelta(hours=1))
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+orders := db.Topic("orders")
+orders.Publish(ctx, map[string]any{"id": 1042, "total": 99.5})
+
+consumer := orders.Group("billing").Consume(ctx, func(ctx context.Context, e ssdiskdb.StreamEntry) error {
+	return bill(ctx, e.Fields) // nil acks the entry
+}, "", 0, nil)
+defer consumer.Stop()
+```
+
+</TabItem>
+<TabItem value="rust" label="Rust">
+
+```rust
+let orders = db.topic("orders");
+orders.publish([("id", 1042)]).await?;
+
+let consumer = orders.group("billing")
+    .consume(|entry: StreamEntry| async move { bill(entry.fields).await.is_ok() }, Duration::from_secs(5))
+    .await?;
+```
+
+</TabItem>
+</Tabs>
+
+The dashboard's **Streams** page lists the streams with their consumer
+groups, how many entries each group has pending and how far it lags, and the
+newest entries. `streamNames` lists the streams of a server ID, and
+`xrevrange` (`[key, end = "+", start = "-", count]`) reads newest first.
+
 ## Limitations and trade-offs {#limitations}
 
 The SSDiskDB clients (Node.js, Python, Go, Rust, Java) get typed topic methods in a later step; until then, use the operations above over HTTP or gRPC, or the Redis protocol. Over the Redis protocol everything works with Redis libraries ([Redis compatibility](/resp/#cmd-streams)). Whole-value serialization makes large streams expensive to update. The API is available in the Node.js, Python and Go clients, over HTTP RPC, over gRPC and over the Redis protocol (`XADD`, `XRANGE`, `XREAD`).

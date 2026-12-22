@@ -6,6 +6,9 @@ slug: /features/job-queues/
 sidebar_position: 16
 ---
 
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+
 A job queue holds work for background workers: sending email, resizing
 images, calling a slow API. SSDiskDB keeps the queue on disk, so jobs survive
 a restart, and hands each job to one worker at a time.
@@ -47,6 +50,72 @@ curl -u $U $H/queueFail -d '["emails", "1", "SMTP timeout"]'         # or: faile
 curl -u $U $H/queueAdd -d '["reports", {}, {"jobId": "daily", "repeat": {"cron": "0 7 * * 1-5"}}]'
 ```
 
+## From the SDKs {#sdks}
+
+The Node.js, Python, Go and Rust clients wrap these operations. `process`
+runs a worker loop: it reserves one job at a time per slot, acks it with the
+handler's result, or fails the attempt when the handler throws.
+
+<Tabs groupId="language" queryString="lang">
+<TabItem value="node" label="Node.js">
+
+```js
+const emails = db.queue("emails");
+await emails.add({ to: "ana@example.com" }, { attempts: 3, backoff: { type: "exponential", delay: 1000 } });
+
+// Four jobs at a time. The return value acks the job; a thrown error fails the attempt.
+const worker = emails.process(async (job, { progress }) => {
+  await progress(50);
+  return { messageId: await send(job.data) };
+}, { concurrency: 4 });
+// await worker.stop();  (finishes the jobs in hand)
+```
+
+</TabItem>
+<TabItem value="python" label="Python">
+
+```python
+emails = db.queue("emails")
+emails.add({"to": "ana@example.com"}, attempts=3, backoff={"type": "exponential", "delay": 1000})
+
+# Runs in threads; the return value acks the job, an exception fails the attempt.
+worker = emails.process(lambda job: {"messageId": send(job["data"])}, concurrency=4)
+# worker.stop()
+```
+
+</TabItem>
+<TabItem value="go" label="Go">
+
+```go
+emails := db.Queue("emails")
+emails.Add(ctx, map[string]any{"to": "ana@example.com"}, ssdiskdb.QueueAddOptions{Attempts: 3})
+
+worker := emails.Process(ctx, func(ctx context.Context, job ssdiskdb.Job) (any, error) {
+	return send(ctx, job.Data) // a nil error acks the job with the result
+}, ssdiskdb.ProcessOptions{Concurrency: 4})
+defer worker.Stop()
+```
+
+</TabItem>
+<TabItem value="rust" label="Rust">
+
+```rust
+let emails = db.queue("emails");
+emails.add(Value::from("ana@example.com"), QueueAdd::new().attempts(3)).await?;
+
+let worker = emails.process(
+    |job: Job| async move { send(job.data).await.map(Some).map_err(|e| e.to_string()) },
+    Process { concurrency: 4, ..Process::default() },
+);
+// worker.stop().await;
+```
+
+</TabItem>
+</Tabs>
+
+The dashboard's **Queues** page lists every queue with its counts, and the
+jobs in each state; a dead job can be retried or removed there.
+
 ## Operations {#operations}
 
 | Operation | Arguments | Result |
@@ -67,6 +136,7 @@ curl -u $U $H/queueAdd -d '["reports", {}, {"jobId": "daily", "repeat": {"cron":
 | `queueRemove` | `[queue, id]` | remove a job or a repeat |
 | `queueDelete` | `[queue]` | delete the queue |
 | `queueRepeats` | `[queue]` | repeat definitions with their next run |
+| `queueNames` | `[]` | the queues of this server ID (at most 1000) |
 
 A job is `{id, data, state, priority, attempts, attemptsMade, createdAt,
 runAt, startedAt, worker, leaseUntil, progress, result, error, finishedAt,

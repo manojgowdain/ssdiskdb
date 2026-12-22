@@ -7,6 +7,7 @@ import { Overview } from "../pages/Overview";
 import { Keys } from "../pages/Keys";
 import { Operations } from "../pages/Operations";
 import { PubSub } from "../pages/PubSub";
+import { Queues, Streams, Locks } from "../pages/Modules";
 import { Storage } from "../pages/Storage";
 import { Backups } from "../pages/Backups";
 import { Servers } from "../pages/Servers";
@@ -21,6 +22,9 @@ const PAGES: PageInfo[] = [
   { id: "keys", label: "Keys", intro: "Find, change and expire what is stored.", icon: "keys", group: "Data", render: () => <Keys /> },
   { id: "operations", label: "Operations", intro: "Run a single command and see its reply.", icon: "operations", group: "Data", render: () => <Operations /> },
   { id: "pubsub", label: "Pub/Sub", intro: "Watch messages go by, or send one.", icon: "pubsub", group: "Data", render: () => <PubSub /> },
+  { id: "queues", label: "Queues", intro: "Jobs waiting, running, done and failed.", icon: "queues", group: "Data", render: () => <Queues /> },
+  { id: "streams", label: "Streams", intro: "Event topics and how far each consumer group has read.", icon: "streams", group: "Data", render: () => <Streams /> },
+  { id: "locks", label: "Locks", intro: "Who holds each lock and leadership, and until when.", icon: "locks", group: "Data", render: () => <Locks /> },
   { id: "storage", label: "Storage", intro: "How much space is used, and by what.", icon: "storage", group: "Server", render: () => <Storage /> },
   { id: "backups", label: "Backups", intro: "Copies of your data, here and in your own bucket.", icon: "backups", group: "Server", render: () => <Backups /> },
   { id: "servers", label: "Allowed servers", intro: "Which applications may connect, and their keys.", icon: "servers", group: "Server", render: () => <Servers /> },

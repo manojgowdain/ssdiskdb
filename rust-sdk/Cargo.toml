@@ -24,7 +24,7 @@ base64 = "0.22"
 prost = "0.14"
 serde = "1"
 serde_json = { version = "1", features = ["float_roundtrip"] }
-tokio = { version = "1", features = ["time"] }
+tokio = { version = "1", features = ["rt", "sync", "time"] }
 tonic = { version = "0.14", default-features = false, features = ["channel", "codegen", "tls-ring", "tls-native-roots"] }
 tonic-prost = "0.14"
 

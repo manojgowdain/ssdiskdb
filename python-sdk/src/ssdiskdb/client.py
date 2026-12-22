@@ -6,13 +6,14 @@ import ssl
 from collections.abc import Iterable, Iterator, Mapping
 from datetime import datetime, timedelta, timezone
 from types import TracebackType
-from typing import Any, Literal, Optional, Type, TypeVar, Union, overload
+from typing import Any, ContextManager, Literal, Optional, Type, TypeVar, Union, overload
 
 from ._grpc import GrpcTransport
 from ._transport import HttpTransport
 from ._url import TransportName, parse_url
 from ._wire import MissingType
 from .errors import ConfigurationError
+from .helpers import Election, Lock, Queue, Topic, with_lock
 from .results import (
     AtomicResult,
     KeyEntry,
@@ -756,6 +757,38 @@ class SSDiskDB:
     def geodist(self, key: str, first: str, second: str, unit: GeoUnit = "m") -> Optional[float]:
         """The distance between two members, or ``None`` if one is missing."""
         return _float_or_none(self._read("geodist", key, first, second, unit))
+
+    # -- Queues, topics, locks, pub/sub (1.0) ---------------------------------------
+
+    def queue(self, name: str) -> Queue:
+        """A job queue: ``db.queue("emails").add({...})``, ``.process(handler, concurrency=4)``."""
+        return Queue(self, name)
+
+    def topic(self, name: str) -> Topic:
+        """An event topic: a stream with consumer groups (``.group("billing").consume(handler)``)."""
+        return Topic(self, name)
+
+    def lock(self, name: str, **options: Any) -> Lock:
+        """A distributed lock with fencing tokens; options ``ttl``, ``limit``, ``mode``, ``owner``."""
+        return Lock(self, name, **options)
+
+    def with_lock(self, name: str, **options: Any) -> ContextManager[dict[str, Any]]:
+        """``with db.with_lock("invoice-42") as lease:`` holds the lock, renewing it, for the block."""
+        return with_lock(self, name, **options)
+
+    def elect_leader(self, group: str, **options: Any) -> Election:
+        """Campaign for leader of ``group`` until ``stop()``; ``.is_leader`` tells the state."""
+        return Election(self, group, **options)
+
+    def publish(self, subject: str, message: Union[str, bytes]) -> int:
+        """Publish on a subject; returns how many subscribers received it."""
+        payload = message.encode("utf-8") if isinstance(message, str) else bytes(message)
+        return self._transport.publish(subject, payload)
+
+    def request(self, subject: str, message: Union[str, bytes], *, timeout_ms: int = 5000) -> bytes:
+        """Send a request to a subject and wait for one reply."""
+        payload = message.encode("utf-8") if isinstance(message, str) else bytes(message)
+        return self._transport.request_reply(subject, payload, timeout_ms)
 
     def geosearch(self, key: str, longitude: float, latitude: float, radius: float, unit: GeoUnit = "m") -> list[str]:
         """The members within a radius, not sorted by distance."""

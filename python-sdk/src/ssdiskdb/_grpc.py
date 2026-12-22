@@ -101,6 +101,13 @@ class GrpcTransport:
         answer = self._run("Call", {"method": action, "args_json": encoded}, read_only=read_only)
         return decode(json.loads(answer.result_json)) if answer.result_json else None
 
+    def publish(self, subject: str, payload: bytes) -> int:
+        return int(self._run("Publish", {"subject": subject, "payload": payload}, read_only=False).receivers)
+
+    def request_reply(self, subject: str, payload: bytes, timeout_ms: int) -> bytes:
+        answer = self._run("Request", {"subject": subject, "payload": payload, "timeout_ms": timeout_ms}, read_only=False)
+        return bytes(answer.payload)
+
     def handshake(self) -> None:
         answer = self._run("Handshake", {"server_id": self.server_id}, read_only=True)
         if not answer.accepted:
@@ -157,7 +164,7 @@ class GrpcTransport:
                         path, request_serializer=request.SerializeToString, response_deserializer=response.FromString
                     )
                     for name, (path, request, response) in _METHODS.items()
-                    if name in ("Handshake", "Call")  # the whole catalog goes through Call
+                    if name in ("Handshake", "Call", "Publish", "Request")  # the whole catalog goes through Call
                 }
             return self._calls[method]
 

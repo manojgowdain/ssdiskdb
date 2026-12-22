@@ -11,6 +11,7 @@ import {
 import type { SSDiskDBClient } from "./types.ts";
 
 export * from "./types.ts";
+export * from "./helpers.ts";
 export { HttpSSDiskDBClient } from "./http-client.ts";
 export { GrpcSSDiskDBClient } from "./grpc/client.ts";
 export type { GrpcTlsClientOptions, GrpcClientOptions } from "./grpc/client.ts";

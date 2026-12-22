@@ -24,6 +24,7 @@ pub const OPERATIONS: &[(&str, bool)] = &[
     ("leaderElect", false),
     ("leaderGet", true),
     ("leaderResign", false),
+    ("lockNames", true),
 ];
 
 /// Example arguments for the dashboard and `GET /v1`, as JSON.
@@ -34,6 +35,7 @@ pub fn example(name: &str) -> &'static str {
         "lockRelease" => r#"["invoice-42", "worker-1"]"#,
         "lockValid" => r#"["invoice-42", 1]"#,
         "lockInfo" => r#"["invoice-42"]"#,
+        "lockNames" => "[]",
         "leaderElect" => r#"["nightly-report", "node-1", {"ttl": 15000}]"#,
         "leaderResign" => r#"["nightly-report", "node-1"]"#,
         _ => r#"["nightly-report"]"#,
@@ -59,6 +61,22 @@ pub async fn call<S: Storage>(
     name: &str,
     args: &[Value],
 ) -> Result<Value> {
+    if name == "lockNames" {
+        // Locks and leader elections: [{ name, kind: "lock" | "election" }].
+        let mut out = Vec::new();
+        for (family, kind) in [("lk", "lock"), ("le", "election")] {
+            for n in core
+                .record_names(family, prefix, crate::queues_api::MAX_NAMES)
+                .await?
+            {
+                out.push(object(vec![
+                    ("name", Value::String(n)),
+                    ("kind", Value::String(kind.into())),
+                ]));
+            }
+        }
+        return Ok(Value::Array(out));
+    }
     let target = format!("{prefix}{}", text(args, 0, "lock name")?);
     match name {
         "lockAcquire" | "leaderElect" => {

@@ -4,6 +4,7 @@ import type { SSDiskDBClient, SetOptions, MSetEntry, BatchOperation, ScanOptions
 import { SSDISKDB_PROTO_JSON } from "./proto-schema.generated.ts";
 import { decodeValue, encodeValue } from "./value.ts";
 import { fromWire, toWire } from "../wire-json.ts";
+import { Queue, Topic, Lock, withLock as runWithLock, electLeader as startElection, type Caller, type LockOptions, type Lease, type Election } from "../helpers.ts";
 
 export interface GrpcTlsClientOptions {
   rootCert?: Buffer | string;
@@ -68,14 +69,14 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   }
 
   async handshake(): Promise<void> {
-    const response = await this.call("handshake", { serverId: this.options.serverId });
+    const response = await this.rpc("handshake", { serverId: this.options.serverId });
     if (!response.accepted) throw new Error("gRPC server rejected the client handshake");
   }
 
-  private call(method: string, request: any): Promise<any> {
+  private rpc(method: string, request: any, timeoutMs = this.timeoutMs): Promise<any> {
     if (this.closed) return Promise.reject(new Error("gRPC client is closed"));
     return new Promise((resolve, reject) => {
-      this.client[method](request, this.metadata, { deadline: Date.now() + this.timeoutMs }, (error: grpc.ServiceError | null, response: any) => {
+      this.client[method](request, this.metadata, { deadline: Date.now() + timeoutMs }, (error: grpc.ServiceError | null, response: any) => {
         if (error) {
           const safe = new Error(error.details || error.message);
           (safe as any).code = error.code;
@@ -96,7 +97,7 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   async set(key: string, value: any, options: SetOptions = {}): Promise<number> {
     // The typed Set message carries a TTL only; conditional writes go through Invoke.
     if (options.nx || options.xx || options.keepTtl || options.get) return this.invoke("set", [key, value, options]);
-    const response = await this.call("set", {
+    const response = await this.rpc("set", {
       key,
       value: this.encodeClientValue(value),
       hasTtl: options.ttl !== undefined,
@@ -106,38 +107,38 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   }
 
   async get(key: string): Promise<any> {
-    const response = await this.call("get", { key });
+    const response = await this.rpc("get", { key });
     return response.found ? this.decodeClientValue(response.value) : undefined;
   }
 
   async del(key: string, options?: { type?: string }): Promise<number> {
     // The typed Delete message carries only the key; a type filter goes through Invoke.
     if (options?.type !== undefined) return this.invoke("del", [key, options]);
-    return (await this.call("delete", { key })).affected;
+    return (await this.rpc("delete", { key })).affected;
   }
 
   async exists(key: string): Promise<boolean> {
-    return (await this.call("exists", { key })).exists;
+    return (await this.rpc("exists", { key })).exists;
   }
 
   async incr(key: string, num = 1): Promise<number> {
-    return (await this.call("incr", { key, amount: num })).value;
+    return (await this.rpc("incr", { key, amount: num })).value;
   }
 
   async expire(key: string, ttl: number): Promise<boolean> {
-    return (await this.call("expire", { key, ttlMs: ttl })).value;
+    return (await this.rpc("expire", { key, ttlMs: ttl })).value;
   }
 
   async ttl(key: string): Promise<number> {
-    return (await this.call("ttl", { key })).ttlMs;
+    return (await this.rpc("ttl", { key })).ttlMs;
   }
 
   async persist(key: string): Promise<boolean> {
-    return (await this.call("persist", { key })).value;
+    return (await this.rpc("persist", { key })).value;
   }
 
   async mget(keys: string[]): Promise<any[]> {
-    const response = await this.call("mGet", { keys });
+    const response = await this.rpc("mGet", { keys });
     return response.values.map((item: any) => item.found ? this.decodeClientValue(item.value) : undefined);
   }
 
@@ -151,11 +152,11 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
       hasTtl: entry.ttl !== undefined,
       ttlMs: entry.ttl ?? 0
     }));
-    return (await this.call("mSet", { entries: request })).affected;
+    return (await this.rpc("mSet", { entries: request })).affected;
   }
 
   async mdelete(keys: string[]): Promise<number> {
-    return (await this.call("mDelete", { keys })).affected;
+    return (await this.rpc("mDelete", { keys })).affected;
   }
 
   async batch(operations: BatchOperation[]): Promise<number> {
@@ -164,7 +165,7 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   }
 
   async hset(name: string, key: string, value: any, options: SetOptions = {}): Promise<number> {
-    return (await this.call("hashSet", {
+    return (await this.rpc("hashSet", {
       name,
       field: key,
       value: this.encodeClientValue(value),
@@ -174,16 +175,16 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   }
 
   async hget(name: string, key: string): Promise<any> {
-    const response = await this.call("hashGet", { name, field: key });
+    const response = await this.rpc("hashGet", { name, field: key });
     return response.found ? this.decodeClientValue(response.value) : undefined;
   }
 
   async hdel(name: string, key: string): Promise<number> {
-    return (await this.call("hashDelete", { name, field: key })).affected;
+    return (await this.rpc("hashDelete", { name, field: key })).affected;
   }
 
   async zset(name: string, key: string, score: number, options: SetOptions = {}): Promise<number> {
-    return (await this.call("zSet", {
+    return (await this.rpc("zSet", {
       name,
       member: key,
       score,
@@ -193,17 +194,17 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   }
 
   async zget(name: string, key: string): Promise<any> {
-    const response = await this.call("zGet", { name, member: key });
+    const response = await this.rpc("zGet", { name, member: key });
     return response.found ? this.decodeClientValue(response.value) : undefined;
   }
 
   async zdel(name: string, key: string): Promise<number> {
-    return (await this.call("zDelete", { name, member: key })).affected;
+    return (await this.rpc("zDelete", { name, member: key })).affected;
   }
 
   /** Runs a catalog operation through the generic Call RPC (SSDiskDB JSON wire format). */
   private async invoke(method: string, args: unknown[]): Promise<any> {
-    const response = await this.call("call", { method, argsJson: JSON.stringify(toWire(args)) });
+    const response = await this.rpc("call", { method, argsJson: JSON.stringify(toWire(args)) });
     return fromWire(JSON.parse(response.resultJson || "{\"$ssdb\":\"undefined\"}"));
   }
 
@@ -271,11 +272,53 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   async discard(): Promise<true> { return this.unsupported("DISCARD"); }
   async watch(): Promise<true> { return this.unsupported("WATCH"); }
   async unwatch(): Promise<true> { return this.unsupported("UNWATCH"); }
-  async publish(): Promise<number> { return this.unsupported("PUBLISH"); }
-  async subscribe(): Promise<PubSubSubscription> { return this.unsupported("SUBSCRIBE"); }
-  async unsubscribe(): Promise<number> { return this.unsupported("UNSUBSCRIBE"); }
-  async psubscribe(): Promise<PubSubSubscription> { return this.unsupported("PSUBSCRIBE"); }
-  async punsubscribe(): Promise<number> { return this.unsupported("PUNSUBSCRIBE"); }
+  /** Publishes on a subject; returns how many subscribers received it. */
+  async publish(subject: string, message: string): Promise<number> {
+    return (await this.rpc("publish", { subject, payload: Buffer.from(message) })).receivers;
+  }
+  /** Sends a request and waits for one reply (request/reply). */
+  async request(subject: string, message: string, options: { timeoutMs?: number } = {}): Promise<string> {
+    const wait = options.timeoutMs ?? 5000;
+    const reply = await this.rpc("request", { subject, payload: Buffer.from(message), timeoutMs: wait }, wait + 2000);
+    return Buffer.from(reply.payload).toString();
+  }
+  /** Receives messages on a subject (NATS rules: "*" one token, ">" the rest). */
+  async subscribe(subject: string, listener: (message: string, subject: string, replyTo?: string) => void): Promise<PubSubSubscription> {
+    return this.listen(subject, (m) => listener(m.message, m.subject, m.replyTo));
+  }
+  async unsubscribe(subject?: string): Promise<number> { return this.closeSubscriptions(subject); }
+  /** Like subscribe(), with the listener called as (subject, message). */
+  async psubscribe(pattern: string, listener: (channel: string, message: string) => void): Promise<PubSubSubscription> {
+    return this.listen(pattern, (m) => listener(m.subject, m.message));
+  }
+  async punsubscribe(pattern?: string): Promise<number> { return this.closeSubscriptions(pattern); }
+
+  private readonly subscriptions = new Map<string, Set<PubSubSubscription>>();
+  private async listen(subject: string, deliver: (m: { subject: string; message: string; replyTo?: string }) => void): Promise<PubSubSubscription> {
+    if (this.closed) throw new Error("gRPC client is closed");
+    const stream = this.client.subscribe({ subjects: [subject] }, this.metadata);
+    // The server sends its headers once the subscription is registered.
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, this.timeoutMs);
+      stream.once("metadata", () => { clearTimeout(timer); resolve(); });
+      stream.once("error", (error: grpc.ServiceError) => { clearTimeout(timer); reject(new Error(error.details || error.message)); });
+    });
+    stream.on("data", (m: any) => deliver({ subject: m.subject, message: Buffer.from(m.payload).toString(), replyTo: m.replyTo || undefined }));
+    stream.on("error", () => undefined);
+    const set = this.subscriptions.get(subject) ?? new Set();
+    this.subscriptions.set(subject, set);
+    const subscription: PubSubSubscription = { unsubscribe: () => { stream.cancel(); set.delete(subscription); } };
+    set.add(subscription);
+    return subscription;
+  }
+  private closeSubscriptions(subject?: string): number {
+    let closed = 0;
+    for (const [name, set] of this.subscriptions) {
+      if (subject !== undefined && name !== subject) continue;
+      for (const subscription of [...set]) { subscription.unsubscribe(); closed++; }
+    }
+    return closed;
+  }
   async pubsubChannels(): Promise<string[]> { return this.unsupported("PUBSUB CHANNELS"); }
   async pubsubNumsub(): Promise<number> { return this.unsupported("PUBSUB NUMSUB"); }
   async setbit(...args: any[]): Promise<number> { return this.invoke("setbit", args); }
@@ -312,10 +355,31 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   }
 
   async stats(): Promise<StatsSnapshot> {
-    return this.call("stats", {});
+    return this.rpc("stats", {});
+  }
+
+
+  // --- 1.0 helpers (step 12.9): any operation, queues, topics, locks, leader election.
+  /** Runs any engine operation by name, e.g. call("queueCounts", "emails"). */
+  async call(operation: string, ...args: unknown[]): Promise<any> { return this.invoke(operation, args); }
+  private get caller(): Caller { return (operation, args) => this.invoke(operation, args); }
+  /** A job queue. */
+  queue<T = any>(name: string): Queue<T> { return new Queue<T>(this.caller, name); }
+  /** An event topic (a stream with consumer groups). */
+  topic<F = Record<string, any>>(name: string): Topic<F> { return new Topic<F>(this.caller, name); }
+  /** A distributed lock with fencing tokens. */
+  lock(name: string, options?: LockOptions): Lock { return new Lock(this.caller, name, options); }
+  /** Runs fn while holding lock `name`, renewing it in the background. */
+  withLock<R>(name: string, fn: (lease: Lease) => R | Promise<R>, options?: LockOptions & { wait?: number }): Promise<R> {
+    return runWithLock(this.caller, name, fn, options);
+  }
+  /** Campaigns for leader of `group` until stopped. */
+  electLeader(group: string, options?: { candidate?: string; ttl?: number; onChange?: (isLeader: boolean) => void }): Election {
+    return startElection(this.caller, group, options);
   }
 
   async close(): Promise<void> {
+    this.closeSubscriptions();
     this.closed = true;
     this.client.close();
   }

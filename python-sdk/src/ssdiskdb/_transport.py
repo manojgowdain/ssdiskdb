@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import http.client
 import json
 import os
@@ -68,6 +69,16 @@ class HttpTransport:
         ).encode("ascii")
         answer = self.request("POST", "/api/rpc", payload, read_only=read_only)
         return decode(answer.get("result"))
+
+    def publish(self, subject: str, payload: bytes) -> int:
+        body = json.dumps({"subject": subject, **_message(payload)}).encode("ascii")
+        return int(self.request("POST", "/v1/publish", body, read_only=False)["receivers"])
+
+    def request_reply(self, subject: str, payload: bytes, timeout_ms: int) -> bytes:
+        body = json.dumps({"subject": subject, "timeoutMs": timeout_ms, **_message(payload)}).encode("ascii")
+        answer = self.request("POST", "/v1/request", body, read_only=False)
+        message = answer.get("message", "")
+        return base64.b64decode(message) if answer.get("encoding") == "base64" else message.encode("utf-8")
 
     def handshake(self) -> None:
         version = self.request("GET", "/api/handshake", read_only=True).get("server_version")
@@ -196,3 +207,11 @@ def _parse(status: int, data: bytes, read_only: bool) -> dict[str, Any]:
     if message.startswith("RPC Error: "):
         message = message[len("RPC Error: ") :]
     raise OperationError(message or f"HTTP status {status}", status=status)
+
+
+def _message(payload: bytes) -> dict[str, str]:
+    """A pub/sub message body: text when it is UTF-8, otherwise base64."""
+    try:
+        return {"message": payload.decode("utf-8"), "encoding": "utf8"}
+    except UnicodeDecodeError:
+        return {"message": base64.b64encode(payload).decode("ascii"), "encoding": "base64"}

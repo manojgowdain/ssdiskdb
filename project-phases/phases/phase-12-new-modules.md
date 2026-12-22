@@ -47,7 +47,7 @@
   subjects, configurable like `notify-keyspace-events`.
 - [x] **12.8 Atomic MULTI/EXEC and WATCH.** One atomic batch; `WATCH`
   aborts `EXEC` on change.
-- [ ] **12.9 SDKs and dashboard.** Queue, topic, lock and pub/sub helpers in
+- [x] **12.9 SDKs and dashboard.** Queue, topic, lock and pub/sub helpers in
   the Node, Python, Go and Rust SDKs; dashboard pages for Queues, Streams
   and Locks.
 

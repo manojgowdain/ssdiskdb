@@ -138,6 +138,55 @@ impl Client {
         T::read(answer)
     }
 
+    /// Publishes a message on a subject (NATS rules: `*` one token, `>` the
+    /// rest). Returns how many subscribers received it.
+    pub async fn publish(&self, subject: &str, message: impl Into<Vec<u8>>) -> Result<u64> {
+        let payload = message.into();
+        self.limit(Access::Write, async {
+            match &self.inner.wire {
+                Wire::Grpc(grpc) => grpc.publish(subject, payload).await,
+                #[cfg(feature = "http")]
+                Wire::Http(http) => {
+                    use base64::Engine;
+                    let message = base64::engine::general_purpose::STANDARD.encode(&payload);
+                    let answer =
+                        http.post("publish", serde_json::json!({"subject": subject, "message": message, "encoding": "base64"})).await?;
+                    answer.get("receivers").and_then(Json::as_u64).ok_or_else(|| Error::Answer("no receivers in the answer".into()))
+                }
+            }
+        })
+        .await
+    }
+
+    /// Sends a request to a subject and waits up to `timeout` for one reply.
+    pub async fn request(&self, subject: &str, message: impl Into<Vec<u8>>, timeout: Duration) -> Result<Vec<u8>> {
+        let payload = message.into();
+        let ms = u32::try_from(timeout.as_millis()).unwrap_or(u32::MAX).max(1);
+        let work = async {
+            match &self.inner.wire {
+                Wire::Grpc(grpc) => grpc.request_reply(subject, payload, ms).await,
+                #[cfg(feature = "http")]
+                Wire::Http(http) => {
+                    use base64::Engine;
+                    let engine = base64::engine::general_purpose::STANDARD;
+                    let body =
+                        serde_json::json!({"subject": subject, "message": engine.encode(&payload), "encoding": "base64", "timeoutMs": ms});
+                    let answer = http.post("request", body).await?;
+                    let text = answer.get("message").and_then(Json::as_str).unwrap_or_default();
+                    if answer.get("encoding").and_then(Json::as_str) == Some("base64") {
+                        engine.decode(text).map_err(|e| Error::Answer(e.to_string()))
+                    } else {
+                        Ok(text.as_bytes().to_vec())
+                    }
+                }
+            }
+        };
+        // The server waits `timeout` itself; allow it a little longer to answer.
+        tokio::time::timeout(timeout + Duration::from_secs(2), work)
+            .await
+            .unwrap_or_else(|_| Err(Error::Connection { message: "no reply in time".into(), timeout: true, outcome_unknown: true }))
+    }
+
     async fn limit<T>(&self, access: Access, work: impl Future<Output = Result<T>>) -> Result<T> {
         let Some(limit) = self.inner.timeout else {
             return work.await;
