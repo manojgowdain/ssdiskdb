@@ -78,15 +78,39 @@ redis-cli XAUTOCLAIM orders billing worker-2 60000 0-0 COUNT 10      # take over
 
 Deleting the stream with `DEL` deletes its groups. Trimming it to nothing keeps them. `RENAME` and `COPY` do not carry groups.
 
+## Event topics over the native API {#topics}
+
+The same consumer groups are available as operations, over HTTP (`POST /v1/<operation>`), gRPC `Call` and the
+dashboard's Operations page. A topic is a stream with one consumer group per
+service that reads it:
+
+```bash
+U=my-app:<api-key>; H=http://localhost:8971/v1
+curl -u $U $H/xgroupCreate -d '["orders", "billing", "$", {"mkstream": true}]'
+curl -u $U $H/xadd         -d '["orders", {"id": 1042, "total": 99.5}]'
+curl -u $U $H/xreadgroup   -d '["billing", "worker-1", {"orders": ">"}, {"count": 10, "block": 5000}]'
+curl -u $U $H/xack         -d '["orders", "billing", ["<entry id>"]]'
+```
+
+`xreadgroup` with `block` waits (at most 60 seconds) until an entry arrives,
+so a worker can long-poll over HTTP. The other operations are `xpending`,
+`xclaim`, `xautoclaim`, `xinfoGroups`, `xgroupSetId`, `xgroupDestroy`,
+`xgroupCreateConsumer`, `xgroupDelConsumer`, `xlen`, `xdel` and `xtrim`
+(`{"maxlen": n}`, `{"minid": id}` or `{"maxage": ms}`).
+
+**Replay:** entry IDs are `<milliseconds>-<sequence>`, so `xread` from
+`"<ms>-0"` replays from a point in time, and `xgroupSetId` moves a group back
+(`"0-0"` for everything) or forward.
+
 ## Limitations and trade-offs {#limitations}
 
-The SSDiskDB clients (Node.js, Python, Go, Rust, Java) have no consumer groups, blocking reads or trimming yet; use the Redis protocol for those ([Redis compatibility](/resp/#cmd-streams)). Whole-value serialization makes large streams expensive to update. The API is available in the Node.js, Python and Go clients, over HTTP RPC, over gRPC and over the Redis protocol (`XADD`, `XRANGE`, `XREAD`).
+The SSDiskDB clients (Node.js, Python, Go, Rust, Java) get typed topic methods in a later step; until then, use the operations above over HTTP or gRPC, or the Redis protocol. Over the Redis protocol everything works with Redis libraries ([Redis compatibility](/resp/#cmd-streams)). Whole-value serialization makes large streams expensive to update. The API is available in the Node.js, Python and Go clients, over HTTP RPC, over gRPC and over the Redis protocol (`XADD`, `XRANGE`, `XREAD`).
 
 ## Frequently asked questions {#faq}
 
 ### Are stream consumer groups supported? {#faq-1}
 
-Yes, over the Redis protocol: `XGROUP`, `XREADGROUP`, `XACK`, `XPENDING`, `XCLAIM` and `XAUTOCLAIM` work as in Redis (see [Consumer groups](#consumer-groups)). The SSDiskDB clients get them later.
+Yes, over the Redis protocol: `XGROUP`, `XREADGROUP`, `XACK`, `XPENDING`, `XCLAIM` and `XAUTOCLAIM` work as in Redis (see [Consumer groups](#consumer-groups)). They are also [operations](#topics) over HTTP and gRPC; typed methods in the SSDiskDB clients come later.
 
 ### Is SSDiskDB Streams a Redis Streams replacement? {#faq-2}
 

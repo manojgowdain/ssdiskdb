@@ -17,6 +17,7 @@ mod resp;
 mod rest;
 pub mod rpc;
 pub mod scope;
+pub mod streams_api;
 mod telemetry;
 pub mod wire;
 /// Engine version.

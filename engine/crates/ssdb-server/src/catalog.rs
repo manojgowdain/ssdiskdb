@@ -39,3 +39,27 @@ pub fn catalog() -> &'static Catalog {
         serde_json::from_str(include_str!("../catalog.json")).expect("generated catalog")
     })
 }
+
+/// The 1.0 operations added next to the frozen inventory (`streams_api`).
+fn added() -> &'static [DataOperation] {
+    static ADDED: OnceLock<Vec<DataOperation>> = OnceLock::new();
+    ADDED.get_or_init(|| {
+        crate::streams_api::OPERATIONS
+            .iter()
+            .map(|(name, read_only)| DataOperation {
+                name: (*name).into(),
+                read_only: *read_only,
+                requires_confirmation: false,
+                admin_only: false,
+            })
+            .collect()
+    })
+}
+/// Every public data operation: the 95 frozen ones, then the 1.0 additions.
+pub fn data_operations() -> impl Iterator<Item = &'static DataOperation> {
+    catalog().data.iter().chain(added())
+}
+/// Find a public data operation by name.
+pub fn find_data(name: &str) -> Option<&'static DataOperation> {
+    data_operations().find(|op| op.name == name)
+}

@@ -234,3 +234,92 @@ impl<S: Storage> Core<S> {
         Ok(results)
     }
 }
+
+/// How `xtrim` shortens a stream.
+#[derive(Debug, Clone, PartialEq)]
+pub enum StreamTrim {
+    /// Keep at most this many newest entries (`MAXLEN`).
+    MaxLen(usize),
+    /// Remove entries with an ID lower than this one (`MINID`).
+    MinId(String),
+    /// Remove entries older than this many milliseconds (`MAXAGE`, an SSDiskDB extension).
+    MaxAge(u64),
+}
+
+impl<S: Storage> Core<S> {
+    /// Number of entries in a stream (0 when it does not exist).
+    pub async fn xlen(&self, key: &str) -> Result<usize> {
+        Ok(self.stream_entries(key).await?.len())
+    }
+
+    /// Delete entries by ID; returns how many existed.
+    pub async fn xdel(&self, key: &str, ids: &[String]) -> Result<usize> {
+        let ids = ids
+            .iter()
+            .map(|id| parse_id(id))
+            .collect::<Result<Vec<_>>>()?;
+        self.edit_stream(key, |entries| {
+            let before = entries.len();
+            entries.retain(|e| !ids.contains(&stored_id(e)));
+            Ok(before - entries.len())
+        })
+        .await
+    }
+
+    /// Trim a stream; returns how many entries were removed.
+    pub async fn xtrim(&self, key: &str, trim: &StreamTrim) -> Result<usize> {
+        let min = match trim {
+            StreamTrim::MaxLen(_) => None,
+            StreamTrim::MinId(id) => Some(parse_id(id)?),
+            StreamTrim::MaxAge(age) => Some(Id {
+                ms: self.now().saturating_sub(*age) as f64,
+                seq: 0.0,
+            }),
+        };
+        self.edit_stream(key, |entries| {
+            let before = entries.len();
+            match (trim, min) {
+                (StreamTrim::MaxLen(size), _) => {
+                    entries.drain(..before.saturating_sub(*size));
+                }
+                (_, Some(min)) => entries.retain(|e| stored_id(e) >= min),
+                _ => {}
+            }
+            Ok(before - entries.len())
+        })
+        .await
+    }
+}
+
+#[cfg(test)]
+mod trim_tests {
+    use super::StreamTrim;
+    use crate::core::Core;
+    use crate::value::Value;
+
+    #[tokio::test]
+    async fn xlen_xdel_xtrim() {
+        let core = Core::open(ssdb_storage::MemStorage::new(), Default::default())
+            .await
+            .unwrap();
+        let f = Value::Object(vec![("n".into(), Value::Number(1.0))]);
+        for id in ["1-0", "2-0", "3-0", "4-0", "5-0"] {
+            core.xadd("s", &f, &Value::String(id.into())).await.unwrap();
+        }
+        assert_eq!(core.xlen("s").await.unwrap(), 5);
+        assert_eq!(core.xlen("missing").await.unwrap(), 0);
+        assert_eq!(
+            core.xdel("s", &["2-0".into(), "9-0".into()]).await.unwrap(),
+            1
+        );
+        assert_eq!(
+            core.xtrim("s", &StreamTrim::MinId("4-0".into()))
+                .await
+                .unwrap(),
+            2
+        );
+        assert_eq!(core.xtrim("s", &StreamTrim::MaxLen(1)).await.unwrap(), 1);
+        assert_eq!(core.xlen("s").await.unwrap(), 1);
+        assert!(core.xdel("s", &["nope".into()]).await.is_err());
+    }
+}

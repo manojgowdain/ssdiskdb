@@ -1,5 +1,5 @@
 //! Public REST data API. Every data call passes through authenticated scope.
-use crate::{catalog::catalog, http::HttpState, rpc};
+use crate::{http::HttpState, rpc};
 use axum::{
     body::Bytes,
     extract::{ConnectInfo, OriginalUri, State},
@@ -285,7 +285,7 @@ async fn execute(
             )
                 .into_response());
         }
-        let entries:Vec<_>=catalog().data.iter().map(|op|serde_json::json!({"name":op.name,"methods":if op.read_only{vec!["GET","POST"]}else{vec!["POST"]},"category":spec()["paths"][format!("/v1/{}",op.name)]["post"]["tags"][0],"example":spec()["paths"][format!("/v1/{}",op.name)]["post"]["requestBody"]["content"]["application/json"]["example"]})).collect();
+        let entries:Vec<_>=crate::catalog::data_operations().map(|op|serde_json::json!({"name":op.name,"methods":if op.read_only{vec!["GET","POST"]}else{vec!["POST"]},"category":if crate::streams_api::is_stream_operation(&op.name){serde_json::json!("Streams")}else{spec()["paths"][format!("/v1/{}",op.name)]["post"]["tags"][0].clone()},"example":if crate::streams_api::is_stream_operation(&op.name){serde_json::from_str(crate::streams_api::example(&op.name)).unwrap_or_default()}else{spec()["paths"][format!("/v1/{}",op.name)]["post"]["requestBody"]["content"]["application/json"]["example"].clone()}})).collect();
         return Ok(axum::Json(serde_json::json!({"documentation":"https://ssdiskdb.js.org/rest-api/","openapi":"/v1/openapi.json","operations":entries})).into_response());
     }
     let (claim, key) = credentials(headers);
@@ -318,16 +318,12 @@ async fn execute(
         }
         return key_resource(state, &id, &key, method, &query, headers, body).await;
     }
-    let op = catalog()
-        .data
-        .iter()
-        .find(|op| op.name == name)
-        .ok_or_else(|| {
-            error(
-                StatusCode::NOT_FOUND,
-                format!("There is no operation called {name}. GET /v1 lists them."),
-            )
-        })?;
+    let op = crate::catalog::find_data(name).ok_or_else(|| {
+        error(
+            StatusCode::NOT_FOUND,
+            format!("There is no operation called {name}. GET /v1 lists them."),
+        )
+    })?;
     let args = if method == Method::GET {
         if !op.read_only {
             return Err(error(

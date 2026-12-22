@@ -44,6 +44,10 @@ impl Scope {
             id: id.into(),
         }
     }
+    /// The namespace prefix of this server ID.
+    pub fn prefix(&self) -> &str {
+        &self.prefix
+    }
     /// Prefix a logical key.
     pub fn key(&self, key: &str) -> String {
         format!("{}{key}", self.prefix)

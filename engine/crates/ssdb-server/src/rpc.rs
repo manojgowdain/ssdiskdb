@@ -1,5 +1,5 @@
 //! Scoped operation dispatch shared by the public transports.
-use crate::{catalog::catalog, scope::Scope};
+use crate::{catalog::find_data, scope::Scope};
 use ssdb_core::{
     core::{Core, CoreError, Result},
     scan::{KeyPageOptions, ScanKeysOptions, ScanOptions},
@@ -9,13 +9,16 @@ use ssdb_storage::Storage;
 
 /// Call a catalog operation from an authenticated namespace.
 pub async fn call<S: Storage>(core: &Core<S>, id: &str, name: &str, args: Value) -> Result<Value> {
-    if !catalog().data.iter().any(|op| op.name == name) {
+    if find_data(name).is_none() {
         return Err(CoreError::Type(format!("Unknown operation: {name}")));
     }
     let Value::Array(mut args) = args else {
         return Err(CoreError::Type("Arguments must be a JSON array".into()));
     };
     let scope = Scope::new(id);
+    if crate::streams_api::is_stream_operation(name) {
+        return crate::streams_api::call(core, scope.prefix(), name, &args).await;
+    }
     if scope.arguments(name, &mut args)? {
         let result = ssdb_core::dispatch::dispatch(core, name, &args).await?;
         return if name == "xread" {

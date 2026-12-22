@@ -319,10 +319,7 @@ impl SsDiskDbAdmin for AdminService {
         self.auth(&r)?;
         let r = r.into_inner();
         let name = &r.method;
-        let op = catalog()
-            .data
-            .iter()
-            .find(|o| &o.name == name)
+        let op = crate::catalog::find_data(name)
             .ok_or_else(|| Status::invalid_argument(format!("Unknown operation: {name}")))?;
         let Value::Array(args) = parse(&r.args_json)? else {
             return Err(Status::invalid_argument("Arguments must be a JSON array"));
@@ -336,6 +333,13 @@ impl SsDiskDbAdmin for AdminService {
             return Err(Status::invalid_argument(format!(
                 "{name} requires confirmation"
             )));
+        }
+        if crate::streams_api::is_stream_operation(name) {
+            return fn_result(
+                crate::streams_api::call(&self.core, "", name, &args)
+                    .await
+                    .map_err(status)?,
+            );
         }
         fn_result(
             ssdb_core::dispatch::dispatch(&self.core, name, &args)
@@ -355,11 +359,21 @@ impl SsDiskDbAdmin for AdminService {
         self.auth(&r)?;
         let spec: serde_json::Value =
             serde_json::from_str(include_str!("../../../../api-spec/openapi.json")).unwrap();
-        let operations = catalog()
-            .data
-            .iter()
+        let operations = crate::catalog::data_operations()
             .map(|op| {
                 let desc = &spec["paths"][format!("/v1/{}", op.name)]["post"];
+                if crate::streams_api::is_stream_operation(&op.name) {
+                    return Operation {
+                        name: op.name.clone(),
+                        category: "Streams".into(),
+                        read_only: op.read_only,
+                        requires_confirmation: false,
+                        admin_only: false,
+                        dashboard_visible: true,
+                        maintenance: false,
+                        example_args_json: crate::streams_api::example(&op.name).into(),
+                    };
+                }
                 Operation {
                     name: op.name.clone(),
                     category: desc["tags"][0].as_str().unwrap_or("").into(),

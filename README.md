@@ -12,7 +12,7 @@ A web **dashboard** and a **CLI** manage it.
 > [!IMPORTANT]
 > **SSDiskDB 1.0.0 is in its final stage.** The Rust engine, the Go
 > dashboard and CLI, and all five 1.0 clients are built and tested
-> (137 of 200 planned steps; 134 of the 146 steps needed for 1.0.0). What is
+> (138 of 200 planned steps; 134 of the 146 steps needed for 1.0.0). What is
 > left before the release: the messaging modules in progress (Phase 12), then
 > packaging, benchmarks and the release itself (Phase 14). Live progress:
 > [`project-phases/STATUS.md`](project-phases/STATUS.md).
@@ -303,7 +303,7 @@ same results, byte for byte.
 | 5 Rust core · 6 Rust server | ✅ done |
 | 7 Go dashboard · 8 Frontend · 9 Go CLI | ✅ done |
 | 10 Node.js SDK 1.0 · 11 Python, Go, Rust and Java SDKs | ✅ done |
-| 12 All-in-one modules: Pub/Sub ✅, blocking operations ✅, stream consumer groups ✅, event topics, job queues, locks, keyspace events, MULTI/EXEC | 🔄 3 of 9 |
+| 12 All-in-one modules: Pub/Sub ✅, blocking operations ✅, stream consumer groups ✅, event topics ✅, job queues, locks, keyspace events, MULTI/EXEC | 🔄 4 of 9 |
 | 13 Security: hashed API keys, scopes, encrypted secrets, per-key limits, audit, tracing | ⏳ next |
 | 14 Release 1.0.0: packages, installers, benchmarks, docs | ⏳ |
 | 15–17 Cluster (Raft), Backups 2.0, CLI 2.0 | ⏳ after 1.0 |

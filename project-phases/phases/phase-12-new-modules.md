@@ -36,7 +36,7 @@
   `BZPOPMIN/MAX`, `XREAD BLOCK`, with timeouts and cancel on disconnect.
 - [x] **12.3 Stream consumer groups.** `XGROUP`, `XREADGROUP`, `XACK`,
   `XPENDING`, `XCLAIM`, `XAUTOCLAIM`; retention by count, id and age.
-- [ ] **12.4 Event topics (Kafka-style).** SDK helper on streams: consume
+- [x] **12.4 Event topics (Kafka-style).** SDK helper on streams: consume
   with a group, auto-ack, replay from an offset or a time.
 - [ ] **12.5 Job queues (BullMQ-style).** Delay, priority, attempts and
   backoff, visibility timeout, ack/fail, dead letters, cron jobs, progress,
