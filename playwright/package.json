@@ -1,0 +1,19 @@
+{
+  "name": "@ssdiskdb/e2e",
+  "private": true,
+  "version": "1.0.0",
+  "description": "End-to-end tests: the Rust engine and the Go dashboard, driven over HTTP and in a real browser.",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project=dashboard",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.9.3"
+  }
+}

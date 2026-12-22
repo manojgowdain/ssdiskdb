@@ -298,7 +298,7 @@ func TestEdgeCasesInfiniteScoresBinaryKeysTransientErrorsCommands(t *testing.T) 
 			}
 			return bulk([]byte("recovered"))
 		case "INFO":
-			return bulk([]byte("# Commandstats\r\ncmdstat_get:calls=10,usec=1\r\ncmdstat_xgroup|create:calls=2,usec=1\r\ncmdstat_client|setinfo:calls=4,usec=1\r\n"))
+			return bulk([]byte("# Commandstats\r\ncmdstat_get:calls=10,usec=1\r\ncmdstat_function|load:calls=2,usec=1\r\ncmdstat_client|setinfo:calls=4,usec=1\r\n"))
 		}
 		return ""
 	})
@@ -321,7 +321,7 @@ func TestEdgeCasesInfiniteScoresBinaryKeysTransientErrorsCommands(t *testing.T) 
 		t.Fatalf("failures = %+v", r.Failed)
 	}
 	cmds, err := AnalyzeCommands(src)
-	if err != nil || len(cmds.Unsupported) != 1 || cmds.Unsupported[0].Command != "XGROUP" {
+	if err != nil || len(cmds.Unsupported) != 1 || cmds.Unsupported[0].Command != "FUNCTION" {
 		t.Fatalf("commands = %+v, %v", cmds, err)
 	}
 	if cmds.Commands[0] != (CommandUsage{"GET", 10, true}) || cmds.Commands[1] != (CommandUsage{"CLIENT", 4, true}) {

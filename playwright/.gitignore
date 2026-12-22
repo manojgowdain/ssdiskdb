@@ -1,0 +1,7 @@
+node_modules/
+.state/
+test-results/
+playwright-report/
+blob-report/
+test-results-suites/
+playwright-report-suites/
