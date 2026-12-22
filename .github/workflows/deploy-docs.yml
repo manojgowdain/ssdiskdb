@@ -1,12 +1,15 @@
 name: Deploy docs
 
 # Publishes docs/ (Docusaurus) to GitHub Pages at https://ssdiskdb.js.org.
+# Automatic deploy on push to main is paused while the 1.0.0 docs are being
+# finished. Publish by hand (Actions > Deploy docs > Run workflow), or
+# uncomment the push trigger below to deploy again on every merge.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "docs/**"
-      - ".github/workflows/deploy-docs.yml"
+  # push:
+  #   branches: [main]
+  #   paths:
+  #     - "docs/**"
+  #     - ".github/workflows/deploy-docs.yml"
   workflow_dispatch:
 
 permissions:
