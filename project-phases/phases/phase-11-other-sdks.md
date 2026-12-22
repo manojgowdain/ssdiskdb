@@ -1,5 +1,7 @@
 # Phase 11: Other SDKs (7 steps)
 
+> **Transport option (owner, 2026-12-22).** Each SDK accepts the plain `ssdiskdb://` URI with a transport option, `grpc` (default), `http` or `https`, in its own style (keyword argument, option struct, builder), as step 10.4 does for Node. Each step's Check covers it.
+
 > **Performance (plan G.9).** For each backend SDK verify persistent gRPC channel reuse, reconnect and close under concurrent load. Never automatically replay ambiguous writes.
 
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).

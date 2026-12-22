@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { formatRate, niceTicks } from "../charts";
 
 export interface LineSeries { id: string; label: string; color: string; values: number[] }
@@ -49,15 +49,18 @@ export function LineChart({ title, times: allTimes, series: allSeries, windowMs,
   const [showTable, setShowTable] = useState(false);
 
   const narrow = width < NARROW;
+  const clipId = `chart-clip-${useId().replace(/:/g, "")}`;
   const plotWidth = width - MARGIN.left - (narrow ? 10 : 84);
   const plotHeight = height - MARGIN.top - MARGIN.bottom;
-  const end = allTimes.at(-1) ?? 0;
+  const end = allTimes.length ? Math.max(...allTimes) : 0;
   const start = end - windowMs;
-  // Callers may keep more history than the window shows. Older samples would be
-  // drawn left of the plot (and over the page), and could set the scale.
-  const from = Math.max(0, allTimes.findIndex((at) => at >= start));
-  const times = from === 0 ? allTimes : allTimes.slice(from);
-  const series = from === 0 ? allSeries : allSeries.map((line) => ({ ...line, values: line.values.slice(from) }));
+  // Callers may keep more history than the window shows, and samples can arrive
+  // out of order. Older samples would be drawn left of the plot (over the page)
+  // and could set the scale, so only samples inside the window are kept, in time
+  // order; the plot is also clipped (see clipId).
+  const keep = allTimes.map((at, index) => ({ at, index })).filter(({ at }) => at >= start && at <= end).sort((a, b) => a.at - b.at);
+  const times = keep.map(({ at }) => at);
+  const series = allSeries.map((line) => ({ ...line, values: keep.map(({ index }) => line.values[index] ?? 0) }));
   const ticks = niceTicks(Math.max(0, ...series.flatMap((line) => line.values)));
   const top = ticks.at(-1)!;
   const x = (at: number) => MARGIN.left + ((at - start) / windowMs) * plotWidth;
@@ -111,7 +114,12 @@ export function LineChart({ title, times: allTimes, series: allSeries, windowMs,
         onBlur={() => setActive(null)}
         onKeyDown={onKeyDown}
       >
-        <svg width={width} height={height} aria-hidden="true">
+        <svg width={width} height={height} aria-hidden="true" overflow="hidden">
+          <defs>
+            <clipPath id={clipId}>
+              <rect x={MARGIN.left - 5} y={MARGIN.top - 5} width={plotWidth + 10} height={plotHeight + 10} />
+            </clipPath>
+          </defs>
           {ticks.map((tick) => (
             <g key={tick}>
               <line className={tick === 0 ? "chart-baseline" : "chart-grid"} x1={MARGIN.left} x2={MARGIN.left + plotWidth} y1={y(tick)} y2={y(tick)} />
@@ -121,6 +129,7 @@ export function LineChart({ title, times: allTimes, series: allSeries, windowMs,
           {[windowMs, windowMs / 2, 0].map((msAgo, index) => (
             <text key={msAgo} className="chart-tick" x={x(end - msAgo)} y={height - 8} textAnchor={index === 0 ? "start" : index === 2 ? "end" : "middle"}>{ago(msAgo)}</text>
           ))}
+          <g clipPath={`url(#${clipId})`}>
           {series.map((line) => (
             <path
               key={line.id}
@@ -129,6 +138,7 @@ export function LineChart({ title, times: allTimes, series: allSeries, windowMs,
               d={line.values.map((value, index) => `${index === 0 ? "M" : "L"}${x(times[index]).toFixed(1)},${y(value).toFixed(1)}`).join(" ")}
             />
           ))}
+          </g>
           {point !== null && <line className="chart-crosshair" x1={x(times[point])} x2={x(times[point])} y1={MARGIN.top} y2={MARGIN.top + plotHeight} />}
           {last >= 0 && series.map((line) => {
             const index = point ?? last;

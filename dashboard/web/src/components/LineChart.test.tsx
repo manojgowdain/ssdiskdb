@@ -33,6 +33,20 @@ describe("LineChart", () => {
     expect(container.querySelector("svg")!.textContent).not.toMatch(/900|1,000|1000/);
   });
 
+  it("keeps lines inside the plot when samples arrive out of order", () => {
+    // A late sample from long before the window, after newer ones, as a restarted poller can send.
+    const mixed = [100_000, 102_000, 1_000, 104_000];
+    const { container } = render(
+      <LineChart title="Ops" times={mixed} series={[{ id: "ops", label: "ops/s", color: "#338ced", values: [1, 2, 900, 3] }]} windowMs={120_000} />
+    );
+    const svg = container.querySelector("svg")!;
+    const xs = [...(svg.querySelector("path.chart-line")!.getAttribute("d") ?? "").matchAll(/[ML](-?[\d.]+),/g)].map((m) => Number(m[1]));
+    expect(xs.length).toBe(3);
+    expect(xs).toEqual([...xs].sort((a, b) => a - b));
+    expect(Math.min(...xs)).toBeGreaterThanOrEqual(44);
+    expect(svg.querySelector("path.chart-line")!.closest("g")!.getAttribute("clip-path")).toMatch(/^url\(#chart-clip-/);
+  });
+
   it("shows every value in a table view, newest first", async () => {
     render(<LineChart title="Throughput" times={times} series={series} windowMs={10_000} />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Show table" }));

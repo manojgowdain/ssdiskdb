@@ -1,8 +1,8 @@
-// Command ssdiskdb is the SSDiskDB 1.0 CLI. It prints its version until it is ported
-// (see project-phases/).
+// Command ssdiskdb is the SSDiskDB 1.0 CLI.
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -20,6 +20,10 @@ import (
 
 func main() {
 	if err := run(os.Stdout); err != nil {
+		var exit exitCode
+		if errors.As(err, &exit) {
+			os.Exit(int(exit))
+		}
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -27,7 +31,7 @@ func main() {
 
 // run writes the program's output to w.
 func run(w io.Writer) error {
-	root := &cobra.Command{Use: "ssdiskdb", Short: "Persistent Storage. Intelligent Caching.", SilenceUsage: true}
+	root := &cobra.Command{Use: "ssdiskdb", Short: "Persistent Storage. Intelligent Caching.", SilenceUsage: true, SilenceErrors: true}
 	root.SetOut(w)
 	root.SetErr(w)
 	root.SetArgs(os.Args[1:])
@@ -50,9 +54,12 @@ func run(w io.Writer) error {
 	}
 	root.AddCommand(serviceCommand(w))
 	root.AddCommand(dbCommand(), ttlCommand("ttl"), ttlCommand("expire"), ttlCommand("persist"))
-	for _, name := range []string{"info", "backup", "restore", "verify", "credentials", "server", "subaccount", "migrate", "self"} {
-		root.AddCommand(&cobra.Command{Use: name, RunE: func(cmd *cobra.Command, _ []string) error { return fmt.Errorf("%s is not implemented yet", cmd.Name()) }})
-	}
+	root.AddCommand(maintenanceCommands()...)
+	root.AddCommand(backupCommands()...)
+	root.AddCommand(backupsCommand())
+	root.AddCommand(accountCommands()...)
+	root.AddCommand(migrateCommand())
+	root.AddCommand(selfCommand(w))
 	return root.Execute()
 }
 

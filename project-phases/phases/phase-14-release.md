@@ -1,4 +1,4 @@
-# Phase 14: Release 1.0.0 (9 steps; runs before 12 and 13)
+# Phase 14: Release 1.0.0 (12 steps; runs before 12 and 13; 14.9–14.11 run right after Phase 9)
 
 > **Performance (plan G.9).** Before release check the G.9 benchmark report, dashboard readings under load and reopening 0.5 data without layout changes.
 
@@ -54,3 +54,27 @@
   existing HTTP compatibility, public REST and standard Redis clients.
   Test the canonical URI against a TLS ingress and confirm REST, gRPC and
   Redis access the same authenticated namespace.
+- [ ] **14.9 Benchmark 2 (owner, 2026-12-22).** `benchmarks/load/`: a compiled
+  load generator (Go) with parallel connections drives the 0.5 Node server
+  and the Rust engine with the same workloads (get hot, cold and missing,
+  set, TTL set, mget/mset 10 and 100, scan pages, mixed read/write; RESP as
+  well), at 1, 8 and 64 connections, three runs each. It records ops/s,
+  p50/p95/p99, engine CPU and memory, start and reopen time of a large
+  folder and disk size, with every reply checked. `benchmarks/results-2.json`
+  and `results-2.md` hold the numbers, the hardware and the method.
+  **Check:** the run passes its correctness checks on Linux (Docker) and
+  Windows, the three runs agree within the reported spread, and the report
+  lists every operation with its Rust / Node ratio, slower ones included.
+- [ ] **14.10 Benchmark in the docs.** `docs/content/architecture/benchmarks.md`
+  built from `results-2.json`: how much faster (or not) each workload is,
+  latency and resource tables and charts, the method, the hardware and how
+  to rerun it. Linked from the performance page, the upgrade guide and the
+  README.
+  **Check:** `cd docs && npm run build` with no broken links; the numbers
+  on the page match `results-2.json`.
+- [ ] **14.11 Benchmark in the dashboard.** The Overview performance panel
+  gets a "Rust engine vs 0.5" view: the published comparison (embedded from
+  `results-2.json` at build time) next to this server's live throughput
+  and latency.
+  **Check:** vitest for the view; checked in Chrome against a running
+  engine and dashboard, light and dark, narrow and wide.

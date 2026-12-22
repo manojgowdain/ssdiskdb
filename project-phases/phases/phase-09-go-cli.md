@@ -26,22 +26,22 @@
 - [x] **9.6 Data commands.** `db methods`, `db call`, `ttl`, `expire`,
   `persist` through the engine.
   **Check:** `test/cli/cli.sh` data part passes with the Go CLI.
-- [ ] **9.7 Maintenance.** `info`, `usage`, `check [--repair]`, `compact`,
+- [x] **9.7 Maintenance.** `info`, `usage`, `check [--repair]`, `compact`,
   `readonly`, `repair` (offline mode).
   **Check:** the ports of `cli-maintenance.test.js` pass.
-- [ ] **9.8 Backup files.** `backup`, `restore`, `verify`, `export`,
+- [x] **9.8 Backup files.** `backup`, `restore`, `verify`, `export`,
   `import`, `scan`.
   **Check:** backup → verify → restore round-trip.
 - [ ] **9.9 Backup schedule.** `backups …` subcommands (schedule, retention,
   S3/R2).
   **Check:** against MinIO.
-- [ ] **9.10 Accounts and keys.** `credentials`, `subaccount` (dashboard
+- [x] **9.10 Accounts and keys.** `credentials`, `subaccount` (dashboard
   store or API), `server` (engine admin).
   **Check:** the ports of `cli.test.js` account parts pass.
-- [ ] **9.11 Redis migration, part 1.** `migrate commands` and the scanner
+- [x] **9.11 Redis migration, part 1.** `migrate commands` and the scanner
   of `sdk/core/migrate/redis.ts`.
   **Check:** tests against a Redis container.
-- [ ] **9.12 Redis migration, part 2.** `migrate redis` (dry run,
+- [x] **9.12 Redis migration, part 2.** `migrate redis` (dry run,
   conflicts, retries, TTLs, report) and `migrate verify`.
   **Check:** the `redis-migration.test.js` scenarios pass.
 - [ ] **9.13 Self-management.** `self update [--version]`, `self rollback`,
