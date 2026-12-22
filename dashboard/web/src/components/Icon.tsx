@@ -25,7 +25,8 @@ const PATHS = {
   critical: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5v5.5M12 16.5h.01",
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.5 2",
   download: "M12 4v11M7 11l5 5 5-5M5 20h14",
-  reload: "M20 11a8 8 0 1 0-.7 4.5M20 5v6h-6"
+  reload: "M20 11a8 8 0 1 0-.7 4.5M20 5v6h-6",
+  audit: "M7 3h10v18H7zM10 7h4M10 11h4M10 15h2M4 6v15h3"
 } as const;
 
 export type IconName = keyof typeof PATHS;

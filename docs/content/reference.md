@@ -393,6 +393,7 @@ The server identity must be registered with `ssdiskdb server add` or the dashboa
 | `POST /api/servers/toggle-block` | Session; junior denied | `{"address":"app-server"}`. |
 | `POST /api/servers/reissue-key` | Admin | `{"address":"app-server"}`; returns a new API key. |
 | `POST /api/servers/scopes` | Admin | `{"address":"app-server","scopes":{"permissions":["read"],"keys":["cache:*"],"rate":{"limit":100,"period":1000}}}`; `"scopes":null` for full access. |
+| `GET /api/audit` | Admin | The audit log, newest first: `{"entries":[{"id","at","actor","role","action","target","detail","remoteAddr"}],"next":id\|null}`. Query `limit` (1–500, default 100), `before` (the previous page's `next`), `actor`, `action` (prefix, such as `request.`). |
 | `GET /api/subaccounts` | Admin | Lists subaccounts. |
 | `POST /api/subaccounts` | Session plus admin password verification | `{"username":"…","password":"…","role":"junior","adminPassword":"…"}`. |
 | `DELETE /api/subaccounts` | Session plus admin password verification | `{"username":"…","adminPassword":"…"}`. |

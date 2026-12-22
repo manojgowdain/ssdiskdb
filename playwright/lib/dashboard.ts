@@ -5,7 +5,7 @@ import { stack } from "./env.ts";
 export const pages = [
   ["overview", "Overview"], ["keys", "Keys"], ["operations", "Operations"], ["pubsub", "Pub/Sub"],
   ["queues", "Queues"], ["streams", "Streams"], ["locks", "Locks"],
-  ["storage", "Storage"], ["backups", "Backups"], ["servers", "Allowed servers"], ["accounts", "Accounts"],
+  ["storage", "Storage"], ["backups", "Backups"], ["servers", "Allowed servers"], ["accounts", "Accounts"], ["audit", "Audit log"],
   ["connect", "Connect"], ["settings", "Settings"],
 ] as const;
 

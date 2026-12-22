@@ -58,6 +58,10 @@ export interface Scopes { permissions?: Permission[]; keys?: string[]; rate?: Ra
 
 export interface Subaccount { username: string; role: "junior" | "senior"; createdAt: string }
 
+/** One change made through the dashboard (audit_log, step 13.5). */
+export interface AuditEntry { id: number; at: string; actor: string; role: string; action: string; target: string; detail: string; remoteAddr: string }
+export interface AuditPage { entries: AuditEntry[]; next: number | null }
+
 export type Stats = Record<string, number>;
 
 /** stats().rateLimits: rateLimit() calls since the server started, and how many were refused. */
@@ -293,6 +297,13 @@ export const api = {
   setScopes: (address: string, scopes: Scopes | null) => request<string>("/api/servers/scopes", { method: "POST", body: { address, scopes } }),
   reissueKey: (address: string) => request<{ apiKey: string }>("/api/servers/reissue-key", { method: "POST", body: { address } }),
 
+  /** Newest first; `before` is the `next` of the previous page. */
+  audit: (filter: { actor?: string; action?: string; before?: number; limit?: number } = {}) => {
+    const query = new URLSearchParams();
+    for (const [name, value] of Object.entries(filter)) if (value !== undefined && value !== "") query.set(name, String(value));
+    const text = query.toString();
+    return request<AuditPage>(`/api/audit${text ? `?${text}` : ""}`);
+  },
   subaccounts: () => request<Subaccount[]>("/api/subaccounts"),
   createSubaccount: (username: string, password: string, role: "junior" | "senior", adminPassword: string) =>
     request<string>("/api/subaccounts", { method: "POST", body: { username, password, role, adminPassword } }),

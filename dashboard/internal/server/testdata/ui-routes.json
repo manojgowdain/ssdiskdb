@@ -11,6 +11,13 @@
     },
     {
       "method": "GET",
+      "path": "/api/audit",
+      "sources": [
+        "dashboard/web/src/pages/Audit.test.tsx"
+      ]
+    },
+    {
+      "method": "GET",
       "path": "/api/backups",
       "sources": [
         "dashboard/web/src/pages/Backups.test.tsx"
@@ -20,7 +27,9 @@
       "method": "GET",
       "path": "/api/connection",
       "sources": [
-        "dashboard/web/src/pages/Connect.test.tsx"
+        "dashboard/web/src/pages/Audit.test.tsx",
+        "dashboard/web/src/pages/Connect.test.tsx",
+        "dashboard/web/src/pages/Servers.test.tsx"
       ]
     },
     {
@@ -43,6 +52,7 @@
       "path": "/api/overview",
       "sources": [
         "dashboard/web/src/App.test.tsx",
+        "dashboard/web/src/pages/Audit.test.tsx",
         "dashboard/web/src/pages/Overview.test.tsx"
       ]
     },
@@ -65,7 +75,8 @@
       "path": "/api/servers",
       "sources": [
         "dashboard/web/src/App.test.tsx",
-        "dashboard/web/src/pages/Connect.test.tsx"
+        "dashboard/web/src/pages/Connect.test.tsx",
+        "dashboard/web/src/pages/Servers.test.tsx"
       ]
     },
     {
@@ -73,10 +84,13 @@
       "path": "/api/session",
       "sources": [
         "dashboard/web/src/App.test.tsx",
+        "dashboard/web/src/pages/Audit.test.tsx",
         "dashboard/web/src/pages/Backups.test.tsx",
         "dashboard/web/src/pages/Connect.test.tsx",
         "dashboard/web/src/pages/Keys.test.tsx",
+        "dashboard/web/src/pages/Modules.test.tsx",
         "dashboard/web/src/pages/Overview.test.tsx",
+        "dashboard/web/src/pages/Servers.test.tsx",
         "dashboard/web/src/pages/Storage.test.tsx"
       ]
     },
@@ -150,7 +164,8 @@
       "method": "POST",
       "path": "/api/operations",
       "sources": [
-        "dashboard/web/src/App.test.tsx"
+        "dashboard/web/src/App.test.tsx",
+        "dashboard/web/src/pages/Modules.test.tsx"
       ]
     },
     {
@@ -158,6 +173,20 @@
       "path": "/api/pubsub/publish",
       "sources": [
         "dashboard/web/src/App.test.tsx"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/servers",
+      "sources": [
+        "dashboard/web/src/pages/Servers.test.tsx"
+      ]
+    },
+    {
+      "method": "POST",
+      "path": "/api/servers/scopes",
+      "sources": [
+        "dashboard/web/src/pages/Servers.test.tsx"
       ]
     },
     {

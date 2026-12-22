@@ -12,6 +12,7 @@ import { Storage } from "../pages/Storage";
 import { Backups } from "../pages/Backups";
 import { Servers } from "../pages/Servers";
 import { Accounts } from "../pages/Accounts";
+import { Audit } from "../pages/Audit";
 import { Connect } from "../pages/Connect";
 import { Settings } from "../pages/Settings";
 
@@ -29,6 +30,7 @@ const PAGES: PageInfo[] = [
   { id: "backups", label: "Backups", intro: "Copies of your data, here and in your own bucket.", icon: "backups", group: "Server", render: () => <Backups /> },
   { id: "servers", label: "Allowed servers", intro: "Which applications may connect, and their keys.", icon: "servers", group: "Server", render: () => <Servers /> },
   { id: "accounts", label: "Accounts", intro: "Who can sign in to this dashboard.", icon: "accounts", group: "Server", render: () => <Accounts /> },
+  { id: "audit", label: "Audit log", intro: "Who changed what through this dashboard, and when.", icon: "audit", group: "Server", render: () => <Audit /> },
   { id: "connect", label: "Connect", intro: "Code to paste into your application.", icon: "connect", group: "You", render: () => <Connect /> },
   { id: "settings", label: "Settings", intro: "How the dashboard looks and refreshes for you.", icon: "settings", group: "You", render: () => <Settings /> }
 ];
@@ -44,6 +46,7 @@ export function Shell() {
   const pages = PAGES.filter(({ id }) => {
     if (id === "servers" || id === "storage") return !session.remote;
     if (id === "accounts" || id === "backups") return !session.remote && session.role === "admin";
+    if (id === "audit") return session.role === "admin";
     return true;
   });
   const [place, setPlace] = useState(readHash);

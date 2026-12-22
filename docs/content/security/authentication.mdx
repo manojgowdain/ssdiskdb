@@ -149,7 +149,7 @@ and `--rate` together to keep all three.
 
 ## Limitations and trade-offs {#limitations}
 
-Dashboard role checks do not replace transport API-key validation. Passwords are stored as salted scrypt hashes, sessions are stored in the database folder's SQLite file, and repeated failed sign-ins are throttled (`429` with `Retry-After`). There is no audit log. Plan network controls and secret rotation for deployment.
+Dashboard role checks do not replace transport API-key validation. Passwords are stored as salted scrypt hashes, sessions are stored in the database folder's SQLite file, and repeated failed sign-ins are throttled (`429` with `Retry-After`). Changes made through the dashboard are recorded in its [audit log](/dashboard/#audit). Plan network controls and secret rotation for deployment.
 
 ## Frequently asked questions {#faq}
 

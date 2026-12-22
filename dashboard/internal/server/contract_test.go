@@ -298,6 +298,7 @@ func TestUIContractRoutesAgainstGo(t *testing.T) {
 		"POST /api/servers/scopes":       {target: "/api/servers/scopes", body: `{"address":"app-1","scopes":{"permissions":["read"]}}`, contentType: "application/json", wantStatus: 200},
 		"GET /api/pubsub/channels":       {target: "/api/pubsub/channels", wantStatus: 200},
 		"POST /api/pubsub/publish":       {target: "/api/pubsub/publish", body: `{"channel":"news","message":"hi"}`, contentType: "application/json", wantStatus: 200},
+		"GET /api/audit":                 {target: "/api/audit?limit=5", wantStatus: 200},
 		"GET /api/connection":            {target: "/api/connection", wantStatus: 200},
 		"PUT /api/connection":            {target: "/api/connection", body: `{"domain":"db.example.com","https":"server"}`, contentType: "application/json", wantStatus: 200},
 		"POST /api/connection/tls":       {target: "/api/connection/tls", body: string(tlsBody), contentType: "application/json", wantStatus: 200},

@@ -330,6 +330,18 @@ Senior accounts can add, block and remove servers but see API keys as dots. The 
 
 The Accounts page (admin only) creates sign-ins for the people on your team. Fill in a username, a password (8 characters or more), the role, and your own admin password, then choose **Create account**. Removing an account also asks for your admin password. In a terminal, use `ssdiskdb subaccount create|remove|list`.
 
+## Audit log {#audit}
+
+The Audit log page (admin only) lists who changed what through the dashboard,
+newest first: every change (written before it runs, so a change that then
+fails is still listed), sign-ins, sign-outs, remote connections and imports
+from 0.5, with the account, its role, the time and the address it came from.
+Filter by account or by kind and choose **Show older** for earlier entries.
+It reads the dashboard's own database, so it also works while connected to a
+remote server. Applications that change data with their own API key are not
+listed: their requests do not pass through the dashboard. The same entries
+are at `GET /api/audit` ([reference](/reference/#administration-endpoints)).
+
 ### Roles {#roles}
 
 There is one admin account and any number of senior and junior accounts.
@@ -428,7 +440,7 @@ Settings change how the dashboard looks and refreshes for you. They are saved in
 ## Limitations {#limitations}
 
 - Figures are for the whole server process; there is no history beyond what the open Overview has collected. For long-term graphs use Prometheus `GET /metrics` ([Monitoring](/monitoring/)).
-- There is no audit log of who changed what.
+- The audit log covers changes made through the dashboard, not those applications make with their API keys. Entries are kept until you remove them from the SQLite file.
 - Over a Connection URI you see one namespace, and Storage, Backups, Allowed servers, Accounts and Pub/Sub are not available.
 - Lists, sets, sorted sets, streams and geospatial data are changed with operations rather than edited in place.
 

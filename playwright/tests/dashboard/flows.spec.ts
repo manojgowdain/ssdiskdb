@@ -49,6 +49,19 @@ test("Allowed servers: allow a server, then remove it", async ({ page }) => {
   await expect(page.getByRole("row").filter({ hasText: "e2e-ui-server" })).toHaveCount(0);
 });
 
+test("Audit log: a change made in the dashboard is listed (step 13.5)", async ({ page }) => {
+  await open(page, "servers", "Allowed servers");
+  await page.getByLabel("Server ID or IP address").fill("e2e-audit-server");
+  await page.getByRole("button", { name: "Allow server" }).click();
+  await expect(page.getByRole("row").filter({ hasText: "e2e-audit-server" })).toBeVisible();
+  await open(page, "audit", "Audit log");
+  await page.getByLabel("Show").selectOption("request.");
+  await page.getByRole("button", { name: "Filter" }).click();
+  await expect(page.getByRole("row").filter({ hasText: "Changed servers" }).first()).toBeVisible();
+  // Clean up through the API.
+  await page.request.fetch("/api/servers", { method: "DELETE", data: { address: "e2e-audit-server" } });
+});
+
 test("Pub/Sub: watch all channels, publish, the message appears", async ({ page }) => {
   await open(page, "pubsub", "Pub/Sub");
   await page.getByRole("button", { name: "Watch" }).click();

@@ -71,6 +71,20 @@ func TestLocalSignInLifecycle(t *testing.T) {
 	session(c, `"authenticated":false`)
 	c = call("POST", "/api/login", setup, nil, 200).Result().Cookies()[0]
 	session(c, `"username":"operator"`)
+	// Step 13.5: the audit log, newest first, a page at a time.
+	flush := httptest.NewRequest("POST", "https://localhost/api/flush", strings.NewReader("{}"))
+	flush.AddCookie(c)
+	h.ServeHTTP(httptest.NewRecorder(), flush) // no engine here: audited before it fails
+	page := call("GET", "/api/audit?limit=2", "", c, 200).Body.String()
+	if !strings.Contains(page, `"action":"request.POST","target":"/api/flush"`) || !strings.Contains(page, `"actor":"operator"`) || strings.Contains(page, `"next":null`) {
+		t.Fatal("audit page", page)
+	}
+	if got := call("GET", "/api/audit?action=logout", "", c, 200).Body.String(); !strings.Contains(got, `"action":"logout"`) || strings.Contains(got, "request.") || !strings.Contains(got, `"next":null`) {
+		t.Fatal("audit filter", got)
+	}
+	call("GET", "/api/audit?limit=0", "", c, 400)
+	call("GET", "/api/audit?before=x", "", c, 400)
+	call("GET", "/api/audit", "", nil, 401)
 	if _, err := st.DB().Exec("UPDATE sessions SET expires_at=0 WHERE token_hash=?", tokenHash(c.Value)); err != nil {
 		t.Fatal(err)
 	}

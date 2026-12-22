@@ -18,7 +18,7 @@ Remote HTTP and gRPC clients use registered API keys and server IDs; new folders
 
 ## Limitations and trade-offs {#limitations}
 
-The dashboard stores salted scrypt password hashes and throttles repeated failed sign-ins, but keeps no audit log. Do not expose plaintext transports or administrative identities to untrusted networks.
+The dashboard stores salted scrypt password hashes and throttles repeated failed sign-ins, and keeps an audit log of every change made through it ([Audit log](/dashboard/#audit)). Do not expose plaintext transports or administrative identities to untrusted networks.
 
 ## Frequently asked questions {#faq}
 
@@ -28,7 +28,7 @@ No. Authentication identifies a caller; TLS protects data in transit. Use both w
 
 ### Does SSDiskDB provide a persistent security audit log? {#faq-2}
 
-No. A persistent admin audit trail and login throttling are not implemented.
+For the dashboard, yes: every change made through it, and every sign-in and sign-out, is written to its SQLite database before it runs, and admins read it on the [Audit log](/dashboard/#audit) page or at `GET /api/audit`. Failed sign-ins are throttled. Requests that applications make with their own API keys are not logged one by one; use the [request limits](/security/authentication/#request-limits) and metrics for those.
 
 ## Related documentation {#related}
 

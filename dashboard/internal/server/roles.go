@@ -53,6 +53,8 @@ func permitted(role, method, path string) bool {
 		return writer && method == "POST"
 	case "/api/servers/reissue-key", "/api/servers/scopes", "/api/maintenance", "/api/flush":
 		return admin && method == "POST"
+	case "/api/audit":
+		return admin && method == "GET"
 	case "/api/subaccounts":
 		return admin && (method == "GET" || method == "POST" || method == "DELETE")
 	case "/api/backups", "/api/backups/file":
@@ -86,6 +88,11 @@ func (a *authAPI) dataRoute(w http.ResponseWriter, r *http.Request) {
 	}
 	if !permitted(id.role, r.Method, r.URL.Path) {
 		problem(w, 403, "Insufficient role")
+		return
+	}
+	// The audit log lives in the dashboard's own database, also when connected to a remote server.
+	if r.URL.Path == "/api/audit" {
+		a.auditLog(w, r)
 		return
 	}
 	if id.remote != nil && !remoteRoute(r.URL.Path) {
