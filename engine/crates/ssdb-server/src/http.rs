@@ -185,7 +185,7 @@ async fn handshake(
         )
             .into_response();
     }
-    axum::Json(serde_json::json!({"status":"ok","message":"Handshake successful"})).into_response()
+    axum::Json(serde_json::json!({"status":"ok","message":"Handshake successful","server_version":crate::VERSION,"api_versions":["v1"]})).into_response()
 }
 async fn heartbeat(
     State(state): State<HttpState>,

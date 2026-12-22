@@ -1,5 +1,5 @@
-// End-to-end test of the published Go client (github.com/manojgowdain/ssdiskdb-go)
-// and go-redis against a running SSDiskDB 0.5 server. Reads ../.env.
+// End-to-end test of the Go client (github.com/manojgowdain/ssdiskdb-go) and
+// go-redis against a running SSDiskDB server. Reads ../.env.
 package main
 
 import (

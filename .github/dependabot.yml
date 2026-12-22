@@ -40,6 +40,22 @@ updates:
         patterns: ["*"]
         exclude-patterns: ["@docusaurus/*"]
 
+  - package-ecosystem: cargo
+    directory: /rust-sdk
+    schedule:
+      interval: weekly
+    groups:
+      rust-sdk:
+        patterns: ["*"]
+
+  - package-ecosystem: maven
+    directory: /java-sdk
+    schedule:
+      interval: weekly
+    groups:
+      grpc:
+        patterns: ["io.grpc:*"]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

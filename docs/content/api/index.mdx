@@ -21,13 +21,15 @@ This page explains what is common to all of them: where to connect, how to sign 
 | [HTTP API](/rest-api/) | `http://host:8971/v1/<operation>` | Any language or tool that can send HTTP, such as curl, a serverless function or a webhook. Described in [OpenAPI](#openapi). |
 | [Redis protocol](/resp/) | `redis://<server-id>:<api-key>@host:6379` | The Redis library you already use: node-redis, ioredis, redis-py, go-redis, Jedis, StackExchange.Redis and others. |
 | [gRPC](/grpc/) | `host:8972` | Services with a gRPC stack, in any of its languages. Typed calls for the common operations, and `Call` for all of them. |
-| [Node.js](/sdks/nodejs/) | `ssdiskdb://<api-key>@host:8971/<server-id>` | Node.js, Deno and Bun. It can also run the database inside your process, with no server at all. |
+| [Node.js](/sdks/nodejs/) | `ssdiskdb://<api-key>@host:8972/<server-id>` | Node.js, Deno and Bun. |
 | [Python](/sdks/python/) | the same `ssdiskdb://` address | Python 3.9 and newer, with a thread-safe client and one for asyncio. |
-| [Go](/sdks/go/) | the same `ssdiskdb://` address | Go 1.21 and newer, standard library only. |
-| [HTTP RPC](/guides/how-to-use-http-api/) | `POST http://host:8971/api/rpc` | What the native clients use underneath. The HTTP API is easier to call by hand. |
+| [Go](/sdks/go/) | the same `ssdiskdb://` address | Go 1.23 and newer. |
+| [Rust](/sdks/rust/) | the same `ssdiskdb://` address | Rust 1.88 and newer, async with Tokio. |
+| [Java](/sdks/java/) | the same `ssdiskdb://` address | Java 17 and newer. |
+| [HTTP RPC](/guides/how-to-use-http-api/) | `POST http://host:8971/api/rpc` | What the native clients use underneath when they connect over HTTP. The HTTP API is easier to call by hand. |
 | [Command line](/cli/) | `ssdiskdb db call <operation>` | Scripts, cron jobs and quick checks. |
 
-8971, 8972 and 6379 are the default ports of the dashboard (which also serves HTTP), gRPC and the Redis protocol. With [TLS](/security/tls/) turned on, HTTP becomes HTTPS on the same port, and the `ssdiskdb+https://` address and `rediss://` take the place of `ssdiskdb://` and `redis://`.
+8971, 8972 and 6379 are the default ports of the dashboard (which also serves HTTP), gRPC and the Redis protocol. With [TLS](/security/tls/) turned on, HTTP becomes HTTPS on the same port, and `rediss://` takes the place of `redis://`. The clients use TLS for every host but this computer; see [Connection strings](/guides/connection-strings/).
 
 ## Sign in {#authentication}
 
@@ -45,7 +47,7 @@ The command prints the API key. You can also create server IDs in the dashboard,
 | HTTP RPC | `X-API-Key: <api-key>` and `X-Server-Id: my-app` |
 | gRPC | metadata `authorization: Bearer <api-key>` and `x-ssdiskdb-server-id: my-app` |
 | Redis protocol | user name `my-app` and password `<api-key>`: `redis://my-app:<api-key>@host:6379` |
-| Node.js, Python, Go | the address `ssdiskdb://<api-key>@host:8971/my-app` |
+| Node.js, Python, Go, Rust, Java | the address `ssdiskdb://<api-key>@host:8972/my-app` |
 
 A blocked server ID, a wrong key or an IP address outside the server's allow list gets `403 Forbidden` (gRPC: `PERMISSION_DENIED`; Redis: `WRONGPASS`). The examples in this reference use the shell variables `$SERVER_ID` and `$API_KEY`:
 
@@ -89,7 +91,7 @@ await db.close();
 import os
 import ssdiskdb
 
-with ssdiskdb.connect(f"ssdiskdb://{os.environ['API_KEY']}@localhost:8971/my-app") as db:
+with ssdiskdb.connect(f"ssdiskdb://{os.environ['API_KEY']}@localhost:8972/my-app") as db:
     db.set("user:1", {"name": "Asha"})
     print(db.get("user:1"))  # {'name': 'Asha'}
 ```
@@ -98,7 +100,7 @@ with ssdiskdb.connect(f"ssdiskdb://{os.environ['API_KEY']}@localhost:8971/my-app
 <TabItem value="go" label="Go">
 
 ```go
-db, err := ssdiskdb.Connect(ctx, "ssdiskdb://"+os.Getenv("API_KEY")+"@localhost:8971/my-app")
+db, err := ssdiskdb.Connect(ctx, "ssdiskdb://"+os.Getenv("API_KEY")+"@localhost:8972/my-app")
 if err != nil {
 	log.Fatal(err)
 }

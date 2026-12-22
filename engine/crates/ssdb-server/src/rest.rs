@@ -308,6 +308,9 @@ async fn execute(
     let query: Vec<_> = url::form_urlencoded::parse(uri.query().unwrap_or("").as_bytes())
         .into_owned()
         .collect();
+    if matches!(name, "publish" | "request" | "subscribe") && segments.len() == 1 {
+        return pubsub(state, &id, name, method, &query, body).await;
+    }
     if name == "kv" {
         let key = segments[1..].join("/");
         if key.is_empty() {
@@ -359,6 +362,136 @@ async fn execute(
         },
     )])))
 }
+fn pubsub_error(e: ssdb_core::pubsub::PubSubError) -> (StatusCode, String) {
+    use ssdb_core::pubsub::PubSubError::*;
+    let code = match e {
+        InvalidSubject(_) => StatusCode::BAD_REQUEST,
+        NoResponders => StatusCode::SERVICE_UNAVAILABLE,
+        Timeout => StatusCode::GATEWAY_TIMEOUT,
+    };
+    error(code, e.to_string())
+}
+/// A pub/sub message as JSON: text when the payload is UTF-8, else base64.
+fn pubsub_json(m: ssdb_core::pubsub::Message) -> serde_json::Value {
+    use base64::Engine;
+    let (message, encoding) = match String::from_utf8(m.payload) {
+        Ok(text) => (text, "utf8"),
+        Err(e) => (
+            base64::engine::general_purpose::STANDARD.encode(e.into_bytes()),
+            "base64",
+        ),
+    };
+    let mut out = serde_json::json!({"subject":m.channel,"message":message,"encoding":encoding});
+    if let Some(reply_to) = m.reply_to {
+        out["replyTo"] = reply_to.into();
+    }
+    out
+}
+/// `POST /v1/publish`, `POST /v1/request` and `GET /v1/subscribe` (SSE).
+async fn pubsub(
+    state: &HttpState,
+    id: &str,
+    name: &str,
+    method: &Method,
+    query: &[(String, String)],
+    body: &Bytes,
+) -> RestResult<Response> {
+    use axum::response::sse::{Event, KeepAlive, Sse};
+    use base64::Engine;
+    let namespace = ssdb_core::keys::server_namespace_prefix(id);
+    if name == "subscribe" {
+        if method != Method::GET {
+            return Err(error(
+                StatusCode::METHOD_NOT_ALLOWED,
+                "subscribe is a GET event stream: GET /v1/subscribe?subject=<subject>",
+            ));
+        }
+        let subjects: Vec<String> = query
+            .iter()
+            .filter(|(k, _)| k == "subject")
+            .map(|(_, v)| v.clone())
+            .collect();
+        let mut subscription = state
+            .core
+            .subscribe_subjects(&namespace, &subjects)
+            .map_err(pubsub_error)?;
+        let (tx, rx) = tokio::sync::mpsc::channel::<Result<Event, std::convert::Infallible>>(128);
+        tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    _ = tx.closed() => return,
+                    m = subscription.recv() => match m {
+                        Some(m) => {
+                            let event = Event::default().event("message").data(pubsub_json(m).to_string());
+                            if tx.send(Ok(event)).await.is_err() {
+                                return;
+                            }
+                        }
+                        None => break,
+                    },
+                }
+            }
+            if subscription.closed() == Some(ssdb_core::pubsub::Closed::SlowConsumer) {
+                let event = Event::default()
+                    .event("error")
+                    .data(r#"{"error":"slow consumer: the subscriber fell too far behind"}"#);
+                let _ = tx.send(Ok(event)).await;
+            }
+        });
+        let mut response = Sse::new(tokio_stream::wrappers::ReceiverStream::new(rx))
+            .keep_alive(
+                KeepAlive::new()
+                    .interval(std::time::Duration::from_secs(15))
+                    .text("ping"),
+            )
+            .into_response();
+        // Proxies such as nginx must not buffer the stream.
+        response
+            .headers_mut()
+            .insert("x-accel-buffering", "no".parse().unwrap());
+        return Ok(response);
+    }
+    if method != Method::POST {
+        return Err(error(
+            StatusCode::METHOD_NOT_ALLOWED,
+            format!("{name} needs POST with a JSON body"),
+        ));
+    }
+    let request: serde_json::Value =
+        serde_json::from_slice(body).map_err(|_| bad("The body is not valid JSON"))?;
+    let text = |field: &str| request.get(field).and_then(serde_json::Value::as_str);
+    let subject = text("subject")
+        .ok_or_else(|| bad("Send a subject: {\"subject\":\"orders.new\",\"message\":\"...\"}"))?;
+    let message = text("message").unwrap_or("");
+    let payload = match text("encoding").unwrap_or("utf8") {
+        "utf8" => message.as_bytes().to_vec(),
+        "base64" => base64::engine::general_purpose::STANDARD
+            .decode(message)
+            .map_err(|_| bad("message is not valid base64"))?,
+        _ => return Err(bad("encoding must be utf8 or base64")),
+    };
+    if name == "publish" {
+        let receivers = state
+            .core
+            .publish_subject(&namespace, subject, payload, text("replyTo"))
+            .map_err(pubsub_error)?;
+        return Ok(axum::Json(serde_json::json!({"receivers":receivers})).into_response());
+    }
+    let timeout = match request.get("timeoutMs") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(v) => Some(std::time::Duration::from_millis(
+            v.as_u64()
+                .filter(|ms| *ms > 0)
+                .ok_or_else(|| bad("timeoutMs must be a positive whole number"))?,
+        )),
+    };
+    let reply = state
+        .core
+        .request(&namespace, subject, payload, timeout)
+        .await
+        .map_err(pubsub_error)?;
+    Ok(axum::Json(pubsub_json(reply)).into_response())
+}
 /// Handle REST request and configured CORS policy.
 pub(crate) async fn rest(
     State(state): State<HttpState>,
@@ -400,7 +533,7 @@ pub(crate) async fn rest(
         }
     };
     if let Some(origin) = allowed {
-        add_cors(response.headers_mut(), &origin);
+        add_cors(response.headers_mut(), origin);
     }
     response
 }
@@ -420,4 +553,278 @@ pub(crate) fn add_cors(h: &mut HeaderMap, origin: &str) {
             .parse()
             .unwrap(),
     );
+}
+
+#[cfg(test)]
+mod pubsub_tests {
+    use crate::auth::AuthStore;
+    use ssdb_core::core::Core;
+    use ssdb_storage::LevelStorage;
+    use std::sync::Arc;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+    use tokio::time::{Duration, timeout};
+
+    const BASIC_S1: &str = "Authorization: Basic czE6a2V5LW9uZQ=="; // s1:key-one
+
+    async fn start() -> (
+        std::net::SocketAddr,
+        Arc<Core<LevelStorage>>,
+        tempfile::TempDir,
+    ) {
+        let dir = tempfile::tempdir().unwrap();
+        let core = Arc::new(
+            Core::<LevelStorage>::open_level(dir.path(), Default::default(), Default::default())
+                .await
+                .unwrap(),
+        );
+        let auth = Arc::new(AuthStore::open(dir.path()).unwrap());
+        auth.upsert_server("s1", "key-one", "allowed", 0).unwrap();
+        let app = crate::http::router(
+            core.clone(),
+            None,
+            auth,
+            vec!["https://app.example".into()],
+            Default::default(),
+        );
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move {
+            axum::serve(
+                listener,
+                app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+            )
+            .await
+        });
+        (address, core, dir)
+    }
+    async fn call(address: std::net::SocketAddr, request: String) -> (u16, String) {
+        let mut s = TcpStream::connect(address).await.unwrap();
+        s.write_all(request.as_bytes()).await.unwrap();
+        let mut out = String::new();
+        timeout(Duration::from_secs(10), s.read_to_string(&mut out))
+            .await
+            .unwrap()
+            .unwrap();
+        let code = out[9..12].parse().unwrap();
+        let body = out
+            .split_once("\r\n\r\n")
+            .map_or("", |(_, b)| b)
+            .to_string();
+        (code, body)
+    }
+    fn post(path: &str, auth: &str, body: &str) -> String {
+        format!(
+            "POST {path} HTTP/1.1\r\nHost: x\r\n{auth}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+    }
+    async fn sse(address: std::net::SocketAddr, query: &str) -> TcpStream {
+        let mut s = TcpStream::connect(address).await.unwrap();
+        s.write_all(
+            format!("GET /v1/subscribe?{query} HTTP/1.1\r\nHost: x\r\n{BASIC_S1}\r\nOrigin: https://app.example\r\n\r\n")
+                .as_bytes(),
+        )
+        .await
+        .unwrap();
+        s
+    }
+    async fn read_until(s: &mut TcpStream, needle: &str) -> String {
+        let mut seen = vec![];
+        let mut chunk = [0; 4096];
+        timeout(Duration::from_secs(5), async {
+            while !String::from_utf8_lossy(&seen).contains(needle) {
+                let n = s.read(&mut chunk).await.unwrap();
+                assert!(n > 0, "closed: {}", String::from_utf8_lossy(&seen));
+                seen.extend(&chunk[..n]);
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("no {needle:?} in {:?}", String::from_utf8_lossy(&seen)));
+        String::from_utf8_lossy(&seen).into_owned()
+    }
+    async fn wait_listeners(core: &Core<LevelStorage>, n: u64) {
+        timeout(Duration::from_secs(5), async {
+            while core.pubsub_stats().subscriptions != n {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("listener count");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn sse_receives_rest_and_core_messages() {
+        let (address, core, _dir) = start().await;
+        let mut stream = sse(address, "subject=orders.*&subject=audit.%3E").await;
+        let head = read_until(&mut stream, "\r\n\r\n").await;
+        assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+        assert!(head.contains("content-type: text/event-stream"), "{head}");
+        assert!(
+            head.contains("access-control-allow-origin: https://app.example"),
+            "{head}"
+        );
+        wait_listeners(&core, 1).await;
+        let (code, body) = call(
+            address,
+            post(
+                "/v1/publish",
+                BASIC_S1,
+                r#"{"subject":"orders.new","message":"hello"}"#,
+            ),
+        )
+        .await;
+        assert_eq!((code, body.as_str()), (200, r#"{"receivers":1}"#));
+        read_until(
+            &mut stream,
+            r#"data: {"encoding":"utf8","message":"hello","subject":"orders.new"}"#,
+        )
+        .await;
+        // Binary payloads travel as base64 both ways; the same broker as RESP.
+        let (code, _) = call(
+            address,
+            post(
+                "/v1/publish",
+                BASIC_S1,
+                r#"{"subject":"audit.eu.x","message":"AP8=","encoding":"base64"}"#,
+            ),
+        )
+        .await;
+        assert_eq!(code, 200);
+        read_until(
+            &mut stream,
+            r#""encoding":"base64","message":"AP8=","subject":"audit.eu.x""#,
+        )
+        .await;
+        let raw = ssdb_core::keys::server_namespace_prefix("s1") + "orders.core";
+        core.publish_message(&raw, b"from resp".to_vec(), None);
+        read_until(
+            &mut stream,
+            r#""message":"from resp","subject":"orders.core""#,
+        )
+        .await;
+        // Closing the stream drops the listener.
+        drop(stream);
+        wait_listeners(&core, 0).await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn errors_auth_and_preflight() {
+        let (address, _core, _dir) = start().await;
+        let (code, _) = call(
+            address,
+            post(
+                "/v1/publish",
+                "X-Nothing: 1",
+                r#"{"subject":"a","message":"b"}"#,
+            ),
+        )
+        .await;
+        assert_eq!(code, 401);
+        let (code, body) = call(
+            address,
+            post(
+                "/v1/publish",
+                BASIC_S1,
+                r#"{"subject":"a.*","message":"b"}"#,
+            ),
+        )
+        .await;
+        assert_eq!(code, 400, "{body}");
+        let (code, _) = call(address, post("/v1/publish", BASIC_S1, r#"{"message":"b"}"#)).await;
+        assert_eq!(code, 400);
+        let (code, _) = call(
+            address,
+            post(
+                "/v1/publish",
+                BASIC_S1,
+                r#"{"subject":"a","message":"%%","encoding":"base64"}"#,
+            ),
+        )
+        .await;
+        assert_eq!(code, 400);
+        let (code, _) = call(address, post("/v1/subscribe", BASIC_S1, "{}")).await;
+        assert_eq!(code, 405);
+        let (code, _) = call(
+            address,
+            format!(
+                "GET /v1/subscribe HTTP/1.1\r\nHost: x\r\n{BASIC_S1}\r\nConnection: close\r\n\r\n"
+            ),
+        )
+        .await;
+        assert_eq!(code, 400);
+        let (code, body) = call(address, format!("GET /v1/subscribe?subject=a..b HTTP/1.1\r\nHost: x\r\n{BASIC_S1}\r\nConnection: close\r\n\r\n")).await;
+        assert_eq!(code, 400, "{body}");
+        let (code, body) = call(
+            address,
+            post(
+                "/v1/request",
+                BASIC_S1,
+                r#"{"subject":"svc.none","message":"x"}"#,
+            ),
+        )
+        .await;
+        assert_eq!(
+            (code, body.contains("no responders")),
+            (503, true),
+            "{body}"
+        );
+        let (code, _) = call(address, "OPTIONS /v1/subscribe HTTP/1.1\r\nHost: x\r\nOrigin: https://app.example\r\nAccess-Control-Request-Method: GET\r\nConnection: close\r\n\r\n".into()).await;
+        assert_eq!(code, 204);
+        let (code, _) = call(address, "OPTIONS /v1/subscribe HTTP/1.1\r\nHost: x\r\nOrigin: https://evil.example\r\nAccess-Control-Request-Method: GET\r\nConnection: close\r\n\r\n".into()).await;
+        assert_eq!(code, 403);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn request_reply_over_rest_and_stats() {
+        let (address, core, _dir) = start().await;
+        let ns = ssdb_core::keys::server_namespace_prefix("s1");
+        let mut svc = core.subscribe_subjects(&ns, &["svc.echo".into()]).unwrap();
+        let responder = {
+            let core = core.clone();
+            let ns = ns.clone();
+            tokio::spawn(async move {
+                let m = svc.recv().await.unwrap();
+                core.publish_subject(&ns, &m.reply_to.unwrap(), b"pong".to_vec(), None)
+                    .unwrap();
+                svc
+            })
+        };
+        let (code, body) = call(
+            address,
+            post(
+                "/v1/request",
+                BASIC_S1,
+                r#"{"subject":"svc.echo","message":"ping","timeoutMs":2000}"#,
+            ),
+        )
+        .await;
+        assert_eq!(code, 200, "{body}");
+        assert!(body.contains(r#""message":"pong""#), "{body}");
+        let _svc = responder.await.unwrap();
+        let (code, body) = call(
+            address,
+            post(
+                "/v1/request",
+                BASIC_S1,
+                r#"{"subject":"svc.echo","message":"ping","timeoutMs":100}"#,
+            ),
+        )
+        .await;
+        assert_eq!(code, 504, "{body}");
+        let (code, _) = call(
+            address,
+            post(
+                "/v1/request",
+                BASIC_S1,
+                r#"{"subject":"svc.echo","timeoutMs":-1}"#,
+            ),
+        )
+        .await;
+        assert_eq!(code, 400);
+        let (code, body) = call(address, post("/v1/stats", BASIC_S1, "[]")).await;
+        assert_eq!(code, 200);
+        assert!(body.contains(r#""pubSub":{"published":3,"#), "{body}");
+        assert!(body.contains(r#""requestTimeouts":1"#), "{body}");
+    }
 }

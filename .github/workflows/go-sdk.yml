@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        go: ["1.21.x", "stable"]
+        go: ["1.23.x", "stable"]
     defaults:
       run:
         working-directory: go-sdk
@@ -71,7 +71,13 @@ jobs:
       - name: Integration tests
         working-directory: go-sdk
         env:
+          SSDISKDB_TEST_URL: ssdiskdb://go-ci-test-key@127.0.0.1:8972/go-ci
+        run: go test -race -count=1 -v -run Integration ./...
+      - name: Integration tests over HTTP
+        working-directory: go-sdk
+        env:
           SSDISKDB_TEST_URL: ssdiskdb://go-ci-test-key@127.0.0.1:8971/go-ci
+          SSDISKDB_TEST_TRANSPORT: http
         run: go test -race -count=1 -v -run Integration ./...
       - name: Server log
         if: failure()

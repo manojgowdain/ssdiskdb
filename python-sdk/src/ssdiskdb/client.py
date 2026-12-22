@@ -2,16 +2,17 @@
 
 from __future__ import annotations
 
-import json
 import ssl
 from collections.abc import Iterable, Iterator, Mapping
 from datetime import datetime, timedelta, timezone
 from types import TracebackType
 from typing import Any, Literal, Optional, Type, TypeVar, Union, overload
 
-from ._transport import Transport
-from ._url import parse_url
+from ._grpc import GrpcTransport
+from ._transport import HttpTransport
+from ._url import TransportName, parse_url
 from ._wire import MissingType
+from .errors import ConfigurationError
 from .results import (
     AtomicResult,
     KeyEntry,
@@ -57,29 +58,59 @@ class SSDiskDB:
         self,
         url: str,
         *,
+        transport: Optional[TransportName] = None,
         api_key: Optional[str] = None,
         server_id: Optional[str] = None,
         timeout: Optional[float] = 30.0,
         connect_timeout: Optional[float] = 5.0,
         max_idle_connections: int = 10,
         ssl_context: Optional[ssl.SSLContext] = None,
+        root_certificates: Optional[bytes] = None,
+        private_key: Optional[bytes] = None,
+        certificate_chain: Optional[bytes] = None,
     ) -> None:
         """
-        :param url: ``ssdiskdb://<api-key>@<host>:<port>/<server-id>``, the same with
-            ``ssdiskdb+https://`` for TLS, or an ``http(s)://`` URL together with
-            ``api_key`` and ``server_id``.
-        :param timeout: seconds to wait for data from the server, ``None`` for no limit.
+        :param url: ``ssdiskdb://<api-key>@<host>[:<port>]/<server-id>``. Without a port it is
+            TLS on 443; with one, TLS except on this computer. ``?tls=true`` or
+            ``?tls=false`` overrides that. An ``http(s)://`` URL needs ``api_key``.
+        :param transport: ``"grpc"`` (the default for ``ssdiskdb://``; port 8972), or
+            ``"http"`` or ``"https"`` for the HTTP API (port 8971).
+        :param timeout: seconds to wait for the answer of a call, ``None`` for no limit.
         :param connect_timeout: seconds to wait for a new connection.
-        :param max_idle_connections: connections kept open for reuse.
-        :param ssl_context: for example ``ssl.create_default_context(cafile=...)`` for a private CA.
+        :param max_idle_connections: HTTP only: connections kept open for reuse.
+        :param ssl_context: HTTPS only: for example ``ssl.create_default_context(cafile=...)``.
+        :param root_certificates: gRPC only: PEM certificates to trust, for a private CA.
+        :param private_key: gRPC only: PEM private key of a client certificate.
+        :param certificate_chain: gRPC only: PEM client certificate.
         """
-        self._transport = Transport(
-            parse_url(url, api_key, server_id),
-            timeout=timeout,
-            connect_timeout=connect_timeout,
-            max_idle_connections=max_idle_connections,
-            ssl_context=ssl_context,
-        )
+        target = parse_url(url, api_key, server_id, transport)
+        self._transport: Union[GrpcTransport, HttpTransport]
+        certificates = (root_certificates, private_key, certificate_chain)
+        if target.grpc:
+            if ssl_context is not None:
+                raise ConfigurationError("ssl_context is for HTTPS; with gRPC pass root_certificates instead")
+            if (private_key is None) != (certificate_chain is None):
+                raise ConfigurationError("private_key and certificate_chain go together")
+            if not target.secure and any(item is not None for item in certificates):
+                raise ConfigurationError("certificates need TLS: add ?tls=true to the connection URL")
+            self._transport = GrpcTransport(
+                target,
+                timeout=timeout,
+                connect_timeout=connect_timeout,
+                root_certificates=root_certificates,
+                private_key=private_key,
+                certificate_chain=certificate_chain,
+            )
+        else:
+            if any(item is not None for item in certificates):
+                raise ConfigurationError("root_certificates and client certificates are for gRPC; with HTTPS pass ssl_context")
+            self._transport = HttpTransport(
+                target,
+                timeout=timeout,
+                connect_timeout=connect_timeout,
+                max_idle_connections=max_idle_connections,
+                ssl_context=ssl_context,
+            )
 
     @classmethod
     def from_url(cls: Type[Self], url: str, **options: Any) -> Self:
@@ -98,7 +129,7 @@ class SSDiskDB:
         return client
 
     def close(self) -> None:
-        """Close the idle connections. The client cannot be used afterwards."""
+        """Close the connections. The client cannot be used afterwards."""
         self._transport.close()
 
     def __enter__(self: Self) -> Self:
@@ -131,12 +162,16 @@ class SSDiskDB:
 
     def handshake(self) -> None:
         """Check that the server is reachable and accepts the API key and server ID."""
-        self._transport.request("GET", "/api/handshake", read_only=True)
+        self._transport.handshake()
+
+    @property
+    def server_version(self) -> Optional[str]:
+        """The server's version, known after :meth:`connect` or :meth:`handshake`; ``None`` from a server before 1.0."""
+        return self._transport.server_version
 
     def heartbeat(self) -> None:
         """Mark this client as active in the server's dashboard. Nothing else depends on it."""
-        body = json.dumps({"serverId": self._transport.server_id}).encode("ascii")
-        self._transport.request("POST", "/api/heartbeat", body, read_only=True)
+        self._transport.heartbeat()
 
     def stats(self) -> dict[str, Any]:
         """Counters and latencies of the whole server, not only of this namespace."""

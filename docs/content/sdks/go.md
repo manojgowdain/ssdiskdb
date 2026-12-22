@@ -1,18 +1,18 @@
 ---
 title: "SSDiskDB Go Client: Install, Connect and Use It"
-description: "The SSDiskDB client for Go 1.21 and newer: connect with an ssdiskdb:// address, call every operation with a context, decode into your types, handle errors."
+description: "The SSDiskDB client for Go 1.23 and newer: connect with an ssdiskdb:// address, call every operation with a context, decode into your types, handle errors."
 keywords: ["SSDiskDB Go","Go key value database client","SSDiskDB golang","go get ssdiskdb","Go persistent cache client","SSDiskDB Go SDK"]
 slug: /sdks/go/
 sidebar_position: 3
 ---
 
-The Go client talks to an SSDiskDB server over HTTP or HTTPS. It has every data operation, takes a `context.Context` on every call, returns errors that work with `errors.Is` and `errors.As`, and uses only the standard library. It needs Go 1.21 or newer.
+The Go client talks to an SSDiskDB server over gRPC, or over HTTP or HTTPS if you ask for it. It has every data operation, takes a `context.Context` on every call, and returns errors that work with `errors.Is` and `errors.As`. It needs Go 1.23 or newer.
 
 | Module | Version | Reference | Works with |
 | --- | --- | --- | --- |
-| [`github.com/manojgowdain/ssdiskdb-go`](https://github.com/manojgowdain/ssdiskdb-go) | v0.1.0 | [pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go) | SSDiskDB 0.4.1 and newer; operations added in 0.5 need a 0.5 server |
+| [`github.com/manojgowdain/ssdiskdb-go`](https://github.com/manojgowdain/ssdiskdb-go) | v1.0.0 | [pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go) | SSDiskDB 0.4.1 and newer; operations added in 0.5 need a 0.5 server |
 
-Its CI checks Go 1.21 and the latest Go, and runs the integration tests and examples against a real server; the Go examples in this documentation are compiled there too. Until 1.0, a minor version may change the API; the [changelog](https://github.com/manojgowdain/ssdiskdb-go/blob/main/CHANGELOG.md) says how.
+Its CI checks Go 1.23 and the latest Go, and runs the integration tests and examples against a real server; the Go examples in this documentation are compiled there too. The [changelog](https://github.com/manojgowdain/ssdiskdb-go/blob/main/CHANGELOG.md) lists what changed in 1.0.
 
 New to SSDiskDB? [Get started in Go](/guides/get-started-go/) walks from installing the server to a working program. On every other page of these docs, choose the **Go** tab once and the whole site shows Go.
 
@@ -58,7 +58,7 @@ type User struct {
 
 func main() {
 	ctx := context.Background()
-	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://"+os.Getenv("API_KEY")+"@localhost:8971/my-app")
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://"+os.Getenv("API_KEY")+"@localhost:8972/my-app")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -83,11 +83,13 @@ func main() {
 
 | Address | Meaning |
 | --- | --- |
-| `ssdiskdb://<api-key>@<host>:<port>/<server-id>` | HTTP. Use it on a network you trust. |
-| `ssdiskdb+https://<api-key>@<host>:<port>/<server-id>` | HTTPS, for a server with a [TLS certificate](/security/tls/). |
+| `ssdiskdb://<api-key>@<host>/<server-id>` | gRPC with TLS on port 443: a public address. |
+| `ssdiskdb://<api-key>@<host>:<port>/<server-id>` | gRPC to that port (the server's is 8972). TLS, except to this computer; `?tls=true` or `?tls=false` at the end overrides it. |
+| `ssdiskdb://…` with `WithTransport(ssdiskdb.HTTP)` or `ssdiskdb.HTTPS` | The HTTP API; the server's port is 8971. Without a port, 443 for HTTPS and 80 for HTTP. |
+| `ssdiskdb+grpc://…`, `ssdiskdb+http://…`, `ssdiskdb+https://…` | The 0.x forms still work: ports 8972 and 8971 unless given, and TLS with `+https` only. |
 | `https://<host>:<port>/<path>` with `WithAPIKey` and `WithServerID` | HTTPS behind a proxy that serves SSDiskDB under a path. |
 
-The port is 8971 if you leave it out. Options: `WithTimeout` (per call, 30 seconds unless set, on top of the context), `WithTLSConfig`, `WithHTTPClient`, `WithAPIKey`, `WithServerID`.
+Options: `WithTransport`, `WithTimeout` (per call, 30 seconds unless set, on top of the context), `WithTLSConfig`, `WithHTTPClient` (HTTP only), `WithAPIKey`, `WithServerID`. gRPC uses one connection for all goroutines. `db.ServerVersion()` is the server's version (empty from a server before 1.0).
 
 ## Operations {#operations}
 
@@ -137,7 +139,7 @@ Things to know:
 | `*OperationError` | The server refused or failed the operation. `Status` is 400 for a mistake in the request, otherwise 500. |
 | `*ConnectionError` | The server can't be reached, or the connection failed, timed out or was cancelled. It wraps the cause. |
 
-If the connection fails after a write was sent, nobody can know whether the server applied it. The client does not send it again: it returns a `*ConnectionError` with `OutcomeUnknown` set, and you decide. A read that fails on a reused connection is repeated once.
+If the connection fails after a write was sent, nobody can know whether the server applied it. The client does not send it again: it returns a `*ConnectionError` with `OutcomeUnknown` set, and you decide. A read that loses its connection is repeated once.
 
 ## Or use go-redis {#redis}
 

@@ -167,6 +167,22 @@ browsers cannot open gRPC connections. Start the engine with
 Applications that need the embedded database can stay on 0.x, which remains
 on npm.
 
+## Python and Go applications {#python-go}
+
+The 1.0 Python and Go clients also read `ssdiskdb://` as gRPC, where 0.x used
+HTTP on port 8971. Methods and arguments stay the same. Change the address, or
+keep HTTP:
+
+| 0.x | 1.0 with gRPC | 1.0 still on HTTP |
+|---|---|---|
+| Python `connect("ssdiskdb://<key>@db.internal:8971/my-app")` | `connect("ssdiskdb://<key>@db.internal:8972/my-app")` | `connect("ssdiskdb://<key>@db.internal:8971/my-app", transport="http")` |
+| Go `Connect(ctx, "ssdiskdb://<key>@db.internal:8971/my-app")` | `Connect(ctx, "ssdiskdb://<key>@db.internal:8972/my-app")` | `Connect(ctx, "ssdiskdb://<key>@db.internal:8971/my-app", ssdiskdb.WithTransport(ssdiskdb.HTTP))` |
+
+The rules for ports and TLS above apply here too: over gRPC, a host other than
+this computer needs a server with TLS or `?tls=false` at the end of the
+address. Python now installs `grpcio` and `protobuf`; Go needs 1.23 or newer.
+The 0.x Python and Go clients keep working with a 1.0 server over HTTP.
+
 ## Roll back to 0.5 {#rollback}
 
 The original folder has not been touched, so rolling back is: stop 1.0,

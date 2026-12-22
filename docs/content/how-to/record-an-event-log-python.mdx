@@ -17,7 +17,7 @@ Install the client with `pip install ssdiskdb`, start a server (`curl -fsSL http
 ```python runnable
 import ssdiskdb
 
-with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
     # The server gives each entry an ID that grows with time.
     first = db.xadd("events", {"type": "login", "user": "asha"})
     db.xadd("events", {"type": "order", "user": "asha"})

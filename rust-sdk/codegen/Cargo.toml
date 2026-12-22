@@ -1,0 +1,12 @@
+# Writes ../src/pb.rs from proto/ssdiskdb/v1/data.proto, so that users of the
+# crate need neither protoc nor a build script.
+[package]
+name = "ssdiskdb-codegen"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+protoc-bin-vendored = "3"
+tempfile = "3"
+tonic-prost-build = "0.14"

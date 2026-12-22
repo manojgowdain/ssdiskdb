@@ -19,7 +19,7 @@ import math
 
 import ssdiskdb
 
-with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
     for request in range(1, 6):
         # 3 requests a minute for this user
         check = db.rate_limit("api:asha", limit=3, period_ms=60_000)

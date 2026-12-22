@@ -687,8 +687,9 @@ impl SsDiskDbAdmin for AdminService {
                     _=stop.changed()=>break,
                     _=tx.closed()=>break,
                     item=subscription.recv()=>{
-                        let Some((channel,message))=item else{break;};
-                        if tx.try_send(Ok(PubSubEvent{channel,message,at_ms:core.now() as i64})).is_err(){break;}
+                        let Some(m)=item else{break;};
+                        let message=String::from_utf8_lossy(&m.payload).into_owned();
+                        if tx.try_send(Ok(PubSubEvent{channel:m.channel,message,at_ms:core.now() as i64})).is_err(){break;}
                     }
                 }
             }

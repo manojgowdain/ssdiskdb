@@ -111,7 +111,7 @@ pip install ssdiskdb
 ```python runnable
 import ssdiskdb
 
-db = ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app")
+db = ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app")
 db.set("user:1", {"name": "Asha", "plan": "pro"}, ttl_ms=3_600_000)
 print(db.get("user:1"))
 print(db.incr("views"))
@@ -144,7 +144,7 @@ import (
 
 func main() {
 	ctx := context.Background()
-	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
 	if err != nil {
 		log.Fatal(err)
 	}

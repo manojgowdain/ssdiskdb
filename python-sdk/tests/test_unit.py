@@ -6,6 +6,7 @@ import inspect
 import json
 import re
 import socket
+import ssl
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -65,30 +66,57 @@ def test_wire_refuses_other_types(value):
 
 
 def test_url_forms():
-    assert parse_url("ssdiskdb://key@db.example:8971/app") == (False, "db.example", 8971, "", "key", "app")
-    assert parse_url("ssdiskdb+https://key@db.example/app") == (True, "db.example", 8971, "", "key", "app")
-    assert parse_url("ssdiskdb://key@[::1]/app").port == 8971
-    assert parse_url("ssdiskdb://key@[::1]:8971/fe80::1%eth0") == (False, "::1", 8971, "", "key", "fe80::1%eth0")
-    assert parse_url("https://proxy.example/db/", "key", "app") == (True, "proxy.example", 443, "/db", "key", "app")
+    # gRPC: a missing port is a public TLS endpoint, a port on this computer is plaintext.
+    assert parse_url("ssdiskdb://key@db.example/app") == (True, True, "db.example", 443, "", "key", "app")
+    assert parse_url("ssdiskdb://key@localhost/app") == (True, True, "localhost", 443, "", "key", "app")
+    assert parse_url("ssdiskdb://key@db.example:8972/app") == (True, True, "db.example", 8972, "", "key", "app")
+    assert parse_url("ssdiskdb://key@db.example:8972/app?tls=false").secure is False
+    for host in ("127.0.0.1", "localhost", "[::1]"):
+        assert parse_url(f"ssdiskdb://key@{host}:8972/app").secure is False
+        assert parse_url(f"ssdiskdb://key@{host}:8972/app?tls=true").secure is True
+    assert parse_url("ssdiskdb+grpc://key@db.example/app") == (True, False, "db.example", 8972, "", "key", "app")
+    assert parse_url("ssdiskdb+grpc://key@db.example:1/app?tls=1").secure is True
+    assert parse_url("ssdiskdb://key@[::1]:8972/fe80::1%eth0") == (True, False, "::1", 8972, "", "key", "fe80::1%eth0")
+    # HTTP
+    assert parse_url("ssdiskdb://key@db.example:8971/app", transport="http") == (
+        False, False, "db.example", 8971, "", "key", "app",
+    )  # fmt: skip
+    assert parse_url("ssdiskdb://key@db.example/app", transport="http").port == 80
+    assert parse_url("ssdiskdb://key@db.example/app", transport="https") == (False, True, "db.example", 443, "", "key", "app")
+    assert parse_url("ssdiskdb+http://key@db.example/app") == (False, False, "db.example", 8971, "", "key", "app")
+    assert parse_url("ssdiskdb+https://key@db.example/app", transport="https").port == 8971
+    assert parse_url("https://proxy.example/db/", "key", "app") == (False, True, "proxy.example", 443, "/db", "key", "app")
 
 
 @pytest.mark.parametrize(
-    "url, message",
+    "url, options, message",
     [
-        ("ssdiskdb+grpc://key@host:8972/app", "speaks HTTP"),
-        ("ssdiskdb+encry://key@host:8971/app", "encryption was removed"),
-        ("ssdiskdb://key@host:8971/app?key=abc", "encryption was removed"),
-        ("ssdiskdb://key@host:8971", "invalid connection URL"),
-        ("ssdiskdb://host:8971/app", "invalid connection URL"),
-        ("redis://localhost:6379", "invalid connection URL"),
-        ("ssdiskdb://key@host:port/app", "invalid host"),
-        ("ssdiskdb://key\r\nX: y@host:1/app", "HTTP header"),
-        ("http://host:8971", "api_key is required"),
+        ("ssdiskdb+encry://key@host:8971/app", {}, "encryption was removed"),
+        ("ssdiskdb+grpc+encry://key@host:8971/app", {}, "encryption was removed"),
+        ("ssdiskdb://key@host:8971/app?key=abc", {}, "encryption was removed"),
+        ("ssdiskdb://key@host:8971", {}, "invalid connection URL"),
+        ("ssdiskdb://host:8971/app", {}, "invalid connection URL"),
+        ("redis://localhost:6379", {}, "invalid connection URL"),
+        ("ssdiskdb://key@host:port/app", {}, "invalid host"),
+        ("ssdiskdb://key@host:0/app", {}, "invalid host"),
+        ("ssdiskdb://key\r\nX: y@host:1/app", {}, "HTTP header"),
+        ("http://host:8971", {}, "api_key is required"),
+        ("ssdiskdb://key@host/app?color=red", {}, 'unknown option "color"'),
+        ("ssdiskdb://key@host/app?tls=maybe", {}, "true or false"),
+        ("ssdiskdb://key@host/app?tls=true", {"transport": "http"}, "set by the transport"),
+        ("ssdiskdb://key@host/app", {"transport": "ftp"}, "transport must be"),
+        ("ssdiskdb+grpc://key@host/app", {"transport": "http"}, "disagrees"),
+        ("ssdiskdb+https://key@host/app", {"transport": "http"}, "disagrees"),
+        ("https://host", {"transport": "grpc", "api_key": "key"}, "disagrees"),
+        ("ssdiskdb://key@localhost:1/app", {"root_certificates": b"pem"}, "need TLS"),
+        ("ssdiskdb://key@host/app", {"private_key": b"pem"}, "go together"),
+        ("ssdiskdb://key@host/app", {"ssl_context": ssl.create_default_context()}, "root_certificates"),
+        ("ssdiskdb+https://key@host/app", {"root_certificates": b"pem"}, "ssl_context"),
     ],
 )
-def test_bad_urls(url, message):
+def test_bad_urls(url, options, message):
     with pytest.raises(ConfigurationError, match=message):
-        SSDiskDB(url)
+        SSDiskDB(url, **options)
 
 
 def test_the_url_error_does_not_show_the_api_key():
@@ -110,7 +138,7 @@ class StubServer:
         self.connections = 0
         self.stop = threading.Event()
         self.listener = socket.create_server(("127.0.0.1", 0))
-        self.url = f"ssdiskdb://key@127.0.0.1:{self.listener.getsockname()[1]}/app"
+        self.url = f"ssdiskdb+http://key@127.0.0.1:{self.listener.getsockname()[1]}/app"
         threading.Thread(target=self._accept, daemon=True).start()
 
     def __enter__(self):
@@ -190,12 +218,13 @@ def test_timeout():
         assert len(server.requests) == 2
 
 
-def test_connection_refused():
+@pytest.mark.parametrize("scheme", ["ssdiskdb", "ssdiskdb+http"])
+def test_connection_refused(scheme):
     with socket.socket() as unused:
         unused.bind(("127.0.0.1", 0))
         port = unused.getsockname()[1]
         with pytest.raises(SSDiskDBConnectionError, match="cannot connect") as caught:
-            SSDiskDB(f"ssdiskdb://key@127.0.0.1:{port}/app").set("k", 1)
+            SSDiskDB(f"{scheme}://key@127.0.0.1:{port}/app").set("k", 1)
     assert not caught.value.outcome_unknown
 
 

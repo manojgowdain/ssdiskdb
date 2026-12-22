@@ -64,7 +64,7 @@ func loadSession(ctx context.Context, db *ssdiskdb.Client, id string) (Session, 
 
 func main() {
 	ctx := context.Background()
-	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
 	if err != nil {
 		log.Fatal(err)
 	}

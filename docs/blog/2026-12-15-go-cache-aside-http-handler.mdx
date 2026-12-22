@@ -126,7 +126,7 @@ func writeJSON(w http.ResponseWriter, value any) {
 
 func main() {
 	ctx := context.Background()
-	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -168,7 +168,7 @@ The first request takes the 200 ms of `loadProduct`; the second is answered from
 In a real service, the same handler goes behind an `http.Server` with timeouts. Read the address from the environment instead of writing the key into code:
 
 ```go
-db, err := ssdiskdb.Connect(ctx, os.Getenv("SSDISKDB_URL")) // ssdiskdb://<api-key>@localhost:8971/my-app
+db, err := ssdiskdb.Connect(ctx, os.Getenv("SSDISKDB_URL")) // ssdiskdb://<api-key>@localhost:8972/my-app
 if err != nil {
 	log.Fatal(err)
 }

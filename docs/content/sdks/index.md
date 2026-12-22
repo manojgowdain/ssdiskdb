@@ -1,21 +1,23 @@
 ---
-title: "SSDiskDB SDKs: Node.js, Python, Go and More"
-description: "Official SSDiskDB clients for Node.js and TypeScript, Python and Go, plus how every other language connects through the HTTP API, gRPC or its own Redis library."
-keywords: ["SSDiskDB SDKs","SSDiskDB Node.js client","SSDiskDB Python client","SSDiskDB Go client","which languages does SSDiskDB support","SSDiskDB client libraries"]
+title: "SSDiskDB SDKs: Node.js, Python, Go, Rust and Java"
+description: "Official SSDiskDB clients for Node.js, Python, Go, Rust and Java, plus how every other language connects through the HTTP API, gRPC or its own Redis library."
+keywords: ["SSDiskDB SDKs","SSDiskDB Node.js client","SSDiskDB Python client","SSDiskDB Go client","SSDiskDB Rust client","SSDiskDB Java client","which languages does SSDiskDB support","SSDiskDB client libraries"]
 slug: /sdks/
 ---
 
-SSDiskDB has official clients for three languages, and every other language can use HTTP, gRPC or a Redis library. All of them reach the same data and the same 94 operations.
+SSDiskDB has official clients for five languages, and every other language can use HTTP, gRPC or a Redis library. All of them reach the same data and the same 94 operations.
 
 ## Official clients {#official}
 
-| Client | Install | Runs the database inside your process | Connects to a server |
-| --- | --- | --- | --- |
-| [Node.js and TypeScript](/sdks/nodejs/) | `npm install @manojgowdain/ssdiskdb` (also JSR for Deno) | yes | HTTP, HTTPS or gRPC |
-| [Python](/sdks/python/) 3.9+ ([PyPI](https://pypi.org/project/ssdiskdb/)) | `pip install ssdiskdb` | no | HTTP or HTTPS |
-| [Go](/sdks/go/) 1.21+ ([pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go)) | `go get github.com/manojgowdain/ssdiskdb-go` | no | HTTP or HTTPS |
+| Client | Install | Transports |
+| --- | --- | --- |
+| [Node.js and TypeScript](/sdks/nodejs/) | `npm install @manojgowdain/ssdiskdb` (also JSR for Deno) | gRPC, HTTP, HTTPS |
+| [Python](/sdks/python/) 3.9+ ([PyPI](https://pypi.org/project/ssdiskdb/)) | `pip install ssdiskdb` | gRPC, HTTP, HTTPS |
+| [Go](/sdks/go/) 1.23+ ([pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go)) | `go get github.com/manojgowdain/ssdiskdb-go` | gRPC, HTTP, HTTPS |
+| [Rust](/sdks/rust/) 1.88+ | `cargo add ssdiskdb` | gRPC, HTTP, HTTPS |
+| [Java](/sdks/java/) 17+ | Maven: `io.github.manojgowdain:ssdiskdb` | gRPC, HTTP, HTTPS |
 
-All three connect with the same address, `ssdiskdb://<api-key>@host:8971/<server-id>`, keep the type of your values (numbers, objects, bytes), and work inside the server ID's namespace. The Python client (0.1.0) is on PyPI and the Go client (v0.1.0) is a Go module in [its own repository](https://github.com/manojgowdain/ssdiskdb-go). Both work with SSDiskDB 0.4.1 and newer.
+All of them connect with the same address, `ssdiskdb://<api-key>@host:8972/<server-id>`, use gRPC unless you choose HTTP or HTTPS, keep the type of your values (numbers, objects, bytes), and work inside the server ID's namespace. None repeats a write whose outcome is unknown. See [Connection strings](/guides/connection-strings/).
 
 ## Every other language {#other}
 
@@ -23,7 +25,7 @@ All three connect with the same address, `ssdiskdb://<api-key>@host:8971/<server
 | --- | --- |
 | [HTTP API](/rest-api/) | Any language with an HTTP library. An OpenAPI description lets you generate a client. |
 | [gRPC](/grpc/) | Your services already use gRPC. Generate stubs from the proto file. |
-| [Redis protocol](/resp/) | Your language has a Redis library, which almost every language does: Jedis or Lettuce for Java, StackExchange.Redis for .NET, redis-rs for Rust, Predis or phpredis for PHP. |
+| [Redis protocol](/resp/) | Your language has a Redis library, which almost every language does: StackExchange.Redis for .NET, Jedis or Lettuce for Java, redis-rs for Rust, Predis or phpredis for PHP. |
 
 The [API reference](/api/) shows each operation over HTTP, gRPC, the Redis protocol and in each official client.
 
@@ -47,4 +49,6 @@ Yes. It ships type declarations and works from JavaScript and TypeScript.
 - [Node.js client](/sdks/nodejs/)
 - [Python client](/sdks/python/)
 - [Go client](/sdks/go/)
+- [Rust client](/sdks/rust/)
+- [Java client](/sdks/java/)
 - [Protocols](/protocols/)

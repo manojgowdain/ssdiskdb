@@ -13,7 +13,7 @@ requires-python = ">=3.9"
 authors = [{ name = "Manoj Gowda" }]
 keywords = ["ssdiskdb", "key-value", "database", "cache", "client"]
 classifiers = [
-  "Development Status :: 4 - Beta",
+  "Development Status :: 5 - Production/Stable",
   "Framework :: AsyncIO",
   "Intended Audience :: Developers",
   "Operating System :: OS Independent",
@@ -22,10 +22,10 @@ classifiers = [
   "Topic :: Database :: Front-Ends",
   "Typing :: Typed",
 ]
-dependencies = []
+dependencies = ["grpcio>=1.60", "protobuf>=4.25"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "mypy", "build"]
+dev = ["pytest>=8", "mypy", "build", "grpcio-tools>=1.60", "types-grpcio", "types-protobuf"]
 
 [project.urls]
 Homepage = "https://github.com/manojgowdain/ssdiskdb"

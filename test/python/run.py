@@ -17,6 +17,10 @@ for line in (_env_file.read_text().splitlines() if _env_file.exists() else []):
         os.environ.setdefault(k, v)
 KEY, SID = os.environ["SSDISKDB_API_KEY"], os.environ["SSDISKDB_SERVER_ID"]
 URL = os.environ.get("SSDISKDB_URL") or f"ssdiskdb://{KEY}@127.0.0.1:8971/{SID}"
+# conformance/run.mjs runs this once per transport. Clients before 1.0 know HTTP only.
+TRANSPORT = os.environ.get("SSDISKDB_TRANSPORT") or "http"
+V1 = int(ssdiskdb.__version__.split(".")[0]) >= 1
+OPTIONS = {"transport": TRANSPORT} if V1 and URL.startswith("ssdiskdb://") else {}
 GRPC_URL = os.environ.get("SSDISKDB_GRPC_URL") or f"ssdiskdb+grpc://{KEY}@127.0.0.1:8972/{SID}"
 REDIS_SID_URL = os.environ.get("SSDISKDB_REDIS_URL") or f"redis://{SID}:{KEY}@127.0.0.1:6379"
 # The main keyspace (the RESP listener password). Without it that check is skipped.
@@ -166,9 +170,9 @@ def suite(db, p):
         e = c.raises("incr non-int", lambda: db.incr(f"{p}str"), ssdiskdb.OperationError)
         if e is not None: c.eq("status 400", e.status, 400)
         c.raises("big int", lambda: db.set(f"{p}big", 2**60), ValueError)
-        c.raises("grpc url refused", lambda: ssdiskdb.SSDiskDB.from_url(GRPC_URL), ssdiskdb.ConfigurationError)
-        c.raises("bad key", lambda: ssdiskdb.connect(URL.replace(KEY, "wrong")), ssdiskdb.AuthenticationError)
-        c.raises("unreachable", lambda: ssdiskdb.connect(f"ssdiskdb://{KEY}@127.0.0.1:1/{SID}", connect_timeout=1), ssdiskdb.SSDiskDBConnectionError)
+        c.raises("grpc url refused for http", lambda: ssdiskdb.SSDiskDB.from_url(GRPC_URL, **({"transport": "http"} if V1 else {})), ssdiskdb.ConfigurationError)
+        c.raises("bad key", lambda: ssdiskdb.connect(URL.replace(KEY, "wrong"), **OPTIONS), ssdiskdb.AuthenticationError)
+        c.raises("unreachable", lambda: ssdiskdb.connect(f"ssdiskdb://{KEY}@127.0.0.1:1/{SID}", connect_timeout=1, **OPTIONS), ssdiskdb.SSDiskDBConnectionError)
     t("errors", errors)
     return res
 
@@ -190,16 +194,16 @@ def report(name, res):
 
 
 # sync
-with ssdiskdb.connect(URL) as db:
+with ssdiskdb.connect(URL, **OPTIONS) as db:
     p = "e2e:py-sync:"
-    r = suite(db, p); r.append(cleanup(db, p)); report("python-sync", r)
+    r = suite(db, p); r.append(cleanup(db, p)); report(f"python-sync-{TRANSPORT}", r)
 
 
 # asyncio
 async def amain():
     res = []
     p = "e2e:py-async:"
-    async with await AsyncSSDiskDB.connect(URL) as db:
+    async with await AsyncSSDiskDB.connect(URL, **OPTIONS) as db:
         try:
             await db.set(f"{p}k", 1)
             vals = await asyncio.gather(*(db.incr(f"{p}k") for _ in range(20)))
@@ -214,7 +218,7 @@ async def amain():
         except Exception as e:
             res.append({"feature": "async", "ok": False, "detail": f"{type(e).__name__}: {e}"})
     return res
-report("python-async", asyncio.run(amain()))
+report(f"python-async-{TRANSPORT}", asyncio.run(amain()))
 
 # redis-py, signed in as the server ID
 res = []
@@ -250,6 +254,6 @@ except Exception as e:
     res.append({"feature": "connect", "ok": False, "detail": f"{type(e).__name__}: {e}"})
 report("redis-py", res)
 
-(HERE.parent / "results" / "python.json").write_text(json.dumps(ALL, indent=2, default=str))
+(HERE.parent / "results" / f"python-{TRANSPORT}.json").write_text(json.dumps(ALL, indent=2, default=str))
 print(f"\npython {sys.version.split()[0]}: {FAILS} failing feature(s)")
 sys.exit(1 if FAILS else 0)

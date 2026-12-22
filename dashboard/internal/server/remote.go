@@ -36,7 +36,12 @@ func (a *authAPI) remoteLogin(w http.ResponseWriter, r *http.Request, uri string
 		problem(w, 400, "Expected an SSDiskDB HTTP or HTTPS connection URI")
 		return false
 	}
-	client, err := sdk.Connect(r.Context(), uri, sdk.WithHTTPClient(&http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone(), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}), sdk.WithTimeout(10*time.Second))
+	// The dashboard signs in through the HTTP API; the SDK would use gRPC by default.
+	transport := sdk.HTTP
+	if u.Scheme == "ssdiskdb+https" {
+		transport = sdk.HTTPS
+	}
+	client, err := sdk.Connect(r.Context(), uri, sdk.WithTransport(transport), sdk.WithHTTPClient(&http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone(), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}), sdk.WithTimeout(10*time.Second))
 	if err != nil {
 		problem(w, 401, "Remote handshake failed")
 		return false

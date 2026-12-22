@@ -324,6 +324,7 @@ pub struct Core<S: Storage> {
     pub(crate) sweepers: std::sync::atomic::AtomicUsize,
     pub(crate) metrics: std::sync::Mutex<crate::metrics::Metrics>,
     pub(crate) broker: crate::pubsub::Broker,
+    pub(crate) waiters: std::sync::Arc<crate::blocking::Waiters>,
     pub(crate) rate_limits: std::sync::Mutex<crate::rate_limit::Activity>,
 }
 
@@ -394,6 +395,7 @@ impl<S: Storage> Core<S> {
             sweepers: Default::default(),
             metrics: std::sync::Mutex::new(crate::metrics::Metrics::new((options.clock)())),
             broker: Default::default(),
+            waiters: Default::default(),
             rate_limits: Default::default(),
             store: AsyncStorage::new(storage),
             locks: KeyLocks::default(),

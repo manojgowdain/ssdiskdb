@@ -227,6 +227,9 @@ struct Context {
     watched: std::collections::HashMap<String, Vec<(String, ssdb_core::core::Record)>>,
     subscriptions: std::collections::HashMap<(bool, String), tokio::task::JoinHandle<()>>,
     events: tokio::sync::mpsc::Sender<Reply>,
+    /// Set when a subscription fell behind: the connection closes, like Redis'
+    /// `client-output-buffer-limit pubsub`.
+    closing: Arc<watch::Sender<bool>>,
 }
 impl Context {
     fn clear_subscriptions(&mut self) {
@@ -436,18 +439,27 @@ impl Server {
                             let _ = handle.await;
                         }
                     } else if !ctx.subscriptions.contains_key(&key) {
-                        let mut subscription = if pattern {
-                            self.core.psubscribe(&(prefix.clone() + &channel))
-                        } else {
-                            self.core.subscribe(&(prefix.clone() + &channel))
-                        };
+                        use ssdb_core::pubsub::{Closed, Pattern};
+                        let mut subscription = self.core.listen(
+                            &prefix,
+                            vec![if pattern {
+                                Pattern::Glob(channel.clone())
+                            } else {
+                                Pattern::Exact(channel.clone())
+                            }],
+                        );
                         let tx = ctx.events.clone();
-                        let prefix = prefix.clone();
+                        let closing = ctx.closing.clone();
                         let name = channel.clone();
                         ctx.subscriptions.insert(
                             key,
                             tokio::spawn(async move {
-                                while let Some((channel, message)) = subscription.recv().await {
+                                while let Some(ssdb_core::pubsub::Message {
+                                    channel,
+                                    payload: message,
+                                    ..
+                                }) = subscription.recv().await
+                                {
                                     let mut values = vec![Reply::bulk(if pattern {
                                         "pmessage"
                                     } else {
@@ -456,13 +468,14 @@ impl Server {
                                     if pattern {
                                         values.push(Reply::bulk(name.clone()));
                                     }
-                                    values.push(Reply::bulk(
-                                        channel.strip_prefix(&prefix).unwrap_or(&channel),
-                                    ));
+                                    values.push(Reply::bulk(channel));
                                     values.push(Reply::bulk(message));
                                     if tx.send(Reply::Push(values)).await.is_err() {
                                         break;
                                     }
+                                }
+                                if subscription.closed() == Some(Closed::SlowConsumer) {
+                                    let _ = closing.send(true);
                                 }
                             }),
                         );
@@ -476,16 +489,14 @@ impl Server {
                 Reply::Many(replies)
             }
             "PUBLISH" if args.len() == 2 => {
-                let (Ok(channel), Ok(message)) =
-                    (std::str::from_utf8(&args[0]), std::str::from_utf8(&args[1]))
-                else {
-                    return Reply::error("Pub/Sub requires UTF-8");
+                let Ok(channel) = std::str::from_utf8(&args[0]) else {
+                    return Reply::error("channel names must be UTF-8");
                 };
-                Reply::Integer(
-                    self.core
-                        .publish(&(ctx.channel_prefix() + channel), message)
-                        as i64,
-                )
+                Reply::Integer(self.core.publish_message(
+                    &(ctx.channel_prefix() + channel),
+                    args[1].clone(),
+                    None,
+                ) as i64)
             }
             "PUBSUB" if !args.is_empty() => {
                 let prefix = ctx.channel_prefix();
@@ -743,6 +754,7 @@ impl Server {
         mut stop: watch::Receiver<bool>,
     ) -> io::Result<()> {
         let (events, mut incoming) = tokio::sync::mpsc::channel(128);
+        let (closing, mut closed) = watch::channel(false);
         let mut ctx = Context {
             id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             protocol: 2,
@@ -757,6 +769,7 @@ impl Server {
             watched: Default::default(),
             subscriptions: Default::default(),
             events,
+            closing: Arc::new(closing),
         };
         let mut input = Vec::new();
         let mut chunk = [0; 8192];
@@ -811,7 +824,15 @@ impl Server {
                     }
                     let n = tokio::select! {
                         _=stop.changed()=>break,
-                        event=incoming.recv()=>{if let Some(event)=event{let mut output=Vec::new();event.encode(ctx.protocol,&mut output);stream.write_all(&output).await?;}continue;},
+                        _=closed.changed()=>break,
+                        event=incoming.recv()=>{
+                            if let Some(event)=event{
+                                let mut output=Vec::new();
+                                event.encode(ctx.protocol,&mut output);
+                                tokio::select!{_=closed.changed()=>break,_=stop.changed()=>break,r=stream.write_all(&output)=>r?}
+                            }
+                            continue;
+                        },
                         r=stream.read(&mut chunk)=>r?
                     };
                     if n == 0 {
@@ -901,4 +922,134 @@ pub(crate) async fn serve(
     }
     while connections.join_next().await.is_some() {}
     Ok(())
+}
+
+#[cfg(test)]
+mod pubsub_tests {
+    use super::*;
+    use tokio::net::TcpStream;
+    use tokio::time::{Duration, timeout};
+
+    async fn start() -> (SocketAddr, watch::Sender<bool>, tempfile::TempDir) {
+        let dir = tempfile::tempdir().unwrap();
+        let core = Arc::new(
+            Core::<LevelStorage>::open_level(dir.path(), Default::default(), Default::default())
+                .await
+                .unwrap(),
+        );
+        let auth = Arc::new(AuthStore::open(dir.path()).unwrap());
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (stop, rx) = watch::channel(false);
+        tokio::spawn(serve(Some(listener), core, auth, Config::default(), rx));
+        (address, stop, dir)
+    }
+    fn command(parts: &[&[u8]]) -> Vec<u8> {
+        let mut out = format!("*{}\r\n", parts.len()).into_bytes();
+        for p in parts {
+            out.extend(format!("${}\r\n", p.len()).as_bytes());
+            out.extend(*p);
+            out.extend(b"\r\n");
+        }
+        out
+    }
+    async fn expect(stream: &mut TcpStream, needle: &[u8]) {
+        let mut seen = vec![];
+        let mut chunk = [0; 4096];
+        timeout(Duration::from_secs(5), async {
+            while !seen.windows(needle.len()).any(|w| w == needle) {
+                let n = stream.read(&mut chunk).await.unwrap();
+                assert!(n > 0, "closed before {:?}", String::from_utf8_lossy(needle));
+                seen.extend(&chunk[..n]);
+            }
+        })
+        .await
+        .unwrap_or_else(|_| {
+            panic!(
+                "no {:?} in {:?}",
+                String::from_utf8_lossy(needle),
+                String::from_utf8_lossy(&seen)
+            )
+        });
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn binary_messages_and_patterns() {
+        let (address, _stop, _dir) = start().await;
+        let mut sub = TcpStream::connect(address).await.unwrap();
+        let mut publisher = TcpStream::connect(address).await.unwrap();
+        sub.write_all(&command(&[b"SUBSCRIBE", b"bin"]))
+            .await
+            .unwrap();
+        expect(&mut sub, b"$9\r\nsubscribe\r\n$3\r\nbin\r\n:1\r\n").await;
+        sub.write_all(&command(&[b"PSUBSCRIBE", b"orders.*"]))
+            .await
+            .unwrap();
+        expect(&mut sub, b"$10\r\npsubscribe\r\n$8\r\norders.*\r\n:2\r\n").await;
+        let payload: &[u8] = b"\x00\xff\r\nraw";
+        publisher
+            .write_all(&command(&[b"PUBLISH", b"bin", payload]))
+            .await
+            .unwrap();
+        expect(&mut publisher, b":1\r\n").await;
+        let mut want = b"$7\r\nmessage\r\n$3\r\nbin\r\n$7\r\n".to_vec();
+        want.extend(payload);
+        expect(&mut sub, &want).await;
+        publisher
+            .write_all(&command(&[b"PUBLISH", b"orders.new", b"x"]))
+            .await
+            .unwrap();
+        expect(&mut publisher, b":1\r\n").await;
+        expect(
+            &mut sub,
+            b"$8\r\npmessage\r\n$8\r\norders.*\r\n$10\r\norders.new\r\n$1\r\nx\r\n",
+        )
+        .await;
+        publisher
+            .write_all(&command(&[b"PUBLISH", b"\xff", b"x"]))
+            .await
+            .unwrap();
+        expect(&mut publisher, b"-ERR channel names must be UTF-8").await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn slow_subscriber_is_disconnected() {
+        let (address, _stop, _dir) = start().await;
+        let mut sub = TcpStream::connect(address).await.unwrap();
+        let mut publisher = TcpStream::connect(address).await.unwrap();
+        sub.write_all(&command(&[b"SUBSCRIBE", b"slow"]))
+            .await
+            .unwrap();
+        expect(&mut sub, b":1\r\n").await;
+        // The subscriber stops reading; the publisher keeps sending 256 KiB messages.
+        let big = vec![b'x'; 256 << 10];
+        let mut cut = false;
+        for _ in 0..4000 {
+            publisher
+                .write_all(&command(&[b"PUBLISH", b"slow", &big]))
+                .await
+                .unwrap();
+            let mut reply = [0; 4];
+            timeout(Duration::from_secs(5), publisher.read_exact(&mut reply))
+                .await
+                .unwrap()
+                .unwrap();
+            if &reply == b":0\r\n" {
+                cut = true;
+                break;
+            }
+            assert_eq!(&reply, b":1\r\n");
+        }
+        assert!(cut, "subscriber was never cut off");
+        // Its connection ends: reading drains what was sent, then EOF.
+        let mut chunk = vec![0; 1 << 20];
+        timeout(Duration::from_secs(30), async {
+            while sub.read(&mut chunk).await.map(|n| n > 0).unwrap_or(false) {}
+        })
+        .await
+        .expect("connection was not closed");
+        // The server still serves others.
+        publisher.write_all(&command(&[b"PING"])).await.unwrap();
+        expect(&mut publisher, b"+PONG\r\n").await;
+    }
 }

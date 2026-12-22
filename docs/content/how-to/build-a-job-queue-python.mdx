@@ -17,7 +17,7 @@ Install the client with `pip install ssdiskdb`, start a server (`curl -fsSL http
 ```python runnable
 import ssdiskdb
 
-with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
     # Producers push jobs on the left...
     db.lpush("jobs", {"id": 1, "task": "send-welcome-email"})
     db.lpush("jobs", {"id": 2, "task": "resize-avatar"})

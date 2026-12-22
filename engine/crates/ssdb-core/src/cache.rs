@@ -187,7 +187,11 @@ impl<S: Storage> Core<S> {
                 key.starts_with(b"s:").then(|| key.clone())
             })
             .collect();
+        let woken = self.waiters.touched_by(&batch);
         self.store.write(batch, self.sync).await?;
+        for waiter in woken {
+            waiter.notify_one();
+        }
         let mut cache = self.cache.lock().unwrap();
         for key in touched {
             if let Ok(k) = std::str::from_utf8(&key) {

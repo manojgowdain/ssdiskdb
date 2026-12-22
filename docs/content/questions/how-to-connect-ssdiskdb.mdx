@@ -13,7 +13,7 @@ A Node.js application can open a database folder in its own process: install the
 
 ## How it works {#how-it-works}
 
-Local clients (Node.js only) open the LevelDB directory directly and must be its only process owner. The Python and Go clients, and the Node.js client given an `ssdiskdb://` address, connect to a server process over HTTP (or HTTPS with `ssdiskdb+https://`) using a registered API key and server ID. Redis libraries connect to the server's Redis port with the same server ID and key.
+Local clients (Node.js only) open the LevelDB directory directly and must be its only process owner. The Python and Go clients, and the Node.js client given an `ssdiskdb://` address, connect to a server process over gRPC (or HTTP and HTTPS with `ssdiskdb+http://` and `ssdiskdb+https://`) using a registered API key and server ID. Redis libraries connect to the server's Redis port with the same server ID and key.
 
 ## Pick one transport {#transports}
 
@@ -21,12 +21,12 @@ A server answers over several transports at once. Each has its own connection st
 
 | Transport | Connection string | Clients |
 | --- | --- | --- |
-| HTTPS | `ssdiskdb+https://<api-key>@db.example.com:443/my-app` | Node.js, Python, Go, CLI |
-| HTTP | `ssdiskdb://<api-key>@localhost:8971/my-app` | Node.js, Python, Go, CLI (private networks only) |
-| gRPC | `ssdiskdb+grpc://<api-key>@db.example.com:8972/my-app` | Node.js only |
+| HTTPS | `ssdiskdb+https://<api-key>@db.example.com:443/my-app` | Node.js, Python, Go, Rust, Java, CLI |
+| HTTP | `ssdiskdb+http://<api-key>@localhost:8971/my-app` | The 1.0 clients (private networks only) |
+| gRPC | `ssdiskdb://<api-key>@db.example.com:8972/my-app` | Node.js, Python, Go, Rust, Java (1.0): the default |
 | Redis protocol | `redis://my-app:<api-key>@localhost:6379` | Any Redis library |
 
-If only HTTPS gets through, for example behind Cloudflare, use `ssdiskdb+https://` and write the port (`:443`). Python and Go use 8971 when it is left out. See [Connection strings](/guides/connection-strings/) for when to use each, and the dashboard's [Connect page](/dashboard/#connect) for yours, filled in.
+If only HTTPS gets through, for example behind Cloudflare, use `ssdiskdb+https://` and write the port (`:443`). With `ssdiskdb+https://` the clients use 8971 when it is left out. See [Connection strings](/guides/connection-strings/) for when to use each, and the dashboard's [Connect page](/dashboard/#connect) for yours, filled in.
 
 ## Example {#example}
 
@@ -53,7 +53,7 @@ try {
 ```python runnable
 import ssdiskdb
 
-with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
     db.set("hello", "world")
     print(db.get("hello"))
 ```
@@ -78,7 +78,7 @@ import (
 
 func main() {
 	ctx := context.Background()
-	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -123,7 +123,7 @@ Use a local client with a dedicated storage directory.
 
 ### What do remote connections need? {#faq-2}
 
-The listener must be running, and the client needs the registered API key and server ID, which go into the address: `ssdiskdb://<api-key>@host:8971/<server-id>`.
+The listener must be running, and the client needs the registered API key and server ID, which go into the address: `ssdiskdb://<api-key>@host:8972/<server-id>`.
 
 ## Related documentation {#related}
 

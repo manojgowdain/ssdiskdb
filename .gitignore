@@ -33,6 +33,7 @@ ssdb-local-db/
 # ...nor the vendored LevelDB source (a git submodule).
 !engine/crates/ssdb-leveldb-sys/leveldb/
 !cli/cmd/ssdiskdb/
+!java-sdk/src/**/ssdiskdb/
 
 # end-to-end test secrets and data
 test/.env

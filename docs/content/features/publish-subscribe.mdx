@@ -1,7 +1,7 @@
 ---
-title: "In-Process Publish/Subscribe in SSDiskDB"
-description: "SSDiskDB Pub/Sub: subscribe to channels and glob patterns and publish messages within one Node.js process, with delivery semantics and remote limitations."
-keywords: ["SSDiskDB Pub/Sub","in-process Node.js publish subscribe","local event messaging","JavaScript Pub/Sub API","publish and subscribe to SSDiskDB messages","local Node.js Pub/Sub example"]
+title: "Publish/Subscribe in SSDiskDB"
+description: "SSDiskDB Pub/Sub: NATS-style subjects with * and > wildcards, Redis SUBSCRIBE/PUBLISH, a gRPC stream, Server-Sent Events for browsers and request/reply, all on one broker."
+keywords: ["SSDiskDB Pub/Sub","NATS subjects wildcards","Redis SUBSCRIBE PUBLISH","gRPC server stream pub/sub","Server-Sent Events subscribe","request reply messaging"]
 slug: /features/publish-subscribe/
 sidebar_position: 15
 ---
@@ -9,23 +9,33 @@ sidebar_position: 15
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
-SSDiskDB provides local `publish`, `subscribe`, and pattern-subscription methods backed by an in-process broker. It lets code using the embedded Node.js API deliver messages to current listeners in the same process. Python and Go programs, and Node.js programs that talk to a server, publish and subscribe through the server's [Redis protocol](/resp/#pubsub) instead.
+The SSDiskDB server has one Pub/Sub broker that every protocol shares: a message published over the [Redis protocol](/resp/#pubsub) reaches gRPC and browser (SSE) subscribers, and the other way round. Delivery is live and at-most-once; nothing is stored. For durable events use [streams](/features/streams/).
 
 ## How it works {#how-it-works}
 
-Subscribe with a callback before publishing. The returned subscription can be unsubscribed; the client also tracks subscriptions for its own unsubscribe and close lifecycle. Delivery occurs synchronously within the process broker.
+- **Subjects** are tokens separated by dots: `orders.eu.new`. When subscribing, `*` matches exactly one token (`orders.*` matches `orders.new`, not `orders.eu.new`) and a final `>` matches one or more (`orders.>` matches both, not `orders`). Redis `PSUBSCRIBE` keeps Redis glob rules, so Redis clients work unchanged.
+- **Each registered server has its own channels.** A client signed in as `my-app` only sees what other `my-app` clients publish, whatever the protocol.
+- **Request/reply:** a request is published with a fresh inbox subject as its reply address (`_INBOX.…`); the first message sent to that inbox is the answer. With no subscriber at all the request fails at once with `no responders`; otherwise it waits up to `timeoutMs` (default 5000, at most 60000).
+- **Slow subscribers are cut off.** Each subscriber may have 4 096 messages or 8 MiB waiting. Past that its subscription ends (Redis: the connection closes; gRPC: `RESOURCE_EXHAUSTED`; SSE: an `error` event) and the server's memory stays bounded.
+- Messages can be binary. Subjects are at most 256 bytes and 16 tokens; one subscription takes up to 1 024 subjects.
 
 ## Example {#example}
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="node" label="Node.js">
 
+Over the Redis port with any Redis library (here node-redis):
+
 ```js
-const sub = await db.subscribe("orders", message => {
-  console.log("received:", message);
-});
-await db.publish("orders", "created");
-sub.unsubscribe();
+import { createClient } from "redis";
+
+const url = "redis://my-app:<api-key>@localhost:6379";
+const sub = createClient({ url });
+const pub = createClient({ url });
+await sub.connect();
+await pub.connect();
+await sub.subscribe("orders", (message) => console.log("received:", message));
+await pub.publish("orders", "created");
 ```
 
 </TabItem>
@@ -100,19 +110,48 @@ redis-cli -u "redis://my-app:<api-key>@localhost:6379" publish orders created  #
 </TabItem>
 </Tabs>
 
+## HTTP and Server-Sent Events {#http}
+
+Same authentication as the rest of the [REST API](/rest-api/) (`Authorization: Bearer <api-key>` with `X-Server-Id`, or Basic). API keys are never accepted in the URL, so browsers read the stream with `fetch`, not `EventSource`; allow the page's origin with `--cors-origins`.
+
+```bash
+# Subscribe (repeat subject= for several; %3E is >)
+curl -N -u my-app:<api-key> "http://localhost:8971/v1/subscribe?subject=orders.%3E"
+# event: message
+# data: {"encoding":"utf8","message":"created","subject":"orders.new"}
+
+# Publish: answers {"receivers":1}
+curl -u my-app:<api-key> -H "Content-Type: application/json" \
+  -d '{"subject":"orders.new","message":"created"}' http://localhost:8971/v1/publish
+
+# Request/reply: 503 no responders, 504 timeout
+curl -u my-app:<api-key> -H "Content-Type: application/json" \
+  -d '{"subject":"svc.price","message":"sku-1","timeoutMs":2000}' http://localhost:8971/v1/request
+```
+
+Binary messages use `"encoding":"base64"` both ways. Subscribers see `replyTo` on requests and answer by publishing to it. The stream sends a `: ping` comment every 15 seconds so proxies keep it open.
+
+## gRPC {#grpc}
+
+`data.proto` has `Publish`, `Subscribe` (a server stream of `PubSubMessage`) and `Request`. Errors: an invalid subject is `INVALID_ARGUMENT`, no responders `UNAVAILABLE`, a timeout `DEADLINE_EXCEEDED`. See [gRPC](/grpc/).
+
+## Monitoring {#monitoring}
+
+`stats` has a `pubSub` section: `published`, `delivered`, `slowConsumers`, `subscriptions`, `requests` and `requestTimeouts`.
+
 ## Limitations and trade-offs {#limitations}
 
-Messages are not persisted or replayed. The embedded broker does not deliver across processes; remote HTTP, gRPC, Python and Go clients have no Pub/Sub, so use the Redis protocol, where `SUBSCRIBE` and `PUBLISH` work between processes ([Redis compatibility](/resp/#pubsub)). `unsubscribe(channel)` removes every listener the client added to the channel; a subscription handle removes only its own. Do not use it as a durable broker or job queue.
+Messages are not persisted or replayed: a subscriber that is not connected misses them. Redis subscribers cannot answer requests (Redis messages have no reply address); use gRPC or SSE for responders. One server only for now; delivery across a cluster comes with clustering. Do not use it as a durable broker or job queue: use [streams](/features/streams/).
 
 ## Frequently asked questions {#faq}
 
-### Does Pub/Sub work across Node.js processes? {#faq-1}
+### Does Pub/Sub work across processes and languages? {#faq-1}
 
-Not through the embedded API: its broker and subscribers are held in memory in one process. Between processes, and from any language, use `SUBSCRIBE` and `PUBLISH` over the [Redis protocol](/resp/#pubsub).
+Yes. Every client connected to the server shares one broker, over the Redis protocol, gRPC or HTTP, from any language.
 
 ### Are messages stored for offline subscribers? {#faq-2}
 
-No. Pub/Sub is live callback delivery, not a persistent event log.
+No. Pub/Sub is live delivery, not a persistent event log; use [streams](/features/streams/) for that.
 
 ## Related documentation {#related}
 

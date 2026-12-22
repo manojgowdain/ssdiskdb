@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from ssdiskdb import MISSING, AuthenticationError, OperationError, SSDiskDB, connect
+from ssdiskdb import MISSING, AuthenticationError, OperationError, SSDiskDB, SSDiskDBConnectionError, connect
 
 
 def test_connect_checks_the_api_key(server_url):
@@ -243,6 +243,26 @@ def test_a_connection_the_server_closed_while_idle(db):
     db.set("k", 1)
     time.sleep(7)  # Node.js closes idle connections after 5 seconds
     assert db.incr("k") == 2
+
+
+def test_server_version(server_url):
+    with SSDiskDB(server_url) as db:
+        assert db.server_version is None
+        db.handshake()
+        # A 0.x server does not send it.
+        assert db.server_version is None or db.server_version.startswith("1.")
+
+
+def test_transport_option(server_urls):
+    http, grpc = server_urls["http"], server_urls["grpc"]
+    if not http or not grpc:
+        pytest.skip("needs both transports")
+    with connect(grpc, transport="grpc") as over_grpc, connect(http.replace("+http", ""), transport="http") as over_http:
+        over_grpc.flush()
+        over_grpc.set("k", b"\x00\xff")
+        assert over_http.get("k") == b"\x00\xff"
+    with pytest.raises(SSDiskDBConnectionError, match='transport="http"'):
+        connect(http.replace("+http", ""))
 
 
 def test_async_client(run_async):

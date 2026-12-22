@@ -1,4 +1,4 @@
-// SSDiskDB e2e for ssdiskdb-go v0.1.0 and go-redis.
+// SSDiskDB e2e for ssdiskdb-go and go-redis. SSDISKDB_URL selects the transport.
 // go run ./run              full suite
 // go run ./run shared-write  writes e2e:shared:from-go (for the cross-language check)
 // go run ./run shared-read   reads the keys the other languages wrote
@@ -67,7 +67,7 @@ func loadEnv() {
 	}
 }
 
-// url is the HTTP connection URI for a server ID and key: SSDISKDB_URL with its key and ID
+// url is the connection URI for a server ID and key: SSDISKDB_URL with its key and ID
 // swapped in, or 127.0.0.1:8971 when SSDISKDB_URL is not set.
 func url(id, key string) string {
 	if base := env["SSDISKDB_URL"]; base != "" {
@@ -228,8 +228,8 @@ func suite(ctx context.Context, db *ssdiskdb.Client, p string) []result {
 		c.ok("big int refused", err != nil, err)
 		_, err = ssdiskdb.Connect(ctx, url(env["SSDISKDB_SERVER_ID"], "wrong"))
 		c.ok("bad key -> ErrAuthentication", errors.Is(err, ssdiskdb.ErrAuthentication), err)
-		_, err = ssdiskdb.New("ssdiskdb+grpc://k@127.0.0.1:8972/x")
-		c.ok("grpc url -> ErrInvalidConfig", errors.Is(err, ssdiskdb.ErrInvalidConfig), err)
+		_, err = ssdiskdb.New("ssdiskdb+encry://k@127.0.0.1:8971/x")
+		c.ok("encryption url -> ErrInvalidConfig", errors.Is(err, ssdiskdb.ErrInvalidConfig), err)
 		_, err = ssdiskdb.Connect(ctx, url(env["SSDISKDB_SERVER_ID"], env["SSDISKDB_API_KEY"])[:0]+"ssdiskdb://k@127.0.0.1:1/x", ssdiskdb.WithTimeout(time.Second))
 		var ce *ssdiskdb.ConnectionError
 		c.ok("unreachable -> ConnectionError", errors.As(err, &ce), err)
@@ -419,7 +419,7 @@ func main() {
 		}
 	}
 	b, _ := json.MarshalIndent(all, "", "  ")
-	_ = os.WriteFile("../results/go.json", b, 0o644)
+	_ = os.WriteFile("../results/go"+strings.TrimSuffix("-"+env["SSDISKDB_TRANSPORT"], "-")+".json", b, 0o644)
 	fmt.Printf("\n%s: %d failing feature(s)\n", runtime.Version(), fails)
 	if fails > 0 {
 		os.Exit(1)

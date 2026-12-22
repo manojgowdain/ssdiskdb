@@ -147,6 +147,73 @@ jobs:
           (cd legacy/node-0.x && npm ci && npm run build)
           bash conformance/rollback-gate.sh
 
+  sdks:
+    # The 1.0 Python, Go, Rust and Java clients (steps 11.1-11.7): their own tests, then
+    # the conformance suites over gRPC and HTTP against the Rust server.
+    name: Python, Go, Rust and Java clients
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            engine
+            rust-sdk
+            test/rust
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache-dependency-path: |
+            go-sdk/go.sum
+            test/go/go.sum
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Build the server
+        working-directory: engine
+        run: cargo build --locked -p ssdb-server
+      - name: Python
+        working-directory: python-sdk
+        env:
+          SSDISKDB_SERVER: ${{ github.workspace }}/engine/target/debug/ssdiskdb-server
+        run: |
+          python -m pip install --quiet -e ".[dev]"
+          python -m mypy
+          python -m pytest -q
+      - name: Go
+        working-directory: go-sdk
+        run: go vet ./... && go test -race ./...
+      - name: Rust
+        working-directory: rust-sdk
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo run --locked -p ssdiskdb-codegen -- --check
+          cargo test --locked
+          cargo check --locked --no-default-features
+          cargo package --locked -p ssdiskdb
+      - name: Java
+        working-directory: java-sdk
+        run: mvn -q -B verify
+      - name: Conformance over gRPC and HTTP
+        env:
+          CONFORMANCE_SUITES: python,python-shared,python-grpc,python-shared-grpc,go,go-shared,go-grpc,go-shared-grpc,rust,rust-grpc,java,java-grpc
+        run: node conformance/run.mjs --rust
+
   go-modules:
     # The 1.0 dashboard (dashboard/) and CLI (cli/), one Go module each.
     name: Go modules (${{ matrix.module }}, ${{ matrix.os }})

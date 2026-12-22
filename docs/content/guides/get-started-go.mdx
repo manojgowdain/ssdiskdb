@@ -61,7 +61,7 @@ type User struct {
 
 func main() {
 	ctx := context.Background()
-	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -152,7 +152,7 @@ import (
 )
 
 func main() {
-	_, err := ssdiskdb.Connect(context.Background(), "ssdiskdb://wrong-key@localhost:8971/my-app")
+	_, err := ssdiskdb.Connect(context.Background(), "ssdiskdb://wrong-key@localhost:8972/my-app")
 	if errors.Is(err, ssdiskdb.ErrAuthentication) {
 		fmt.Println("the API key or server ID is wrong")
 	}

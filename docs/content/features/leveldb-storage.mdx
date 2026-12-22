@@ -42,7 +42,7 @@ The Python client talks to a server, which owns the LevelDB folder (`ssdiskdb st
 ```python runnable
 import ssdiskdb
 
-with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
     db.set("user:42", {"active": True})
     print(db.get("user:42"))
 ```
@@ -69,7 +69,7 @@ import (
 
 func main() {
 	ctx := context.Background()
-	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
 	if err != nil {
 		log.Fatal(err)
 	}

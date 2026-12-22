@@ -1,0 +1,49 @@
+# The SSDiskDB client for Rust: a remote client only. It shares the wire
+# contract with the engine (proto/), and none of its crates.
+[package]
+name = "ssdiskdb"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Client for SSDiskDB, a disk-based key-value database with Redis-like data types"
+license = "Apache-2.0"
+repository = "https://github.com/manojgowdain/ssdiskdb"
+homepage = "https://ssdiskdb.js.org"
+readme = "README.md"
+keywords = ["ssdiskdb", "database", "key-value", "cache", "client"]
+categories = ["database", "caching"]
+include = ["src/**/*.rs", "examples/**/*.rs", "README.md", "CHANGELOG.md", "LICENSE"]
+
+[features]
+default = ["http"]
+# The HTTP and HTTPS transports. gRPC is always there.
+http = ["dep:http", "dep:http-body-util", "dep:hyper-rustls", "dep:hyper-util", "dep:rustls-pki-types", "dep:rustls"]
+
+[dependencies]
+base64 = "0.22"
+prost = "0.14"
+serde = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
+tokio = { version = "1", features = ["time"] }
+tonic = { version = "0.14", default-features = false, features = ["channel", "codegen", "tls-ring", "tls-native-roots"] }
+tonic-prost = "0.14"
+
+http = { version = "1", optional = true }
+http-body-util = { version = "0.1", optional = true }
+hyper-rustls = { version = "0.27", optional = true, default-features = false, features = ["http1", "ring", "tls12", "rustls-native-certs"] }
+hyper-util = { version = "0.1", optional = true, features = ["client-legacy", "http1", "tokio"] }
+rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "std", "tls12"] }
+rustls-pki-types = { version = "1", optional = true, features = ["std"] }
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+tokio-stream = { version = "0.1", features = ["net"] }
+tonic = { version = "0.14", default-features = false, features = ["router", "server"] }
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"
+
+[workspace]
+members = ["codegen"]

@@ -29,7 +29,7 @@ _MAX_IDLE_SECONDS = 4.0
 _GATEWAY_STATUSES = (502, 503, 504)
 
 
-class Transport:
+class HttpTransport:
     def __init__(
         self,
         target: Target,
@@ -50,6 +50,7 @@ class Transport:
             "Content-Type": "application/json",
         }
         self.server_id = target.server_id
+        self.server_version: Optional[str] = None
         self._lock = threading.Lock()
         self._idle: list[tuple[http.client.HTTPConnection, float]] = []
         self._pid = os.getpid()
@@ -67,6 +68,14 @@ class Transport:
         ).encode("ascii")
         answer = self.request("POST", "/api/rpc", payload, read_only=read_only)
         return decode(answer.get("result"))
+
+    def handshake(self) -> None:
+        version = self.request("GET", "/api/handshake", read_only=True).get("server_version")
+        self.server_version = version if isinstance(version, str) else None
+
+    def heartbeat(self) -> None:
+        body = json.dumps({"serverId": self.server_id}).encode("ascii")
+        self.request("POST", "/api/heartbeat", body, read_only=True)
 
     def request(self, method: str, path: str, body: Optional[bytes] = None, *, read_only: bool) -> dict[str, Any]:
         connection = self._take_idle()

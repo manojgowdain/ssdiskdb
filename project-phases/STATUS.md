@@ -6,9 +6,20 @@
 **Last updated:** 2026-12-22 (office)
 **Branch:** `main` (user, 2026-12-22: `main` now points at the 1.0.0 work, the
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
-**Current phase:** Phases 9 and 10 done; Phase 14 benchmark steps (14.9–14.11) next, then Phase 11
-**Last step done:** 9.9 Backup schedule
-**Next step:** **14.9 Benchmark 2** ([phase-14-release.md](phases/phase-14-release.md))
+**Current phase:** Phase 12 (All-in-one modules), then Phase 13; after that 14.9–14.11 (Phase 11 is done, by the parallel session)
+**Last step done:** 12.1 Pub/Sub (12.1f request/reply, Stats, docs)
+**Next step:** **12.2 Blocking operations**
+**Phase 11 (2026-12-22):** done in a parallel session in the same tree, not committed.
+After a change of `data.proto`, regenerate every copy: `python
+python-sdk/scripts/generate_proto.py` (Python and Java), `cargo run -p
+ssdiskdb-codegen` in `rust-sdk/`, protoc-gen-go v1.36.6 / protoc-gen-go-grpc
+v1.5.1 for `go-sdk/internal/pb`, and `sync-proto`/`embed-proto` in both Node
+packages. The clients do not have Pub/Sub methods yet. ([phase-12-new-modules.md](phases/phase-12-new-modules.md))
+**Order change (user, 2026-12-22, later):** Phases 12 and 13 run now, before
+14.9–14.11 and Phase 11 ("start with phase 12 and 13, complete them; once done
+we go to 10 and 11": 10 is done, read as 14.9–14.11 and 11; confirm with the user).
+Phase 12 steps are split into lettered sub-steps (12.1a…), each with its own Check;
+the parent step is ticked when all its sub-steps are.
 **Dashboard track (user, 2026-12-17):** Phase 7 (Go dashboard backend) is
 complete (17 / 17). Phase 8 is complete.
 **Order change (user, 2026-12-22):** Phase 10 (Node SDK 1.0) runs now, before
@@ -35,15 +46,15 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [8 Frontend](phases/phase-08-frontend.md) | 2 / 2 | ✅ Done 2026-12-21 |
 | [9 Go CLI](phases/phase-09-go-cli.md) | 14 / 14 | ✅ Done 2026-12-22 |
 | [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 4 / 4 | ✅ Done 2026-12-22 |
-| [11 Other SDKs](phases/phase-11-other-sdks.md) | 0 / 7 | ⏳ |
+| [11 Other SDKs](phases/phase-11-other-sdks.md) | 7 / 7 | ✅ Done 2026-12-22 |
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 12 | ⏳ (runs before 12 and 13; 14.9–14.11 right after Phase 9) |
-| [12 All-in-one modules](phases/phase-12-new-modules.md) | 0 / 9 | ⏳ after 1.0 |
+| [12 All-in-one modules](phases/phase-12-new-modules.md) | 1 / 9 | 🔄 in progress (moved ahead by the user) |
 | [13 Security](phases/phase-13-security.md) | 0 / 6 | ⏳ after 1.0 |
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| **To 1.0.0** (phases 0–11, 14) | **127 / 146** | |
-| **All** | **127 / 200** | |
+| **To 1.0.0** (phases 0–11, 14) | **134 / 146** | |
+| **All** | **135 / 200** | |
 
 ## Decisions in force (plan section J)
 
@@ -151,6 +162,9 @@ listener) are done (LOG, 2026-12-22).
   `uv python find --managed-python` (the system py launcher is stale).
   Use Deno 2.9.9 for gRPC. Deno 2.4.5 lacks http2.getDefaultSettings (the user
   upgraded the office PC to 2.9.9 on 2026-12-22).
+- **Java (2026-12-22, home):** JDK 17 is installed, Maven is not on PATH. Set
+  `CONFORMANCE_MAVEN` to a `mvn.cmd` (3.9.9) for the `java` conformance suites.
+  They install `io.github.manojgowdain:ssdiskdb:1.0.0` into `~/.m2`.
 - **Home PC (Windows 10):** Node 20.20, Bun 1.4.3, Python 3.14.6 (`py` and
   `python`; `python3` is the Store alias), cargo 1.100, Go 1.27.5 and Deno
   2.9.9 (both installed with winget on 2026-12-16; open a new terminal so

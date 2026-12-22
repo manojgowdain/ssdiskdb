@@ -13,7 +13,7 @@ from .errors import (
 )
 from .results import AtomicResult, KeyEntry, KeyPage, RateLimitResult, ScanKeysResult, ScanResult, StreamEntry
 
-__version__ = "0.2.0"
+__version__ = "1.0.0"
 
 connect = SSDiskDB.connect
 

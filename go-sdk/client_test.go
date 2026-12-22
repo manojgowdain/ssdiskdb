@@ -2,6 +2,7 @@ package ssdiskdb
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"io"
@@ -101,39 +102,74 @@ func TestDecodeToType(t *testing.T) {
 }
 
 func TestParseURL(t *testing.T) {
+	grpcTarget := func(host, port string, secure bool) target {
+		return target{transport: GRPC, apiKey: "key", serverID: "app", host: host, port: port, secure: secure}
+	}
+	httpTarget := func(transport Transport, base string) target {
+		return target{transport: transport, apiKey: "key", serverID: "app", baseURL: base}
+	}
 	tests := []struct {
-		url              string
-		apiKey, serverID string
-		want             target
+		url       string
+		transport Transport
+		want      target
 	}{
-		{"ssdiskdb://key@host:18200/app", "", "", target{"http://host:18200", "key", "app"}},
-		{"ssdiskdb://key@host/app", "", "", target{"http://host:8971", "key", "app"}},
-		{"ssdiskdb+https://key@host/app", "", "", target{"https://host:8971", "key", "app"}},
-		{"ssdiskdb://key@[::1]/fe80::1%eth0", "", "", target{"http://[::1]:8971", "key", "fe80::1%eth0"}},
-		{"https://proxy.example/db/", "key", "app", target{"https://proxy.example/db", "key", "app"}},
+		// A missing port is a public TLS endpoint, a port on this computer is plaintext.
+		{"ssdiskdb://key@db.example/app", "", grpcTarget("db.example", "443", true)},
+		{"ssdiskdb://key@localhost/app", GRPC, grpcTarget("localhost", "443", true)},
+		{"ssdiskdb://key@db.example:8972/app", "", grpcTarget("db.example", "8972", true)},
+		{"ssdiskdb://key@db.example:8972/app?tls=false", "", grpcTarget("db.example", "8972", false)},
+		{"ssdiskdb://key@127.0.0.1:8972/app", "", grpcTarget("127.0.0.1", "8972", false)},
+		{"ssdiskdb://key@[::1]:8972/app", "", grpcTarget("::1", "8972", false)},
+		{"ssdiskdb://key@localhost:8972/app?tls=true", "", grpcTarget("localhost", "8972", true)},
+		{"ssdiskdb+grpc://key@db.example/app", "", grpcTarget("db.example", "8972", false)},
+		{"ssdiskdb+grpc://key@db.example:1/app?tls=1", "", grpcTarget("db.example", "1", true)},
+		{"ssdiskdb://key@db.example:8971/app", HTTP, httpTarget(HTTP, "http://db.example:8971")},
+		{"ssdiskdb://key@db.example/app", HTTPS, httpTarget(HTTPS, "https://db.example")},
+		{"ssdiskdb+http://key@db.example/app", "", httpTarget(HTTP, "http://db.example:8971")},
+		{"ssdiskdb+https://key@[::1]/app", HTTPS, httpTarget(HTTPS, "https://[::1]:8971")},
 	}
 	for _, test := range tests {
-		got, err := parseURL(test.url, test.apiKey, test.serverID)
+		got, err := parseURL(test.url, "", "", test.transport)
 		if err != nil || got != test.want {
-			t.Errorf("parseURL(%q) = %+v, %v; want %+v", test.url, got, err, test.want)
+			t.Errorf("parseURL(%q, %q) = %+v, %v, want %+v", test.url, test.transport, got, err, test.want)
 		}
+	}
+	zone, err := parseURL("ssdiskdb://key@[::1]:8972/fe80::1%eth0", "", "", "")
+	if err != nil || zone.serverID != "fe80::1%eth0" {
+		t.Errorf("a server ID with a zone: %+v, %v", zone, err)
+	}
+	proxy, err := parseURL("https://proxy.example/db/", "key", "app", "")
+	if err != nil || proxy != httpTarget(HTTPS, "https://proxy.example/db") {
+		t.Errorf("a path behind a proxy: %+v, %v", proxy, err)
 	}
 }
 
-func TestParseURLErrors(t *testing.T) {
-	tests := map[string]string{
-		"ssdiskdb+grpc://secret@host:8972/app":    "speaks HTTP",
-		"ssdiskdb+encry://secret@host:8971/app":   "encryption was removed",
-		"ssdiskdb://secret@host:8971/app?key=abc": "encryption was removed",
-		"ssdiskdb://secret@host:8971":             "invalid connection URL",
-		"ssdiskdb://secret@host:port/app":         "invalid host",
-		"redis://localhost:6379":                  "invalid connection URL",
-		"http://host:8971":                        "WithAPIKey",
+func TestInvalidConfiguration(t *testing.T) {
+	tests := []struct {
+		url     string
+		message string
+		opts    []Option
+	}{
+		{"ssdiskdb+encry://secret@host:8971/app", "encryption was removed", nil},
+		{"ssdiskdb://secret@host:8971/app?key=abc", "encryption was removed", nil},
+		{"ssdiskdb://secret@host:8971", "invalid connection URL", nil},
+		{"ssdiskdb://secret@host:port/app", "invalid host", nil},
+		{"ssdiskdb://secret@host:0/app", "invalid host", nil},
+		{"redis://localhost:6379", "invalid connection URL", nil},
+		{"http://host:8971", "WithAPIKey", nil},
+		{"ssdiskdb://secret@host/app?color=red", `unknown option "color"`, nil},
+		{"ssdiskdb://secret@host/app?tls=maybe", "true or false", nil},
+		{"ssdiskdb://secret@host/app?tls=true", "set by the transport", []Option{WithTransport(HTTP)}},
+		{"ssdiskdb://secret@host/app", "unknown transport", []Option{WithTransport("ftp")}},
+		{"ssdiskdb+grpc://secret@host/app", "disagrees", []Option{WithTransport(HTTP)}},
+		{"https://host", "disagrees", []Option{WithTransport(GRPC), WithAPIKey("secret")}},
+		{"ssdiskdb://secret@host/app", "WithHTTPClient needs", []Option{WithHTTPClient(http.DefaultClient)}},
+		{"ssdiskdb://secret@localhost:1/app", "needs TLS", []Option{WithTLSConfig(&tls.Config{})}},
 	}
-	for url, message := range tests {
-		_, err := New(url)
-		if !errors.Is(err, ErrInvalidConfig) || !strings.Contains(err.Error(), message) {
-			t.Errorf("New(%q) = %v, want %q", url, err, message)
+	for _, test := range tests {
+		_, err := New(test.url, test.opts...)
+		if !errors.Is(err, ErrInvalidConfig) || !strings.Contains(err.Error(), test.message) {
+			t.Errorf("New(%q) = %v, want %q", test.url, err, test.message)
 		} else if strings.Contains(err.Error(), "secret") {
 			t.Errorf("the error shows the API key: %v", err)
 		}
@@ -175,7 +211,7 @@ func result(json string) http.HandlerFunc {
 	}
 }
 
-func status(code int, message string) http.HandlerFunc {
+func answerStatus(code int, message string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(code)
 		_, _ = io.WriteString(w, message)
@@ -381,10 +417,10 @@ func TestScanIter(t *testing.T) {
 func TestErrorAnswers(t *testing.T) {
 	ctx := context.Background()
 	_, db := newStub(t,
-		status(http.StatusForbidden, "Forbidden: Client server not allowed"),
-		status(http.StatusBadRequest, "RPC Error: ERR no such key"),
-		status(http.StatusBadGateway, "bad gateway"),
-		status(http.StatusOK, "<html>not a database</html>"),
+		answerStatus(http.StatusForbidden, "Forbidden: Client server not allowed"),
+		answerStatus(http.StatusBadRequest, "RPC Error: ERR no such key"),
+		answerStatus(http.StatusBadGateway, "bad gateway"),
+		answerStatus(http.StatusOK, "<html>not a database</html>"),
 	)
 	if _, err := db.Get(ctx, "k"); !errors.Is(err, ErrAuthentication) {
 		t.Errorf("status 403: %v", err)

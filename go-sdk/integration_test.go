@@ -11,8 +11,9 @@ import (
 	"time"
 )
 
-// connectForTest connects to the server at SSDISKDB_TEST_URL and deletes
-// everything in that URL's namespace.
+// connectForTest connects to the server at SSDISKDB_TEST_URL, over the transport
+// in SSDISKDB_TEST_TRANSPORT if that is set, and deletes everything in that
+// URL's namespace.
 func connectForTest(t *testing.T) (context.Context, *Client) {
 	t.Helper()
 	url := os.Getenv("SSDISKDB_TEST_URL")
@@ -21,7 +22,7 @@ func connectForTest(t *testing.T) (context.Context, *Client) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	t.Cleanup(cancel)
-	db, err := Connect(ctx, url)
+	db, err := Connect(ctx, url, WithTransport(Transport(os.Getenv("SSDISKDB_TEST_TRANSPORT"))))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +171,8 @@ func TestIntegrationConcurrentUse(t *testing.T) {
 
 func TestIntegrationAuthentication(t *testing.T) {
 	ctx, _ := connectForTest(t)
-	_, err := Connect(ctx, os.Getenv("SSDISKDB_TEST_URL"), WithAPIKey("wrong-key"))
+	transport := WithTransport(Transport(os.Getenv("SSDISKDB_TEST_TRANSPORT")))
+	_, err := Connect(ctx, os.Getenv("SSDISKDB_TEST_URL"), transport, WithAPIKey("wrong-key"))
 	if !errors.Is(err, ErrAuthentication) {
 		t.Errorf("got %v, want ErrAuthentication", err)
 	}

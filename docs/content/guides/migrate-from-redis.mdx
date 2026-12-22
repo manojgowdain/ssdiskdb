@@ -199,7 +199,7 @@ await db.set("user:1:profile", { name: "Ada", plan: "pro" }, { ttl: 3_600_000 })
 <TabItem value="python" label="Python">
 
 ```python snippet
-# db = ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app")
+# db = ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app")
 
 # A value written by a Redis client is a string (or bytes for binary data)
 db.get("user:1")  # 'Ada'
@@ -211,7 +211,7 @@ db.set("user:1:profile", {"name": "Ada", "plan": "pro"}, ttl_ms=3_600_000)
 <TabItem value="go" label="Go">
 
 ```go snippet
-// db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+// db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
 
 // A value written by a Redis client is a string (or []byte for binary data)
 name, err := db.Get(ctx, "user:1") // "Ada"

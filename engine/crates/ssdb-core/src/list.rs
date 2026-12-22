@@ -72,6 +72,53 @@ impl<S: Storage> Core<S> {
         self.push_list(name, values, false).await
     }
 
+    /// LMOVE body; the caller holds the locks of both lists.
+    pub(crate) async fn lmove_locked(
+        &self,
+        src: &str,
+        dst: &str,
+        from_left: bool,
+        to_left: bool,
+    ) -> Result<Option<Value>> {
+        let Some(mut source) = self.read_list(src).await? else {
+            return Ok(None);
+        };
+        // A wrong-typed destination fails before anything changes.
+        let mut target = if src == dst {
+            None
+        } else {
+            Some(self.read_list(dst).await?.unwrap_or_default())
+        };
+        if source.items.is_empty() {
+            return Ok(None);
+        }
+        let value = if from_left {
+            source.items.remove(0)
+        } else {
+            source.items.pop().unwrap()
+        };
+        let list = target.as_mut().unwrap_or(&mut source);
+        if to_left {
+            list.items.insert(0, value.clone());
+        } else {
+            list.items.push(value.clone());
+        }
+        match target {
+            Some(target) => {
+                if source.items.is_empty() {
+                    let mut batch = Batch::new();
+                    batch.delete(src);
+                    self.commit_batch(batch).await?;
+                } else {
+                    self.save_list(src, source).await?;
+                }
+                self.save_list(dst, target).await?;
+            }
+            None => self.save_list(src, source).await?,
+        }
+        Ok(Some(value))
+    }
+
     async fn pop_list(&self, name: &str, left: bool) -> Result<Option<Value>> {
         let full = keys::storage_key("l", name, None);
         let _guard = self.locks.lock(full.as_bytes()).await;

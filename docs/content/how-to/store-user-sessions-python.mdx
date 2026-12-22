@@ -36,7 +36,7 @@ def load_session(db, session_id):
     return session
 
 
-with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
     session_id = create_session(db, "asha")
     print("signed in:", load_session(db, session_id)["user"])
     print("expires in over 29 minutes:", db.ttl(f"session:{session_id}") > 29 * 60_000)

@@ -77,6 +77,7 @@ impl<S: Storage> Core<S> {
         let rate = m.rate(now);
         let (hits, misses) = self.cache_counts();
         let (checks, refused) = self.rate_totals();
+        let ps = self.pubsub_stats();
         m.operations.sort_by_key(|r| r.0.to_lowercase());
         m.unsupported.sort_by_key(|r| r.0.to_lowercase());
         let ops = Object(
@@ -90,7 +91,7 @@ impl<S: Storage> Core<S> {
                 .collect(),
         );
         Ok(
-            obj!("reads":n(m.reads),"writes":n(m.writes),"deletes":n(m.deletes),"expiredKeys":n(m.expired_keys),"cacheHits":n(hits),"cacheMisses":n(misses),"operationsPerSecond":n(rate),"activeConnections":n(m.connections),"bytesRead":n(m.bytes_read),"bytesWritten":n(m.bytes_written),"ttlCleanupRuns":n(m.cleanup_runs),"ttlCleanupKeysDeleted":n(m.cleaned),"errors":n(m.errors),"readLatency":m.read_latency.summary(),"writeLatency":m.write_latency.summary(),"operations":ops,"uptimeMs":n(now.saturating_sub(m.start)),"unsupportedCommands":Object(m.unsupported.into_iter().map(|(k,c)|(k,n(c))).collect()),"rateLimits":obj!("checks":n(checks),"refused":n(refused))),
+            obj!("reads":n(m.reads),"writes":n(m.writes),"deletes":n(m.deletes),"expiredKeys":n(m.expired_keys),"cacheHits":n(hits),"cacheMisses":n(misses),"operationsPerSecond":n(rate),"activeConnections":n(m.connections),"bytesRead":n(m.bytes_read),"bytesWritten":n(m.bytes_written),"ttlCleanupRuns":n(m.cleanup_runs),"ttlCleanupKeysDeleted":n(m.cleaned),"errors":n(m.errors),"readLatency":m.read_latency.summary(),"writeLatency":m.write_latency.summary(),"operations":ops,"uptimeMs":n(now.saturating_sub(m.start)),"unsupportedCommands":Object(m.unsupported.into_iter().map(|(k,c)|(k,n(c))).collect()),"rateLimits":obj!("checks":n(checks),"refused":n(refused)),"pubSub":obj!("published":n(ps.published),"delivered":n(ps.delivered),"slowConsumers":n(ps.slow_consumers),"subscriptions":n(ps.subscriptions),"requests":n(ps.requests),"requestTimeouts":n(ps.request_timeouts))),
         )
     }
     async fn disk_files(&self) -> Result<[u64; 5]> {

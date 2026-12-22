@@ -9,7 +9,7 @@
 //                               it may `return err`, and must use what it declares
 //
 // Each program connects with the placeholder address
-// "ssdiskdb://<api-key>@localhost:8971/my-app", which is replaced by a real one.
+// "ssdiskdb://<api-key>@localhost:8972/my-app", which is replaced by a real one.
 // A following ```text output block, if any, must equal what the program prints.
 // Every program runs in a freshly emptied namespace.
 //
@@ -29,7 +29,7 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = join(root, "..");
 const cli = join(repo, "legacy", "node-0.x", "dist", "cjs", "cli", "index.js");
-const PLACEHOLDER = "ssdiskdb://<api-key>@localhost:8971/my-app";
+const PLACEHOLDER = "ssdiskdb://<api-key>@localhost:8972/my-app";
 const args = process.argv.slice(2);
 const flag = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const goOut = flag("--go-out");
@@ -46,7 +46,7 @@ function pages(dir) {
 const PY_PRELUDE = `import json, time
 from datetime import timedelta
 import ssdiskdb
-db = ssdiskdb.connect("${"ssdiskdb://<api-key>@localhost:8971/my-app"}")
+db = ssdiskdb.connect("${"ssdiskdb://<api-key>@localhost:8972/my-app"}")
 `;
 const GO_IMPORTS = ["context", "encoding/json", "errors", "fmt", "log", "os", "strings", "time"];
 function wrap(lang, code) {
@@ -76,7 +76,7 @@ ${body}
 
 func main() {
 \tctx := context.Background()
-\tdb, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+\tdb, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
 \tif err != nil {
 \t\tlog.Fatal(err)
 \t}
@@ -120,15 +120,18 @@ async function startServer() {
   const key = "docs-example-key";
   spawnSync(process.execPath, [cli, "server", "add", "my-app", key, "--path", db], { stdio: "ignore" });
   const port = await freePort();
-  const child = spawn(process.execPath, [cli, "start", "--path", db, "--port", String(port), "--grpc-port", String(await freePort())], { stdio: "ignore" });
+  const grpcPort = await freePort();
+  const child = spawn(process.execPath, [cli, "start", "--path", db, "--port", String(port), "--grpc-port", String(grpcPort)], { stdio: "ignore" });
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) break; } catch { /* starting */ }
     await new Promise((r) => setTimeout(r, 200));
   }
-  const url = `ssdiskdb://${key}@127.0.0.1:${port}/my-app`;
-  // The placeholder becomes a working address; any other localhost:8971 (a wrong key, say) reaches this server too.
-  const address = (code) => code.replaceAll(PLACEHOLDER, url).replaceAll("localhost:8971", `127.0.0.1:${port}`);
-  const flush = () => fetch(`http://127.0.0.1:${port}/v1/flush`, { method: "POST", headers: { authorization: "Basic " + Buffer.from(`my-app:${key}`).toString("base64"), "content-type": "application/json" }, body: "[]" });
+  const url = `ssdiskdb://${key}@127.0.0.1:${grpcPort}/my-app`;
+  // The placeholder becomes a working address; any other localhost:8972 or :8971 (a wrong key, say) reaches this server too.
+  const address = (code) => code.replaceAll(PLACEHOLDER, url).replaceAll("localhost:8972", `127.0.0.1:${grpcPort}`).replaceAll("localhost:8971", `127.0.0.1:${port}`);
+  const flushOnce = () => fetch(`http://127.0.0.1:${port}/v1/flush`, { method: "POST", headers: { authorization: "Basic " + Buffer.from(`my-app:${key}`).toString("base64"), "content-type": "application/json" }, body: "[]" });
+  // An example can outlast the keep-alive of the last connection; flushing again on a new one is harmless.
+  const flush = () => flushOnce().catch(flushOnce);
   return { url, address, flush, stop: () => { child.kill(); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } };
 }
 
@@ -148,7 +151,7 @@ if (goOut) {
   go.forEach((block, i) => {
     const dir = join(goOut, `ex${String(i).padStart(3, "0")}`);
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, "main.go"), `// Code generated from docs/${block.file}:${block.line}. DO NOT EDIT.\n\n${block.code.replaceAll(PLACEHOLDER, "ssdiskdb://placeholder@localhost:8971/my-app")}`);
+    writeFileSync(join(dir, "main.go"), `// Code generated from docs/${block.file}:${block.line}. DO NOT EDIT.\n\n${block.code.replaceAll(PLACEHOLDER, "ssdiskdb://placeholder@localhost:8972/my-app")}`);
     writeFileSync(join(dir, "expected.txt"), block.expected ?? "");
     writeFileSync(join(dir, "source.txt"), `${block.file}:${block.line}`);
   });
@@ -172,7 +175,7 @@ try {
     for (const d of dirs) {
       await server.flush();
       const dir = join(runGo, d);
-      const source = server.address(readFileSync(join(dir, "main.go"), "utf8").replaceAll("ssdiskdb://placeholder@localhost:8971/my-app", PLACEHOLDER));
+      const source = server.address(readFileSync(join(dir, "main.go"), "utf8").replaceAll("ssdiskdb://placeholder@localhost:8972/my-app", PLACEHOLDER));
       writeFileSync(join(dir, "main.go"), source);
       const expected = readFileSync(join(dir, "expected.txt"), "utf8");
       const block = { file: readFileSync(join(dir, "source.txt"), "utf8"), line: "", lang: "go", code: source, expected: expected || undefined };

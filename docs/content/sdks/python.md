@@ -6,11 +6,11 @@ slug: /sdks/python/
 sidebar_position: 2
 ---
 
-The Python client talks to an SSDiskDB server over HTTP or HTTPS. It has every data operation, type hints for all of them, a thread-safe client and one for asyncio, and no dependencies outside the standard library. It needs Python 3.9 or newer.
+The Python client talks to an SSDiskDB server over gRPC, or over HTTP or HTTPS if you ask for it. It has every data operation, type hints for all of them, a thread-safe client and one for asyncio. It depends on `grpcio` and `protobuf`, and needs Python 3.9 or newer.
 
 | Package | Version | Source | Works with |
 | --- | --- | --- | --- |
-| [`ssdiskdb` on PyPI](https://pypi.org/project/ssdiskdb/) | 0.1.0 | [`python-sdk/`](https://github.com/manojgowdain/ssdiskdb/tree/main/python-sdk) | SSDiskDB 0.4.1 and newer; operations added in 0.5 need a 0.5 server |
+| [`ssdiskdb` on PyPI](https://pypi.org/project/ssdiskdb/) | 1.0.0 | [`python-sdk/`](https://github.com/manojgowdain/ssdiskdb/tree/main/python-sdk) | SSDiskDB 0.4.1 and newer; operations added in 0.5 need a 0.5 server |
 
 New to SSDiskDB? [Get started in Python](/guides/get-started-python/) walks from installing the server to a working program. On every other page of these docs, choose the **Python** tab once and the whole site shows Python.
 
@@ -36,7 +36,7 @@ ssdiskdb server add my-app
 from datetime import timedelta
 import ssdiskdb
 
-with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
     db.set("user:1", {"name": "Asha"}, ttl_ms=60_000)
     db.set("token", b"\x00\x01", ttl_ms=timedelta(minutes=5))
 
@@ -52,16 +52,22 @@ with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
 
 | Address | Meaning |
 | --- | --- |
-| `ssdiskdb://<api-key>@<host>:<port>/<server-id>` | HTTP. Use it on a network you trust. |
-| `ssdiskdb+https://<api-key>@<host>:<port>/<server-id>` | HTTPS, for a server with a [TLS certificate](/security/tls/). |
+| `ssdiskdb://<api-key>@<host>/<server-id>` | gRPC with TLS on port 443: a public address. |
+| `ssdiskdb://<api-key>@<host>:<port>/<server-id>` | gRPC to that port (the server's is 8972). TLS, except to this computer; `?tls=true` or `?tls=false` at the end overrides it. |
+| `ssdiskdb://…` with `transport="http"` or `"https"` | The HTTP API; the server's port is 8971. Without a port, 443 for HTTPS and 80 for HTTP. |
+| `ssdiskdb+grpc://…`, `ssdiskdb+http://…`, `ssdiskdb+https://…` | The 0.x forms still work: ports 8972 and 8971 unless given, and TLS with `+https` only. |
 | `https://<host>:<port>/<path>` with `api_key=` and `server_id=` | HTTPS behind a proxy that serves SSDiskDB under a path. |
 
-The port is 8971 if you leave it out. Options of `connect()` and `from_url()`:
+Options of `connect()` and `from_url()`:
 
-- `timeout=30.0`: seconds to wait for each network read or write; `None` for no limit.
+- `transport`: `"grpc"`, `"http"` or `"https"`. A transport that disagrees with a `ssdiskdb+…://` address is an error.
+- `timeout=30.0`: seconds to wait for the answer of a call; `None` for no limit.
 - `connect_timeout=5.0`: seconds to wait for a new connection.
-- `max_idle_connections=10`: connections kept open for reuse.
-- `ssl_context`: for example `ssl.create_default_context(cafile="ca.pem")` for a private certificate authority.
+- `root_certificates`: gRPC: PEM bytes of a private certificate authority. `private_key` and `certificate_chain` add a client certificate.
+- `ssl_context`: HTTPS: for example `ssl.create_default_context(cafile="ca.pem")`.
+- `max_idle_connections=10`: HTTP: connections kept open for reuse. gRPC shares one connection between all threads.
+
+`db.server_version` is the server's version (`None` from a server before 1.0).
 
 ## Operations {#operations}
 
@@ -106,7 +112,7 @@ Things to know:
 ```python
 from ssdiskdb import AsyncSSDiskDB
 
-async with await AsyncSSDiskDB.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+async with await AsyncSSDiskDB.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
     await db.set("k", 1)
     async for key in db.scan_iter():
         print(key)
@@ -126,7 +132,7 @@ All exceptions derive from `ssdiskdb.SSDiskDBError`.
 | `SSDiskDBConnectionError` | The server can't be reached, or the connection failed. |
 | `SSDiskDBTimeoutError` | A connection error caused by a timeout. |
 
-If the connection fails after a write was sent, nobody can know whether the server applied it. The client does not send it again: it raises a connection error with `outcome_unknown` set to `True`, and you decide. A read that fails on a reused connection is repeated once on a new one.
+If the connection fails after a write was sent, nobody can know whether the server applied it. The client does not send it again: it raises a connection error with `outcome_unknown` set to `True`, and you decide. A read that loses its connection is repeated once.
 
 ## Or use redis-py {#redis}
 
@@ -138,7 +144,7 @@ import redis
 r = redis.Redis.from_url("redis://my-app:<api-key>@localhost:6379", decode_responses=True)
 ```
 
-Choose this client for typed values (numbers and dicts come back as such) and for HTTPS through proxies. Choose redis-py for pub/sub, blocking commands such as `blpop`, and code that already uses it. redis-py's `Lock` does not work, because SSDiskDB has no Lua scripts. See [Redis compatibility](/resp/).
+Choose this client for typed values (numbers and dicts come back as such), gRPC, and HTTPS through proxies. Choose redis-py for pub/sub, blocking commands such as `blpop`, and code that already uses it. redis-py's `Lock` does not work, because SSDiskDB has no Lua scripts. See [Redis compatibility](/resp/).
 
 ## Related documentation {#related}
 

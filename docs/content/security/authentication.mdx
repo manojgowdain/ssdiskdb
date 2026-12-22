@@ -70,7 +70,7 @@ redis-cli --tls -u "rediss://orders-service:$SSDISKDB_API_KEY@db.internal:6379" 
 </TabItem>
 </Tabs>
 
-The Python and Go clients talk to the HTTP port (8971); the address can also carry both values, as in `ssdiskdb://<api-key>@db.internal:8971/orders-service`. A wrong key or server ID raises `ssdiskdb.AuthenticationError` in Python and returns `ssdiskdb.ErrAuthentication` in Go. Use `https://` or `ssdiskdb+https://` when the server has a [TLS certificate](/security/tls/).
+The address of every 1.0 client carries both values, as in `ssdiskdb://<api-key>@db.internal:8972/orders-service`. A wrong key or server ID raises `ssdiskdb.AuthenticationError` in Python and returns `ssdiskdb.ErrAuthentication` in Go. Use `https://` or `ssdiskdb+https://` when the server has a [TLS certificate](/security/tls/).
 
 ## Limitations and trade-offs {#limitations}
 

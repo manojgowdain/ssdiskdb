@@ -32,7 +32,7 @@ Cache-aside means: look in the cache, and only on a miss call the slow function 
 import time
 import ssdiskdb
 
-db = ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app")
+db = ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app")
 
 
 def fetch_exchange_rate(currency):
@@ -80,7 +80,7 @@ from datetime import timedelta
 import ssdiskdb
 
 log = logging.getLogger(__name__)
-db = ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app")
+db = ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app")
 
 
 def cached(db, ttl, *, prefix=None):
@@ -209,7 +209,7 @@ def cached_async(db, ttl):
 
 
 async def main():
-    async with await AsyncSSDiskDB.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+    async with await AsyncSSDiskDB.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
         calls = []
 
         @cached_async(db, ttl=timedelta(minutes=5))

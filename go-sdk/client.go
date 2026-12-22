@@ -1,7 +1,8 @@
 // Package ssdiskdb is a client for SSDiskDB, a disk-based key-value database
-// with Redis-like data types. It talks to the server's HTTP port.
+// with Redis-like data types. It talks to the server over gRPC, or over its HTTP
+// API if asked to.
 //
-//	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+//	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
 //	if err != nil {
 //		return err
 //	}
@@ -47,7 +48,7 @@ import (
 )
 
 // Version is the version of this package.
-const Version = "0.2.0"
+const Version = "1.0.0"
 
 const (
 	defaultTimeout     = 30 * time.Second
@@ -64,19 +65,39 @@ const (
 // safe for concurrent use; create one and share it.
 type Client struct {
 	target  target
-	http    *http.Client
+	http    *http.Client   // nil with gRPC
+	grpc    *grpcTransport // nil with HTTP
 	timeout time.Duration
+	version atomic.Value // string, set by Handshake
 }
+
+// Transport is how a Client talks to the server; see WithTransport.
+type Transport string
+
+const (
+	// GRPC is the default for ssdiskdb:// URLs; the server's port is 8972.
+	GRPC Transport = "grpc"
+	// HTTP is the HTTP API without encryption; the server's port is 8971.
+	HTTP Transport = "http"
+	// HTTPS is the HTTP API with TLS.
+	HTTPS Transport = "https"
+)
 
 // Option configures a Client.
 type Option func(*config)
 
 type config struct {
+	transport  Transport
 	apiKey     string
 	serverID   string
 	timeout    time.Duration
 	tlsConfig  *tls.Config
 	httpClient *http.Client
+}
+
+// WithTransport selects the transport of an ssdiskdb:// URL. The default is GRPC.
+func WithTransport(transport Transport) Option {
+	return func(c *config) { c.transport = transport }
 }
 
 // WithAPIKey sets the API key, replacing the one in the URL.
@@ -102,27 +123,44 @@ func WithTLSConfig(tlsConfig *tls.Config) Option {
 
 // WithHTTPClient replaces the HTTP client, for example to use a proxy. Keep its
 // idle connection timeout below 5 seconds, after which the server closes idle
-// connections. It cannot be combined with WithTLSConfig.
+// connections. It cannot be combined with WithTLSConfig, nor used with gRPC.
 func WithHTTPClient(httpClient *http.Client) Option {
 	return func(c *config) { c.httpClient = httpClient }
 }
 
 // New creates a client without contacting the server. The URL is one of
 //
-//	ssdiskdb://<api-key>@<host>:<port>/<server-id>        (HTTP, not encrypted)
-//	ssdiskdb+https://<api-key>@<host>:<port>/<server-id>  (HTTPS)
-//	https://<host>:<port>                                 (with WithAPIKey and WithServerID)
+//	ssdiskdb://<api-key>@<host>/<server-id>               (gRPC with TLS on port 443)
+//	ssdiskdb://<api-key>@<host>:<port>/<server-id>        (gRPC, with TLS unless the host is this computer)
+//	ssdiskdb+https://<api-key>@<host>:<port>/<server-id>  (HTTPS; also +http and +grpc, not encrypted)
+//	https://<host>:<port>                                 (HTTPS, with WithAPIKey and WithServerID)
+//
+// ?tls=true or ?tls=false at the end of a gRPC URL turns TLS on or off, and
+// WithTransport selects HTTP or HTTPS for an ssdiskdb:// URL.
 func New(url string, opts ...Option) (*Client, error) {
 	cfg := config{timeout: defaultTimeout}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
-	target, err := parseURL(url, cfg.apiKey, cfg.serverID)
+	target, err := parseURL(url, cfg.apiKey, cfg.serverID, cfg.transport)
 	if err != nil {
 		return nil, err
 	}
 	if cfg.httpClient != nil && cfg.tlsConfig != nil {
 		return nil, fmt.Errorf("%w: WithTLSConfig and WithHTTPClient cannot be combined", ErrInvalidConfig)
+	}
+	if target.transport == GRPC {
+		if cfg.httpClient != nil {
+			return nil, fmt.Errorf("%w: WithHTTPClient needs WithTransport(HTTP) or WithTransport(HTTPS)", ErrInvalidConfig)
+		}
+		if cfg.tlsConfig != nil && !target.secure {
+			return nil, fmt.Errorf("%w: WithTLSConfig needs TLS: add ?tls=true to the connection URL", ErrInvalidConfig)
+		}
+		transport, err := newGRPCTransport(target, cfg.tlsConfig)
+		if err != nil {
+			return nil, err
+		}
+		return &Client{target: target, grpc: transport, timeout: cfg.timeout}, nil
 	}
 	if cfg.httpClient == nil {
 		cfg.httpClient = newHTTPClient(cfg.tlsConfig)
@@ -159,8 +197,11 @@ func newHTTPClient(tlsConfig *tls.Config) *http.Client {
 	}
 }
 
-// Close closes the idle connections. It always returns nil.
+// Close closes the connections. A client must not be used afterwards.
 func (c *Client) Close() error {
+	if c.grpc != nil {
+		return c.grpc.close()
+	}
 	c.http.CloseIdleConnections()
 	return nil
 }
@@ -168,13 +209,50 @@ func (c *Client) Close() error {
 // Handshake checks that the server is reachable and accepts the API key and
 // server ID.
 func (c *Client) Handshake(ctx context.Context) error {
-	_, err := c.request(ctx, read, "handshake", http.MethodGet, "/api/handshake", nil)
-	return err
+	if c.grpc != nil {
+		ctx, cancel := c.withTimeout(ctx)
+		defer cancel()
+		version, err := c.grpc.handshake(ctx, c.target.serverID)
+		if err == nil {
+			c.version.Store(version)
+		}
+		return err
+	}
+	data, err := c.request(ctx, read, "handshake", http.MethodGet, "/api/handshake", nil)
+	if err != nil {
+		return err
+	}
+	var answer struct {
+		ServerVersion string `json:"server_version"`
+	}
+	if json.Unmarshal(data, &answer) == nil {
+		c.version.Store(answer.ServerVersion)
+	}
+	return nil
+}
+
+// ServerVersion returns the server's version, known after Connect or Handshake.
+// It is empty before that, and with a server older than 1.0.
+func (c *Client) ServerVersion() string {
+	version, _ := c.version.Load().(string)
+	return version
+}
+
+// withTimeout applies the client's own limit to a call.
+func (c *Client) withTimeout(ctx context.Context) (context.Context, context.CancelFunc) {
+	if c.timeout > 0 {
+		return context.WithTimeout(ctx, c.timeout)
+	}
+	return ctx, func() {}
 }
 
 // Heartbeat marks this client as active in the server's dashboard. Nothing else
 // depends on it.
 func (c *Client) Heartbeat(ctx context.Context) error {
+	if c.grpc != nil {
+		// The gRPC contract has no heartbeat; a handshake is an authenticated call too.
+		return c.Handshake(ctx)
+	}
 	body, err := marshalASCII(map[string]any{"serverId": c.target.serverID})
 	if err != nil {
 		return err
@@ -217,6 +295,15 @@ func (c *Client) DoWire(ctx context.Context, action string, args []any) (json.Ra
 }
 
 func (c *Client) callWire(ctx context.Context, kind access, action string, encoded any) (json.RawMessage, error) {
+	if c.grpc != nil {
+		arguments, err := json.Marshal(encoded)
+		if err != nil {
+			return nil, err
+		}
+		ctx, cancel := c.withTimeout(ctx)
+		defer cancel()
+		return c.grpc.call(ctx, kind, action, arguments)
+	}
 	body, err := marshalASCII(map[string]any{"action": action, "args": encoded, "wire": 2})
 	if err != nil {
 		return nil, err
@@ -238,11 +325,8 @@ var errNotSSDiskDB = errors.New("ssdiskdb: the answer is not from an SSDiskDB se
 
 // request sends one HTTP request and returns the body of a 200 answer.
 func (c *Client) request(ctx context.Context, kind access, action, method, path string, body []byte) ([]byte, error) {
-	if c.timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, c.timeout)
-		defer cancel()
-	}
+	ctx, cancel := c.withTimeout(ctx)
+	defer cancel()
 	result := c.exchange(ctx, method, path, body)
 	if result.err != nil && result.reused && kind == read && ctx.Err() == nil {
 		// The server may have closed the reused connection while it was idle.

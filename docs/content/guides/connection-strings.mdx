@@ -17,9 +17,10 @@ The dashboard's [Connect page](/dashboard/#connect) shows every string this serv
 
 | Transport | Connection string | Default port | Clients that accept it |
 | --- | --- | --- | --- |
-| HTTPS | `ssdiskdb+https://<api-key>@<host>:<port>/<server-id>` | 443 behind a proxy, else 8971 | Node.js, Python, Go, CLI (`--uri`) |
-| HTTP (not encrypted) | `ssdiskdb://<api-key>@<host>:<port>/<server-id>` | 8971 | Node.js, Python, Go, CLI (`--uri`) |
-| gRPC | `ssdiskdb+grpc://<api-key>@<host>:<port>/<server-id>` | 8972 | Node.js only (other languages: gRPC stubs, see [gRPC API](/grpc/)) |
+| gRPC | `ssdiskdb://<api-key>@<host>[:<port>]/<server-id>` | 443 with TLS; the server's own port is 8972 | The 1.0 clients: Node.js, Python, Go, Rust, Java |
+| HTTPS | the same with the client's `https` option, or `ssdiskdb+https://<api-key>@<host>:<port>/<server-id>` | 443 with the option, 8971 with `+https` | Every client, CLI (`--uri`) |
+| HTTP (not encrypted) | the same with the client's `http` option, or `ssdiskdb+http://…` | 80 with the option, 8971 with `+http` | The 1.0 clients |
+| gRPC, 0.x form | `ssdiskdb+grpc://<api-key>@<host>:<port>/<server-id>` | 8972 | The 1.0 clients, Node.js 0.x |
 | Redis protocol (RESP) | `redis://<server-id>:<api-key>@<host>:<port>` (`rediss://` with TLS) | 6379 | Any Redis library, `redis-cli` |
 | Raw HTTP API | `https://<host>/v1` with Basic auth `<server-id>:<api-key>` | as HTTPS | curl, any HTTP library. See [HTTP API](/rest-api/) |
 
@@ -29,50 +30,47 @@ The parts are the same in every form:
 - `<host>:<port>`: the address apps reach the server on, such as `db.example.com:443`.
 - `<server-id>`: the name the app was registered under, such as `saas`. It is also the namespace: every key the app writes lives under it.
 
-:::warning Always write the port
-Without a port, the Node.js client uses 443 for `ssdiskdb+https://` and 80 for `ssdiskdb://`, but **the Python and Go clients use 8971**. Behind Cloudflare or another HTTPS proxy, write `:443`: `ssdiskdb+https://<api-key>@db.example.com:443/saas`. Then every client goes to the same place.
+:::warning 0.x clients read `ssdiskdb://` as HTTP
+In the clients before 1.0, a plain `ssdiskdb://` address meant HTTP on port 8971. In 1.0 it means gRPC in every client. To stay on HTTP, use the `http` or `https` option or write `ssdiskdb+http://` or `ssdiskdb+https://`.
 :::
 
 :::danger Keep the API key secret
 A connection string contains the API key, which gives full access to its server ID's keys. Put it in an environment variable (`SSDISKDB_URL`) or a secret store, never in Git or in code that runs in a browser. If a key leaks, issue a new one with **New key** under Allowed servers.
 :::
 
-## Node.js 1.0: one URI, choose the transport {#node-type}
+## One address, choose the transport {#node-type}
 
-The 1.0 Node.js client (also Bun and Deno) takes the plain
-`ssdiskdb://<api-key>@<host>[:port]/<server-id>` and a `type`:
+Every 1.0 client takes the plain `ssdiskdb://<api-key>@<host>[:<port>]/<server-id>` and an option for the transport, in its own style. gRPC is the default:
 
-```js
-await connect("ssdiskdb://<api-key>@db.example.com:8972/saas");                    // gRPC, the default
-await connect("ssdiskdb://<api-key>@db.example.com:8971/saas", { type: "http" });  // REST over HTTP
-await connect("ssdiskdb://<api-key>@db.example.com/saas", { type: "https" });      // REST over HTTPS (443)
-```
+| Client | gRPC | HTTP | HTTPS |
+| --- | --- | --- | --- |
+| Node.js, Bun, Deno | `connect(url)` | `connect(url, { type: "http" })` | `connect(url, { type: "https" })` |
+| Python | `connect(url)` | `connect(url, transport="http")` | `connect(url, transport="https")` |
+| Go | `Connect(ctx, url)` | `Connect(ctx, url, WithTransport(HTTP))` | `Connect(ctx, url, WithTransport(HTTPS))` |
+| Rust | `Client::connect(url)` | `Client::connect_with(url, Options::new().transport(Transport::Http))` | the same with `Transport::Https` |
+| Java | `SSDiskDB.connect(url)` | `SSDiskDB.builder(url).transport(Transport.HTTP).connect()` | the same with `Transport.HTTPS` |
 
-No `+grpc` is needed. In a browser the default is `https` (`http` for
-`localhost`) and `type: "grpc"` is refused, because browsers cannot open gRPC
-connections. The `ssdiskdb+…://` forms below still work; a `type` that
-disagrees with one of them is an error. Redis libraries use `redis://` or
-`rediss://` to the Redis port. The other SDKs get the same option in their
-1.0 releases.
+**The port and TLS over gRPC.** Without a port the client uses 443 with TLS: a public address. With a port it uses TLS too, except to this computer (`localhost`, `127.x.x.x`, `[::1]`). `?tls=false` at the end turns TLS off for a private network, and `?tls=true` turns it on.
+
+The `ssdiskdb+…://` forms still work; an option that disagrees with one of them is an error. In a browser the Node.js client defaults to `https` (`http` for `localhost`), because browsers cannot open gRPC connections. Redis libraries use `redis://` or `rediss://` to the Redis port.
 
 ## Which one should I use? {#choose}
 
 | Your situation | Use |
 | --- | --- |
-| Most apps, any language, any network, including behind Cloudflare, NGINX, Caddy or a load balancer | **HTTPS**: `ssdiskdb+https://…:443/…` |
-| Python or Go | **HTTPS** (or HTTP on a private network). These clients don't speak gRPC. |
-| Node.js on a network where port 8972 is reachable, and you want long-lived HTTP/2 connections and streamed scans | **gRPC**: `ssdiskdb+grpc://…:8972/…` |
+| An app that can reach the gRPC port, or a proxy that forwards gRPC | **gRPC**, the default: `ssdiskdb://…` |
+| Only HTTPS gets through, as behind Cloudflare, or a proxy set up for HTTP | **HTTPS**: the `https` option, or `ssdiskdb+https://…:443/…` |
 | Code that already uses a Redis library, or you need Pub/Sub | **Redis protocol**: `redis://…` or `rediss://…` |
-| Testing on your own machine, or a trusted private network | **HTTP**: `ssdiskdb://…:8971/…` |
+| Testing on your own machine | **gRPC** without TLS: `ssdiskdb://…@localhost:8972/…` |
 | No SSDiskDB client for your language and no gRPC | The **raw HTTP API** with curl or any HTTP library |
 
 ### Only HTTP(S) gets through? {#http-only}
 
-That is the common case on hosted platforms and behind Cloudflare: the proxy forwards HTTPS on port 443 and nothing else. Use the `ssdiskdb+https://` string. Every SSDiskDB operation is available over it, including `atomic()`, `cas()` and `rateLimit()`. You lose only Pub/Sub, which needs the Redis port.
+That is the common case on hosted platforms and behind Cloudflare: the proxy forwards HTTPS on port 443 and nothing else. Use the `https` option or the `ssdiskdb+https://` string. Every SSDiskDB operation is available over it, including `atomic()`, `cas()` and `rateLimit()`. You lose only Pub/Sub, which needs the Redis port.
 
 ### Only gRPC gets through? {#grpc-only}
 
-Use `ssdiskdb+grpc://` from Node.js, or generate stubs for your language from `proto/ssdiskdb.proto` and call the [gRPC API](/grpc/) with the host and port. Every data operation is available through typed RPCs and the generic `Call` RPC; Pub/Sub is not.
+Use a 1.0 client with the plain `ssdiskdb://` address, or generate stubs for your language from `proto/ssdiskdb.proto` and call the [gRPC API](/grpc/) with the host and port. Every data operation is available through typed RPCs and the generic `Call` RPC; Pub/Sub is not.
 
 gRPC goes **directly** to the gRPC port. HTTPS proxies such as Cloudflare don't carry it unless you configure gRPC forwarding yourself, so open port 8972 in the firewall, or set a separate **gRPC address** under *Public address* on the Connect page when it goes through a TCP proxy.
 
@@ -112,30 +110,54 @@ npx ssdiskdb db call get '["user:1"]' --uri 'ssdiskdb+https://<api-key>@db.examp
 </TabItem>
 <TabItem value="http" label="HTTP">
 
+Not encrypted: private networks only.
+
 ```js
-// Node.js, Python and Go take the same string. Not encrypted: private networks only.
-const db = await connect("ssdiskdb://<api-key>@10.0.0.5:8971/saas");
+// Node.js
+const db = await connect("ssdiskdb://<api-key>@10.0.0.5:8971/saas", { type: "http" });
+```
+
+```python
+# Python
+db = ssdiskdb.connect("ssdiskdb://<api-key>@10.0.0.5:8971/saas", transport="http")
+```
+
+```go
+// Go
+db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@10.0.0.5:8971/saas", ssdiskdb.WithTransport(ssdiskdb.HTTP))
 ```
 
 </TabItem>
 <TabItem value="grpc" label="gRPC">
 
 ```js
-// Node.js only
+// Node.js
 import { connect } from "@manojgowdain/ssdiskdb";
-
-// Without TLS (private networks only)
-const db = await connect("ssdiskdb+grpc://<api-key>@db.example.com:8972/saas");
-
-// With TLS: the server was started with a certificate (uploaded in the dashboard, or --tls-key and --tls-cert)
-const secure = await connect("ssdiskdb+grpc://<api-key>@db.example.com:8972/saas", { grpcTls: {} });
+const db = await connect("ssdiskdb://<api-key>@db.example.com:8972/saas");
 ```
 
-The option form is equivalent:
-
-```js
-const db = await connect({ grpcTarget: "db.example.com:8972", apiKey: "<api-key>", serverId: "saas", grpcTls: {} });
+```python
+# Python
+import ssdiskdb
+db = ssdiskdb.connect("ssdiskdb://<api-key>@db.example.com:8972/saas")
 ```
+
+```go
+// Go
+db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@db.example.com:8972/saas")
+```
+
+```rust
+// Rust
+let db = Client::connect("ssdiskdb://<api-key>@db.example.com:8972/saas").await?;
+```
+
+```java
+// Java
+SSDiskDB db = SSDiskDB.connect("ssdiskdb://<api-key>@db.example.com:8972/saas");
+```
+
+These use TLS, so the server needs a certificate (uploaded in the dashboard, or `--tls-key` and `--tls-cert`). For a server without one on a private network, add `?tls=false` to the address.
 
 </TabItem>
 <TabItem value="redis" label="Redis protocol">
@@ -165,10 +187,10 @@ curl -u 'saas:<api-key>' https://db.example.com/v1/incrby -d '["views", 5]'
 Keep one `SSDISKDB_URL` in each app's environment and pass it to `connect()`. To switch transports, change the variable, not the code:
 
 ```bash
-# HTTPS: Node.js, Python, Go and the CLI
-SSDISKDB_URL=ssdiskdb+https://<api-key>@db.example.com:443/saas
-# Or, where gRPC is allowed (Node.js only), use this line instead:
-# SSDISKDB_URL=ssdiskdb+grpc://<api-key>@db.example.com:8972/saas
+# gRPC: any 1.0 client
+SSDISKDB_URL=ssdiskdb://<api-key>@db.example.com:8972/saas
+# Or, where only HTTPS gets through, use this line instead:
+# SSDISKDB_URL=ssdiskdb+https://<api-key>@db.example.com:443/saas
 # Redis libraries
 REDIS_URL=redis://saas:<api-key>@db.example.com:6379
 ```
@@ -177,7 +199,7 @@ REDIS_URL=redis://saas:<api-key>@db.example.com:6379
 const db = await connect(process.env.SSDISKDB_URL);
 ```
 
-For gRPC over TLS, also pass `{ grpcTls: {} }`. The dashboard's **Deployment** tab writes this block for your server.
+The dashboard's **Deployment** tab writes this block for your server.
 
 ## What works over each transport {#features}
 
@@ -188,12 +210,13 @@ For gRPC over TLS, also pass `{ grpcTls: {} }`. The dashboard's **Deployment** t
 | Streamed key scans | Pages | Server streaming (`StreamScan`) | `SCAN` |
 | Pub/Sub | No | No | Yes |
 | Passes through Cloudflare and HTTPS proxies | Yes | No, unless configured for gRPC | No |
-| Python and Go clients | Yes | No | Use redis-py or go-redis |
+| Node.js, Python, Go, Rust and Java clients | Yes | Yes, the default | Use a Redis library |
 
 ## Troubleshooting {#troubleshooting}
 
-- **Python or Go says "ssdiskdb+grpc:// URLs are not supported"**: these clients speak HTTP only. Copy the HTTPS string instead.
-- **The Python or Go client times out on port 8971 behind Cloudflare**: the port is missing from the URL. Add `:443`.
+- **"does not answer with gRPC" or "answers with HTTP, not gRPC"**: the address has the HTTP port (8971). Use the gRPC port (8972), or the `http` option.
+- **Python or Go says "ssdiskdb+grpc:// URLs are not supported"**: this is a client before 1.0, which speaks HTTP only. Upgrade it.
+- **Connecting without a port fails**: over gRPC that means port 443 with TLS. Write the port, such as `:8972`.
 - **gRPC works locally but not from outside**: the gRPC port isn't reachable. Open it in the firewall, or use HTTPS, which goes through the proxy.
 - **`403` or "handshake denied"**: the server ID and API key don't match a registration, or the server ID is blocked. Check them under Allowed servers. A key issued with **New key** replaces the old one at once.
 

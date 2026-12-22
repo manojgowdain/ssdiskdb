@@ -41,7 +41,7 @@ It needs Python 3.9 or newer and has no dependencies.
 ```python runnable
 import ssdiskdb
 
-with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
     # Any JSON value: dicts, lists, numbers, strings, booleans, None
     db.set("user:1", {"name": "Asha", "plan": "pro"})
     print(db.get("user:1")["name"])
@@ -79,7 +79,7 @@ Replace `<api-key>` with your key. `ssdiskdb.connect` checks the server and the 
 import ssdiskdb
 
 try:
-    ssdiskdb.connect("ssdiskdb://wrong-key@localhost:8971/my-app")
+    ssdiskdb.connect("ssdiskdb://wrong-key@localhost:8972/my-app")
 except ssdiskdb.AuthenticationError:
     print("the API key or server ID is wrong")
 ```
@@ -97,7 +97,7 @@ import asyncio
 from ssdiskdb import AsyncSSDiskDB
 
 async def main():
-    async with await AsyncSSDiskDB.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+    async with await AsyncSSDiskDB.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
         await db.set("greeting", "hello")
         print(await db.get("greeting"))
 

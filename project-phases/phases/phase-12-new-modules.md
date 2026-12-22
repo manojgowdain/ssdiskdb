@@ -5,8 +5,33 @@
 > Direction: [all-in-one, cluster, backups](../../docs/superpowers/specs/2026-12-19-all-in-one-cluster-backups.md)
 > section 2. Goal: one server replaces Redis, Kafka, NATS, BullMQ and lock services.
 
-- [ ] **12.1 Pub/Sub.** Subjects with `*` and `>` wildcards, RESP
+- [x] **12.1 Pub/Sub.** Subjects with `*` and `>` wildcards, RESP
   `SUBSCRIBE`/`PSUBSCRIBE`/`PUBLISH`, gRPC stream, SSE, request/reply.
+  Design: [2026-12-22-pubsub.md](../../docs/superpowers/specs/2026-12-22-pubsub.md).
+  Ticked when 12.1a–12.1f are done.
+  - [x] **12.1a Design.** The spec above and these steps.
+    **Check:** spec exists, steps listed here.
+  - [x] **12.1b Core broker.** Bytes payloads, `reply_to`, NATS subject
+    filters scoped by namespace, subject validation, bounded queues (4 096
+    messages / 8 MiB) with slow-consumer close, counters.
+    **Check:** `cargo test -p ssdb-core pubsub` passes with new tests for
+    wildcards, namespaces, validation and slow consumers; `cargo test --workspace` passes.
+  - [x] **12.1c RESP on the new core.** Binary `PUBLISH`, Redis globs
+    unchanged, slow consumer closes the connection.
+    **Check:** `cargo test -p ssdb-server` passes, including a binary message
+    test and a slow-consumer test; redis-cli SUBSCRIBE/PUBLISH works by hand.
+  - [x] **12.1d gRPC.** `Publish`, `Subscribe` (server stream), `Request` in
+    `data.proto`; check-proto and stubs updated.
+    **Check:** server tests deliver RESP → gRPC and gRPC → RESP, with
+    wildcards and cancel; `node legacy/node-0.x/scripts/check-proto.cjs` passes.
+  - [x] **12.1e REST and SSE.** `POST /v1/publish`, `POST /v1/request`,
+    `GET /v1/subscribe` (SSE, pings, CORS). (OpenAPI is generated from 0.x: routes documented in the docs instead.)
+    **Check:** server tests and a curl `-N` run receive messages published
+    over RESP; preflight answers like the rest of `/v1`.
+  - [x] **12.1f Request/reply and docs.** No responders, timeout, Stats
+    counters, `docs/content/features/publish-subscribe.mdx`.
+    **Check:** request/reply tests over gRPC and REST (reply, no responders,
+    timeout); `cd docs && npm run build` passes.
 - [ ] **12.2 Blocking operations.** `BLPOP`, `BRPOP`, `BLMOVE`,
   `BZPOPMIN/MAX`, `XREAD BLOCK`, with timeouts and cancel on disconnect.
 - [ ] **12.3 Stream consumer groups.** `XGROUP`, `XREADGROUP`, `XACK`,

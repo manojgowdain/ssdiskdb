@@ -438,7 +438,7 @@ hello from node-redis
 ```python
 import ssdiskdb
 
-db = ssdiskdb.connect(os.environ["SSDISKDB_URL"])  # ssdiskdb://<api-key>@localhost:8971/my-app
+db = ssdiskdb.connect(os.environ["SSDISKDB_URL"])  # ssdiskdb://<api-key>@localhost:8972/my-app
 
 r.set("greeting", "hello from redis-py")
 print(db.get("greeting"))
@@ -463,7 +463,7 @@ hello from redis-py
 
 ```go
 // import ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
-db, err := ssdiskdb.Connect(ctx, os.Getenv("SSDISKDB_URL")) // ssdiskdb://<api-key>@localhost:8971/my-app
+db, err := ssdiskdb.Connect(ctx, os.Getenv("SSDISKDB_URL")) // ssdiskdb://<api-key>@localhost:8972/my-app
 if err != nil {
 	log.Fatal(err)
 }

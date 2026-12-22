@@ -31,6 +31,17 @@ service SSDiskDB {
   // Runs any operation from the SSDiskDB operation catalog. Arguments and
   // result use the SSDiskDB JSON wire format (Buffers and undefined tagged).
   rpc Call(CallRequest) returns (CallResponse);
+  // Pub/Sub (docs/superpowers/specs/2026-12-22-pubsub.md). Subjects are
+  // tokens separated by '.'; when subscribing, '*' matches one token and a
+  // final '>' one or more. At-most-once, nothing is stored. Shares one broker
+  // with RESP PUBLISH/SUBSCRIBE of the same server.
+  rpc Publish(PublishRequest) returns (PublishResponse);
+  // A server stream of messages; ends with RESOURCE_EXHAUSTED when the
+  // subscriber falls too far behind.
+  rpc Subscribe(SubscribeRequest) returns (stream PubSubMessage);
+  // Publishes with a fresh inbox as reply_to and returns the first reply.
+  // UNAVAILABLE "no responders" when nobody listens, DEADLINE_EXCEEDED on timeout.
+  rpc Request(PublishRequest) returns (PubSubMessage);
 }
 
 message Empty {}
@@ -45,7 +56,13 @@ message Value {
 }
 
 message HandshakeRequest { string server_id = 1; }
-message HandshakeResponse { bool accepted = 1; string server_id = 2; }
+message HandshakeResponse {
+  bool accepted = 1;
+  string server_id = 2;
+  // Since 1.0; empty from an older server.
+  string server_version = 3;
+  repeated string api_versions = 4;
+}
 message KeyRequest { string key = 1; }
 message GetRequest { string key = 1; }
 message GetResponse { bool found = 1; Value value = 2; }
@@ -101,3 +118,15 @@ message StatsResponse {
 
 message CallRequest { string method = 1; string args_json = 2; }
 message CallResponse { string result_json = 1; }
+
+message PublishRequest {
+  string subject = 1;
+  bytes payload = 2;
+  // Publish only: the subject replies should go to (request/reply).
+  string reply_to = 3;
+  // Request only: how long to wait for a reply; 0 means 5000, at most 60000.
+  uint32 timeout_ms = 4;
+}
+message PublishResponse { uint64 receivers = 1; }
+message SubscribeRequest { repeated string subjects = 1; }
+message PubSubMessage { string subject = 1; bytes payload = 2; string reply_to = 3; }

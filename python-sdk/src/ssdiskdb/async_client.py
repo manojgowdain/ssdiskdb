@@ -60,6 +60,11 @@ class AsyncSSDiskDB:
             raise
         return client
 
+    @property
+    def server_version(self) -> Optional[str]:
+        """See :attr:`SSDiskDB.server_version`."""
+        return self._client.server_version
+
     async def __aenter__(self: Self) -> Self:
         return self
 

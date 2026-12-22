@@ -31,7 +31,7 @@ const same = await connect({
 });
 ```
 
-The dashboard's [Connect page](/dashboard/#connect) shows the `ssdiskdb+grpc://` string for your server next to the HTTPS one. gRPC is for Node.js; the Python and Go clients speak HTTP(S) only. gRPC connects to its port directly, so HTTPS proxies such as Cloudflare don't carry it: when only HTTPS gets through, use `ssdiskdb+https://` instead. See [Connection strings](/guides/connection-strings/).
+The dashboard's [Connect page](/dashboard/#connect) shows the `ssdiskdb+grpc://` string for your server next to the HTTPS one. gRPC is the default of the 1.0 Node.js, Python, Go, Rust and Java clients. gRPC connects to its port directly, so HTTPS proxies such as Cloudflare don't carry it: when only HTTPS gets through, use `ssdiskdb+https://` instead. See [Connection strings](/guides/connection-strings/).
 
 ## Limitations and trade-offs {#limitations}
 

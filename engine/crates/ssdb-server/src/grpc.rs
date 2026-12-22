@@ -36,6 +36,21 @@ fn status(e: CoreError) -> Status {
         _ => Status::internal("Internal database error"),
     }
 }
+fn pubsub_status(e: ssdb_core::pubsub::PubSubError) -> Status {
+    use ssdb_core::pubsub::PubSubError::*;
+    match e {
+        InvalidSubject(_) => Status::invalid_argument(e.to_string()),
+        NoResponders => Status::unavailable(e.to_string()),
+        Timeout => Status::deadline_exceeded(e.to_string()),
+    }
+}
+fn pubsub_message(m: ssdb_core::pubsub::Message) -> PubSubMessage {
+    PubSubMessage {
+        subject: m.channel,
+        payload: m.payload,
+        reply_to: m.reply_to.unwrap_or_default(),
+    }
+}
 fn string(s: impl Into<String>) -> Value {
     Value::String(s.into())
 }
@@ -213,6 +228,8 @@ impl SsDiskDb for DataService {
         Ok(Response::new(HandshakeResponse {
             accepted: true,
             server_id: r.into_inner().server_id,
+            server_version: crate::VERSION.into(),
+            api_versions: vec!["v1".into()],
         }))
     }
     async fn get(&self, r: Request<GetRequest>) -> Grpc<GetResponse> {
@@ -516,6 +533,76 @@ impl SsDiskDb for DataService {
         self.run(&id, "flush", vec![]).await?;
         Ok(Response::new(MutationResponse { affected: 1 }))
     }
+    async fn publish(&self, r: Request<PublishRequest>) -> Grpc<PublishResponse> {
+        let id = self.authorize(&r, None)?;
+        let r = r.into_inner();
+        let receivers = self
+            .core
+            .publish_subject(
+                &ssdb_core::keys::server_namespace_prefix(&id),
+                &r.subject,
+                r.payload,
+                (!r.reply_to.is_empty()).then_some(r.reply_to.as_str()),
+            )
+            .map_err(pubsub_status)?;
+        Ok(Response::new(PublishResponse {
+            receivers: receivers as u64,
+        }))
+    }
+    type SubscribeStream =
+        Pin<Box<dyn tokio_stream::Stream<Item = Result<PubSubMessage, Status>> + Send>>;
+    async fn subscribe(&self, r: Request<SubscribeRequest>) -> Grpc<Self::SubscribeStream> {
+        let id = self.authorize(&r, None)?;
+        let mut subscription = self
+            .core
+            .subscribe_subjects(
+                &ssdb_core::keys::server_namespace_prefix(&id),
+                &r.into_inner().subjects,
+            )
+            .map_err(pubsub_status)?;
+        let (tx, rx) = tokio::sync::mpsc::channel(128);
+        tokio::spawn(async move {
+            loop {
+                tokio::select! {
+                    _ = tx.closed() => return,
+                    m = subscription.recv() => match m {
+                        Some(m) => {
+                            if tx.send(Ok(pubsub_message(m))).await.is_err() {
+                                return;
+                            }
+                        }
+                        None => break,
+                    },
+                }
+            }
+            if subscription.closed() == Some(ssdb_core::pubsub::Closed::SlowConsumer) {
+                let _ = tx
+                    .send(Err(Status::resource_exhausted(
+                        "slow consumer: the subscriber fell too far behind",
+                    )))
+                    .await;
+            }
+        });
+        Ok(Response::new(Box::pin(
+            tokio_stream::wrappers::ReceiverStream::new(rx),
+        )))
+    }
+    async fn request(&self, r: Request<PublishRequest>) -> Grpc<PubSubMessage> {
+        let id = self.authorize(&r, None)?;
+        let r = r.into_inner();
+        let timeout =
+            (r.timeout_ms > 0).then(|| std::time::Duration::from_millis(r.timeout_ms.into()));
+        self.core
+            .request(
+                &ssdb_core::keys::server_namespace_prefix(&id),
+                &r.subject,
+                r.payload,
+                timeout,
+            )
+            .await
+            .map(|m| Response::new(pubsub_message(m)))
+            .map_err(pubsub_status)
+    }
     type StreamScanStream =
         Pin<Box<dyn tokio_stream::Stream<Item = Result<KeyValue, Status>> + Send>>;
     async fn stream_scan(&self, r: Request<ScanRequest>) -> Grpc<Self::StreamScanStream> {
@@ -590,5 +677,273 @@ impl SsDiskDb for DataService {
         Ok(Response::new(CallResponse {
             result_json: crate::wire::encode(&result),
         }))
+    }
+}
+
+#[cfg(test)]
+mod pubsub_tests {
+    use super::proto::ss_disk_db_client::SsDiskDbClient;
+    use super::*;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+    use tokio::time::{Duration, timeout};
+
+    struct Rig {
+        grpc: std::net::SocketAddr,
+        resp: std::net::SocketAddr,
+        core: Arc<Core<LevelStorage>>,
+        _stop: tokio::sync::watch::Sender<bool>,
+        _dir: tempfile::TempDir,
+    }
+    async fn rig() -> Rig {
+        let dir = tempfile::tempdir().unwrap();
+        let core = Arc::new(
+            Core::<LevelStorage>::open_level(dir.path(), Default::default(), Default::default())
+                .await
+                .unwrap(),
+        );
+        let auth = Arc::new(AuthStore::open(dir.path()).unwrap());
+        auth.upsert_server("s1", "key-one", "allowed", 0).unwrap();
+        auth.upsert_server("s2", "key-two", "allowed", 0).unwrap();
+        let grpc = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let grpc_address = grpc.local_addr().unwrap();
+        let service = DataService::new(core.clone(), auth.clone()).service();
+        tokio::spawn(
+            tonic::transport::Server::builder()
+                .add_service(service)
+                .serve_with_incoming(tokio_stream::wrappers::TcpListenerStream::new(grpc)),
+        );
+        let resp = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let resp_address = resp.local_addr().unwrap();
+        let (stop, rx) = tokio::sync::watch::channel(false);
+        tokio::spawn(crate::resp::serve(
+            Some(resp),
+            core.clone(),
+            auth,
+            Default::default(),
+            rx,
+        ));
+        Rig {
+            grpc: grpc_address,
+            resp: resp_address,
+            core,
+            _stop: stop,
+            _dir: dir,
+        }
+    }
+    async fn client(rig: &Rig) -> SsDiskDbClient<tonic::transport::Channel> {
+        SsDiskDbClient::connect(format!("http://{}", rig.grpc))
+            .await
+            .unwrap()
+    }
+    fn signed<T>(id: &str, key: &str, body: T) -> Request<T> {
+        let mut r = Request::new(body);
+        r.metadata_mut()
+            .insert("x-ssdiskdb-server-id", id.parse().unwrap());
+        r.metadata_mut()
+            .insert("authorization", format!("Bearer {key}").parse().unwrap());
+        r
+    }
+    fn command(parts: &[&[u8]]) -> Vec<u8> {
+        let mut out = format!("*{}\r\n", parts.len()).into_bytes();
+        for p in parts {
+            out.extend(format!("${}\r\n", p.len()).as_bytes());
+            out.extend(*p);
+            out.extend(b"\r\n");
+        }
+        out
+    }
+    async fn expect(stream: &mut TcpStream, needle: &[u8]) {
+        let mut seen: Vec<u8> = vec![];
+        let mut chunk = [0; 4096];
+        timeout(Duration::from_secs(5), async {
+            while !seen.windows(needle.len()).any(|w| w == needle) {
+                let n = stream.read(&mut chunk).await.unwrap();
+                assert!(n > 0, "closed");
+                seen.extend(&chunk[..n]);
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("no {:?}", String::from_utf8_lossy(needle)));
+    }
+    async fn resp_as(rig: &Rig, id: &[u8], key: &[u8]) -> TcpStream {
+        let mut s = TcpStream::connect(rig.resp).await.unwrap();
+        s.write_all(&command(&[b"AUTH", id, key])).await.unwrap();
+        expect(&mut s, b"+OK\r\n").await;
+        s
+    }
+    fn subscribe(subjects: &[&str]) -> SubscribeRequest {
+        SubscribeRequest {
+            subjects: subjects.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+    fn publish(subject: &str, payload: &[u8]) -> PublishRequest {
+        PublishRequest {
+            subject: subject.into(),
+            payload: payload.to_vec(),
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn resp_to_grpc_with_wildcards_and_namespaces() {
+        let rig = rig().await;
+        let mut c = client(&rig).await;
+        let mut mine = c
+            .subscribe(signed("s1", "key-one", subscribe(&["orders.*", "audit.>"])))
+            .await
+            .unwrap()
+            .into_inner();
+        let mut theirs = c
+            .subscribe(signed("s2", "key-two", subscribe(&[">"])))
+            .await
+            .unwrap()
+            .into_inner();
+        let mut resp = resp_as(&rig, b"s1", b"key-one").await;
+        resp.write_all(&command(&[b"PUBLISH", b"orders.new", b"\x00hi"]))
+            .await
+            .unwrap();
+        expect(&mut resp, b":1\r\n").await;
+        let m = timeout(Duration::from_secs(5), mine.message())
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            (m.subject.as_str(), m.payload.as_slice()),
+            ("orders.new", &b"\x00hi"[..])
+        );
+        resp.write_all(&command(&[b"PUBLISH", b"audit.eu.login", b"x"]))
+            .await
+            .unwrap();
+        expect(&mut resp, b":1\r\n").await;
+        let m = mine.message().await.unwrap().unwrap();
+        assert_eq!(m.subject, "audit.eu.login");
+        // One level only for '*'; s2 sees none of s1's messages.
+        resp.write_all(&command(&[b"PUBLISH", b"orders.eu.new", b"x"]))
+            .await
+            .unwrap();
+        expect(&mut resp, b":0\r\n").await;
+        assert!(
+            timeout(Duration::from_millis(200), theirs.message())
+                .await
+                .is_err()
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn grpc_to_resp_errors_and_cancel() {
+        let rig = rig().await;
+        let mut c = client(&rig).await;
+        let mut resp = resp_as(&rig, b"s1", b"key-one").await;
+        resp.write_all(&command(&[b"SUBSCRIBE", b"news"]))
+            .await
+            .unwrap();
+        expect(&mut resp, b":1\r\n").await;
+        let n = c
+            .publish(signed("s1", "key-one", publish("news", b"hello")))
+            .await
+            .unwrap()
+            .into_inner();
+        assert_eq!(n.receivers, 1);
+        expect(&mut resp, b"$7\r\nmessage\r\n$4\r\nnews\r\n$5\r\nhello\r\n").await;
+        // Another server's publish does not reach s1.
+        let n = c
+            .publish(signed("s2", "key-two", publish("news", b"x")))
+            .await
+            .unwrap()
+            .into_inner();
+        assert_eq!(n.receivers, 0);
+        // Bad subjects and missing auth.
+        let e = c
+            .publish(signed("s1", "key-one", publish("news.*", b"x")))
+            .await
+            .unwrap_err();
+        assert_eq!(e.code(), tonic::Code::InvalidArgument);
+        let e = c
+            .subscribe(signed("s1", "key-one", subscribe(&["a..b"])))
+            .await
+            .err()
+            .unwrap();
+        assert_eq!(e.code(), tonic::Code::InvalidArgument);
+        let e = c.publish(publish("news", b"x")).await.unwrap_err();
+        assert_eq!(e.code(), tonic::Code::Unauthenticated);
+        let e = c
+            .publish(signed("s1", "wrong", publish("news", b"x")))
+            .await
+            .unwrap_err();
+        assert_eq!(e.code(), tonic::Code::Unauthenticated);
+        // Dropping a gRPC stream removes its listener.
+        let before = rig.core.pubsub_stats().subscriptions;
+        let stream = c
+            .subscribe(signed("s1", "key-one", subscribe(&["gone"])))
+            .await
+            .unwrap()
+            .into_inner();
+        assert_eq!(rig.core.pubsub_stats().subscriptions, before + 1);
+        drop(stream);
+        timeout(Duration::from_secs(5), async {
+            while rig.core.pubsub_stats().subscriptions != before {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await
+        .expect("listener stayed after cancel");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn request_reply_over_grpc() {
+        let rig = rig().await;
+        let mut c = client(&rig).await;
+        let e = c
+            .request(signed("s1", "key-one", publish("svc.echo", b"x")))
+            .await
+            .unwrap_err();
+        assert_eq!(
+            (e.code(), e.message()),
+            (tonic::Code::Unavailable, "no responders")
+        );
+        // A gRPC responder answers on reply_to with Publish.
+        let mut requests = c
+            .subscribe(signed("s1", "key-one", subscribe(&["svc.*"])))
+            .await
+            .unwrap()
+            .into_inner();
+        let mut responder = c.clone();
+        let task = tokio::spawn(async move {
+            let m = requests.message().await.unwrap().unwrap();
+            assert!(m.reply_to.starts_with("_INBOX."), "{}", m.reply_to);
+            let mut answer = b"re:".to_vec();
+            answer.extend(&m.payload);
+            responder
+                .publish(signed("s1", "key-one", publish(&m.reply_to, &answer)))
+                .await
+                .unwrap();
+            requests
+        });
+        let reply = c
+            .request(signed("s1", "key-one", publish("svc.echo", b"hi")))
+            .await
+            .unwrap()
+            .into_inner();
+        assert_eq!(reply.payload, b"re:hi");
+        let _requests = task.await.unwrap();
+        // Listener present, no answer: DEADLINE_EXCEEDED after timeout_ms.
+        let started = std::time::Instant::now();
+        let e = c
+            .request(signed(
+                "s1",
+                "key-one",
+                PublishRequest {
+                    timeout_ms: 100,
+                    ..publish("svc.quiet", b"")
+                },
+            ))
+            .await
+            .unwrap_err();
+        assert_eq!(e.code(), tonic::Code::DeadlineExceeded);
+        assert!(started.elapsed() < Duration::from_secs(3));
+        let stats = rig.core.pubsub_stats();
+        assert_eq!((stats.requests, stats.request_timeouts), (3, 1));
     }
 }

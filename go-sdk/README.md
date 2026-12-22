@@ -4,10 +4,10 @@
 
 A small client for [SSDiskDB](https://github.com/manojgowdain/ssdiskdb), a disk-based key-value database with Redis-like data types.
 
-- Go 1.21 or newer, standard library only.
+- Go 1.23 or newer; gRPC and protobuf are the only dependencies.
 - A `context.Context` on every call, and errors that work with `errors.Is` and `errors.As`.
 
-It talks to the server's HTTP port (8971 by default). The embedded mode of the Node.js package, where the database runs inside your process, does not exist here: you need a running server.
+It talks to the server over gRPC (port 8972 by default), or over its HTTP API if you ask for it. The embedded mode of the Node.js package, where the database runs inside your process, does not exist here: you need a running server.
 
 ## Install
 
@@ -43,7 +43,7 @@ type User struct {
 
 func main() {
 	ctx := context.Background()
-	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -68,13 +68,17 @@ func main() {
 
 | URL | Meaning |
 | --- | --- |
-| `ssdiskdb://<api-key>@<host>:<port>/<server-id>` | HTTP. The API key and the data are not encrypted: use it on a trusted network only. |
-| `ssdiskdb+https://<api-key>@<host>:<port>/<server-id>` | HTTPS, for a server started with `--tls-cert` and `--tls-key`. |
-| `https://<host>:<port>` with `WithAPIKey` and `WithServerID` | The same, also for a path behind a proxy. |
+| `ssdiskdb://<api-key>@<host>/<server-id>` | gRPC with TLS on port 443: a public address. |
+| `ssdiskdb://<api-key>@<host>:<port>/<server-id>` | gRPC to that port (the server's is 8972). TLS, except to this computer; `?tls=true` or `?tls=false` at the end overrides it. |
+| `ssdiskdb://…` with `WithTransport(ssdiskdb.HTTP)` or `ssdiskdb.HTTPS` | The HTTP API; the server's port is 8971. Without a port, 443 for HTTPS and 80 for HTTP. |
+| `ssdiskdb+grpc://…`, `ssdiskdb+http://…`, `ssdiskdb+https://…` | The 0.x forms still work: ports 8972 and 8971 unless given, and TLS with `+https` only. |
+| `https://<host>:<port>` with `WithAPIKey` and `WithServerID` | HTTPS, also for a path behind a proxy. |
 
-The port of the two `ssdiskdb` forms is 8971 if you leave it out. `ssdiskdb+grpc://` URLs are refused: this client does not speak gRPC.
+Without TLS the API key and the data are not encrypted: use that on a trusted network only.
 
-Options: `WithTimeout` (per call, 30 seconds by default, in addition to the context), `WithTLSConfig`, `WithHTTPClient`, `WithAPIKey`, `WithServerID`.
+Options: `WithTransport`, `WithTimeout` (per call, 30 seconds by default, in addition to the context), `WithTLSConfig`, `WithHTTPClient` (HTTP only), `WithAPIKey`, `WithServerID`.
+
+A gRPC client keeps one connection that all goroutines share, and opens it again when it breaks. `db.ServerVersion()` is the server's version after `Connect` (empty from a server before 1.0).
 
 ## Operations
 
@@ -129,10 +133,10 @@ Things to know:
 | `ErrNotFound` | The key, field, member or path does not exist. |
 | `ErrAuthentication` | The server refused the API key or server ID. |
 | `ErrInvalidConfig` | The URL or an option is wrong. |
-| `*OperationError` | The server refused or failed the operation; `Status` is 400 for a mistake in the request, otherwise 500. |
+| `*OperationError` | The server refused or failed the operation; `Status` is 400 for a mistake in the request, 413 for a request over the server's limits, otherwise 500. |
 | `*ConnectionError` | The server is unreachable, or the connection failed, timed out or was cancelled. It wraps the cause. |
 
-If the connection fails after a write was sent, nobody can tell whether the server applied it. The client does not repeat it: it returns a `*ConnectionError` with `OutcomeUnknown` set, and you decide. A read that fails on a reused connection is repeated once.
+If the connection fails after a write was sent, nobody can tell whether the server applied it. The client does not repeat it: it returns a `*ConnectionError` with `OutcomeUnknown` set, and you decide. A read that loses its connection is repeated once.
 
 ## Or use an existing Redis library
 
@@ -158,10 +162,12 @@ The server supports a subset of the Redis commands. Lua scripts (`EVAL`) are not
 
 ```bash
 go test ./...
-SSDISKDB_TEST_URL="ssdiskdb://<api-key>@localhost:8971/sdk-test" go test ./...
+SSDISKDB_TEST_URL="ssdiskdb://<api-key>@localhost:8972/sdk-test" go test ./...
 ```
 
-The second form also runs the integration tests. They **delete everything in that URL's namespace**.
+The second form also runs the integration tests; `SSDISKDB_TEST_TRANSPORT=http` with the HTTP port runs them over HTTP. They **delete everything in that URL's namespace**.
+
+`internal/pb` is generated from the repository's `proto/ssdiskdb/v1/data.proto` with protoc-gen-go v1.36.6 and protoc-gen-go-grpc v1.5.1.
 
 ## License
 

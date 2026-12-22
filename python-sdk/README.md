@@ -2,11 +2,11 @@
 
 A small client for [SSDiskDB](https://github.com/manojgowdain/ssdiskdb), a disk-based key-value database with Redis-like data types.
 
-- Python 3.9 or newer, no dependencies.
+- Python 3.9 or newer; `grpcio` and `protobuf` are the only dependencies.
 - One thread-safe client class, `SSDiskDB`, and `AsyncSSDiskDB` for asyncio.
 - Type hints for every method.
 
-It talks to the server's HTTP port (8971 by default). The embedded mode of the Node.js package, where the database runs inside your process, does not exist here: you need a running server.
+It talks to the server over gRPC (port 8972 by default), or over its HTTP API if you ask for it. The embedded mode of the Node.js package, where the database runs inside your process, does not exist here: you need a running server.
 
 ## Install
 
@@ -29,7 +29,7 @@ ssdiskdb start
 from datetime import timedelta
 import ssdiskdb
 
-with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
     db.set("user:1", {"name": "Asha"}, ttl_ms=60_000)
     db.set("token", b"\x00\x01", ttl_ms=timedelta(minutes=5))
 
@@ -45,20 +45,24 @@ with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
 
 | URL | Meaning |
 | --- | --- |
-| `ssdiskdb://<api-key>@<host>:<port>/<server-id>` | HTTP. The API key and the data are not encrypted: use it on a trusted network only. |
-| `ssdiskdb+https://<api-key>@<host>:<port>/<server-id>` | HTTPS, for a server started with `--tls-cert` and `--tls-key`. |
-| `https://<host>:<port>` with `api_key=` and `server_id=` | The same, also for a path behind a proxy. |
+| `ssdiskdb://<api-key>@<host>/<server-id>` | gRPC with TLS on port 443: a public address. |
+| `ssdiskdb://<api-key>@<host>:<port>/<server-id>` | gRPC to that port (the server's is 8972). TLS, except to this computer; `?tls=true` or `?tls=false` at the end overrides it. |
+| `ssdiskdb://…` with `transport="http"` or `"https"` | The HTTP API; the server's port is 8971. Without a port, 443 for HTTPS and 80 for HTTP. |
+| `ssdiskdb+grpc://…`, `ssdiskdb+http://…`, `ssdiskdb+https://…` | The 0.x forms still work: ports 8972 and 8971 unless given, and TLS with `+https` only. |
+| `https://<host>:<port>` with `api_key=` and `server_id=` | HTTPS, also for a path behind a proxy. |
 
-The port of the two `ssdiskdb` forms is 8971 if you leave it out.
-
-`ssdiskdb+grpc://` URLs are refused: this client does not speak gRPC.
+Without TLS the API key and the data are not encrypted: use that on a trusted network only.
 
 Options of `connect()`, `from_url()` and the constructor:
 
-- `timeout=30.0`: seconds to wait for data from the server; `None` for no limit. It applies to each network read or write, not to the call as a whole.
+- `transport`: `"grpc"` (the default), `"http"` or `"https"`. One that disagrees with a `ssdiskdb+…://` URL is an error.
+- `timeout=30.0`: seconds to wait for the answer of a call; `None` for no limit. With HTTP it applies to each network read or write, not to the call as a whole.
 - `connect_timeout=5.0`: seconds to wait for a new connection.
-- `max_idle_connections=10`: connections kept open for reuse.
-- `ssl_context`: for example `ssl.create_default_context(cafile="ca.pem")` for a private certificate authority.
+- `root_certificates`: gRPC: PEM bytes of a private certificate authority. `private_key` and `certificate_chain` add a client certificate.
+- `ssl_context`: HTTPS: for example `ssl.create_default_context(cafile="ca.pem")` for a private certificate authority.
+- `max_idle_connections=10`: HTTP: connections kept open for reuse.
+
+A gRPC client keeps one connection that all threads share, and opens it again when it breaks. `db.server_version` is the server's version after `connect()` (`None` from a server before 1.0).
 
 ## Operations
 
@@ -113,18 +117,18 @@ All exceptions derive from `SSDiskDBError`.
 | --- | --- |
 | `ConfigurationError` | The URL or an option is wrong. |
 | `AuthenticationError` | The server refused the API key or server ID. |
-| `OperationError` | The server refused or failed the operation; `status` is 400 for a mistake in the request, otherwise 500. |
+| `OperationError` | The server refused or failed the operation; `status` is 400 for a mistake in the request, 413 for a request over the server's limits, otherwise 500. |
 | `SSDiskDBConnectionError` | The server is unreachable or the connection failed. |
 | `SSDiskDBTimeoutError` | A connection error caused by a timeout. |
 
-If the connection fails after a write was sent, nobody can tell whether the server applied it. The client does not repeat it: it raises a connection error with `outcome_unknown` set to `True`, and you decide. A read that fails on a reused connection is repeated once on a new one.
+If the connection fails after a write was sent, nobody can tell whether the server applied it. The client does not repeat it: it raises a connection error with `outcome_unknown` set to `True`, and you decide. A read that loses its connection is repeated once.
 
 ## asyncio
 
 ```python
 from ssdiskdb import AsyncSSDiskDB
 
-async with await AsyncSSDiskDB.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+async with await AsyncSSDiskDB.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
     await db.set("k", 1)
     async for key in db.scan_iter():
         print(key)
@@ -157,10 +161,11 @@ The server supports a subset of the Redis commands. Lua scripts (`EVAL`) are not
 
 ```bash
 pip install -e ".[dev]"
-SSDISKDB_CLI=/path/to/dist/cjs/cli/index.js pytest
+SSDISKDB_SERVER=/path/to/ssdiskdb-server pytest
+python scripts/generate_proto.py --check   # the compiled gRPC contract is up to date
 ```
 
-With `node` on the PATH, the tests start a server in a temporary folder. `SSDISKDB_TEST_URL` uses a running server instead and **deletes everything in that URL's namespace**. Without either, only the unit tests run.
+The tests start that server in a temporary folder and run over gRPC and HTTP. `SSDISKDB_CLI=/path/to/dist/cjs/cli/index.js` starts the 0.x Node.js server instead. `SSDISKDB_TEST_GRPC_URL` and `SSDISKDB_TEST_URL` (HTTP) use a running server and **delete everything in that URL's namespace**. Without either, only the unit tests run.
 
 ## License
 

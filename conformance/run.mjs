@@ -4,24 +4,28 @@
 //   SSDISKDB_URL=ssdiskdb://<key>@host:8971/<server-id> SSDISKDB_API_KEY=<key> node conformance/run.mjs
 //   node conformance/run.mjs --local      # starts a throwaway `ssdiskdb start` (Node 0.5) and runs against it
 //   node conformance/run.mjs --local --path <folder>   # the same, serving an existing folder in place
+//   node conformance/run.mjs --rust [<ssdiskdb-server>] # starts a throwaway Rust server (default: the debug build in engine/target)
 //
 // Inputs (environment):
-//   SSDISKDB_URL        required (not with --local): HTTP connection URI of the server under test
-//   SSDISKDB_API_KEY    required (not with --local): the API key of that server ID
+//   SSDISKDB_URL        required (not with --local or --rust): HTTP connection URI of the server under test
+//   SSDISKDB_API_KEY    required (not with --local or --rust): the API key of that server ID
 //   SSDISKDB_GRPC_URL   optional: defaults to ssdiskdb+grpc://<key>@<host>:8972/<id>
 //   SSDISKDB_REDIS_URL  optional: defaults to redis://<id>:<key>@<host>:6379
 //   SSDISKDB_OTHER_URL  optional: a second server ID on the same server; enables the isolation checks
+//   SSDISKDB_OTHER_GRPC_URL optional: the gRPC URI of that second server ID
 //   SSDISKDB_REDIS_MAIN_URL optional: the RESP main keyspace (listener password); enables one more check
 //   CONFORMANCE_SUITES  optional: comma list of suites to run (default: all), see SUITES below
 //   CONFORMANCE_CLIENT  optional: "local" (default) tests the working-copy clients (legacy/node-0.x/, python-sdk/,
-//                       go-sdk/), without touching any package.json, go.mod or lock file; "npm" tests the
+//                       go-sdk/, rust-sdk/, java-sdk/), without touching any package.json, go.mod or lock file; "npm" tests the
 //                       published packages (npm, PyPI, the Go module in go.mod, JSR)
 //   CONFORMANCE_PYTHON  optional: the Python used to create test/python/.venv (default py on Windows, else python3)
+//   CONFORMANCE_MAVEN   optional: the Maven command for the Java suites (default mvn); it installs java-sdk/ in the
+//                       local Maven repository
 //
 // conformance/run.sh and conformance/run.ps1 are thin wrappers around this file.
 // Exit code: 0 when every suite passes.
 import { spawn } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, connect as tcpConnect } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -41,14 +45,27 @@ const venvPython = join(testDir, "python", ".venv", isWin ? "Scripts/python.exe"
  * Each suite: a name, the folder under test/ it runs in, an install step (returns false on failure)
  * and the command. The "-shared" suites run the runtime-agnostic feature list (test/shared/suite.mjs
  * for JS; its Python and Go ports), the others the client's own end-to-end checks.
+ * A suite with a transport gets that transport's URI in SSDISKDB_URL and its name
+ * in SSDISKDB_TRANSPORT; the "-grpc" ones are the 1.0 SDKs' default.
  */
+const both = (suite) => [
+  { ...suite, transport: "http" },
+  // The published clients before 1.0 have no gRPC.
+  ...(client === "local" ? [{ ...suite, name: `${suite.name}-grpc`, transport: "grpc" }] : []),
+];
+const maven = process.env.CONFORMANCE_MAVEN || "mvn";
 const SUITES = [
   { name: "node", cwd: "node", install: (cwd) => installNode(cwd), cmd: () => ["node", ["test.mjs"]] },
   { name: "shared", cwd: "node", install: (cwd) => installNode(cwd), cmd: () => ["node", ["run.mjs"]] },
-  { name: "python", cwd: "python", install: (cwd) => installPython(cwd), cmd: () => [venvPython, ["-I", "test_e2e.py"]] },
-  { name: "python-shared", cwd: "python", install: (cwd) => installPython(cwd), cmd: () => [venvPython, ["-I", "run.py"]] },
-  { name: "go", cwd: "go", install: (cwd) => installGo(cwd), cmd: () => ["go", ["run", "."]] },
-  { name: "go-shared", cwd: "go", install: (cwd) => installGo(cwd), cmd: () => ["go", ["run", "./run"]] },
+  ...both({ name: "python", cwd: "python", install: (cwd) => installPython(cwd), cmd: () => [venvPython, ["-I", "test_e2e.py"]] }),
+  ...both({ name: "python-shared", cwd: "python", install: (cwd) => installPython(cwd), cmd: () => [venvPython, ["-I", "run.py"]] }),
+  ...both({ name: "go", cwd: "go", install: (cwd) => installGo(cwd), cmd: () => ["go", ["run", "."]] }),
+  ...both({ name: "go-shared", cwd: "go", install: (cwd) => installGo(cwd), cmd: () => ["go", ["run", "./run"]] }),
+  // Not published yet, so there is only the working copy.
+  ...(client === "local" ? [
+    ...both({ name: "rust", cwd: "rust", install: () => true, cmd: () => ["cargo", ["run", "--quiet"]] }),
+    ...both({ name: "java", cwd: "java", install: (cwd) => installJava(cwd), cmd: () => [maven, ["-q", "-B", "compile", "exec:java"]] }),
+  ] : []),
   { name: "bun", cwd: "bun", install: (cwd) => installBun(cwd), cmd: () => ["bun", ["test.mjs"]] },
   { name: "bun-shared", cwd: "bun", install: (cwd) => installBun(cwd), cmd: () => ["bun", ["run.mjs"]] },
   { name: "deno", cwd: "deno", install: (cwd) => installDeno(cwd), cmd: () => ["deno", denoArgs("test.ts")] },
@@ -104,6 +121,10 @@ const installGo = once(async (cwd) => {
   return true;
 });
 
+/** test/java: a separate application, so it needs the client's JAR in the local Maven repository. */
+const installJava = once(async () =>
+  await run(maven, ["-q", "-B", "install", "-DskipTests", "-Dmaven.javadoc.skip=true"], { cwd: join(root, "java-sdk") }) === 0);
+
 /** test/bun: bun install, then a link to legacy/node-0.x/ in place of the published package. */
 const installBun = once(async (cwd) => {
   const pkg = join(cwd, "node_modules", "@manojgowdain", "ssdiskdb");
@@ -141,6 +162,9 @@ function denoArgs(file) {
 
 const args = process.argv.slice(2);
 const local = args.includes("--local");
+const rustAt = args.indexOf("--rust");
+const rust = rustAt >= 0;
+if (local && rust) fail("--local and --rust cannot be combined");
 const pathAt = args.indexOf("--path");
 const localPath = pathAt >= 0 ? args[pathAt + 1] : undefined;
 if (pathAt >= 0 && (!local || !localPath)) fail("--path <folder> needs --local");
@@ -154,7 +178,7 @@ function fail(msg) {
 
 function run(cmd, argv, opts = {}) {
   return new Promise((res) => {
-    const child = spawn(cmd, argv, { stdio: "inherit", shell: isWin && cmd === "npm", ...opts });
+    const child = spawn(cmd, argv, { stdio: "inherit", shell: isWin && (cmd === "npm" || cmd === maven), ...opts });
     child.on("exit", (code) => res(code ?? 1));
     child.on("error", (e) => { console.error(`${cmd}: ${e.message}`); res(1); });
   });
@@ -210,6 +234,38 @@ async function startLocal() {
     SSDISKDB_GRPC_URL: `ssdiskdb+grpc://${key}@127.0.0.1:${grpc}/conformance-main`,
     SSDISKDB_REDIS_URL: `redis://conformance-main:${key}@127.0.0.1:${resp}`,
     SSDISKDB_OTHER_URL: `ssdiskdb://${otherKey}@127.0.0.1:${http}/conformance-other`,
+    SSDISKDB_OTHER_GRPC_URL: `ssdiskdb+grpc://${otherKey}@127.0.0.1:${grpc}/conformance-other`,
+    SSDISKDB_REDIS_MAIN_URL: `redis://:${respPassword}@127.0.0.1:${resp}`,
+  };
+}
+
+/** Starts ssdiskdb-server on a temporary folder whose 0.5 sample config registers two server IDs. */
+async function startRust() {
+  const given = args[rustAt + 1];
+  const exe = resolve(given && !given.startsWith("--") ? given : join(root, "engine", "target", "debug", isWin ? "ssdiskdb-server.exe" : "ssdiskdb-server"));
+  if (!existsSync(exe)) fail(`${exe} not found: build the engine (cargo build -p ssdb-server) or pass its path`);
+  serverDir = mkdtempSync(join(tmpdir(), "ssdiskdb-conformance-"));
+  copyFileSync(join(root, "conformance", "corpus", "sqlite", "v0.5-config.sqlite"), join(serverDir, "ssdiskdb-config.sqlite"));
+  const [http, grpc, resp] = [await freePort(), await freePort(), await freePort()];
+  const respPassword = randomBytes(16).toString("hex");
+  server = spawn(exe, ["--path", serverDir, "--host", "127.0.0.1", "--port", String(http), "--grpc-port", String(grpc),
+    "--admin-port", "0", "--resp-port", String(resp), "--resp-password", respPassword],
+    { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, NO_COLOR: "1" } });
+  server.on("exit", (code) => { if (server) console.error(`conformance: ssdiskdb-server exited (${code})`); });
+  const deadline = Date.now() + 30_000;
+  while (!((await portOpen(http)) && (await portOpen(grpc)) && (await portOpen(resp)))) {
+    if (Date.now() > deadline || server.exitCode !== null) { await stopLocal(); fail("ssdiskdb-server did not open its ports"); }
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  console.log(`conformance: ${exe} on http ${http}, grpc ${grpc}, resp ${resp}`);
+  const [key, otherKey] = ["ssdb_corpus_app_a_0000000000000001", "ssdb_corpus_ipv6_000000000000000002"];
+  return {
+    SSDISKDB_URL: `ssdiskdb://${key}@127.0.0.1:${http}/app-a`,
+    SSDISKDB_API_KEY: key,
+    SSDISKDB_GRPC_URL: `ssdiskdb+grpc://${key}@127.0.0.1:${grpc}/app-a`,
+    SSDISKDB_REDIS_URL: `redis://app-a:${key}@127.0.0.1:${resp}`,
+    SSDISKDB_OTHER_URL: `ssdiskdb://${otherKey}@127.0.0.1:${http}/::1`,
+    SSDISKDB_OTHER_GRPC_URL: `ssdiskdb+grpc://${otherKey}@127.0.0.1:${grpc}/::1`,
     SSDISKDB_REDIS_MAIN_URL: `redis://:${respPassword}@127.0.0.1:${resp}`,
   };
 }
@@ -231,7 +287,7 @@ async function stopLocal() {
 /** Fills every variable the suites read from SSDISKDB_URL and SSDISKDB_API_KEY. */
 function deriveEnv(input) {
   const url = input.SSDISKDB_URL, key = input.SSDISKDB_API_KEY;
-  if (!url || !key) fail("set SSDISKDB_URL and SSDISKDB_API_KEY, or pass --local");
+  if (!url || !key) fail("set SSDISKDB_URL and SSDISKDB_API_KEY, or pass --local or --rust");
   let u;
   try { u = new URL(url); } catch { fail(`SSDISKDB_URL is not a URL: ${url}`); }
   const id = decodeURIComponent(u.pathname.replace(/^\//, ""));
@@ -249,6 +305,7 @@ function deriveEnv(input) {
   };
   out.REDIS_URL = out.SSDISKDB_REDIS_URL; // the "test" suites read REDIS_URL as the server-ID login
   if (input.SSDISKDB_REDIS_MAIN_URL) out.SSDISKDB_REDIS_MAIN_URL = input.SSDISKDB_REDIS_MAIN_URL;
+  if (input.SSDISKDB_OTHER_GRPC_URL) out.SSDISKDB_OTHER_GRPC_URL = input.SSDISKDB_OTHER_GRPC_URL;
   if (input.SSDISKDB_OTHER_URL) {
     const o = new URL(input.SSDISKDB_OTHER_URL);
     out.SSDISKDB_OTHER_URL = input.SSDISKDB_OTHER_URL;
@@ -258,9 +315,26 @@ function deriveEnv(input) {
   return out;
 }
 
+/** The variables of one suite, with the URI of its transport. */
+function suiteEnv(suite) {
+  if (!suite.transport) return env;
+  if (suite.transport === "http") {
+    // In the 1.0 SDKs a plain ssdiskdb:// URI means gRPC; before, it was HTTP and +http did not exist.
+    const http = (url) => (client === "local" && url ? url.replace(/^ssdiskdb:/, "ssdiskdb+http:") : url ?? "");
+    return { ...env, SSDISKDB_TRANSPORT: "http", SSDISKDB_URL: http(env.SSDISKDB_URL), SSDISKDB_OTHER_URL: http(env.SSDISKDB_OTHER_URL) };
+  }
+  // ssdiskdb+grpc://host:port is plaintext; so is the plain URI, on this computer or with ?tls=false.
+  const plain = (url) => {
+    if (!url) return "";
+    const uri = url.replace("ssdiskdb+grpc://", "ssdiskdb://");
+    return /@(127\.|localhost|\[::1\])/.test(uri) || uri.includes("?") ? uri : `${uri}?tls=false`;
+  };
+  return { ...env, SSDISKDB_TRANSPORT: "grpc", SSDISKDB_URL: plain(env.SSDISKDB_GRPC_URL), SSDISKDB_OTHER_URL: plain(env.SSDISKDB_OTHER_GRPC_URL) };
+}
+
 process.once("SIGINT", async () => { await stopLocal(); process.exit(130); });
 
-const input = local ? await startLocal() : process.env;
+const input = local ? await startLocal() : rust ? await startRust() : process.env;
 const env = deriveEnv(input);
 const wanted = (process.env.CONFORMANCE_SUITES || "").split(",").map((s) => s.trim()).filter(Boolean);
 const suites = wanted.length ? SUITES.filter((s) => wanted.includes(s.name)) : SUITES;
@@ -273,7 +347,7 @@ try {
     console.log(`\n=== ${s.name} (test/${s.cwd}) ===`);
     if (!(await s.install(cwd))) { results.push([s.name, false]); continue; }
     const [cmd, argv] = s.cmd();
-    const code = await run(cmd, argv, { cwd, env: { ...process.env, ...env, ...extraEnv } });
+    const code = await run(cmd, argv, { cwd, env: { ...process.env, ...suiteEnv(s), ...extraEnv } });
     results.push([s.name, code === 0]);
   }
 } finally {

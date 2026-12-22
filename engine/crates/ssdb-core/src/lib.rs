@@ -30,6 +30,7 @@ pub mod modes;
 pub mod multi;
 pub mod object_storage;
 pub mod pf;
+pub mod blocking;
 pub mod pubsub;
 pub mod rate_limit;
 pub mod restore;

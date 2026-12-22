@@ -1,0 +1,11 @@
+# End-to-end test of the Rust client; conformance/run.mjs runs it.
+[package]
+name = "ssdiskdb-e2e"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+ssdiskdb = { path = "../../rust-sdk" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }

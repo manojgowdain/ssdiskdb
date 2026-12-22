@@ -113,6 +113,19 @@ export const SSDISKDB_PROTO_JSON: Record<string, unknown> = {
                 "Call": {
                   "requestType": "CallRequest",
                   "responseType": "CallResponse"
+                },
+                "Publish": {
+                  "requestType": "PublishRequest",
+                  "responseType": "PublishResponse"
+                },
+                "Subscribe": {
+                  "requestType": "SubscribeRequest",
+                  "responseType": "PubSubMessage",
+                  "responseStream": true
+                },
+                "Request": {
+                  "requestType": "PublishRequest",
+                  "responseType": "PubSubMessage"
                 }
               }
             },
@@ -156,6 +169,15 @@ export const SSDISKDB_PROTO_JSON: Record<string, unknown> = {
                 "serverId": {
                   "type": "string",
                   "id": 2
+                },
+                "serverVersion": {
+                  "type": "string",
+                  "id": 3
+                },
+                "apiVersions": {
+                  "rule": "repeated",
+                  "type": "string",
+                  "id": 4
                 }
               }
             },
@@ -563,6 +585,59 @@ export const SSDISKDB_PROTO_JSON: Record<string, unknown> = {
                 "resultJson": {
                   "type": "string",
                   "id": 1
+                }
+              }
+            },
+            "PublishRequest": {
+              "fields": {
+                "subject": {
+                  "type": "string",
+                  "id": 1
+                },
+                "payload": {
+                  "type": "bytes",
+                  "id": 2
+                },
+                "replyTo": {
+                  "type": "string",
+                  "id": 3
+                },
+                "timeoutMs": {
+                  "type": "uint32",
+                  "id": 4
+                }
+              }
+            },
+            "PublishResponse": {
+              "fields": {
+                "receivers": {
+                  "type": "uint64",
+                  "id": 1
+                }
+              }
+            },
+            "SubscribeRequest": {
+              "fields": {
+                "subjects": {
+                  "rule": "repeated",
+                  "type": "string",
+                  "id": 1
+                }
+              }
+            },
+            "PubSubMessage": {
+              "fields": {
+                "subject": {
+                  "type": "string",
+                  "id": 1
+                },
+                "payload": {
+                  "type": "bytes",
+                  "id": 2
+                },
+                "replyTo": {
+                  "type": "string",
+                  "id": 3
                 }
               }
             }
