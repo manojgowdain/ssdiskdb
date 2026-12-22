@@ -84,6 +84,19 @@ pub fn escape_key_name(name: &str) -> String {
     name.replace('%', "%25").replace(':', "%3A")
 }
 
+/// Prefixes of records that belong to a logical key but are not data of their
+/// own: stream consumer groups (`xg:`, 12.3) and job queues (`q:`, 12.5). The
+/// name after the prefix is escaped with [`escape_key_name`].
+pub const SIDE_RECORD_PREFIXES: [&str; 2] = ["xg", "q"];
+
+/// The logical name of a side record (`xg:<escaped>` or `q:<escaped>`).
+pub fn parse_side_record_key(raw_key: &str) -> Option<String> {
+    let (kind, rest) = raw_key.split_once(':')?;
+    SIDE_RECORD_PREFIXES
+        .contains(&kind)
+        .then(|| unescape_key_name(rest))
+}
+
 /// Reverses [`escape_key_name`] (`%3A` first, then `%25`, as 0.5 does).
 pub fn unescape_key_name(escaped: &str) -> String {
     escaped.replace("%3A", ":").replace("%25", "%")

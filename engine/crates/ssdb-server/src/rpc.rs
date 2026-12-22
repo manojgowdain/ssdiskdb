@@ -16,8 +16,8 @@ pub async fn call<S: Storage>(core: &Core<S>, id: &str, name: &str, args: Value)
         return Err(CoreError::Type("Arguments must be a JSON array".into()));
     };
     let scope = Scope::new(id);
-    if crate::streams_api::is_stream_operation(name) {
-        return crate::streams_api::call(core, scope.prefix(), name, &args).await;
+    if crate::added::category(name).is_some() {
+        return crate::added::call(core, scope.prefix(), name, &args).await;
     }
     if scope.arguments(name, &mut args)? {
         let result = ssdb_core::dispatch::dispatch(core, name, &args).await?;

@@ -334,9 +334,9 @@ impl SsDiskDbAdmin for AdminService {
                 "{name} requires confirmation"
             )));
         }
-        if crate::streams_api::is_stream_operation(name) {
+        if crate::added::category(name).is_some() {
             return fn_result(
-                crate::streams_api::call(&self.core, "", name, &args)
+                crate::added::call(&self.core, "", name, &args)
                     .await
                     .map_err(status)?,
             );
@@ -362,16 +362,16 @@ impl SsDiskDbAdmin for AdminService {
         let operations = crate::catalog::data_operations()
             .map(|op| {
                 let desc = &spec["paths"][format!("/v1/{}", op.name)]["post"];
-                if crate::streams_api::is_stream_operation(&op.name) {
+                if let Some(category) = crate::added::category(&op.name) {
                     return Operation {
                         name: op.name.clone(),
-                        category: "Streams".into(),
+                        category: category.into(),
                         read_only: op.read_only,
                         requires_confirmation: false,
                         admin_only: false,
                         dashboard_visible: true,
                         maintenance: false,
-                        example_args_json: crate::streams_api::example(&op.name).into(),
+                        example_args_json: crate::added::example(&op.name).into(),
                     };
                 }
                 Operation {

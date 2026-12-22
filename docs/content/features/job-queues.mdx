@@ -1,0 +1,83 @@
+---
+title: "Job Queues in SSDiskDB: Retries, Delays, Dead Letters and Repeats"
+description: "Run background jobs on SSDiskDB: add jobs with priority, delay and retries, let workers reserve them with a visibility timeout, ack or fail, inspect dead jobs and repeat jobs by interval or cron."
+keywords: ["SSDiskDB job queue","background jobs","retry with exponential backoff","dead letter queue","cron jobs","BullMQ alternative"]
+slug: /features/job-queues/
+sidebar_position: 16
+---
+
+A job queue holds work for background workers: sending email, resizing
+images, calling a slow API. SSDiskDB keeps the queue on disk, so jobs survive
+a restart, and hands each job to one worker at a time.
+
+## How it works {#how-it-works}
+
+A job is **waiting** (ready), **delayed** (ready later), **active** (held by a
+worker), **completed** or **dead** (out of attempts).
+
+- A worker **reserves** jobs. Each one is held for a *visibility timeout*. If
+  the worker does not `queueAck` or `queueFail` it in time (it crashed), the
+  attempt counts as failed and the job runs again.
+- `queueFail` retries the job after its **backoff** (fixed or exponential)
+  until it has used its **attempts**; then it is **dead**. Dead jobs stay
+  listed (the dead-letter list) until you retry or remove them.
+- Jobs run by **priority** (lower first), then in the order added. A **delay**
+  holds a job back. Adding a job with a **jobId** that exists adds nothing.
+- **Repeating jobs** run every N milliseconds or on a cron schedule (five
+  fields, UTC). A new run is not added while the previous one is still
+  waiting or active.
+- A queue can be **paused**, and **rate-limited** (at most N jobs started per
+  period).
+
+The operations are part of the native API: HTTP (`POST /v1/<operation>`),
+gRPC `Call` and the dashboard's Operations page. Queue names are private to
+each server ID.
+
+## Example {#example}
+
+```bash
+U=my-app:<api-key>; H=http://localhost:8971/v1
+# A job with 3 attempts, retried after 1 s, then 2 s.
+curl -u $U $H/queueAdd -d '["emails", {"to": "ana@example.com"}, {"attempts": 3, "backoff": {"type": "exponential", "delay": 1000}}]'
+# A worker: wait up to 5 s for a job, hold it for 30 s.
+curl -u $U $H/queueReserve -d '["emails", "worker-1", {"visibility": 30000, "block": 5000}]'
+curl -u $U $H/queueAck  -d '["emails", "1", {"messageId": "abc"}]'   # done, with a result
+curl -u $U $H/queueFail -d '["emails", "1", "SMTP timeout"]'         # or: failed this attempt
+# Every weekday at 07:00 UTC.
+curl -u $U $H/queueAdd -d '["reports", {}, {"jobId": "daily", "repeat": {"cron": "0 7 * * 1-5"}}]'
+```
+
+## Operations {#operations}
+
+| Operation | Arguments | Result |
+|---|---|---|
+| `queueAdd` | `[queue, data, {delay, priority, attempts, backoff, jobId, repeat}]` | job ID (or repeat key) |
+| `queueReserve` | `[queue, worker, {count = 1, visibility = 30000, block}]` | jobs |
+| `queueAck` | `[queue, id, result?]` | `false` if the job was no longer active |
+| `queueFail` | `[queue, id, error]` | `"waiting"`, `"delayed"` (retry) or `"dead"` |
+| `queueExtend` | `[queue, id, ms]` | hold an active job longer |
+| `queueProgress` | `[queue, id, progress]` | record progress (any value) |
+| `queueGet` | `[queue, id]` | the job, or `null` |
+| `queueList` | `[queue, state, {start, count}]` | jobs in that state |
+| `queueCounts` | `[queue]` | `{waiting, delayed, active, completed, dead, paused, repeats}` |
+| `queuePause`, `queueResume` | `[queue]` | |
+| `queueRateLimit` | `[queue, {max, per}]` or `[queue, null]` | |
+| `queueKeep` | `[queue, {completed, dead}]` | how many finished jobs to keep (default 1000 each) |
+| `queueRetry` | `[queue, id]` | run a dead or completed job again |
+| `queueRemove` | `[queue, id]` | remove a job or a repeat |
+| `queueDelete` | `[queue]` | delete the queue |
+| `queueRepeats` | `[queue]` | repeat definitions with their next run |
+
+A job is `{id, data, state, priority, attempts, attemptsMade, createdAt,
+runAt, startedAt, worker, leaseUntil, progress, result, error, finishedAt,
+repeatKey}`.
+
+## Limitations and trade-offs {#limitations}
+
+- A queue is stored as one record, so it suits up to tens of thousands of
+  waiting jobs; keep finished jobs bounded with `queueKeep`.
+- A job runs **at least once**: a worker that finishes after its visibility
+  timeout may see the job run again. Make handlers safe to repeat, and extend
+  long jobs with `queueExtend`.
+- BullMQ's own library does not work unchanged: it needs Redis Lua scripting.
+- Typed SDK helpers (`queue.process(fn, {concurrency})`) come in a later step.

@@ -38,7 +38,7 @@
   `XPENDING`, `XCLAIM`, `XAUTOCLAIM`; retention by count, id and age.
 - [x] **12.4 Event topics (Kafka-style).** SDK helper on streams: consume
   with a group, auto-ack, replay from an offset or a time.
-- [ ] **12.5 Job queues (BullMQ-style).** Delay, priority, attempts and
+- [x] **12.5 Job queues (BullMQ-style).** Delay, priority, attempts and
   backoff, visibility timeout, ack/fail, dead letters, cron jobs, progress,
   results, `jobId` dedupe, per-queue rate limit, pause/resume.
 - [ ] **12.6 Locks and coordination.** Leases with fencing tokens, renew,

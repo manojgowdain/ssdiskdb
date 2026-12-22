@@ -1283,6 +1283,8 @@ impl<S: Storage> Core<S> {
             if belongs(name)
                 || parse_ttl_index_key(name).is_some_and(|(_, primary)| belongs(primary))
                 || keys::parse_any_zset_index_key(name).is_some_and(|p| p.name.starts_with(&prefix))
+                || keys::parse_side_record_key(name)
+                    .is_some_and(|logical| logical.starts_with(&prefix))
             {
                 batch.delete(key);
                 if batch.len() >= 10000 {

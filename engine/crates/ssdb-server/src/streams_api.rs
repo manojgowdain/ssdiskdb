@@ -61,28 +61,33 @@ pub fn is_stream_operation(name: &str) -> bool {
     OPERATIONS.iter().any(|(n, _)| *n == name)
 }
 
-fn bad(message: impl Into<String>) -> CoreError {
+pub(crate) fn bad(message: impl Into<String>) -> CoreError {
     CoreError::Type(message.into())
 }
-fn arg<'a>(args: &'a [Value], i: usize, what: &str) -> Result<&'a Value> {
+pub(crate) fn arg<'a>(args: &'a [Value], i: usize, what: &str) -> Result<&'a Value> {
     match args.get(i) {
         None | Some(Value::Undefined) => Err(bad(format!("Missing argument {}: {what}", i + 1))),
         Some(v) => Ok(v),
     }
 }
-fn text<'a>(args: &'a [Value], i: usize, what: &str) -> Result<&'a str> {
+pub(crate) fn text<'a>(args: &'a [Value], i: usize, what: &str) -> Result<&'a str> {
     match arg(args, i, what)? {
         Value::String(s) => Ok(s),
         _ => Err(bad(format!("Argument {} ({what}) must be a string", i + 1))),
     }
 }
-fn optional_text<'a>(args: &'a [Value], i: usize, default: &'a str, what: &str) -> Result<&'a str> {
+pub(crate) fn optional_text<'a>(
+    args: &'a [Value],
+    i: usize,
+    default: &'a str,
+    what: &str,
+) -> Result<&'a str> {
     match args.get(i) {
         None | Some(Value::Undefined | Value::Null) => Ok(default),
         _ => text(args, i, what),
     }
 }
-fn whole(value: &Value, what: &str) -> Result<u64> {
+pub(crate) fn whole(value: &Value, what: &str) -> Result<u64> {
     match value {
         Value::Number(n) if *n >= 0.0 && n.fract() == 0.0 && *n <= 9007199254740991.0 => {
             Ok(*n as u64)
@@ -90,7 +95,7 @@ fn whole(value: &Value, what: &str) -> Result<u64> {
         _ => Err(bad(format!("{what} must be a whole number, 0 or more"))),
     }
 }
-fn ids(args: &[Value], i: usize, what: &str) -> Result<Vec<String>> {
+pub(crate) fn ids(args: &[Value], i: usize, what: &str) -> Result<Vec<String>> {
     match arg(args, i, what)? {
         Value::Array(items) => items
             .iter()
@@ -104,36 +109,36 @@ fn ids(args: &[Value], i: usize, what: &str) -> Result<Vec<String>> {
     }
 }
 /// The options object at `i` (absent means empty).
-fn options(args: &[Value], i: usize) -> Result<&[(String, Value)]> {
+pub(crate) fn options(args: &[Value], i: usize) -> Result<&[(String, Value)]> {
     match args.get(i) {
         None | Some(Value::Undefined | Value::Null) => Ok(&[]),
         Some(Value::Object(fields)) => Ok(fields),
         _ => Err(bad(format!("Argument {} must be an options object", i + 1))),
     }
 }
-fn option<'a>(fields: &'a [(String, Value)], name: &str) -> Option<&'a Value> {
+pub(crate) fn option<'a>(fields: &'a [(String, Value)], name: &str) -> Option<&'a Value> {
     fields
         .iter()
         .find(|(k, v)| k == name && !matches!(v, Value::Undefined | Value::Null))
         .map(|(_, v)| v)
 }
-fn flag(fields: &[(String, Value)], name: &str) -> Result<bool> {
+pub(crate) fn flag(fields: &[(String, Value)], name: &str) -> Result<bool> {
     match option(fields, name) {
         None => Ok(false),
         Some(Value::Bool(b)) => Ok(*b),
         Some(_) => Err(bad(format!("{name} must be true or false"))),
     }
 }
-fn number_option(fields: &[(String, Value)], name: &str) -> Result<Option<u64>> {
+pub(crate) fn number_option(fields: &[(String, Value)], name: &str) -> Result<Option<u64>> {
     option(fields, name).map(|v| whole(v, name)).transpose()
 }
-fn s(text: impl Into<String>) -> Value {
+pub(crate) fn s(text: impl Into<String>) -> Value {
     Value::String(text.into())
 }
-fn n(number: usize) -> Value {
+pub(crate) fn n(number: usize) -> Value {
     Value::Number(number as f64)
 }
-fn object(fields: Vec<(&str, Value)>) -> Value {
+pub(crate) fn object(fields: Vec<(&str, Value)>) -> Value {
     Value::Object(fields.into_iter().map(|(k, v)| (k.into(), v)).collect())
 }
 

@@ -3,6 +3,7 @@ use ssdb_core::core::Core;
 use ssdb_storage::LevelStorage;
 use std::sync::Arc;
 
+pub mod added;
 pub mod admin;
 mod admin_backup;
 pub mod auth;
@@ -13,6 +14,7 @@ mod control;
 pub mod errors;
 pub mod grpc;
 pub mod http;
+pub mod queues_api;
 mod resp;
 mod rest;
 pub mod rpc;

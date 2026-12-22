@@ -40,15 +40,14 @@ pub fn catalog() -> &'static Catalog {
     })
 }
 
-/// The 1.0 operations added next to the frozen inventory (`streams_api`).
+/// The 1.0 operations added next to the frozen inventory (`added`).
 fn added() -> &'static [DataOperation] {
     static ADDED: OnceLock<Vec<DataOperation>> = OnceLock::new();
     ADDED.get_or_init(|| {
-        crate::streams_api::OPERATIONS
-            .iter()
-            .map(|(name, read_only)| DataOperation {
-                name: (*name).into(),
-                read_only: *read_only,
+        crate::added::operations()
+            .map(|(name, read_only, _)| DataOperation {
+                name: name.into(),
+                read_only,
                 requires_confirmation: false,
                 admin_only: false,
             })

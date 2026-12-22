@@ -20,6 +20,8 @@ pub enum WaitKey {
     List(String),
     /// A sorted set (its members, `z:<name>:<member>`).
     ZSet(String),
+    /// A job queue (`q:<escaped name>`, step 12.5).
+    Queue(String),
     /// A stream (`x:<name>`).
     Stream(String),
 }
@@ -30,6 +32,7 @@ impl WaitKey {
             Self::List(n) => (keys::storage_key("l", n, None).into_bytes(), true),
             Self::Stream(n) => (keys::storage_key("x", n, None).into_bytes(), true),
             Self::ZSet(n) => (keys::storage_key("z", n, Some("")).into_bytes(), false),
+            Self::Queue(n) => (crate::queue::queue_key(n).into_bytes(), true),
         }
     }
 }

@@ -46,8 +46,9 @@ test("a blocking read returns as soon as an entry is added", async ({ request })
 
 test("replay from a time, trim by age, and errors", async ({ request }) => {
   const topic = `e2e:replay:${Date.now()}`;
-  await call(request, "xadd", [topic, { n: 1 }]);
-  const since = Date.now();
+  // Entry IDs are "<engine ms>-<seq>": replay from the millisecond after entry 1.
+  const first: string = await call(request, "xadd", [topic, { n: 1 }]);
+  const since = Number(first.split("-")[0]) + 1;
   await new Promise((r) => setTimeout(r, 20));
   await call(request, "xadd", [topic, { n: 2 }]);
   const [replay] = await call(request, "xread", [{ [topic]: `${since}-0` }]);
