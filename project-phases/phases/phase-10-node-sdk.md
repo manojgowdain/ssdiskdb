@@ -14,7 +14,7 @@
   **Check:** inspect `npm pack --dry-run` and the dependency tree to confirm
   the client-only package has no native storage dependencies or bundled
   server, dashboard or CLI.
-- [ ] **10.2 New `connect()`.** `connect("ssdiskdb://<api-key>@<host>/<server-id>")`
+- [x] **10.2 New `connect()`.** `connect("ssdiskdb://<api-key>@<host>/<server-id>")`
   selects gRPC by default in server runtimes. Public hostnames without
   a port use TLS on 443; support explicit direct/local gRPC endpoints
   and the existing transport aliases for migration. Browser integrations
