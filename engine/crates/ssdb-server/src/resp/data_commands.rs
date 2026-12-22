@@ -9,6 +9,26 @@ fn string(b: &[u8]) -> Result<String> {
     String::from_utf8(b.to_vec())
         .map_err(|_| invalid("binary (non UTF-8) keys and fields are not supported"))
 }
+/// The key as stored: inside the signed-in server's namespace.
+fn scoped(ctx: &Context, key: &[u8]) -> Result<String> {
+    let key = string(key)?;
+    Ok(ctx.identity.as_ref().map_or(key.clone(), |(id, _)| {
+        crate::scope::Scope::new(id).key(&key)
+    }))
+}
+fn popped(items: Vec<(String, f64)>) -> Vec<Value> {
+    items
+        .into_iter()
+        .map(|(member, score)| {
+            object(vec![
+                ("member", Value::String(member)),
+                ("score", Value::Number(score)),
+            ])
+        })
+        .collect()
+}
+/// Longest wait between two checks when no write woke a blocked client.
+const RECHECK: std::time::Duration = std::time::Duration::from_secs(1);
 fn arg(b: &[u8]) -> Value {
     match std::str::from_utf8(b) {
         Ok(s) => Value::String(s.into()),
@@ -156,18 +176,18 @@ fn stream_entries(v: Value) -> Reply {
         arr(v)
             .into_iter()
             .map(|entry| {
-                let fields = if let Value::Object(fields) = field(&entry, "fields") {
-                    fields
-                        .iter()
-                        .flat_map(|(k, v)| [Reply::bulk(k.clone()), bulk(v.clone())])
-                        .collect()
-                } else {
-                    vec![]
+                let fields = match field(&entry, "fields") {
+                    Value::Object(fields) => Reply::Array(
+                        fields
+                            .iter()
+                            .flat_map(|(k, v)| [Reply::bulk(k.clone()), bulk(v.clone())])
+                            .collect(),
+                    ),
+                    // An entry deleted while pending (XREADGROUP history, XCLAIM).
+                    Value::Null => Reply::NullArray,
+                    _ => Reply::Array(vec![]),
                 };
-                Reply::Array(vec![
-                    bulk(field(&entry, "id").clone()),
-                    Reply::Array(fields),
-                ])
+                Reply::Array(vec![bulk(field(&entry, "id").clone()), fields])
             })
             .collect(),
     )
@@ -231,11 +251,12 @@ impl Trim {
         Ok(before - items.len())
     }
 }
-fn trim_option(args: &[Vec<u8>], at: usize) -> Result<Option<(Trim, usize)>> {
+/// MAXLEN, MINID, or MAXAGE <ms> (an SSDiskDB extension: MINID of now - ms).
+fn trim_option(args: &[Vec<u8>], at: usize, now: u64) -> Result<Option<(Trim, usize)>> {
     let Some(word) = args.get(at).map(|a| upper(a)) else {
         return Ok(None);
     };
-    if !matches!(word.as_str(), "MAXLEN" | "MINID") {
+    if !matches!(word.as_str(), "MAXLEN" | "MINID" | "MAXAGE") {
         return Ok(None);
     }
     let mut next = at + 1;
@@ -249,6 +270,9 @@ fn trim_option(args: &[Vec<u8>], at: usize) -> Result<Option<(Trim, usize)>> {
     next += 1;
     let trim = if word == "MAXLEN" {
         Trim::Length(usize::try_from(int(threshold)?).map_err(|_| invalid("invalid count"))?)
+    } else if word == "MAXAGE" {
+        let age = u64::try_from(int(threshold)?).map_err(|_| invalid("invalid age"))?;
+        Trim::Minimum((now.saturating_sub(age), 0))
     } else {
         Trim::Minimum(stream_id(&string(threshold)?)?)
     };
@@ -288,7 +312,7 @@ impl Server {
         args: &[Vec<u8>],
     ) -> Result<Reply> {
         let n = args.len();
-        let timeout = if name == "XREAD" {
+        let timeout = if matches!(name, "XREAD" | "XREADGROUP") {
             let i = args
                 .iter()
                 .position(|a| upper(a) == "BLOCK")
@@ -303,7 +327,9 @@ impl Server {
         if !(0. ..=1e9).contains(&timeout) {
             return Err(invalid("timeout is out of range"));
         }
-        if name == "BLMOVE" && n != 5 || name == "BRPOPLPUSH" && n != 3 || name != "XREAD" && n < 2
+        if name == "BLMOVE" && n != 5
+            || name == "BRPOPLPUSH" && n != 3
+            || !matches!(name, "XREAD" | "XREADGROUP") && n < 2
         {
             return Err(invalid("wrong number of arguments"));
         }
@@ -339,58 +365,79 @@ impl Server {
                 }
             }
         }
+        use ssdb_core::blocking::WaitKey;
+        let wait_keys = if matches!(name, "XREAD" | "XREADGROUP") {
+            let at = stream_args
+                .iter()
+                .position(|a| upper(a) == "STREAMS")
+                .unwrap_or(0);
+            let count = (n - at - 1) / 2;
+            stream_args[at + 1..at + 1 + count]
+                .iter()
+                .map(|k| scoped(ctx, k).map(WaitKey::Stream))
+                .collect::<Result<Vec<_>>>()?
+        } else if matches!(name, "BLMOVE" | "BRPOPLPUSH") {
+            vec![WaitKey::List(scoped(ctx, &args[0])?)]
+        } else if matches!(name, "BZPOPMIN" | "BZPOPMAX") {
+            args[..n - 1]
+                .iter()
+                .map(|k| scoped(ctx, k).map(WaitKey::ZSet))
+                .collect::<Result<Vec<_>>>()?
+        } else {
+            args[..n - 1]
+                .iter()
+                .map(|k| scoped(ctx, k).map(WaitKey::List))
+                .collect::<Result<Vec<_>>>()?
+        };
+        // Registered before the first check, so a push in between is not missed.
+        let wait = self.core.wait_keys(&wait_keys);
         loop {
             {
                 let _guard = self.gate.lock().await;
-                if name == "XREAD" {
+                if name == "XREADGROUP" {
+                    let reply = Box::pin(self.data_command(ctx, "XREADGROUP", args)).await?;
+                    if !matches!(reply, Reply::NullArray) {
+                        return Ok(reply);
+                    }
+                } else if name == "XREAD" {
                     let reply = Box::pin(self.data_command(ctx, "XREAD", &stream_args)).await?;
                     if !matches!(reply, Reply::NullArray) {
                         return Ok(reply);
                     }
                 } else if matches!(name, "BLMOVE" | "BRPOPLPUSH") {
-                    let reply = self
-                        .data_command(
-                            ctx,
-                            if name == "BLMOVE" {
-                                "LMOVE"
-                            } else {
-                                "RPOPLPUSH"
-                            },
-                            &args[..n - 1],
+                    let (from_left, to_left) = if name == "BRPOPLPUSH" {
+                        (false, true)
+                    } else {
+                        let side = |a: &[u8]| match upper(a).as_str() {
+                            "LEFT" => Ok(true),
+                            "RIGHT" => Ok(false),
+                            _ => Err(invalid("syntax error")),
+                        };
+                        (side(&args[2])?, side(&args[3])?)
+                    };
+                    let moved = self
+                        .core
+                        .lmove(
+                            &scoped(ctx, &args[0])?,
+                            &scoped(ctx, &args[1])?,
+                            from_left,
+                            to_left,
                         )
                         .await?;
-                    if !matches!(reply, Reply::Bulk(None)) {
-                        return Ok(reply);
+                    if let Some(v) = moved {
+                        return Ok(bulk(v));
                     }
                 } else if matches!(name, "BZPOPMIN" | "BZPOPMAX") {
                     for key in &args[..n - 1] {
-                        let old = self
-                            .data(
-                                ctx,
-                                if name == "BZPOPMIN" {
-                                    "zrange"
-                                } else {
-                                    "zrevrange"
-                                },
-                                vec![
-                                    Value::String(string(key)?),
-                                    number(0),
-                                    number(0),
-                                    object(vec![("withScores", Value::Bool(true))]),
-                                ],
-                            )
+                        let popped = self
+                            .core
+                            .zpop(&scoped(ctx, key)?, 1, name == "BZPOPMAX")
                             .await?;
-                        if let Some(item) = arr(old).into_iter().next() {
-                            self.data(
-                                ctx,
-                                "zrem",
-                                vec![Value::String(string(key)?), field(&item, "member").clone()],
-                            )
-                            .await?;
+                        if let Some((member, score)) = popped.into_iter().next() {
                             return Ok(Reply::Array(vec![
                                 Reply::bulk(key.clone()),
-                                bulk(field(&item, "member").clone()),
-                                Reply::Double(score(field(&item, "score"))),
+                                Reply::bulk(member),
+                                Reply::Double(score),
                             ]));
                         }
                     }
@@ -409,10 +456,15 @@ impl Server {
                     }
                 }
             }
-            if deadline.is_some_and(|d| tokio::time::Instant::now() >= d) {
+            let now = tokio::time::Instant::now();
+            if deadline.is_some_and(|d| now >= d) {
                 return Ok(Reply::NullArray);
             }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            let pause = deadline.map_or(RECHECK, |d| (d - now).min(RECHECK));
+            tokio::select! {
+                _ = wait.changed() => {}
+                _ = tokio::time::sleep(pause) => {}
+            }
         }
     }
     pub(super) async fn data_command(
@@ -1178,15 +1230,26 @@ impl Server {
                 } else {
                     (upper(&args[2]) == "LEFT", upper(&args[3]) == "LEFT")
                 };
-                let v = call(if left_src { "lpop" } else { "rpop" }, vec![key(0)?]).await?;
-                if v != Value::Undefined {
-                    call(
-                        if left_dst { "lpush" } else { "rpush" },
-                        vec![key(1)?, Value::Array(vec![v.clone()])],
-                    )
-                    .await?;
+                if name == "LMOVE"
+                    && !args[2..4]
+                        .iter()
+                        .all(|a| matches!(upper(a).as_str(), "LEFT" | "RIGHT"))
+                {
+                    return Err(invalid("syntax error"));
                 }
-                bulk(v)
+                match self
+                    .core
+                    .lmove(
+                        &scoped(ctx, &args[0])?,
+                        &scoped(ctx, &args[1])?,
+                        left_src,
+                        left_dst,
+                    )
+                    .await?
+                {
+                    Some(v) => bulk(v),
+                    None => Reply::Bulk(None),
+                }
             }
             "SADD" | "SREM" if n >= 2 => integer(
                 call(
@@ -1461,23 +1524,11 @@ impl Server {
                 if count == 0 {
                     return Ok(Reply::Array(vec![]));
                 }
-                let v = arr(call(
-                    if name == "ZPOPMIN" {
-                        "zrange"
-                    } else {
-                        "zrevrange"
-                    },
-                    vec![
-                        key(0)?,
-                        number(0),
-                        number(count - 1),
-                        object(vec![("withScores", Value::Bool(true))]),
-                    ],
-                )
-                .await?);
-                for item in &v {
-                    call("zrem", vec![key(0)?, field(item, "member").clone()]).await?;
-                }
+                let v = popped(
+                    self.core
+                        .zpop(&scoped(ctx, &args[0])?, count as usize, name == "ZPOPMAX")
+                        .await?,
+                );
                 scores(v, if n == 2 { ctx.protocol } else { 2 })
             }
             "ZUNION" | "ZINTER" | "ZDIFF" | "ZUNIONSTORE" | "ZINTERSTORE" | "ZDIFFSTORE" => {
@@ -1684,7 +1735,7 @@ impl Server {
                         return Ok(Reply::Bulk(None));
                     }
                 }
-                let trim = trim_option(args, at)?;
+                let trim = trim_option(args, at, self.core.now())?;
                 if let Some((_, next)) = &trim {
                     at = *next;
                 }
@@ -1724,7 +1775,7 @@ impl Server {
                 Reply::Integer(removed as i64)
             }
             "XTRIM" if n >= 3 => {
-                let (trim, _) = trim_option(args, 1)?
+                let (trim, _) = trim_option(args, 1, self.core.now())?
                     .filter(|(_, next)| *next == n)
                     .ok_or_else(|| invalid("syntax error"))?;
                 let scoped = ctx.channel_prefix() + &string(&args[0])?;
@@ -1764,6 +1815,336 @@ impl Server {
                     }
                 }
                 stream_entries(Value::Array(values))
+            }
+            "XGROUP" if n >= 2 => {
+                let sub = upper(&args[0]);
+                let key = scoped(ctx, &args[1])?;
+                let group = || args.get(2).map(|g| string(g)).ok_or_else(bad)?;
+                match (sub.as_str(), n) {
+                    ("CREATE", 4..=6) => {
+                        let mut mkstream = false;
+                        for option in &args[4..] {
+                            match upper(option).as_str() {
+                                "MKSTREAM" => mkstream = true,
+                                "ENTRIESREAD" => {}
+                                _ if option.iter().all(u8::is_ascii_digit) => {}
+                                _ => return Err(invalid("syntax error")),
+                            }
+                        }
+                        self.core
+                            .xgroup_create(&key, &group()?, &string(&args[3])?, mkstream)
+                            .await?;
+                        Reply::ok()
+                    }
+                    ("DESTROY", 3) => {
+                        Reply::Integer(i64::from(self.core.xgroup_destroy(&key, &group()?).await?))
+                    }
+                    ("SETID", 4 | 6) => {
+                        self.core
+                            .xgroup_setid(&key, &group()?, &string(&args[3])?)
+                            .await?;
+                        Reply::ok()
+                    }
+                    ("CREATECONSUMER", 4) => Reply::Integer(i64::from(
+                        self.core
+                            .xgroup_createconsumer(&key, &group()?, &string(&args[3])?)
+                            .await?,
+                    )),
+                    ("DELCONSUMER", 4) => Reply::Integer(
+                        self.core
+                            .xgroup_delconsumer(&key, &group()?, &string(&args[3])?)
+                            .await? as i64,
+                    ),
+                    _ => {
+                        return Err(invalid(format!(
+                            "unknown subcommand or wrong number of arguments for 'XGROUP {sub}'"
+                        )));
+                    }
+                }
+            }
+            "XREADGROUP" if n >= 6 => {
+                if upper(&args[0]) != "GROUP" {
+                    return Err(invalid("syntax error"));
+                }
+                let (group, consumer) = (string(&args[1])?, string(&args[2])?);
+                let at = args
+                    .iter()
+                    .position(|a| upper(a) == "STREAMS")
+                    .ok_or_else(|| invalid("syntax error"))?;
+                let count = (n - at - 1) / 2;
+                if count == 0 || (n - at - 1) % 2 != 0 {
+                    return Err(invalid(
+                        "Unbalanced 'xreadgroup' list of streams: for each stream key an ID or '>' must be specified.",
+                    ));
+                }
+                let (mut limit, mut noack) = (None, false);
+                let mut i = 3;
+                while i < at {
+                    match upper(&args[i]).as_str() {
+                        "COUNT" if i + 1 < at => {
+                            limit = Some(
+                                usize::try_from(int(&args[i + 1])?)
+                                    .map_err(|_| invalid("invalid count"))?,
+                            );
+                            i += 2;
+                        }
+                        "BLOCK" if i + 1 < at => {
+                            if int(&args[i + 1])? < 0 {
+                                return Err(invalid("timeout is negative"));
+                            }
+                            i += 2;
+                        }
+                        "NOACK" => {
+                            noack = true;
+                            i += 1;
+                        }
+                        _ => return Err(invalid("syntax error")),
+                    }
+                }
+                let mut rows = vec![];
+                for k in 0..count {
+                    let name = &args[at + 1 + k];
+                    let start = string(&args[at + 1 + count + k])?;
+                    let entries = self
+                        .core
+                        .xreadgroup(&scoped(ctx, name)?, &group, &consumer, &start, limit, noack)
+                        .await?;
+                    // New-entry reads leave out empty streams; history reads keep them.
+                    if !entries.is_empty() || start != ">" {
+                        rows.push((
+                            Reply::bulk(name.clone()),
+                            stream_entries(Value::Array(entries)),
+                        ));
+                    }
+                }
+                if rows.is_empty() {
+                    Reply::NullArray
+                } else if ctx.protocol == 3 {
+                    Reply::Map(rows)
+                } else {
+                    Reply::Array(
+                        rows.into_iter()
+                            .map(|(k, v)| Reply::Array(vec![k, v]))
+                            .collect(),
+                    )
+                }
+            }
+            "XACK" if n >= 3 => {
+                let ids = args[2..]
+                    .iter()
+                    .map(|a| string(a))
+                    .collect::<Result<Vec<_>>>()?;
+                Reply::Integer(
+                    self.core
+                        .xack(&scoped(ctx, &args[0])?, &string(&args[1])?, &ids)
+                        .await? as i64,
+                )
+            }
+            "XPENDING" if n >= 2 => {
+                let (key, group) = (scoped(ctx, &args[0])?, string(&args[1])?);
+                if n == 2 {
+                    let sum = self.core.xpending_summary(&key, &group).await?;
+                    let Some((low, high)) = sum.range else {
+                        return Ok(Reply::Array(vec![
+                            Reply::Integer(0),
+                            Reply::Bulk(None),
+                            Reply::Bulk(None),
+                            Reply::NullArray,
+                        ]));
+                    };
+                    return Ok(Reply::Array(vec![
+                        Reply::Integer(sum.count as i64),
+                        Reply::bulk(low),
+                        Reply::bulk(high),
+                        Reply::Array(
+                            sum.consumers
+                                .into_iter()
+                                .map(|(c, k)| {
+                                    Reply::Array(vec![Reply::bulk(c), Reply::bulk(k.to_string())])
+                                })
+                                .collect(),
+                        ),
+                    ]));
+                }
+                let mut at = 2;
+                let mut idle = None;
+                if upper(&args[2]) == "IDLE" {
+                    idle = Some(
+                        u64::try_from(int(args.get(3).ok_or_else(bad)?)?)
+                            .map_err(|_| invalid("invalid idle"))?,
+                    );
+                    at = 4;
+                }
+                if !(n == at + 3 || n == at + 4) {
+                    return Err(invalid("syntax error"));
+                }
+                let count = usize::try_from(int(&args[at + 2])?).unwrap_or(0);
+                let consumer = if n == at + 4 {
+                    Some(string(&args[at + 3])?)
+                } else {
+                    None
+                };
+                let rows = self
+                    .core
+                    .xpending(
+                        &key,
+                        &group,
+                        idle,
+                        &string(&args[at])?,
+                        &string(&args[at + 1])?,
+                        count,
+                        consumer.as_deref(),
+                    )
+                    .await?;
+                Reply::Array(
+                    rows.into_iter()
+                        .map(|r| {
+                            Reply::Array(vec![
+                                Reply::bulk(r.id),
+                                Reply::bulk(r.consumer),
+                                Reply::Integer(r.idle as i64),
+                                Reply::Integer(r.deliveries as i64),
+                            ])
+                        })
+                        .collect(),
+                )
+            }
+            "XCLAIM" if n >= 5 => {
+                let min_idle = u64::try_from(int(&args[3])?)
+                    .map_err(|_| invalid("Invalid min-idle-time argument for XCLAIM"))?;
+                let mut options = ssdb_core::stream_group::ClaimOptions::default();
+                let mut ids = vec![];
+                let mut i = 4;
+                while i < n {
+                    let word = upper(&args[i]);
+                    let next = || {
+                        args.get(i + 1)
+                            .ok_or_else(bad)
+                            .and_then(|v| int(v))
+                            .and_then(|v| u64::try_from(v).map_err(|_| bad()))
+                    };
+                    match word.as_str() {
+                        "IDLE" => {
+                            options.idle = Some(next()?);
+                            i += 2;
+                        }
+                        "TIME" => {
+                            options.time = Some(next()?);
+                            i += 2;
+                        }
+                        "RETRYCOUNT" => {
+                            options.retry_count = Some(next()?);
+                            i += 2;
+                        }
+                        "LASTID" => i += 2,
+                        "FORCE" => {
+                            options.force = true;
+                            i += 1;
+                        }
+                        "JUSTID" => {
+                            options.just_id = true;
+                            i += 1;
+                        }
+                        _ if options.idle.is_none()
+                            && options.time.is_none()
+                            && options.retry_count.is_none()
+                            && !options.force
+                            && !options.just_id =>
+                        {
+                            ids.push(string(&args[i])?);
+                            i += 1;
+                        }
+                        _ => return Err(invalid("syntax error")),
+                    }
+                }
+                if ids.is_empty() {
+                    return Err(bad());
+                }
+                let got = self
+                    .core
+                    .xclaim(
+                        &scoped(ctx, &args[0])?,
+                        &string(&args[1])?,
+                        &string(&args[2])?,
+                        min_idle,
+                        &ids,
+                        &options,
+                    )
+                    .await?;
+                if options.just_id {
+                    Reply::Array(got.into_iter().map(bulk).collect())
+                } else {
+                    stream_entries(Value::Array(got))
+                }
+            }
+            "XAUTOCLAIM" if n >= 5 => {
+                let min_idle = u64::try_from(int(&args[3])?)
+                    .map_err(|_| invalid("Invalid min-idle-time argument for XAUTOCLAIM"))?;
+                let (mut count, mut just_id) = (100usize, false);
+                let mut i = 5;
+                while i < n {
+                    match upper(&args[i]).as_str() {
+                        "COUNT" if i + 1 < n => {
+                            count = usize::try_from(int(&args[i + 1])?)
+                                .ok()
+                                .filter(|c| *c > 0)
+                                .ok_or_else(|| invalid("COUNT must be > 0"))?;
+                            i += 2;
+                        }
+                        "JUSTID" => {
+                            just_id = true;
+                            i += 1;
+                        }
+                        _ => return Err(invalid("syntax error")),
+                    }
+                }
+                let (next, claimed, deleted) = self
+                    .core
+                    .xautoclaim(
+                        &scoped(ctx, &args[0])?,
+                        &string(&args[1])?,
+                        &string(&args[2])?,
+                        min_idle,
+                        &string(&args[4])?,
+                        count,
+                        just_id,
+                    )
+                    .await?;
+                Reply::Array(vec![
+                    Reply::bulk(next),
+                    if just_id {
+                        Reply::Array(claimed.into_iter().map(bulk).collect())
+                    } else {
+                        stream_entries(Value::Array(claimed))
+                    },
+                    Reply::Array(deleted.into_iter().map(Reply::bulk).collect()),
+                ])
+            }
+            "XINFO" if n == 2 && upper(&args[0]) == "GROUPS" => {
+                let groups = self.core.xinfo_groups(&scoped(ctx, &args[1])?).await?;
+                Reply::Array(
+                    groups
+                        .into_iter()
+                        .map(|g| {
+                            let pairs = vec![
+                                (Reply::bulk("name"), Reply::bulk(g.name)),
+                                (Reply::bulk("consumers"), Reply::Integer(g.consumers as i64)),
+                                (Reply::bulk("pending"), Reply::Integer(g.pending as i64)),
+                                (
+                                    Reply::bulk("last-delivered-id"),
+                                    Reply::bulk(g.last_delivered),
+                                ),
+                                (Reply::bulk("entries-read"), Reply::Bulk(None)),
+                                (Reply::bulk("lag"), Reply::Integer(g.lag as i64)),
+                            ];
+                            if ctx.protocol == 3 {
+                                Reply::Map(pairs)
+                            } else {
+                                Reply::Array(pairs.into_iter().flat_map(|(k, v)| [k, v]).collect())
+                            }
+                        })
+                        .collect(),
+                )
             }
             "XLEN" if n == 1 => {
                 Reply::Integer(arr(call("xrange", vec![key(0)?]).await?).len() as i64)
@@ -2133,7 +2514,7 @@ impl Server {
     }
 }
 
-const COMMANDS: &str = "APPEND AUTH BITCOUNT BITOP BLMOVE BLPOP BRPOP BRPOPLPUSH BZPOPMAX BZPOPMIN CLIENT COMMAND CONFIG COPY DBSIZE DECR DECRBY DEL DISCARD ECHO EXEC EXISTS EXPIRE EXPIREAT EXPIRETIME FLUSHALL FLUSHDB GEOADD GEODIST GEOPOS GEOSEARCH GET GETBIT GETDEL GETEX GETRANGE GETSET HDEL HELLO HEXISTS HGET HGETALL HINCRBY HINCRBYFLOAT HKEYS HLEN HMGET HMSET HRANDFIELD HSCAN HSET HSETNX HSTRLEN HVALS INCR INCRBY INCRBYFLOAT INFO JSON.DEL JSON.GET JSON.SET KEYS LINDEX LINSERT LLEN LMOVE LPOP LPOS LPUSH LPUSHX LRANGE LREM LSET LTRIM MGET MSET MSETNX MULTI PERSIST PEXPIRE PEXPIREAT PEXPIRETIME PFADD PFCOUNT PFMERGE PING PSETEX PSUBSCRIBE PTTL PUBLISH PUBSUB PUNSUBSCRIBE QUIT RANDOMKEY RENAME RENAMENX RESET RPOP RPOPLPUSH RPUSH RPUSHX SADD SCAN SCARD SDIFF SDIFFSTORE SELECT SET SETBIT SETEX SETNX SETRANGE SINTER SINTERCARD SINTERSTORE SISMEMBER SMEMBERS SMISMEMBER SMOVE SPOP SRANDMEMBER SREM SSCAN STRLEN SUBSCRIBE SUNION SUNIONSTORE TIME TOUCH TTL TYPE UNLINK UNSUBSCRIBE UNWATCH WATCH XADD XDEL XLEN XRANGE XREAD XREVRANGE XTRIM ZADD ZCARD ZCOUNT ZDIFF ZDIFFSTORE ZINCRBY ZINTER ZINTERSTORE ZLEXCOUNT ZMSCORE ZPOPMAX ZPOPMIN ZRANDMEMBER ZRANGE ZRANGEBYLEX ZRANGEBYSCORE ZRANK ZREM ZREMRANGEBYLEX ZREMRANGEBYRANK ZREMRANGEBYSCORE ZREVRANGE ZREVRANGEBYSCORE ZREVRANK ZSCAN ZSCORE ZUNION ZUNIONSTORE";
+const COMMANDS: &str = "APPEND AUTH BITCOUNT BITOP BLMOVE BLPOP BRPOP BRPOPLPUSH BZPOPMAX BZPOPMIN CLIENT COMMAND CONFIG COPY DBSIZE DECR DECRBY DEL DISCARD ECHO EXEC EXISTS EXPIRE EXPIREAT EXPIRETIME FLUSHALL FLUSHDB GEOADD GEODIST GEOPOS GEOSEARCH GET GETBIT GETDEL GETEX GETRANGE GETSET HDEL HELLO HEXISTS HGET HGETALL HINCRBY HINCRBYFLOAT HKEYS HLEN HMGET HMSET HRANDFIELD HSCAN HSET HSETNX HSTRLEN HVALS INCR INCRBY INCRBYFLOAT INFO JSON.DEL JSON.GET JSON.SET KEYS LINDEX LINSERT LLEN LMOVE LPOP LPOS LPUSH LPUSHX LRANGE LREM LSET LTRIM MGET MSET MSETNX MULTI PERSIST PEXPIRE PEXPIREAT PEXPIRETIME PFADD PFCOUNT PFMERGE PING PSETEX PSUBSCRIBE PTTL PUBLISH PUBSUB PUNSUBSCRIBE QUIT RANDOMKEY RENAME RENAMENX RESET RPOP RPOPLPUSH RPUSH RPUSHX SADD SCAN SCARD SDIFF SDIFFSTORE SELECT SET SETBIT SETEX SETNX SETRANGE SINTER SINTERCARD SINTERSTORE SISMEMBER SMEMBERS SMISMEMBER SMOVE SPOP SRANDMEMBER SREM SSCAN STRLEN SUBSCRIBE SUNION SUNIONSTORE TIME TOUCH TTL TYPE UNLINK UNSUBSCRIBE UNWATCH WATCH XACK XADD XAUTOCLAIM XCLAIM XDEL XGROUP XINFO XLEN XPENDING XRANGE XREAD XREADGROUP XREVRANGE XTRIM ZADD ZCARD ZCOUNT ZDIFF ZDIFFSTORE ZINCRBY ZINTER ZINTERSTORE ZLEXCOUNT ZMSCORE ZPOPMAX ZPOPMIN ZRANDMEMBER ZRANGE ZRANGEBYLEX ZRANGEBYSCORE ZRANK ZREM ZREMRANGEBYLEX ZREMRANGEBYRANK ZREMRANGEBYSCORE ZREVRANGE ZREVRANGEBYSCORE ZREVRANK ZSCAN ZSCORE ZUNION ZUNIONSTORE";
 
 pub(super) fn bounds(name: &str) -> Option<(usize, Option<usize>)> {
     Some(match name {
@@ -2272,6 +2653,13 @@ pub(super) fn bounds(name: &str) -> Option<(usize, Option<usize>)> {
         "UNWATCH" => (0, Some(0)),
         "WATCH" => (1, None),
         "XADD" => (4, None),
+        "XACK" => (3, None),
+        "XAUTOCLAIM" => (5, None),
+        "XCLAIM" => (5, None),
+        "XGROUP" => (2, None),
+        "XINFO" => (2, None),
+        "XPENDING" => (2, None),
+        "XREADGROUP" => (6, None),
         "XDEL" => (2, None),
         "XLEN" => (1, Some(1)),
         "XREAD" => (3, None),

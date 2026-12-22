@@ -32,9 +32,9 @@
     counters, `docs/content/features/publish-subscribe.mdx`.
     **Check:** request/reply tests over gRPC and REST (reply, no responders,
     timeout); `cd docs && npm run build` passes.
-- [ ] **12.2 Blocking operations.** `BLPOP`, `BRPOP`, `BLMOVE`,
+- [x] **12.2 Blocking operations.** `BLPOP`, `BRPOP`, `BLMOVE`,
   `BZPOPMIN/MAX`, `XREAD BLOCK`, with timeouts and cancel on disconnect.
-- [ ] **12.3 Stream consumer groups.** `XGROUP`, `XREADGROUP`, `XACK`,
+- [x] **12.3 Stream consumer groups.** `XGROUP`, `XREADGROUP`, `XACK`,
   `XPENDING`, `XCLAIM`, `XAUTOCLAIM`; retention by count, id and age.
 - [ ] **12.4 Event topics (Kafka-style).** SDK helper on streams: consume
   with a group, auto-ack, replay from an offset or a time.

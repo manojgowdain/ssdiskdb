@@ -65,6 +65,8 @@ impl Reply {
                     "WRONGTYPE ",
                     "READONLY ",
                     "EXECABORT ",
+                    "NOGROUP ",
+                    "BUSYGROUP ",
                 ]
                 .iter()
                 .any(|p| s.starts_with(p))
@@ -731,7 +733,8 @@ impl Server {
             _ if matches!(
                 name.as_str(),
                 "BLPOP" | "BRPOP" | "BLMOVE" | "BRPOPLPUSH" | "BZPOPMIN" | "BZPOPMAX"
-            ) || name == "XREAD" && args.iter().any(|a| a.eq_ignore_ascii_case(b"BLOCK")) =>
+            ) || matches!(name.as_str(), "XREAD" | "XREADGROUP")
+                && args.iter().any(|a| a.eq_ignore_ascii_case(b"BLOCK")) =>
             {
                 match Box::pin(self.blocking_command(ctx, &name, args)).await {
                     Ok(reply) => reply,
@@ -792,6 +795,7 @@ impl Server {
                                 | "BZPOPMIN"
                                 | "BZPOPMAX"
                                 | "XREAD"
+                                | "XREADGROUP"
                         )
                     });
                     let reply = if blocking {
@@ -1051,5 +1055,346 @@ mod pubsub_tests {
         // The server still serves others.
         publisher.write_all(&command(&[b"PING"])).await.unwrap();
         expect(&mut publisher, b"+PONG\r\n").await;
+    }
+
+    async fn start_core() -> (
+        SocketAddr,
+        Arc<Core<LevelStorage>>,
+        watch::Sender<bool>,
+        tempfile::TempDir,
+    ) {
+        let dir = tempfile::tempdir().unwrap();
+        let core = Arc::new(
+            Core::<LevelStorage>::open_level(dir.path(), Default::default(), Default::default())
+                .await
+                .unwrap(),
+        );
+        let auth = Arc::new(AuthStore::open(dir.path()).unwrap());
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (stop, rx) = watch::channel(false);
+        tokio::spawn(serve(
+            Some(listener),
+            core.clone(),
+            auth,
+            Config::default(),
+            rx,
+        ));
+        (address, core, stop, dir)
+    }
+    async fn blocked(core: &Core<LevelStorage>, n: usize) {
+        timeout(Duration::from_secs(5), async {
+            while core.blocked_clients() != n {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        })
+        .await
+        .unwrap_or_else(|_| panic!("blocked clients != {n}"));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn blocking_pops_wake_on_push_and_serve_one_client_each() {
+        let (address, core, _stop, _dir) = start_core().await;
+        let mut a = TcpStream::connect(address).await.unwrap();
+        let mut b = TcpStream::connect(address).await.unwrap();
+        let mut writer = TcpStream::connect(address).await.unwrap();
+        a.write_all(&command(&[b"BLPOP", b"jobs", b"0"]))
+            .await
+            .unwrap();
+        blocked(&core, 1).await;
+        b.write_all(&command(&[b"BLPOP", b"jobs", b"0"]))
+            .await
+            .unwrap();
+        blocked(&core, 2).await;
+        let started = std::time::Instant::now();
+        writer
+            .write_all(&command(&[b"RPUSH", b"jobs", b"one"]))
+            .await
+            .unwrap();
+        expect(&mut writer, b":1\r\n").await;
+        // Exactly one client gets "one"; the other keeps waiting.
+        let (mut first_a, mut first_b) = ([0u8; 64], [0u8; 64]);
+        let (got, first) = tokio::select! {
+            n = a.read(&mut first_a) => { n.unwrap(); ('a', first_a) }
+            n = b.read(&mut first_b) => { n.unwrap(); ('b', first_b) }
+        };
+        assert!(String::from_utf8_lossy(&first).contains("$4\r\njobs\r\n$3\r\none\r\n"));
+        assert!(
+            started.elapsed() < Duration::from_millis(500),
+            "{:?}",
+            started.elapsed()
+        );
+        blocked(&core, 1).await;
+        writer
+            .write_all(&command(&[b"RPUSH", b"jobs", b"two"]))
+            .await
+            .unwrap();
+        expect(&mut writer, b":1\r\n").await;
+        let other = if got == 'a' { &mut b } else { &mut a };
+        expect(other, b"$3\r\ntwo\r\n").await;
+        blocked(&core, 0).await;
+        // A closed connection cancels its wait.
+        let mut c = TcpStream::connect(address).await.unwrap();
+        c.write_all(&command(&[b"BRPOP", b"never", b"0"]))
+            .await
+            .unwrap();
+        blocked(&core, 1).await;
+        drop(c);
+        blocked(&core, 0).await;
+        // Timeouts return a null array.
+        writer
+            .write_all(&command(&[b"BLPOP", b"never", b"0.05"]))
+            .await
+            .unwrap();
+        expect(&mut writer, b"*-1\r\n").await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn blmove_bzpop_and_atomic_lmove_zpop() {
+        let (address, core, _stop, _dir) = start_core().await;
+        let mut waiter = TcpStream::connect(address).await.unwrap();
+        let mut writer = TcpStream::connect(address).await.unwrap();
+        waiter
+            .write_all(&command(&[
+                b"BLMOVE", b"src", b"dst", b"LEFT", b"RIGHT", b"5",
+            ]))
+            .await
+            .unwrap();
+        blocked(&core, 1).await;
+        writer
+            .write_all(&command(&[b"RPUSH", b"src", b"x", b"y"]))
+            .await
+            .unwrap();
+        expect(&mut writer, b":2\r\n").await;
+        expect(&mut waiter, b"$1\r\nx\r\n").await;
+        writer
+            .write_all(&command(&[b"LRANGE", b"dst", b"0", b"-1"]))
+            .await
+            .unwrap();
+        expect(&mut writer, b"*1\r\n$1\r\nx\r\n").await;
+        waiter
+            .write_all(&command(&[b"BZPOPMIN", b"board", b"5"]))
+            .await
+            .unwrap();
+        blocked(&core, 1).await;
+        writer
+            .write_all(&command(&[b"ZADD", b"board", b"2", b"bob", b"1", b"amy"]))
+            .await
+            .unwrap();
+        expect(&mut writer, b":2\r\n").await;
+        // Woken by the first member written; pops the lowest live one.
+        expect(&mut waiter, b"$5\r\nboard\r\n$3\r\n").await;
+        writer
+            .write_all(&command(&[b"ZPOPMAX", b"board"]))
+            .await
+            .unwrap();
+        expect(&mut writer, b"*2\r\n$3\r\n").await;
+        writer
+            .write_all(&command(&[b"ZCARD", b"board"]))
+            .await
+            .unwrap();
+        expect(&mut writer, b":0\r\n").await;
+        writer
+            .write_all(&command(&[b"LMOVE", b"src", b"dst", b"UP", b"LEFT"]))
+            .await
+            .unwrap();
+        expect(&mut writer, b"-ERR syntax error").await;
+        writer
+            .write_all(&command(&[b"LMOVE", b"src", b"dst", b"RIGHT", b"LEFT"]))
+            .await
+            .unwrap();
+        expect(&mut writer, b"$1\r\ny\r\n").await;
+        writer
+            .write_all(&command(&[b"LMOVE", b"src", b"dst", b"RIGHT", b"LEFT"]))
+            .await
+            .unwrap();
+        expect(&mut writer, b"$-1\r\n").await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn xread_block_wakes_on_xadd() {
+        let (address, core, _stop, _dir) = start_core().await;
+        let mut reader = TcpStream::connect(address).await.unwrap();
+        let mut writer = TcpStream::connect(address).await.unwrap();
+        reader
+            .write_all(&command(&[
+                b"XREAD", b"BLOCK", b"5000", b"STREAMS", b"events", b"$",
+            ]))
+            .await
+            .unwrap();
+        blocked(&core, 1).await;
+        let started = std::time::Instant::now();
+        writer
+            .write_all(&command(&[b"XADD", b"events", b"*", b"kind", b"login"]))
+            .await
+            .unwrap();
+        expect(&mut reader, b"$4\r\nkind\r\n$5\r\nlogin\r\n").await;
+        assert!(started.elapsed() < Duration::from_millis(500));
+        reader
+            .write_all(&command(&[
+                b"XREAD", b"BLOCK", b"50", b"STREAMS", b"events", b"$",
+            ]))
+            .await
+            .unwrap();
+        expect(&mut reader, b"*-1\r\n").await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn consumer_groups_over_resp() {
+        let (address, core, _stop, _dir) = start_core().await;
+        let mut c = TcpStream::connect(address).await.unwrap();
+        let mut worker = TcpStream::connect(address).await.unwrap();
+        c.write_all(&command(&[
+            b"XGROUP",
+            b"CREATE",
+            b"jobs",
+            b"g",
+            b"$",
+            b"MKSTREAM",
+        ]))
+        .await
+        .unwrap();
+        expect(&mut c, b"+OK\r\n").await;
+        c.write_all(&command(&[b"XGROUP", b"CREATE", b"jobs", b"g", b"$"]))
+            .await
+            .unwrap();
+        expect(&mut c, b"-BUSYGROUP Consumer Group name already exists\r\n").await;
+        c.write_all(&command(&[
+            b"XREADGROUP",
+            b"GROUP",
+            b"nope",
+            b"w",
+            b"STREAMS",
+            b"jobs",
+            b">",
+        ]))
+        .await
+        .unwrap();
+        expect(&mut c, b"-NOGROUP No such key").await;
+        // A blocked XREADGROUP is woken by XADD.
+        worker
+            .write_all(&command(&[
+                b"XREADGROUP",
+                b"GROUP",
+                b"g",
+                b"w1",
+                b"COUNT",
+                b"10",
+                b"BLOCK",
+                b"5000",
+                b"STREAMS",
+                b"jobs",
+                b">",
+            ]))
+            .await
+            .unwrap();
+        blocked(&core, 1).await;
+        c.write_all(&command(&[b"XADD", b"jobs", b"1-0", b"task", b"a"]))
+            .await
+            .unwrap();
+        expect(&mut c, b"$3\r\n1-0\r\n").await;
+        expect(
+            &mut worker,
+            b"$4\r\njobs\r\n*1\r\n*2\r\n$3\r\n1-0\r\n*2\r\n$4\r\ntask\r\n$1\r\na\r\n",
+        )
+        .await;
+        c.write_all(&command(&[b"XADD", b"jobs", b"2-0", b"task", b"b"]))
+            .await
+            .unwrap();
+        expect(&mut c, b"$3\r\n2-0\r\n").await;
+        worker
+            .write_all(&command(&[
+                b"XREADGROUP",
+                b"GROUP",
+                b"g",
+                b"w1",
+                b"STREAMS",
+                b"jobs",
+                b">",
+            ]))
+            .await
+            .unwrap();
+        expect(&mut worker, b"$3\r\n2-0\r\n").await;
+        worker
+            .write_all(&command(&[
+                b"XREADGROUP",
+                b"GROUP",
+                b"g",
+                b"w1",
+                b"STREAMS",
+                b"jobs",
+                b">",
+            ]))
+            .await
+            .unwrap();
+        expect(&mut worker, b"*-1\r\n").await;
+        c.write_all(&command(&[b"XPENDING", b"jobs", b"g"]))
+            .await
+            .unwrap();
+        expect(
+            &mut c,
+            b"*4\r\n:2\r\n$3\r\n1-0\r\n$3\r\n2-0\r\n*1\r\n*2\r\n$2\r\nw1\r\n$1\r\n2\r\n",
+        )
+        .await;
+        c.write_all(&command(&[b"XACK", b"jobs", b"g", b"1-0"]))
+            .await
+            .unwrap();
+        expect(&mut c, b":1\r\n").await;
+        c.write_all(&command(&[b"XPENDING", b"jobs", b"g", b"-", b"+", b"10"]))
+            .await
+            .unwrap();
+        expect(&mut c, b"*1\r\n*4\r\n$3\r\n2-0\r\n$2\r\nw1\r\n:").await;
+        // w1 died: another worker takes its entry.
+        c.write_all(&command(&[
+            b"XAUTOCLAIM",
+            b"jobs",
+            b"g",
+            b"w2",
+            b"0",
+            b"0-0",
+            b"COUNT",
+            b"10",
+        ]))
+        .await
+        .unwrap();
+        expect(&mut c, b"*3\r\n$3\r\n0-0\r\n*1\r\n*2\r\n$3\r\n2-0\r\n").await;
+        c.write_all(&command(&[
+            b"XCLAIM", b"jobs", b"g", b"w3", b"0", b"2-0", b"JUSTID",
+        ]))
+        .await
+        .unwrap();
+        expect(&mut c, b"*1\r\n$3\r\n2-0\r\n").await;
+        c.write_all(&command(&[b"XINFO", b"GROUPS", b"jobs"]))
+            .await
+            .unwrap();
+        expect(
+            &mut c,
+            b"$4\r\nname\r\n$1\r\ng\r\n$9\r\nconsumers\r\n:3\r\n$7\r\npending\r\n:1\r\n",
+        )
+        .await;
+        // Retention by age: everything older than 1 s goes (IDs 1-0, 2-0 are from 1970).
+        c.write_all(&command(&[b"XTRIM", b"jobs", b"MAXAGE", b"1000"]))
+            .await
+            .unwrap();
+        expect(&mut c, b":2\r\n").await;
+        // Pending entry whose stream entry is gone: history read gives nil fields.
+        c.write_all(&command(&[
+            b"XREADGROUP",
+            b"GROUP",
+            b"g",
+            b"w3",
+            b"STREAMS",
+            b"jobs",
+            b"0",
+        ]))
+        .await
+        .unwrap();
+        expect(&mut c, b"*1\r\n*2\r\n$3\r\n2-0\r\n*-1\r\n").await;
+        c.write_all(&command(&[b"DEL", b"jobs"])).await.unwrap();
+        expect(&mut c, b":").await;
+        c.write_all(&command(&[b"XINFO", b"GROUPS", b"jobs"]))
+            .await
+            .unwrap();
+        expect(&mut c, b"-ERR no such key").await;
     }
 }

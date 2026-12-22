@@ -8,20 +8,30 @@ use crate::scan::js_string;
 use crate::value::{Value, decode_payload, encode_payload};
 
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
-struct Id {
-    ms: f64,
-    seq: f64,
+pub(crate) struct Id {
+    pub(crate) ms: f64,
+    pub(crate) seq: f64,
+}
+impl std::fmt::Display for Id {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}-{}",
+            number_to_string(self.ms),
+            number_to_string(self.seq)
+        )
+    }
 }
 
 const MAX: f64 = 9_007_199_254_740_991.0;
-const ZERO: Id = Id { ms: 0.0, seq: 0.0 };
-const TOP: Id = Id { ms: MAX, seq: MAX };
+pub(crate) const ZERO: Id = Id { ms: 0.0, seq: 0.0 };
+pub(crate) const TOP: Id = Id { ms: MAX, seq: MAX };
 
 fn invalid() -> CoreError {
     CoreError::Type("ERR Invalid stream ID specified as stream command argument".into())
 }
 
-fn parse_id(text: &str) -> Result<Id> {
+pub(crate) fn parse_id(text: &str) -> Result<Id> {
     fn part(s: &str) -> Result<f64> {
         if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
             return Err(invalid());
@@ -46,7 +56,7 @@ fn parse_value_id(value: &Value) -> Result<Id> {
     }
 }
 
-fn stored_id(entry: &Value) -> Id {
+pub(crate) fn stored_id(entry: &Value) -> Id {
     let id = match entry {
         Value::Object(fields) => fields
             .iter()
@@ -67,7 +77,7 @@ fn stored_id(entry: &Value) -> Id {
     }
 }
 
-fn bound(value: &Value, end: bool) -> Result<(Id, bool)> {
+pub(crate) fn bound(value: &Value, end: bool) -> Result<(Id, bool)> {
     let Value::String(text) = value else {
         return Err(invalid());
     };
@@ -87,7 +97,7 @@ fn bound(value: &Value, end: bool) -> Result<(Id, bool)> {
     Ok((id, exclusive))
 }
 
-fn array(value: Value) -> Result<Vec<Value>> {
+pub(crate) fn array(value: Value) -> Result<Vec<Value>> {
     match value {
         Value::Array(entries) => Ok(entries),
         _ => Err(CoreError::Type(

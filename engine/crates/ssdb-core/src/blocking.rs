@@ -131,7 +131,10 @@ impl<S: Storage> Core<S> {
     ) -> Result<Option<Value>> {
         let src = keys::storage_key("l", source, None);
         let dst = keys::storage_key("l", destination, None);
-        let _guard = self.locks.lock_many(&[src.as_bytes(), dst.as_bytes()]).await;
+        let _guard = self
+            .locks
+            .lock_many(&[src.as_bytes(), dst.as_bytes()])
+            .await;
         self.lmove_locked(&src, &dst, from_left, to_left).await
     }
 
@@ -154,17 +157,23 @@ impl<S: Storage> Core<S> {
             let mut progressed = false;
             for item in snapshot {
                 let member = match &item {
-                    Value::Object(fields) => fields.iter().find_map(|(k, v)| match (k.as_str(), v) {
-                        ("member", Value::String(m)) => Some(m.clone()),
-                        _ => None,
-                    }),
+                    Value::Object(fields) => {
+                        fields.iter().find_map(|(k, v)| match (k.as_str(), v) {
+                            ("member", Value::String(m)) => Some(m.clone()),
+                            _ => None,
+                        })
+                    }
                     _ => None,
                 };
                 let Some(member) = member else { continue };
                 let member = member.as_str();
                 let full = keys::storage_key("z", name, Some(member));
                 let _guard = self.locks.lock(full.as_bytes()).await;
-                let Some(score) = self.zscore(name, member).await? else {
+                // Read under the lock (zscore would take the same lock again).
+                let Some(record) = self.read_live_record(&full).await? else {
+                    continue;
+                };
+                let Value::Number(score) = crate::value::decode_payload(&record.payload)? else {
                     continue;
                 };
                 if self.remove_live_record(&full).await? == 1 {
@@ -172,9 +181,8 @@ impl<S: Storage> Core<S> {
                     progressed = true;
                 }
             }
-            if !progressed {
-                continue;
-            }
+            // Nothing taken: others won every race; the next snapshot decides.
+            let _ = progressed;
         }
         Ok(out)
     }
@@ -222,9 +230,7 @@ mod tests {
     #[tokio::test]
     async fn lmove_and_zpop_are_atomic() {
         let db = db().await;
-        db.rpush("src", &[s("a"), s("b")])
-            .await
-            .unwrap();
+        db.rpush("src", &[s("a"), s("b")]).await.unwrap();
         assert_eq!(
             db.lmove("src", "dst", true, false).await.unwrap(),
             Some(s("a"))
@@ -240,7 +246,9 @@ mod tests {
         assert_eq!(db.zpop("z", 1, true).await.unwrap(), vec![("c".into(), 3.)]);
         // Many concurrent pops take every member exactly once.
         for i in 0..50 {
-            db.zset("many", &format!("m{i}"), i as f64, None).await.unwrap();
+            db.zset("many", &format!("m{i}"), i as f64, None)
+                .await
+                .unwrap();
         }
         let tasks: Vec<_> = (0..10)
             .map(|_| {

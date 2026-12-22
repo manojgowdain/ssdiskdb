@@ -667,6 +667,10 @@ impl<S: Storage> Core<S> {
         for full in &full_keys {
             removed += self.remove_live_record(full).await?;
         }
+        // A deleted stream takes its consumer groups with it (Redis DEL).
+        if kinds.contains(&"x") {
+            self.drop_stream_groups(key).await?;
+        }
         Ok(u32::from(removed > 0))
     }
 
