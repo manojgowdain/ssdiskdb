@@ -79,7 +79,10 @@ and plan section K. Phase order after 1.0: 12, 13, 15, 16, 17.
 
 ## Blockers
 
-None for 10.3. Steps 9.7–9.14 require the remaining Go CLI implementation and
+**10.3 waits for Deno over gRPC.** Node and Bun pass `node-sdk/scripts/test-runtimes.mjs` against the
+Rust server; Deno passes over HTTP and REST, but the office PC has Deno 2.4.5, which lacks
+`http2.getDefaultSettings`, so gRPC cannot run there. Tick 10.3 when the new Engine CI step
+(Deno v2.x) is green, or after `deno upgrade` to 2.9.9 locally. Steps 9.7–9.14 require the remaining Go CLI implementation and
 integration checks.
 The real MinIO integration retest is blocked by access to the pinned MinIO
 image and binary. The local object-storage fixture checks passed.

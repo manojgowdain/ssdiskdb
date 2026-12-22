@@ -34,7 +34,8 @@
   "scripts": {
     "build": "node scripts/sync-proto.cjs && tsc && tsc -p tsconfig.cjs.json && node scripts/write-package-markers.cjs",
     "typecheck": "tsc --noEmit",
-    "test": "node --test tests/client.test.js tests/package.test.js"
+    "test": "node --test tests/client.test.js tests/package.test.js",
+    "test:runtimes": "node scripts/test-runtimes.mjs"
   },
   "keywords": [
     "ssdiskdb",
