@@ -1,5 +1,5 @@
 ---
-title: "Monitoring SSDiskDB: Metrics, Prometheus, Tracing"
+title: "Monitoring SSDiskDB: Metrics and Prometheus"
 description: "Monitor SSDiskDB with per-operation p50/p95/p99 latency, error counts, cache hit ratio, disk usage, LevelDB statistics, health checks and Prometheus /metrics."
 keywords: ["SSDiskDB monitoring","Prometheus metrics key-value database","p99 latency Node.js database","SSDiskDB health endpoint","LevelDB compaction statistics","which metrics does SSDiskDB expose"]
 slug: /monitoring/
@@ -8,6 +8,33 @@ sidebar_position: 2
 
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
+
+## Distributed tracing (1.0) {#tracing}
+
+The Rust engine and Go dashboard can export OpenTelemetry request traces to
+an OTLP gRPC collector. Set the same collector endpoint in both processes'
+environments before starting them. Tracing is off by default.
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317
+```
+
+Use an `https://` endpoint for a TLS-enabled collector. The
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` variable can override the shared endpoint.
+The collector transport is gRPC, typically on port 4317. Spans are batched and
+flushed on graceful shutdown. The service names are `ssdiskdb-engine` and
+`ssdiskdb-dashboard`.
+
+The engine traces HTTP requests, public and admin gRPC requests, and RESP
+commands. The dashboard traces HTTP requests and its gRPC calls to the local
+engine. W3C `traceparent` and `tracestate` connect HTTP and gRPC spans across
+processes. Exported request metadata includes registered route templates, known
+RPC names and HTTP status codes. Credentials, keys, values, query strings and
+request bodies are excluded. RESP commands start independent traces.
+
+The HTTP and gRPC engine spans cover request handling until the response is
+created, including the setup of streamed responses. They do not measure the
+complete lifetime of a streamed response.
 
 ## Statistics {#stats}
 
@@ -216,41 +243,9 @@ curl -s http://localhost:8971/health
 </TabItem>
 </Tabs>
 
-## Tracing with OpenTelemetry {#tracing}
-
-A trace shows where the time of one request goes. The SSDiskDB 1.0 engine and dashboard send traces to any OpenTelemetry backend (an OpenTelemetry Collector, Jaeger, Grafana Tempo, ...) when you set the standard variable for it. Tracing is off without it.
-
-```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318   # set it for the engine and for the dashboard
-```
-
-To try it on one computer, start Jaeger, set the variable, start SSDiskDB, and open `http://localhost:16686`:
-
-```bash
-docker run --rm -p 16686:16686 -p 4318:4318 jaegertracing/jaeger:latest
-```
-
-What you see:
-
-- **HTTP and gRPC:** one span per request, and inside it one span per operation (`get`, `hset`, ...) with the server ID that called. When your application sends the W3C `traceparent` header (OpenTelemetry's HTTP and gRPC instrumentation does), the request appears inside your application's own trace.
-- **Dashboard:** one span per request, with the engine calls it made inside it.
-- **Redis protocol:** one trace per command, because the protocol cannot carry the trace of the caller. `PING`, `AUTH` and commands queued by `MULTI` have none; `EXEC` shows what it ran.
-
-Spans never contain key names, values, API keys or error messages, only operation names, server IDs, status codes and error types. They do contain the addresses of the browsers that use the dashboard.
-
-| Variable | Meaning |
-|---|---|
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Where to send traces; `/v1/traces` is added. `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is the full URL instead. |
-| `OTEL_EXPORTER_OTLP_HEADERS` | Extra headers, for example the token of a hosted backend |
-| `OTEL_SERVICE_NAME` | Default `ssdiskdb-engine` and `ssdiskdb-dashboard` |
-| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | Default: every request, unless the caller's trace is not sampled. On a busy server use `parentbased_traceidratio` with, for example, `0.01` for 1%. |
-| `OTEL_SDK_DISABLED` | `true` turns tracing off |
-
-Only OTLP over HTTP (`http/protobuf`, port 4318) is supported. With another `OTEL_EXPORTER_OTLP_PROTOCOL`, the program logs an error and runs without tracing.
-
 ## Limitations {#limitations}
 
-Metrics are per process and not split by remote namespace. In a trace, the engine's span of a stream or subscription ends when the answer starts, not when the stream closes. The [audit log](/dashboard/#audit) covers changes made through the dashboard only.
+Metrics are per process and not split by remote namespace. There is no tracing or persistent audit log yet.
 
 ## Related documentation {#related}
 

@@ -27,16 +27,23 @@ pub struct Config {
     pub read_only: bool,
     /// Write durability mode, either async or sync.
     pub durability: String,
-    /// Maximum cached entries, when the cache is enabled.
+    /// Memory for caches and write buffers in bytes, divided by [`crate::memory`]. Unset: chosen
+    /// from the memory of this machine.
+    pub memory: Option<usize>,
+    /// Most values kept in memory for reads (0: no value cache).
     pub cache: Option<usize>,
     /// Cache eviction policy, either lru or lfu.
     pub cache_policy: String,
-    /// Optional maximum cache size in bytes.
+    /// Most memory for the value cache in bytes, instead of its share of `memory`.
     pub cache_max_bytes: Option<usize>,
     /// LevelDB Bloom filter bits per key (zero disables it).
     pub bloom_bits_per_key: u8,
-    /// LevelDB block cache in bytes.
-    pub block_cache_size: usize,
+    /// LevelDB block cache in bytes, instead of its share of `memory`.
+    pub block_cache_size: Option<usize>,
+    /// LevelDB write buffer in bytes: writes are sorted in memory (they are in the log on disk
+    /// already) before they become a table file. Up to two exist at a time. Unset: its share of
+    /// `memory`.
+    pub write_buffer_size: Option<usize>,
     /// PEM private key for HTTP and gRPC TLS.
     pub tls_key: Option<PathBuf>,
     /// PEM certificate chain for HTTP and gRPC TLS.
@@ -78,11 +85,13 @@ impl Default for Config {
             cors_origins: None,
             read_only: false,
             durability: "async".into(),
+            memory: None,
             cache: None,
             cache_policy: "lru".into(),
             cache_max_bytes: None,
             bloom_bits_per_key: 0,
-            block_cache_size: 8 << 20,
+            block_cache_size: None,
+            write_buffer_size: None,
             tls_key: None,
             tls_cert: None,
             resp_port: None,
@@ -142,11 +151,13 @@ impl Config {
             ("cors_origins", "CORS_ORIGINS"),
             ("read_only", "READ_ONLY"),
             ("durability", "DURABILITY"),
+            ("memory", "MEMORY"),
             ("cache", "CACHE_ENTRIES"),
             ("cache_policy", "CACHE_POLICY"),
             ("cache_max_bytes", "CACHE_MAX_BYTES"),
             ("bloom_bits_per_key", "BLOOM_BITS_PER_KEY"),
             ("block_cache_size", "BLOCK_CACHE_SIZE"),
+            ("write_buffer_size", "WRITE_BUFFER_SIZE"),
             ("tls_key", "TLS_KEY"),
             ("tls_cert", "TLS_CERT"),
             ("resp_port", "RESP_PORT"),
@@ -166,13 +177,13 @@ impl Config {
                 .or_else(|| environment.get(&format!("SSDISKDB_{env}")).cloned())
             {
                 let value = match name {
-                    "port" | "grpc_port" | "admin_port" | "cache" | "cache_max_bytes"
+                    "port" | "grpc_port" | "admin_port" | "memory" | "cache" | "cache_max_bytes"
                     | "resp_port" | "backup_interval" | "backup_keep" | "bloom_bits_per_key"
-                    | "block_cache_size" => toml::Value::Integer(
+                    | "block_cache_size" | "write_buffer_size" => toml::Value::Integer(
                         value
                             .parse::<u64>()
                             .ok()
-                            .filter(|n| *n > 0 || name.ends_with("port"))
+                            .filter(|n| *n > 0 || name == "cache" || name.ends_with("port"))
                             .and_then(|n| i64::try_from(n).ok())
                             .ok_or_else(|| {
                                 format!(
@@ -206,7 +217,6 @@ impl Config {
             return Err("Invalid cache policy".into());
         }
         for (flag, value) in [
-            ("--cache", self.cache),
             ("--cache-max-bytes", self.cache_max_bytes),
             (
                 "--backup-interval",
@@ -228,14 +238,40 @@ impl Config {
         }
         Ok(())
     }
+    /// The memory for each cache and buffer: settings first, then shares of the budget.
+    pub fn shares(&self) -> crate::memory::Shares {
+        let budget = self
+            .memory
+            .unwrap_or_else(|| crate::memory::automatic(crate::memory::total()));
+        let shares = crate::memory::divide(budget);
+        crate::memory::Shares {
+            value_cache: match self.cache {
+                Some(0) => 0,
+                _ => self.cache_max_bytes.unwrap_or(shares.value_cache),
+            },
+            block_cache: self.block_cache_size.unwrap_or(shares.block_cache),
+            write_buffer: self.write_buffer_size.unwrap_or(shares.write_buffer),
+        }
+    }
+    /// LevelDB's settings.
+    pub fn level_options(&self) -> ssdb_storage::leveldb::Options {
+        let shares = self.shares();
+        ssdb_storage::leveldb::Options {
+            bloom_bits_per_key: self.bloom_bits_per_key,
+            block_cache_size: shares.block_cache,
+            write_buffer_size: shares.write_buffer,
+            ..Default::default()
+        }
+    }
     /// Translate storage-related settings to the core.
     pub fn core_options(&self) -> CoreOptions {
+        let value_cache = self.shares().value_cache;
         CoreOptions {
             read_only: self.read_only,
             sync: self.durability == "sync",
-            cache: self.cache.map(|max_entries| CacheOptions {
-                max_entries,
-                max_bytes: self.cache_max_bytes.unwrap_or(0),
+            cache: (value_cache > 0).then(|| CacheOptions {
+                max_entries: self.cache.unwrap_or(1_000_000),
+                max_bytes: value_cache,
                 policy: if self.cache_policy == "lfu" {
                     Policy::Lfu
                 } else {

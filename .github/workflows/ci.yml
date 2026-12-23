@@ -91,7 +91,7 @@ jobs:
   engine:
     name: Engine (Rust, ${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -114,6 +114,8 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      # Phase 18.2: compile the selected release profile on every supported OS.
+      - run: cargo build --release -p ssdb-server --locked
       # Step 10.3: the 1.0 Node SDK on Node, Bun and Deno against this server, over
       # the canonical ssdiskdb:// URI (gRPC) and ssdiskdb+http://, plus the REST examples.
       - run: cargo build -p ssdb-server --locked

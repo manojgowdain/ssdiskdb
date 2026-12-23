@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api";
 import { Brand } from "../components/Brand";
+import { Unencrypted } from "../components/Unencrypted";
 import { Notice } from "../components/Notice";
 import { errorText } from "../session";
 
@@ -37,6 +38,7 @@ export function Setup({ onDone }: { onDone: () => void }) {
       <form className="card narrow stack" onSubmit={submit}>
         <Brand />
         <h1>Create the admin account</h1>
+        <Unencrypted />
         <p className="muted">This database has no admin account yet. Create one here with the setup link printed by <code>ssdiskdb start</code>, or from a terminal:</p>
         <pre className="snippet">ssdiskdb credentials --username &lt;name&gt; --password &lt;password&gt;</pre>
         <label>Setup token<input value={token} onChange={(event) => setToken(event.target.value)} required autoComplete="off" spellCheck={false} /></label>

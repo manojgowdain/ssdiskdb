@@ -1,0 +1,18 @@
+# Send only what the image is built from: no data folder, key, .env file or git history.
+*
+!proto
+!api-spec/openapi.json
+!engine
+!dashboard
+!cli
+!go-sdk
+!docker/entrypoint.sh
+engine/target
+dashboard/web/dist
+**/node_modules
+**/__pycache__
+**/*.exe
+**/*.sqlite*
+**/.env*
+**/*.key
+**/admin.token

@@ -42,6 +42,7 @@ func TestEnvironmentThenFlags(t *testing.T) {
 		EnvEngineAdminAddr: "10.0.0.2:8972",
 		EnvEngineTokenFile: "/etc/ssdiskdb/admin.token",
 		EnvEngineConfigDB:  "/srv/ssdiskdb/data/ssdiskdb-config.sqlite",
+		EnvSelfSigned:      "true",
 	})
 	cfg, err := Load(nil, e, &bytes.Buffer{})
 	if err != nil {
@@ -49,7 +50,7 @@ func TestEnvironmentThenFlags(t *testing.T) {
 	}
 	if cfg.Addr() != "0.0.0.0:9000" || cfg.DataDir != "/var/lib/dash" ||
 		cfg.EngineAdminAddr != "10.0.0.2:8972" || cfg.EngineTokenFile != "/etc/ssdiskdb/admin.token" ||
-		cfg.EngineConfigDB != "/srv/ssdiskdb/data/ssdiskdb-config.sqlite" {
+		cfg.EngineConfigDB != "/srv/ssdiskdb/data/ssdiskdb-config.sqlite" || !cfg.SelfSigned {
 		t.Fatalf("environment not applied: %+v", cfg)
 	}
 

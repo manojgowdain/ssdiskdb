@@ -255,7 +255,7 @@ impl<S: Storage> Core<S> {
                 batch.delete(keys::ttl_index_key(at as i64, key));
             }
             self.commit_batch(batch).await?;
-            self.metrics.lock().unwrap().expired_keys += expired_count as u64;
+            self.metrics.local().expired_keys += expired_count as u64;
         }
         Ok(values)
     }

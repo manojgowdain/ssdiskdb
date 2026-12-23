@@ -36,6 +36,11 @@
   `docker-install.sh` updated.
   **Check:** the existing "Data survives restart" CI job passes on the new
   image.
+  **Preview done (user, 2026-12-24):** `docker/Dockerfile` (engine, dashboard,
+  CLI), `docker/docker-compose.yml` and `docker/test_image.py`; pushed to
+  Docker Hub as `manoj20002/ssdiskdb:1.0.0-dev` (linux/amd64). Left for this
+  step: replace the root `Dockerfile` and compose file, `docker-install.sh`,
+  the CI job, arm64, and the `latest` tag, which is still the 0.x image.
 - [ ] **14.6 Packages.** `.deb`, `.rpm` and the Homebrew tap formula.
   **Check:** install each in a container or on a macOS runner.
 - [ ] **14.7 Docs.** Upgrade guide (from 2.7) linked, architecture,

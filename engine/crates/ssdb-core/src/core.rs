@@ -327,14 +327,14 @@ pub struct Core<S: Storage> {
     pub(crate) keyspace_flags: std::sync::atomic::AtomicU32,
     clock: Clock,
     pub(crate) max_bit_offset: u64,
-    pub(crate) cache: std::sync::Mutex<crate::cache::Cache>,
+    pub(crate) cache: crate::cache::Shards,
     pub(crate) storage_path: Option<std::path::PathBuf>,
     pub(crate) maintenance: tokio::sync::RwLock<()>,
     pub(crate) sync: bool,
     pub(crate) read_only: std::sync::RwLock<Option<String>>,
     pub(crate) min_free_bytes: u64,
     pub(crate) sweepers: std::sync::atomic::AtomicUsize,
-    pub(crate) metrics: std::sync::Mutex<crate::metrics::Metrics>,
+    pub(crate) metrics: crate::metrics::Counters,
     pub(crate) broker: crate::pubsub::Broker,
     pub(crate) waiters: std::sync::Arc<crate::blocking::Waiters>,
     pub(crate) rate_limits: std::sync::Mutex<crate::rate_limit::Activity>,
@@ -404,7 +404,7 @@ impl<S: Storage> Core<S> {
         }
         let core = Self {
             max_bit_offset: max as u64,
-            cache: std::sync::Mutex::new(crate::cache::Cache::new(options.cache)),
+            cache: crate::cache::Shards::new(options.cache),
             storage_path: storage
                 .directory()
                 .map(std::path::Path::to_owned)
@@ -418,7 +418,7 @@ impl<S: Storage> Core<S> {
             ),
             min_free_bytes: options.min_free_bytes,
             sweepers: Default::default(),
-            metrics: std::sync::Mutex::new(crate::metrics::Metrics::new((options.clock)())),
+            metrics: crate::metrics::Counters::new((options.clock)()),
             broker: Default::default(),
             waiters: Default::default(),
             rate_limits: Default::default(),
@@ -486,7 +486,7 @@ impl<S: Storage> Core<S> {
                     batch.delete(companion);
                 }
                 self.commit_batch(batch).await?;
-                self.metrics.lock().unwrap().expired_keys += 1;
+                self.metrics.local().expired_keys += 1;
                 self.notify_expired(full_key);
                 Ok(None)
             }
@@ -710,7 +710,7 @@ impl<S: Storage> Core<S> {
         }
         if !gone.is_empty() {
             self.commit_batch(expired).await?;
-            self.metrics.lock().unwrap().expired_keys += gone.len() as u64;
+            self.metrics.local().expired_keys += gone.len() as u64;
             for full in gone {
                 self.notify_expired(full);
             }
@@ -786,7 +786,7 @@ impl<S: Storage> Core<S> {
     /// `get`: the string value of `key`, or `None`.
     #[ssdb_macros::operation(("get", true))]
     pub async fn get(&self, key: &str) -> Result<Option<Value>> {
-        if self.cache.lock().unwrap().enabled {
+        if self.cache.enabled {
             return self.cached_get(key).await;
         }
         let full = keys::storage_key("s", key, None);
@@ -1024,7 +1024,7 @@ impl<S: Storage> Core<S> {
                 stats.deleted += 1;
             }
         }
-        self.metrics.lock().unwrap().cleanup(stats.deleted as u64);
+        self.metrics.local().cleanup(stats.deleted as u64);
         Ok(stats)
     }
 

@@ -4,7 +4,14 @@ use crate::{
     js_json::number_to_string,
 };
 use ssdb_storage::Storage;
-use std::{fmt::Write, time::Instant};
+use std::{
+    fmt::Write,
+    sync::{
+        Mutex, MutexGuard,
+        atomic::{AtomicU64, AtomicUsize, Ordering},
+    },
+    time::Instant,
+};
 
 const N: usize = 121;
 const BOUNDS: [f64; 16] = [
@@ -40,6 +47,14 @@ impl Histogram {
         self.count += 1;
         self.sum += ms;
         self.max = self.max.max(ms);
+    }
+    fn merge(&mut self, other: &Self) {
+        for (n, more) in self.counts.iter_mut().zip(other.counts) {
+            *n += more;
+        }
+        self.count += other.count;
+        self.sum += other.sum;
+        self.max = self.max.max(other.max);
     }
     /// Approximate quantile, capped by the observed maximum.
     pub fn percentile(&self, q: f64) -> f64 {
@@ -83,12 +98,87 @@ pub(crate) struct Metrics {
     prev: u64,
     current: u64,
 }
-impl Metrics {
+/// The counters, split so that threads rarely wait for each other (step 18.8): each thread
+/// writes to one part, and a reader adds the parts up.
+pub(crate) struct Counters {
+    start: u64,
+    /// On the heap: together they are too large for the stack of a starting program.
+    parts: Vec<Part>,
+    connections: AtomicU64,
+    unsupported: Mutex<Vec<(String, u64)>>,
+}
+const PARTS: usize = 16;
+/// On its own cache line, so that two parts never share one.
+#[repr(align(128))]
+#[derive(Default)]
+struct Part(Mutex<Metrics>);
+
+impl Counters {
     pub(crate) fn new(start: u64) -> Self {
         Self {
             start,
-            ..Default::default()
+            parts: (0..PARTS).map(|_| Part::default()).collect(),
+            connections: Default::default(),
+            unsupported: Default::default(),
         }
+    }
+    /// This thread's part, for adding to it.
+    pub(crate) fn local(&self) -> MutexGuard<'_, Metrics> {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        thread_local! {static PART: usize = NEXT.fetch_add(1, Ordering::Relaxed) % PARTS;}
+        self.parts[PART.with(|i| *i)].0.lock().unwrap()
+    }
+    /// The sum of every part, with the operations in name order.
+    pub(crate) fn total(&self) -> Metrics {
+        let mut total = Metrics {
+            start: self.start,
+            connections: self.connections.load(Ordering::Relaxed),
+            unsupported: self.unsupported.lock().unwrap().clone(),
+            ..Default::default()
+        };
+        for part in &self.parts {
+            total.merge(&part.0.lock().unwrap());
+        }
+        total.operations.sort_by_key(|r| r.0);
+        total
+    }
+}
+impl Metrics {
+    fn merge(&mut self, other: &Self) {
+        self.reads += other.reads;
+        self.writes += other.writes;
+        self.deletes += other.deletes;
+        self.expired_keys += other.expired_keys;
+        self.bytes_read += other.bytes_read;
+        self.bytes_written += other.bytes_written;
+        self.cleanup_runs += other.cleanup_runs;
+        self.cleaned += other.cleaned;
+        self.errors += other.errors;
+        self.read_latency.merge(&other.read_latency);
+        self.write_latency.merge(&other.write_latency);
+        for (name, histogram, errors) in &other.operations {
+            let i = self.position(name);
+            self.operations[i].1.merge(histogram);
+            self.operations[i].2 += errors;
+        }
+        // Bring both to the later of the two seconds, then add.
+        let second = self.second.max(other.second);
+        let at = |m: &Self| match second - m.second {
+            0 => (m.prev, m.current),
+            1 => (m.current, 0),
+            _ => (0, 0),
+        };
+        let ((prev, current), (more_prev, more_current)) = (at(self), at(other));
+        (self.second, self.prev, self.current) = (second, prev + more_prev, current + more_current);
+    }
+    fn position(&mut self, name: &'static str) -> usize {
+        self.operations
+            .iter()
+            .position(|r| r.0 == name)
+            .unwrap_or_else(|| {
+                self.operations.push((name, Histogram::default(), 0));
+                self.operations.len() - 1
+            })
     }
     fn tick(&mut self, now: u64, n: u64) {
         let sec = now / 1000;
@@ -121,14 +211,7 @@ impl Metrics {
         self.tick(now, w + d);
     }
     fn operation(&mut self, name: &'static str, read: bool, ms: f64, failed: bool) {
-        let i = self
-            .operations
-            .iter()
-            .position(|r| r.0 == name)
-            .unwrap_or_else(|| {
-                self.operations.push((name, Histogram::default(), 0));
-                self.operations.len() - 1
-            });
+        let i = self.position(name);
         let (_, h, errors) = &mut self.operations[i];
         h.record(ms);
         if read {
@@ -168,43 +251,41 @@ impl<S: Storage> Core<S> {
         };
         let elapsed = start.elapsed().as_secs_f64() * 1000.;
         self.metrics
-            .lock()
-            .unwrap()
+            .local()
             .operation(name, read, elapsed, result.is_err());
         result
     }
     pub(crate) fn record_read(&self, len: usize) {
-        let mut m = self.metrics.lock().unwrap();
+        let mut m = self.metrics.local();
         m.reads += 1;
         m.bytes_read += len as u64;
         m.tick(self.now(), 1);
     }
     /// Record an open RESP connection.
     pub fn connection_opened(&self) {
-        self.metrics.lock().unwrap().connections += 1;
+        self.metrics.connections.fetch_add(1, Ordering::Relaxed);
     }
     /// Record a closed RESP connection.
     pub fn connection_closed(&self) {
-        let mut m = self.metrics.lock().unwrap();
-        m.connections = m.connections.saturating_sub(1);
+        self.metrics.connections.fetch_sub(1, Ordering::Relaxed);
     }
     /// Count at most 256 distinct unsupported RESP command names.
     pub fn record_unsupported_command(&self, name: &str) {
-        let mut m = self.metrics.lock().unwrap();
-        if let Some((_, n)) = m.unsupported.iter_mut().find(|(k, _)| k == name) {
+        let mut unsupported = self.metrics.unsupported.lock().unwrap();
+        if let Some((_, n)) = unsupported.iter_mut().find(|(k, _)| k == name) {
             *n += 1;
-        } else if m.unsupported.len() < 256 {
-            m.unsupported.push((name.into(), 1));
+        } else if unsupported.len() < 256 {
+            unsupported.push((name.into(), 1));
         }
     }
     /// Monotonic operation buckets for computing interval quantiles.
     pub fn latency_buckets(&self) -> [u64; N] {
-        let m = self.metrics.lock().unwrap();
+        let m = self.metrics.total();
         std::array::from_fn(|i| m.read_latency.counts[i] + m.write_latency.counts[i])
     }
     /// Render a snapshot without holding the metrics lock during formatting.
     pub fn prometheus(&self, usage: Option<u64>, free: Option<u64>, read_only: bool) -> String {
-        let m = self.metrics.lock().unwrap().clone();
+        let m = self.metrics.total();
         let (hits, misses) = self.cache_counts();
         let ratio = number_to_string(hits as f64 / (hits + misses).max(1) as f64);
         let (entries, bytes, evictions) = self.cache_gauges();
@@ -386,7 +467,7 @@ async fn metrics_node_text() {
         .await
         .unwrap();
     {
-        let mut m = db.metrics.lock().unwrap();
+        let mut m = db.metrics.local();
         for ms in [0.0005, 0.1, 0.25, 1., 2., 250., 10000.] {
             m.operation("get", true, ms, false);
         }
@@ -414,8 +495,36 @@ async fn metrics_outer_only() {
     db.incrby("counter", 1.).await.unwrap();
     assert!(db.incrby("counter", 0.5).await.is_err());
     assert_eq!(db.latency_buckets().iter().sum::<u64>(), 2);
-    let m = db.metrics.lock().unwrap();
+    let m = db.metrics.total();
     assert_eq!(m.operations.len(), 1);
     assert_eq!(m.operations[0].0, "incrby");
     assert_eq!(m.errors, 1);
+}
+/// Parts written by different threads add up, also the rate of the current second.
+#[test]
+fn metrics_parts_add_up() {
+    let counters = Counters::new(7);
+    std::thread::scope(|scope| {
+        for i in 0..2 * PARTS as u64 {
+            let counters = &counters;
+            scope.spawn(move || {
+                let mut m = counters.local();
+                m.operation("get", true, 1., i == 0);
+                m.written(1000 + i, 1, 0, 8);
+            });
+        }
+    });
+    counters.local().written(2000, 1, 0, 8);
+    let total = counters.total();
+    let threads = 2 * PARTS as u64;
+    assert_eq!((total.start, total.errors), (7, 1));
+    assert_eq!(
+        (total.writes, total.bytes_written),
+        (threads + 1, 8 * threads + 8)
+    );
+    assert_eq!(total.operations.len(), 1);
+    assert_eq!(total.operations[0].1.count, threads);
+    assert_eq!(total.rate(2000), threads);
+    assert_eq!(total.rate(3000), 1);
+    assert_eq!(total.rate(4000), 0);
 }

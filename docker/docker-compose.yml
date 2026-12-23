@@ -1,0 +1,17 @@
+# SSDiskDB 1.0 (preview) from Docker Hub:   docker compose -f docker/docker-compose.yml up -d
+# Build it here instead: add --build. The first start prints a one-time setup link: docker compose logs
+services:
+  ssdiskdb:
+    image: manoj20002/ssdiskdb:1.0.0-dev
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    ports:
+      - "127.0.0.1:8970:8970" # dashboard
+      - "8971:8971" # HTTP API
+      - "8972:8972" # gRPC
+    volumes:
+      - ssdiskdb:/data
+    restart: unless-stopped
+volumes:
+  ssdiskdb:

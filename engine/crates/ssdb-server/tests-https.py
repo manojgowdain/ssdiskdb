@@ -21,12 +21,14 @@ with tempfile.TemporaryDirectory(prefix="ssdb-https-") as directory:
     subprocess.run([openssl,"req","-x509","-newkey","rsa:2048","-nodes","-keyout",str(key),"-out",str(cert),"-days","1","-subj","/CN=localhost","-addext","subjectAltName=IP:127.0.0.1,DNS:localhost"],check=True,capture_output=True)
     half=subprocess.run([str(exe),"--path",str(data),"--tls-key",str(key)],capture_output=True,text=True)
     assert half.returncode!=0 and "requires both --tls-key and --tls-cert" in half.stderr
+    data.mkdir(exist_ok=True)
+    shutil.copyfile(root/"conformance/corpus/sqlite/v0.5-config.sqlite",data/"ssdiskdb-config.sqlite")
+    with contextlib.closing(sqlite3.connect(data/"ssdiskdb-config.sqlite")) as db:
+        db.execute("INSERT INTO servers VALUES ('tls-app','tls-app-key-1','allowed',1)");db.commit()
     p=subprocess.Popen([str(exe),"--path",str(data),"--host","127.0.0.1","--port","0","--tls-key",str(key),"--tls-cert",str(cert)],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name=="nt" else 0)
     try:
-        line=p.stdout.readline();print(line.strip());assert 'protocol="https"' in line
+        line=next(line for line in p.stdout if "SSDiskDB engine started" in line);print(line.strip());assert 'protocol="https"' in line
         port=int(re.search(r"127\.0\.0\.1:(\d+)",line).group(1))
-        with contextlib.closing(sqlite3.connect(data/"ssdiskdb-config.sqlite")) as db:
-            db.execute("INSERT INTO servers VALUES ('tls-app','tls-app-key-1','allowed',1)");db.commit()
         context=ssl.create_default_context(cafile=str(cert))
         auth={"X-Server-Id":"tls-app","X-API-Key":"tls-app-key-1"}
         def request(method,path,body=None,headers=None,context=context):

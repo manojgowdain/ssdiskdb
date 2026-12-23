@@ -72,7 +72,7 @@ impl<S: Storage> Core<S> {
     /// Snapshot counters and latency summaries, sorted by operation name.
     #[ssdb_macros::operation(("stats",true))]
     pub async fn stats(&self) -> Result<Value> {
-        let mut m = self.metrics.lock().unwrap().clone();
+        let mut m = self.metrics.total();
         let now = self.now();
         let rate = m.rate(now);
         let (hits, misses) = self.cache_counts();
@@ -160,9 +160,7 @@ impl<S: Storage> Core<S> {
         add(
             &mut report,
             "uptimeMs",
-            n(self
-                .now()
-                .saturating_sub(self.metrics.lock().unwrap().start)),
+            n(self.now().saturating_sub(self.metrics.total().start)),
         );
         add(&mut report, "disk", disk);
         add(&mut report, "cache", self.cache_stats());

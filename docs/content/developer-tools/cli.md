@@ -61,9 +61,13 @@ This opens the database, starts the dashboard on port 8971 and gRPC on port 8972
 | `--port <port>` | `SSDISKDB_PORT` | `8971`: dashboard and HTTP API |
 | `--grpc-port <port>` | | `8972` |
 | `--host <address>` | `SSDISKDB_HOST` | `0.0.0.0` (every network interface). Use `127.0.0.1` to accept this computer only. |
-| `--cache <n>` | `SSDISKDB_CACHE_ENTRIES` | Off. Keeps up to n hot records in memory. |
+| `--memory <bytes>` | `SSDISKDB_MEMORY` | 1.0 engine: the RAM budget for caches and write buffers. By default an eighth of the RAM of the machine or container, between 16 and 256 MiB. |
+| `--cache <n>` | `SSDISKDB_CACHE_ENTRIES` | Most hot records kept in memory; `0` turns the value cache off. In 1.0 it is on, within `--memory`; in 0.x it is off unless this is set. |
 | `--cache-policy lru\|lfu` | `SSDISKDB_CACHE_POLICY` | `lru`, with `--cache` |
-| `--cache-max-bytes <n>` | `SSDISKDB_CACHE_MAX_BYTES` | Also bounds the cache by approximate bytes |
+| `--cache-max-bytes <n>` | `SSDISKDB_CACHE_MAX_BYTES` | Bounds the cache by approximate bytes (1.0: half of `--memory`) |
+| `--block-cache-size <bytes>` | `SSDISKDB_BLOCK_CACHE_SIZE` | 1.0 engine: LevelDB's cache of table blocks (three eighths of `--memory`) |
+| `--write-buffer-size <bytes>` | `SSDISKDB_WRITE_BUFFER_SIZE` | 1.0 engine: LevelDB's write buffer, of which two can exist (a sixteenth of `--memory`). Larger buffers mean fewer, larger table files and a longer start after a crash. |
+| `--bloom-bits-per-key <n>` | `SSDISKDB_BLOOM_BITS_PER_KEY` | 1.0 engine: filters that skip disk reads for missing keys. Files written earlier get one when they are compacted. |
 | `--durability async\|sync` | `SSDISKDB_DURABILITY` | `async`. `sync` waits for the disk on every write, to survive power loss. |
 | `--read-only` | | Rejects every client write |
 | `--resp-port <port>` | `SSDISKDB_RESP_PORT` | Off. Opens the Redis-protocol port. |
@@ -77,7 +81,6 @@ This opens the database, starts the dashboard on port 8971 and gRPC on port 8972
 | | `SSDISKDB_BACKUP_PASSPHRASE` | Encrypts scheduled backups |
 | | `SSDISKDB_USERNAME`, `SSDISKDB_PASSWORD` | Create the admin account on first start, if none exists |
 | | `SSDISKDB_METRICS_TOKEN` | Bearer token for `GET /metrics` ([Monitoring](/monitoring/)) |
-| | `OTEL_EXPORTER_OTLP_ENDPOINT` | Sends OpenTelemetry traces there; off by default ([Tracing](/monitoring/#tracing)) |
 
 ```bash
 ssdiskdb start --path ./data --port 8971 --grpc-port 8972 \

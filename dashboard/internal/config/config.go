@@ -31,6 +31,7 @@ const (
 	EnvEngineAdminAddr = "SSDISKDB_ENGINE_ADMIN_ADDR"
 	EnvEngineTokenFile = "SSDISKDB_ENGINE_ADMIN_TOKEN_FILE"
 	EnvEngineConfigDB  = "SSDISKDB_ENGINE_CONFIG_DB"
+	EnvSelfSigned      = "SSDISKDB_DASHBOARD_TLS_SELF_SIGNED"
 )
 
 // Config is everything the dashboard needs to start.
@@ -49,6 +50,9 @@ type Config struct {
 	// EngineConfigDB is the engine's ssdiskdb-config.sqlite. The first start
 	// imports accounts from it (read-only) when dashboard.sqlite is missing.
 	EngineConfigDB string
+	// SelfSigned makes a certificate on the first start when there is none,
+	// so the dashboard serves HTTPS.
+	SelfSigned bool
 	// ShutdownTimeout bounds how long in-flight requests may take after a
 	// stop signal.
 	ShutdownTimeout time.Duration
@@ -114,6 +118,13 @@ func Load(args []string, getenv func(string) string, stderr io.Writer) (Config, 
 	if v := getenv(EnvEngineConfigDB); v != "" {
 		cfg.EngineConfigDB = v
 	}
+	if v := getenv(EnvSelfSigned); v != "" {
+		on, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("%s: %q is not true or false", EnvSelfSigned, v)
+		}
+		cfg.SelfSigned = on
+	}
 
 	fs := flag.NewFlagSet("ssdiskdb-dashboard", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -123,6 +134,7 @@ func Load(args []string, getenv func(string) string, stderr io.Writer) (Config, 
 	fs.StringVar(&cfg.EngineAdminAddr, "engine-admin", cfg.EngineAdminAddr, "engine admin API, host:port (or "+EnvEngineAdminAddr+")")
 	fs.StringVar(&cfg.EngineTokenFile, "engine-token-file", cfg.EngineTokenFile, "file with the engine admin token (or "+EnvEngineTokenFile+")")
 	fs.StringVar(&cfg.EngineConfigDB, "engine-config-db", cfg.EngineConfigDB, "the engine's ssdiskdb-config.sqlite, imported read-only on first start (or "+EnvEngineConfigDB+")")
+	fs.BoolVar(&cfg.SelfSigned, "tls-self-signed", cfg.SelfSigned, "serve HTTPS with a certificate made on the first start, when none was uploaded (or "+EnvSelfSigned+")")
 	fs.DurationVar(&cfg.ShutdownTimeout, "shutdown-timeout", cfg.ShutdownTimeout, "how long requests may finish after a stop signal")
 	fs.BoolVar(&cfg.ShowVersion, "version", false, "print the version and exit")
 	if err := fs.Parse(args); err != nil {

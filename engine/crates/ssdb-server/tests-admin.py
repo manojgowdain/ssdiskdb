@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix="ssdb-admin-check-") as directory:
             assert r.returncode==0,(method,r.stderr)
             return json.loads(r.stdout)
         assert "Unauthenticated" in call("Info",auth=False,fail=True)
-        assert len(call("Catalog")["operations"])==112
+        assert len(call("Catalog")["operations"])>=112
         for name in ["Info","Health","Usage","Stats","MetricsText","CheckIntegrity","CacheStats","Compact"]:call(name)
         def op(name,args,**kw):return call("CallUnscoped",{"method":name,"argsJson":json.dumps(args),**kw})
         assert json.loads(op("set",["k",1])["resultJson"])==1

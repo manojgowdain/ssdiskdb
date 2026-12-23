@@ -16,14 +16,16 @@ pub mod errors;
 pub mod grpc;
 pub mod http;
 pub mod locks_api;
+pub mod memory;
 pub mod queues_api;
+/// Request tracing and OTLP configuration.
+pub mod request_tracing;
 mod resp;
 mod rest;
 pub mod rpc;
 pub mod scope;
 pub mod streams_api;
 mod telemetry;
-pub mod trace;
 pub mod wire;
 /// Engine version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -72,15 +74,12 @@ pub async fn run(
         }
         None => None,
     };
+    let shares = config.shares();
     let core = Arc::new(
         Core::<LevelStorage>::open_level(
             &config.path,
             config.core_options(),
-            ssdb_storage::leveldb::Options {
-                bloom_bits_per_key: config.bloom_bits_per_key,
-                block_cache_size: config.block_cache_size,
-                ..Default::default()
-            },
+            config.level_options(),
         )
         .await?,
     );
@@ -97,6 +96,25 @@ pub async fn run(
     let admin_address = admin_listener.local_addr()?;
     let token = admin::token_file(&config.path)?;
     let (stop, rx) = tokio::sync::watch::channel(false);
+    let registry = auth.clone();
+    let mut registry_stop = rx.clone();
+    let registry_task = async move {
+        loop {
+            if *registry_stop.borrow() {
+                return Ok::<(), std::io::Error>(());
+            }
+            tokio::select! {
+                _ = registry_stop.changed() => return Ok(()),
+                _ = tokio::time::sleep(std::time::Duration::from_millis(100)) => {}
+            }
+            let registry = registry.clone();
+            match tokio::task::spawn_blocking(move || registry.refresh_external()).await {
+                Ok(Ok(())) => {}
+                Ok(Err(err)) => tracing::warn!(%err, "API key registry refresh failed"),
+                Err(err) => tracing::warn!(%err, "API key registry refresh task failed"),
+            }
+        }
+    };
     let activity = http::Activity::default();
     // Schema v2 keeps the object storage secret encrypted with a key file.
     let secrets = if auth.hashed() {
@@ -188,10 +206,10 @@ pub async fn run(
         rx.clone(),
     );
     let admin_server = tonic::transport::Server::builder()
-        .layer(trace::TraceLayer::Grpc)
+        .trace_fn(request_tracing::grpc)
         .add_service(manager.service());
     let grpc = grpc::DataService::new(core.clone(), auth.clone());
-    let mut builder = tonic::transport::Server::builder().layer(trace::TraceLayer::Grpc);
+    let mut builder = tonic::transport::Server::builder().trace_fn(request_tracing::grpc);
     if let Some((cert, key)) = tls_pem {
         let identity = tonic::transport::Identity::from_pem(cert, key);
         builder =
@@ -249,6 +267,17 @@ pub async fn run(
     .into_make_service_with_connect_info::<std::net::SocketAddr>();
     tracing::info!(%address,%grpc_address,%admin_address,?resp_address,protocol=if tls.is_some(){"https"}else{"http"},
         path=%config.path.display(),version=VERSION,"SSDiskDB engine started");
+    tracing::info!(
+        value_cache_mib = shares.value_cache >> 20,
+        block_cache_mib = shares.block_cache >> 20,
+        write_buffer_mib = shares.write_buffer >> 20,
+        "memory limits (change them with --memory)"
+    );
+    if tls.is_none() && !address.ip().is_loopback() {
+        tracing::warn!(
+            "HTTP and gRPC are open to the network without TLS: API keys and data can be read on the way. Set --tls-key and --tls-cert, or put an HTTPS proxy in front"
+        );
+    }
     let http_task = async move {
         if let Some(tls) = tls {
             let handle = axum_server::Handle::new();
@@ -287,7 +316,8 @@ pub async fn run(
         admin_task,
         backup_task,
         control_task,
-        resp_task
+        resp_task,
+        registry_task
     );
     signal.abort();
     sweeper.stop().await;
@@ -365,7 +395,7 @@ mod tests {
     }
     #[test]
     fn bad_numbers_name_the_flag() {
-        for bad in ["0", "-5", "lots", "1.5"] {
+        for bad in ["-5", "lots", "1.5"] {
             let err = config::Config::load(["--cache".into(), bad.into()], Default::default())
                 .err()
                 .expect("refused")
@@ -384,5 +414,31 @@ mod tests {
         )
         .unwrap();
         assert_eq!(ok.cache, Some(100));
+    }
+    #[test]
+    fn memory_settings() {
+        let load = |args: &[&str]| {
+            config::Config::load(args.iter().map(|s| s.to_string()), Default::default()).unwrap()
+        };
+        // Automatic: on, and inside the largest budget.
+        let auto = load(&[]).shares();
+        assert!(auto.value_cache > 0);
+        assert!(auto.value_cache + auto.block_cache + 2 * auto.write_buffer <= memory::MOST);
+        let c = load(&["--memory", "67108864"]);
+        assert_eq!(c.shares(), memory::divide(64 << 20));
+        assert_eq!(c.core_options().cache.unwrap().max_bytes, 32 << 20);
+        assert_eq!(c.level_options().write_buffer_size, 4 << 20);
+        // A setting given by hand wins over its share.
+        let c = load(&["--cache", "0", "--write-buffer-size", "8388608"]);
+        assert!(c.core_options().cache.is_none());
+        assert_eq!(c.level_options().write_buffer_size, 8 << 20);
+        let c = load(&[
+            "--block-cache-size",
+            "1048576",
+            "--cache-max-bytes",
+            "2097152",
+        ]);
+        assert_eq!(c.shares().block_cache, 1 << 20);
+        assert_eq!(c.core_options().cache.unwrap().max_bytes, 2 << 20);
     }
 }

@@ -60,7 +60,7 @@ ssdiskdb start --cache 100000 --cache-policy lfu --cache-max-bytes 268435456
 </TabItem>
 </Tabs>
 
-The cache is off unless `enabled` is `true` (on a server: unless `--cache` is given). The options `negativeTtl`, `admission` and `ttl` are set in `connect` only.
+In 0.x the cache is off unless `enabled` is `true` (on a server: unless `--cache` is given). The 1.0 engine keeps it on and sizes it from the memory of the machine; `--memory` changes the limit and `--cache 0` turns it off. Data is always on disk: the cache only holds copies, so it can be lost at any time. The options `negativeTtl`, `admission` and `ttl` are set in `connect` only.
 
 | Option | Effect |
 | --- | --- |

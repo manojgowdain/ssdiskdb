@@ -30,7 +30,9 @@ Engine options are passed to ssdiskdb-server, for example:
   --port <n>            REST port (default 8971)
   --grpc-port <n>       gRPC port (default 8972)
   --admin-port <n>      loopback admin port for the CLI and dashboard (default 8973)
-  --cache <n>           keep up to n hot records in memory (or SSDISKDB_CACHE_ENTRIES)
+  --memory <bytes>      most RAM for caches and write buffers (or SSDISKDB_MEMORY; default: an
+                        eighth of this machine's RAM, between 16 and 256 MiB)
+  --cache <n>           keep at most n hot records in memory, 0 for none (or SSDISKDB_CACHE_ENTRIES)
   --resp-port <n>       port for Redis clients (default off)
   --read-only           reject client writes
   --config <file>       TOML configuration file

@@ -21,8 +21,7 @@ type Client struct {
 	conn *grpc.ClientConn
 }
 
-// Open prepares the connection. options are added to the dial options (tracing).
-func Open(address, tokenFile string, options ...grpc.DialOption) (*Client, error) {
+func Open(address, tokenFile string) (*Client, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
 		return nil, err
@@ -62,11 +61,16 @@ func Open(address, tokenFile string, options ...grpc.DialOption) (*Client, error
 	}
 	// The admin listener is on loopback. Fixed, modest HTTP/2 windows avoid
 	// growing receive buffers during long streamed backup downloads.
-	conn, err := grpc.NewClient("passthrough:///"+net.JoinHostPort(host, port), append(options,
+	options := []grpc.DialOption{
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
-		grpc.WithInitialWindowSize(256<<10),
-		grpc.WithInitialConnWindowSize(1<<20),
-		grpc.WithUnaryInterceptor(auth), grpc.WithStreamInterceptor(stream))...)
+		grpc.WithInitialWindowSize(256 << 10),
+		grpc.WithInitialConnWindowSize(1 << 20),
+		grpc.WithUnaryInterceptor(auth), grpc.WithStreamInterceptor(stream),
+	}
+	if os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT") != "" || os.Getenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT") != "" {
+		options = append(options, grpc.WithStatsHandler(traceStats{}))
+	}
+	conn, err := grpc.NewClient("passthrough:///"+net.JoinHostPort(host, port), options...)
 	if err != nil {
 		return nil, err
 	}

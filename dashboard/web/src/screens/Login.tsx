@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { api } from "../api";
 import { Brand } from "../components/Brand";
 import { Notice } from "../components/Notice";
+import { Unencrypted } from "../components/Unencrypted";
 import { errorText } from "../session";
 
 type Mode = "account" | "uri";
@@ -33,6 +34,7 @@ export function Login({ onDone }: { onDone: () => void }) {
       <form className="card narrow stack" onSubmit={submit}>
         <Brand />
         <h1>Sign in</h1>
+        <Unencrypted />
         <div className="segmented" role="tablist" aria-label="Sign-in method">
           <button type="button" role="tab" aria-selected={mode === "account"} onClick={() => setMode("account")}>Account</button>
           <button type="button" role="tab" aria-selected={mode === "uri"} onClick={() => setMode("uri")}>Connection URI</button>

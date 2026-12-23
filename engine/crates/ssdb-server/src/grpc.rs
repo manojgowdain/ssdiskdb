@@ -787,7 +787,13 @@ mod pubsub_tests {
             }
         })
         .await
-        .unwrap_or_else(|_| panic!("no {:?}", String::from_utf8_lossy(needle)));
+        .unwrap_or_else(|_| {
+            panic!(
+                "no {:?} in {:?}",
+                String::from_utf8_lossy(needle),
+                String::from_utf8_lossy(&seen)
+            )
+        });
     }
     async fn resp_as(rig: &Rig, id: &[u8], key: &[u8]) -> TcpStream {
         let mut s = TcpStream::connect(rig.resp).await.unwrap();
@@ -809,7 +815,7 @@ mod pubsub_tests {
             vec![],
             Default::default(),
         )
-        .into_make_service_with_connect_info::<SocketAddr>();
+        .into_make_service_with_connect_info::<std::net::SocketAddr>();
         tokio::spawn(async move { axum::serve(http, app).await });
         let mut grpc = client(&rig).await;
         let mut web = TcpStream::connect(http_address).await.unwrap();
@@ -834,7 +840,7 @@ mod pubsub_tests {
                 "{change}"
             );
             web.write_all(post).await.unwrap();
-            expect(&mut web, b"HTTP/1.1 401").await;
+            expect(&mut web, b"HTTP/1.1 403").await;
             redis.write_all(&command(&[b"GET", b"k"])).await.unwrap();
             expect(&mut redis, b"-NOAUTH").await;
         }

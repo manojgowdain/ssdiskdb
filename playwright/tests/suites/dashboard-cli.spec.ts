@@ -1,7 +1,7 @@
 // The Go dashboard and CLI: React unit tests, Go tests, and the CLI end-to-end script.
 import { delimiter, join } from "node:path";
 import { root } from "../../lib/stack.ts";
-import { suite } from "../../lib/suite.ts";
+import { engineBin, suite } from "../../lib/suite.ts";
 
 // cli/test-port.sh needs ssdiskdb, ssdiskdb-server and ssdiskdb-dashboard on PATH.
 const exe = process.platform === "win32" ? ".exe" : "";
@@ -16,6 +16,8 @@ suite("dashboard web: typecheck and vitest", { cwd: "dashboard/web", needs: ["np
   ] });
 suite("dashboard: go vet and go test", { cwd: "dashboard", needs: ["go"], minutes: 15, tags: ["@dashboard"],
   steps: [{ command: "go", args: ["vet", "./..."] }, { command: "go", args: ["test", "./..."] }] });
+suite("dashboard and engine: OTLP tracing", { cwd: "dashboard", needs: ["go", engineBin], minutes: 2, tags: ["@dashboard", "@engine"],
+  steps: [{ command: "go", args: ["test", "./internal/server", "-run", "^TestOTLPTracing$", "-count=1"], env: { SSDB_TRACE_ENGINE: engineBin } }] });
 suite("cli: go vet and go test", { cwd: "cli", needs: ["go"], minutes: 15, tags: ["@cli"],
   steps: [{ command: "go", args: ["vet", "./..."] }, { command: "go", args: ["test", "./..."] }] });
 suite("cli: end-to-end script (test/cli against a throwaway engine)", { cwd: ".", needs: ["bash", "go", "curl"], minutes: 20, tags: ["@cli"],

@@ -17,6 +17,7 @@ use tokio::{
     net::TcpListener,
     sync::watch,
 };
+use tracing::Instrument;
 
 mod data_commands;
 mod gate;
@@ -38,28 +39,7 @@ enum Reply {
     Many(Vec<Reply>),
     Push(Vec<Reply>),
 }
-/// The error codes a reply can start with; any other message is an `ERR`.
-const ERROR_CODES: [&str; 10] = [
-    "ERR ",
-    "NOAUTH ",
-    "WRONGPASS ",
-    "NOPROTO ",
-    "WRONGTYPE ",
-    "READONLY ",
-    "NOPERM ",
-    "EXECABORT ",
-    "NOGROUP ",
-    "BUSYGROUP ",
-];
 impl Reply {
-    /// The code of an error reply, without its message.
-    fn error_code(&self) -> Option<String> {
-        let Self::Error(message) = self else {
-            return None;
-        };
-        let code = ERROR_CODES.iter().find(|p| message.starts_with(*p));
-        Some(code.unwrap_or(&"ERR ").trim_end().to_owned())
-    }
     fn bulk(s: impl Into<Vec<u8>>) -> Self {
         Self::Bulk(Some(s.into()))
     }
@@ -79,7 +59,21 @@ impl Reply {
             Self::Simple(s) => header!("+", s),
             Self::Error(s) => {
                 let s = s.replace(['\r', '\n'], " ");
-                let code = if ERROR_CODES.iter().any(|p| s.starts_with(p)) {
+                let code = if [
+                    "ERR ",
+                    "NOAUTH ",
+                    "WRONGPASS ",
+                    "NOPROTO ",
+                    "WRONGTYPE ",
+                    "READONLY ",
+                    "NOPERM ",
+                    "EXECABORT ",
+                    "NOGROUP ",
+                    "BUSYGROUP ",
+                ]
+                .iter()
+                .any(|p| s.starts_with(p))
+                {
                     ""
                 } else {
                     "ERR "
@@ -443,8 +437,7 @@ impl Server {
             };
             crate::rpc::call(&self.core, &caller, name, Value::Array(args)).await
         } else {
-            let work = ssdb_core::dispatch::dispatch(&self.core, name, &args);
-            crate::trace::operation(name, None, work).await
+            ssdb_core::dispatch::dispatch(&self.core, name, &args).await
         }
     }
     /// Run a data command and publish its keyspace events (step 12.7): the
@@ -521,50 +514,7 @@ impl Server {
         }
         None
     }
-    /// Run a command, in a span when tracing is on (step 13.6). Connection
-    /// housekeeping (PING, AUTH, ...) and queued commands get no span.
     async fn execute(&self, ctx: &mut Context, command: &Command) -> Reply {
-        if crate::trace::enabled() {
-            let name = command
-                .first()
-                .map(|v| String::from_utf8_lossy(v).to_uppercase())
-                .unwrap_or_default();
-            let housekeeping = matches!(
-                name.as_str(),
-                "AUTH"
-                    | "CLIENT"
-                    | "COMMAND"
-                    | "CONFIG"
-                    | "DISCARD"
-                    | "ECHO"
-                    | "HELLO"
-                    | "INFO"
-                    | "MULTI"
-                    | "PING"
-                    | "PSUBSCRIBE"
-                    | "PUBSUB"
-                    | "PUNSUBSCRIBE"
-                    | "QUIT"
-                    | "RESET"
-                    | "SELECT"
-                    | "SUBSCRIBE"
-                    | "TIME"
-                    | "UNSUBSCRIBE"
-                    | "UNWATCH"
-                    | "WATCH"
-            );
-            let traced = name == "EXEC"
-                || (ctx.queued.is_none()
-                    && !housekeeping
-                    && (name == "PUBLISH" || data_commands::bounds(&name).is_some()));
-            if traced {
-                let work = Box::pin(self.execute_command(ctx, command));
-                return crate::trace::command(&name, work, Reply::error_code).await;
-            }
-        }
-        self.execute_command(ctx, command).await
-    }
-    async fn execute_command(&self, ctx: &mut Context, command: &Command) -> Reply {
         let Some(name) = command
             .first()
             .map(|v| String::from_utf8_lossy(v).to_uppercase())
@@ -1090,8 +1040,10 @@ impl Server {
                                 | "XREADGROUP"
                         )
                     });
+                    let span = crate::request_tracing::resp();
                     let reply = if blocking {
-                        let task = Box::pin(self.execute(&mut ctx, &command));
+                        let task =
+                            Box::pin(self.execute(&mut ctx, &command).instrument(span.clone()));
                         tokio::pin!(task);
                         loop {
                             tokio::select! {
@@ -1105,8 +1057,12 @@ impl Server {
                             }
                         }
                     } else {
-                        Box::pin(self.execute(&mut ctx, &command)).await
+                        Box::pin(self.execute(&mut ctx, &command).instrument(span.clone())).await
                     };
+                    if matches!(reply, Reply::Error(_)) {
+                        span.record("otel.status_code", "ERROR");
+                    }
+                    drop(span);
                     reply.encode(ctx.protocol, &mut output);
                     tokio::select! { _=stop.changed()=>break,r=stream.write_all(&output)=>r? }
                     input.drain(..used);

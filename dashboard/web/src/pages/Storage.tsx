@@ -194,7 +194,7 @@ function Engine({ report }: { report: StorageReport }) {
             <div><dt>Remembered misses</dt><dd>{compact(cache.negativeEntries)}</dd></div>
             <div><dt>Keeps</dt><dd>{cache.policy === "lfu" ? "most used (LFU)" : cache.policy === "lru" ? "most recent (LRU)" : cache.policy}</dd></div>
           </dl>
-        ) : <EmptyState icon="storage" title="The cache is off">Every read goes to the storage engine. To keep hot keys in memory, restart the server with <code>--cache 10000</code>.</EmptyState>}
+        ) : <EmptyState icon="storage" title="The cache is off">Every read goes to the storage engine. To keep hot keys in memory, restart the server without <code>--cache 0</code>.</EmptyState>}
       </section>
       <section className="panel" aria-label="Storage engine">
         <div className="panel-head"><h2>Storage engine</h2><span className="muted small">LevelDB</span></div>

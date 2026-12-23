@@ -35,7 +35,7 @@ describe("EnginePerformance", () => {
     expect(screen.getByRole("region", { name: "Engine performance" })).toHaveTextContent("64 MiB");
     expect(screen.getByRole("region", { name: "Engine performance" })).toHaveTextContent("4 KiB/s");
     expect(screen.getByLabelText(/Latency percentiles chart/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Cache hit rate and CPU chart/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Reads from RAM and CPU chart/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Resident memory chart/)).toBeInTheDocument();
     expect(screen.getByLabelText(/Disk \/ process I\/O chart/)).toBeInTheDocument();
   });
@@ -47,6 +47,14 @@ describe("EnginePerformance", () => {
     rerender(<EnginePerformance stats={makeStats(1000, 0)} disconnected source="local" />);
     expect(screen.getByText("Disconnected")).toBeInTheDocument();
     expect(screen.getByText(/Lost connection to the engine metrics endpoint/)).toBeInTheDocument();
+  });
+
+  it("keeps the share of reads from RAM while nothing is read", () => {
+    const idle = { cacheHits: 3, cacheMisses: 1, performance: { sampledAtMs: 1000 }, interval: { operationsPerSecond: 0 } } as unknown as Stats;
+    const { rerender } = render(<EnginePerformance stats={idle} source="local" />);
+    expect(screen.getByRole("region", { name: "Engine performance" })).toHaveTextContent("Reads from RAM75%");
+    rerender(<EnginePerformance stats={{ ...idle, cacheHits: 0, cacheMisses: 0 }} source="local" />);
+    expect(screen.getByRole("region", { name: "Engine performance" })).toHaveTextContent("Reads from RAMNo reads yet");
   });
 
   it("displays dashes for unavailable counters", () => {

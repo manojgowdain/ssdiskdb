@@ -42,18 +42,12 @@ serde = {version="1",features=["derive"]}
 toml = "0.8"
 tracing = "0.1"
 tracing-subscriber = "0.3"
-# Tracing (step 13.6): OTLP over HTTP, sharing the reqwest of ssdb-core.
-opentelemetry = {version="0.31",default-features=false,features=["trace","futures","internal-logs"]}
-opentelemetry_sdk = {version="0.31",default-features=false,features=["trace","internal-logs"]}
-opentelemetry-otlp = {version="0.31",default-features=false,features=["trace","http-proto","reqwest-blocking-client","reqwest-rustls-webpki-roots","internal-logs"]}
-pin-project-lite = "0.2"
-tower-layer = "0.3"
-tower-service = "0.3"
+opentelemetry-otlp = { version = "0.27", default-features = false, features = ["grpc-tonic", "trace", "tls-roots"] }
+tracing-opentelemetry = "0.28"
+opentelemetry = "0.27"
+opentelemetry_sdk = { version = "0.27", features = ["rt-tokio"] }
 
 
-
-[dev-dependencies]
-opentelemetry_sdk = {version="0.31",default-features=false,features=["trace","testing"]}
 
 [build-dependencies]
 tonic-build = "0.12"
@@ -61,7 +55,7 @@ protoc-bin-vendored = "3"
 
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = {version="0.61",features=["Win32_Foundation","Win32_System_Threading","Win32_System_ProcessStatus","Win32_Storage_FileSystem"]}
+windows-sys = {version="0.61",features=["Win32_Foundation","Win32_System_Threading","Win32_System_ProcessStatus","Win32_System_SystemInformation","Win32_Storage_FileSystem"]}
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

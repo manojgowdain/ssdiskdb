@@ -319,6 +319,8 @@ mod staged_tests {
 
     /// Slow calls take at most half of the runtime's threads; a panic is an error.
     #[test]
+    // The held lock is the slow disk; the thread that holds it runs none of the calls.
+    #[allow(clippy::await_holding_lock)]
     fn slow_calls_leave_threads_free() {
         let probe = Probe::default();
         let gate = probe.gate.clone();

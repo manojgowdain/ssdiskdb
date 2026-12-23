@@ -26,6 +26,10 @@ This is the API of an embedded Node.js database. Python and Go applications, and
 
 Clients then connect with an `ssdiskdb+https://` address. To trust a private certificate authority, pass `ssl_context=ssl.create_default_context(cafile="ca.pem")` to the Python client, or `ssdiskdb.WithTLSConfig(&tls.Config{RootCAs: pool})` to the Go client; [Connect a client over HTTPS](/guides/how-to-enable-tls/#client) shows each language in full.
 
+### The 1.0 dashboard without a certificate of your own {#self-signed}
+
+`ssdiskdb-dashboard --tls-self-signed` (or `SSDISKDB_DASHBOARD_TLS_SELF_SIGNED=true`) makes a certificate in its data folder on the first start and serves HTTPS with it. Browsers warn until you trust the certificate; compare its SHA-256 fingerprint with the one in the dashboard's log. It covers the addresses the computer had when it was made: delete the `tls` folder to make a new one. Both the engine and the dashboard log a warning when other computers can reach them without TLS.
+
 ## Limitations and trade-offs {#limitations}
 
 HTTPS support does not add automatic HTTP-to-HTTPS redirects or certificate renewal. `ssdiskdb start --tls-key FILE --tls-cert FILE` (or `SSDISKDB_TLS_KEY`/`SSDISKDB_TLS_CERT`) serves the dashboard over HTTPS and gRPC over TLS with one certificate; for anything finer, use the programmatic API or a carefully configured reverse proxy. TLS protects data in transit only; use disk encryption for data at rest.

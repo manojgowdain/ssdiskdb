@@ -25,7 +25,7 @@
 // conformance/run.sh and conformance/run.ps1 are thin wrappers around this file.
 // Exit code: 0 when every suite passes.
 import { spawn } from "node:child_process";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer, connect as tcpConnect } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -76,6 +76,8 @@ const extraEnv = {}; // set by install steps (GOWORK)
 const installed = new Map(); // folder -> install result, so each folder installs once per run
 const once = (fn) => (cwd) => { if (!installed.has(cwd)) installed.set(cwd, fn(cwd)); return installed.get(cwd); };
 const isLink = (p) => { try { return lstatSync(p).isSymbolicLink(); } catch { return false; } }; // junctions count
+/** A link to legacy/node-0.x: an older checkout left links to folders that moved or now hold the 1.0 client. */
+const linksToLegacy = (p) => { try { return isLink(p) && realpathSync(p) === realpathSync(join(root, "legacy", "node-0.x")); } catch { return false; } };
 const markerOf = (file) => { try { return readFileSync(file, "utf8").trim(); } catch { return ""; } };
 function needSdkDist() {
   if (!existsSync(join(root, "legacy", "node-0.x", "dist"))) fail("legacy/node-0.x/dist is missing: run `cd legacy/node-0.x && npm run build` first");
@@ -89,7 +91,7 @@ const installNode = once(async (cwd) => {
     if (await run("npm", ["ci", ...npmFlags], { cwd })) return false;
   }
   // A link left by an older checkout (sdk/ was renamed legacy/node-0.x/) points nowhere: link again.
-  if (client === "local" && (!isLink(pkg) || !existsSync(join(pkg, "package.json")))) {
+  if (client === "local" && !linksToLegacy(pkg)) {
     needSdkDist();
     if (await run("npm", ["install", "--no-save", ...npmFlags, "../../legacy/node-0.x"], { cwd })) return false;
   }
@@ -132,7 +134,7 @@ const installBun = once(async (cwd) => {
     rmSync(join(cwd, "node_modules"), { recursive: true, force: true });
     if (await run("bun", ["install", "--frozen-lockfile"], { cwd })) return false;
   }
-  if (client === "local" && (!isLink(pkg) || !existsSync(join(pkg, "package.json")))) {
+  if (client === "local" && !linksToLegacy(pkg)) {
     needSdkDist();
     rmSync(pkg, { recursive: true, force: true });
     symlinkSync(join(root, "legacy", "node-0.x"), pkg, "junction");

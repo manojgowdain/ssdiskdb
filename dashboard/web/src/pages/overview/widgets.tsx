@@ -51,7 +51,8 @@ function Summary({ stats, rates, counts, storage }: OverviewData) {
   const hits = stats.cacheHits ?? 0;
   const misses = stats.cacheMisses ?? 0;
   const hitRate = hits + misses > 0 ? hits / (hits + misses) : null;
-  const cacheOn = storage?.data?.cache.enabled === true;
+  const cache = storage?.data?.cache;
+  const ram = cache?.enabled ? ` · ${bytes(cache.bytes)}${cache.maxBytes ? ` of ${bytes(cache.maxBytes)}` : ""} RAM` : "";
   const namespaces = counts.data ? Object.keys(counts.data.namespaces).length : 0;
   return (
     <section className="kpis" aria-label="Summary">
@@ -66,12 +67,12 @@ function Summary({ stats, rates, counts, storage }: OverviewData) {
       <Stat label="Reads" value={compact(stats.reads ?? 0)} detail={latest ? `${formatRate(latest.reads)}/s now` : "since the server started"} />
       <Stat label="Writes" value={compact(stats.writes ?? 0)} detail={latest ? `${formatRate(latest.writes)}/s now` : "since the server started"} />
       <Stat
-        label="Cache hit rate"
-        value={hitRate === null ? (cacheOn ? "—" : "Off") : `${Math.round(hitRate * 100)}%`}
-        detail={hitRate === null
-          ? cacheOn ? "The cache is on, but nothing has been read yet."
-            : "No lookups yet. Start the server with --cache <entries> to keep hot keys in memory."
-          : `${compact(hits)} hits · ${compact(misses)} misses`}
+        label="Reads from RAM"
+        value={hitRate !== null ? `${Math.round(hitRate * 100)}%` : cache?.enabled === false ? "Off" : "No reads yet"}
+        detail={hitRate !== null
+          ? `${compact(hits)} of ${compact(hits + misses)} needed no disk${ram}`
+          : cache?.enabled === false ? "Every read goes to disk. Start the server without --cache 0 to change that."
+            : "Often-read keys are kept in memory automatically."}
       >
         {hitRate !== null && <Meter value={hitRate} />}
       </Stat>
@@ -176,15 +177,15 @@ function Cache({ storage, stats }: OverviewData) {
   return (
     <StoragePanel id="cache" storage={storage} to="storage" linkText="Cache detail">
       {({ cache }) => !cache.enabled
-        ? <EmptyState icon="storage" title="The cache is off">Restart the server with <code>--cache 10000</code> to keep the most-used keys in memory.</EmptyState>
+        ? <EmptyState icon="storage" title="The cache is off">Restart the server without <code>--cache 0</code> to keep the most-used keys in memory.</EmptyState>
         : (
           <>
-            <p className="figure-line"><strong>{compact(cache.entries)}</strong> <span className="muted">of {compact(cache.maxEntries)} entries</span></p>
-            <Meter value={cache.maxEntries ? cache.entries / cache.maxEntries : 0} />
+            <p className="figure-line"><strong>{bytes(cache.bytes)}</strong> <span className="muted">{cache.maxBytes ? `of ${bytes(cache.maxBytes)} RAM` : "of RAM"}</span></p>
+            <Meter value={cache.maxBytes ? cache.bytes / cache.maxBytes : cache.maxEntries ? cache.entries / cache.maxEntries : 0} />
             <dl className="facts panel-note">
-              <div><dt>Memory</dt><dd>about {bytes(cache.bytes)}</dd></div>
-              <div><dt>Hits</dt><dd>{compact(stats.cacheHits ?? 0)}</dd></div>
-              <div><dt>Misses</dt><dd>{compact(stats.cacheMisses ?? 0)}</dd></div>
+              <div><dt>Values kept</dt><dd>{compact(cache.entries)}</dd></div>
+              <div><dt>Read from RAM</dt><dd>{compact(stats.cacheHits ?? 0)}</dd></div>
+              <div><dt>Not in RAM</dt><dd>{compact(stats.cacheMisses ?? 0)}</dd></div>
             </dl>
           </>
         )}

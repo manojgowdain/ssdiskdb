@@ -1,221 +1,257 @@
-// Command benchload measures one workload against a running SSDiskDB engine:
-// a closed loop, one request in flight per connection, every reply checked.
-// It prints one JSON line. benchmarks/load/run.py runs the whole matrix.
+// Command load measures checked, closed-loop SSDiskDB requests on persistent connections.
 package main
 
 import (
+	"bufio"
+	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
-	"math/rand/v2"
+	"math"
 	"os"
-	"slices"
+	"sort"
+	"strings"
 	"sync"
 	"time"
+
+	sdk "github.com/manojgowdain/ssdiskdb-go"
+	"github.com/redis/go-redis/v9"
 )
 
-// client is one connection. Each method returns an error for a wrong reply.
-type client interface {
-	get(key string) (value string, found bool, err error)
-	set(key, value string) error
-	mget(keys []string) ([]string, error)
-	mset(keys, values []string) error
-	close()
+const keyCount = 1024
+
+type client struct {
+	get   func(context.Context, string) (any, error)
+	set   func(context.Context, string, string) error
+	mget  func(context.Context, ...string) ([]any, error)
+	close func() error
 }
 
-type settings struct {
-	protocol, address, id, key string
-	keys, hot, size            int
-}
-
-func keyOf(i int) string { return fmt.Sprintf("bench:%08d", i) }
-
-// valueOf is the only value a key ever has, so any read can be checked.
-func (s settings) valueOf(i int) string {
-	value := fmt.Sprintf("value-%d-", i)
-	for len(value) < s.size {
-		value += "abcdefghijklmnopqrstuvwxyz"
+func connect(ctx context.Context, transport, uri string) (client, error) {
+	if transport == "grpc" {
+		c, err := sdk.Connect(ctx, uri)
+		if err != nil {
+			return client{}, err
+		}
+		return client{
+			get: func(ctx context.Context, key string) (any, error) {
+				result, err := c.Get(ctx, key)
+				if errors.Is(err, sdk.ErrNotFound) {
+					return nil, nil
+				}
+				return result, err
+			},
+			set: func(ctx context.Context, key, value string) error {
+				ok, err := c.Set(ctx, key, value)
+				if err == nil && !ok {
+					return errors.New("SET was not applied")
+				}
+				return err
+			}, mget: c.MGet, close: c.Close,
+		}, nil
 	}
-	return value[:s.size]
-}
-
-func (s settings) connect() (client, error) {
-	if s.protocol == "resp" {
-		return newRESP(s)
+	options, err := redis.ParseURL(uri)
+	if err != nil {
+		return client{}, err
 	}
-	return newGRPC(s)
+	options.Protocol = 2
+	options.PoolSize = 1
+	options.MaxRetries = -1
+	c := redis.NewClient(options)
+	if err := c.Ping(ctx).Err(); err != nil {
+		c.Close()
+		return client{}, err
+	}
+	return client{
+		get: func(ctx context.Context, key string) (any, error) {
+			value, err := c.Get(ctx, key).Result()
+			if errors.Is(err, redis.Nil) {
+				return nil, nil
+			}
+			return value, err
+		},
+		set: func(ctx context.Context, key, value string) error {
+			answer, err := c.Set(ctx, key, value, 0).Result()
+			if err == nil && answer != "OK" {
+				return errors.New("SET did not return OK")
+			}
+			return err
+		},
+		mget:  func(ctx context.Context, keys ...string) ([]any, error) { return c.MGet(ctx, keys...).Result() },
+		close: c.Close,
+	}, nil
 }
 
-func (s settings) seed() error {
-	c, err := s.connect()
+func value(key string) string { return key + strings.Repeat("v", 64-len(key)) }
+func key(i int) string        { return fmt.Sprintf("hot:%04d", i%keyCount) }
+
+func checkedGet(ctx context.Context, c client, name string, expected any) error {
+	result, err := c.get(ctx, name)
 	if err != nil {
 		return err
 	}
-	defer c.close()
-	const page = 100
-	for start := 0; start < s.keys; start += page {
-		var keys, values []string
-		for i := start; i < min(start+page, s.keys); i++ {
-			keys = append(keys, keyOf(i))
-			values = append(values, s.valueOf(i))
-		}
-		if err := c.mset(keys, values); err != nil {
-			return err
-		}
+	if result != expected {
+		return fmt.Errorf("GET %s gave %v, expected %v", name, result, expected)
 	}
 	return nil
 }
 
-func (s settings) read(c client, i int) error {
-	value, found, err := c.get(keyOf(i))
-	if err == nil && (!found || value != s.valueOf(i)) {
-		err = fmt.Errorf("wrong value for %s", keyOf(i))
-	}
-	return err
-}
-
-// step runs one operation of the workload.
-func (s settings) step(c client, workload string, random *rand.Rand) error {
-	switch workload {
-	case "get-hot":
-		return s.read(c, random.IntN(s.hot))
-	case "get-any":
-		return s.read(c, random.IntN(s.keys))
-	case "get-missing":
-		_, found, err := c.get(fmt.Sprintf("bench:%08d:none", random.IntN(s.keys)))
-		if err == nil && found {
-			err = fmt.Errorf("a missing key was found")
+func operation(ctx context.Context, c client, op string, worker, i int) error {
+	if op == "mix" {
+		switch i % 10 {
+		case 0:
+			op = "miss"
+		case 1, 2:
+			op = "set"
+		case 3:
+			op = "mget10"
+		default:
+			op = "hot"
 		}
-		return err
+	}
+	name := key(i + worker*17)
+	switch op {
+	case "hot":
+		return checkedGet(ctx, c, name, value(name))
+	case "miss":
+		return checkedGet(ctx, c, "missing:"+name, nil)
 	case "set":
-		i := random.IntN(s.keys)
-		return c.set(keyOf(i), s.valueOf(i))
-	case "mget-10":
+		name = fmt.Sprintf("write:%02d", worker)
+		return c.set(ctx, name, value(name))
+	case "mget10":
 		keys := make([]string, 10)
-		want := make([]string, 10)
-		for n := range keys {
-			i := random.IntN(s.hot)
-			keys[n], want[n] = keyOf(i), s.valueOf(i)
+		for j := range keys {
+			keys[j] = key(i + j + worker*17)
 		}
-		values, err := c.mget(keys)
-		if err == nil && !slices.Equal(values, want) {
-			err = fmt.Errorf("wrong MGET reply")
-		}
-		return err
-	case "mix": // 80% GET of any key, 20% SET
-		i := random.IntN(s.keys)
-		if random.IntN(5) == 0 {
-			return c.set(keyOf(i), s.valueOf(i))
-		}
-		return s.read(c, i)
-	}
-	return fmt.Errorf("unknown workload %q", workload)
-}
-
-type result struct {
-	Protocol    string  `json:"protocol"`
-	Workload    string  `json:"workload"`
-	Connections int     `json:"connections"`
-	Ops         int     `json:"ops"`
-	AllOps      int     `json:"allOps"` // with the warm-up
-	Seconds     float64 `json:"seconds"`
-	PerSecond   float64 `json:"perSecond"`
-	P50         float64 `json:"p50Ms"`
-	P95         float64 `json:"p95Ms"`
-	P99         float64 `json:"p99Ms"`
-	Max         float64 `json:"maxMs"`
-}
-
-func (s settings) measure(workload string, connections int, warmup, duration time.Duration) (result, error) {
-	clients := make([]client, connections)
-	for i := range clients {
-		c, err := s.connect()
+		results, err := c.mget(ctx, keys...)
 		if err != nil {
-			return result{}, err
+			return err
 		}
-		defer c.close()
-		clients[i] = c
-	}
-	var group sync.WaitGroup
-	latencies := make([][]time.Duration, connections)
-	warm := make([]int, connections)
-	failures := make([]error, connections)
-	begin := clock() + warmup
-	end := begin + duration
-	for i, c := range clients {
-		group.Add(1)
-		go func() {
-			defer group.Done()
-			random := rand.New(rand.NewPCG(1, uint64(i)))
-			for {
-				start := clock()
-				if start > end {
-					return
-				}
-				if err := s.step(c, workload, random); err != nil {
-					failures[i] = err
-					return
-				}
-				if start < begin {
-					warm[i]++
-				} else {
-					latencies[i] = append(latencies[i], clock()-start)
-				}
+		if len(results) != len(keys) {
+			return fmt.Errorf("MGET returned %d values", len(results))
+		}
+		for j, v := range results {
+			if v != value(keys[j]) {
+				return fmt.Errorf("MGET mismatch for %s", keys[j])
 			}
+		}
+		return nil
+	}
+	return fmt.Errorf("unknown operation %q", op)
+}
+
+type workerResult struct {
+	latencies []float64
+	err       error
+}
+
+func runWindow(ctx context.Context, clients []client, op string, duration time.Duration) ([]float64, time.Duration, error) {
+	start := make(chan struct{})
+	results := make(chan workerResult, len(clients))
+	var ready sync.WaitGroup
+	ready.Add(len(clients))
+	var deadline time.Time
+	for worker, c := range clients {
+		go func() {
+			ready.Done()
+			<-start
+			result := workerResult{}
+			for i := 0; time.Now().Before(deadline); i++ {
+				begin := time.Now()
+				if err := operation(ctx, c, op, worker, i); err != nil {
+					result.err = err
+					break
+				}
+				result.latencies = append(result.latencies, float64(time.Since(begin).Nanoseconds())/1e6)
+			}
+			results <- result
 		}()
 	}
-	group.Wait()
-	for _, err := range failures {
-		if err != nil {
-			return result{}, err
-		}
+	ready.Wait()
+	begin := time.Now()
+	deadline = begin.Add(duration)
+	close(start)
+	var all []float64
+	var failures error
+	for range clients {
+		r := <-results
+		all = append(all, r.latencies...)
+		failures = errors.Join(failures, r.err)
 	}
-	seconds := (clock() - begin).Seconds()
-	all := slices.Concat(latencies...)
-	if len(all) == 0 {
-		return result{}, fmt.Errorf("no operation finished in time")
-	}
-	slices.Sort(all)
-	at := func(q float64) float64 {
-		return float64(all[min(int(q*float64(len(all))), len(all)-1)].Microseconds()) / 1000
-	}
-	total := len(all)
-	for _, n := range warm {
-		total += n
-	}
-	return result{
-		Protocol: s.protocol, Workload: workload, Connections: connections,
-		Ops: len(all), AllOps: total, Seconds: seconds, PerSecond: float64(len(all)) / seconds,
-		P50: at(.5), P95: at(.95), P99: at(.99), Max: at(1),
-	}, nil
+	return all, time.Since(begin), failures
 }
 
 func main() {
-	var s settings
-	flag.StringVar(&s.protocol, "protocol", "grpc", "grpc or resp")
-	flag.StringVar(&s.address, "address", "", "host:port of that protocol")
-	flag.StringVar(&s.id, "id", "benchmark-client", "server ID")
-	flag.IntVar(&s.keys, "keys", 100000, "keys in the data set")
-	flag.IntVar(&s.hot, "hot", 1000, "keys the hot workloads read")
-	flag.IntVar(&s.size, "size", 100, "value size in bytes")
-	workload := flag.String("workload", "get-hot", "seed, get-hot, get-any, get-missing, set, mget-10 or mix")
-	connections := flag.Int("connections", 1, "connections, one request in flight on each")
-	warmup := flag.Duration("warmup", 500*time.Millisecond, "time before measuring")
-	duration := flag.Duration("duration", 2*time.Second, "measured time")
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+func run() error {
+	transport := flag.String("transport", "grpc", "grpc or resp")
+	op := flag.String("op", "hot", "hot, miss, set, mget10, mix")
+	connections := flag.Int("clients", 1, "persistent connections")
+	duration := flag.Duration("duration", 2*time.Second, "measurement duration")
+	seed := flag.Bool("seed", false, "seed hot keys and exit")
 	flag.Parse()
-	s.key = os.Getenv("SSDB_BENCH_KEY")
-
-	fail := func(err error) {
+	if (*transport != "grpc" && *transport != "resp") || *connections < 1 || *duration <= 0 {
+		return errors.New("invalid configuration")
+	}
+	uri := os.Getenv("SSDB_BENCH_URL")
+	ctx := context.Background()
+	clients := make([]client, 0, *connections)
+	defer func() {
+		for _, c := range clients {
+			_ = c.close()
+		}
+	}()
+	for range *connections {
+		c, err := connect(ctx, *transport, uri)
 		if err != nil {
-			fmt.Fprintln(os.Stderr, "benchload:", err)
-			os.Exit(1)
+			return err
+		}
+		clients = append(clients, c)
+	}
+	if *seed {
+		for i := range keyCount {
+			name := key(i)
+			if err := clients[0].set(ctx, name, value(name)); err != nil {
+				return err
+			}
+		}
+		for i := range keyCount {
+			name := key(i)
+			if err := checkedGet(ctx, clients[0], name, value(name)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if _, _, err := runWindow(ctx, clients, *op, 200*time.Millisecond); err != nil {
+		return err
+	}
+	fmt.Println("ready")
+	// The runner samples the engine before and after this measured window.
+	if _, err := bufio.NewReader(os.Stdin).ReadString('\n'); err != nil {
+		return err
+	}
+	latencies, elapsed, err := runWindow(ctx, clients, *op, *duration)
+	if err != nil {
+		return err
+	}
+	if len(latencies) == 0 {
+		return errors.New("no completed requests")
+	}
+	if *op == "set" || *op == "mix" {
+		for worker, c := range clients {
+			name := fmt.Sprintf("write:%02d", worker)
+			if err := checkedGet(ctx, c, name, value(name)); err != nil {
+				return err
+			}
 		}
 	}
-	if *workload == "seed" {
-		fail(s.seed())
-		return
-	}
-	r, err := s.measure(*workload, *connections, *warmup, *duration)
-	fail(err)
-	fail(json.NewEncoder(os.Stdout).Encode(r))
+	sort.Float64s(latencies)
+	percentile := func(p float64) float64 { return latencies[int(math.Ceil(p*float64(len(latencies))))-1] }
+	return json.NewEncoder(os.Stdout).Encode(map[string]any{"requests": len(latencies), "seconds": elapsed.Seconds(), "opsPerSecond": float64(len(latencies)) / elapsed.Seconds(), "p50Ms": percentile(.50), "p95Ms": percentile(.95), "p99Ms": percentile(.99)})
 }

@@ -215,21 +215,21 @@ describe("overview", () => {
     expect(await within(await screen.findByRole("group", { name: "Keys" })).findByText("50K+")).toBeInTheDocument();
   });
 
-  it("show the cache hit rate, or that the cache is off", async () => {
+  it("show how many reads came from RAM, or that there were none", async () => {
     server({ "GET /api/session": () => admin, "GET /api/stats": () => ({ ...stats, cacheHits: 9, cacheMisses: 1 }), "GET /api/overview": () => counts });
     const { unmount } = render(<App />);
-    expect(await within(await screen.findByRole("group", { name: "Cache hit rate" })).findByText("90%")).toBeInTheDocument();
+    expect(await within(await screen.findByRole("group", { name: "Reads from RAM" })).findByText("90%")).toBeInTheDocument();
     unmount();
 
     server({ "GET /api/session": () => admin, "GET /api/stats": () => stats, "GET /api/overview": () => counts });
     render(<App />);
-    expect(await within(await screen.findByRole("group", { name: "Cache hit rate" })).findByText("Off")).toBeInTheDocument();
+    expect(await within(await screen.findByRole("group", { name: "Reads from RAM" })).findByText("No reads yet")).toBeInTheDocument();
   });
 
   it("keep the rest of the page when the key counts fail", async () => {
     server({ "GET /api/session": () => admin, "GET /api/stats": () => stats });
     render(<App />);
-    expect(await screen.findByRole("group", { name: "Cache hit rate" })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "Reads from RAM" })).toBeInTheDocument();
     expect(await screen.findByText(/Couldn't count the keys/)).toBeInTheDocument();
   });
 });

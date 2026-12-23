@@ -5,7 +5,11 @@ use crate::{
     value::{Value, decode_payload},
 };
 use ssdb_storage::{Batch, BatchOp, Storage};
-use std::collections::{BTreeSet, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap},
+    hash::{BuildHasher, RandomState},
+    sync::{Arc, Mutex, MutexGuard},
+};
 
 /// Eviction order.
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
@@ -51,11 +55,56 @@ struct Slot {
     frequency: u64,
     stamp: u64,
 }
-pub(crate) struct Cache {
+/// The value cache, split into parts with a lock each so that readers of different keys
+/// rarely wait for each other (step 18.8). Each part gets an equal share of the limits, so
+/// the whole never exceeds them. A small cache has one part and evicts exactly in order.
+pub(crate) struct Shards {
     pub(crate) enabled: bool,
     opts: CacheOptions,
-    slots: HashMap<String, Slot>,
-    order: BTreeSet<(u64, u64, String)>,
+    hash: RandomState,
+    shards: Vec<Mutex<Cache>>,
+}
+const SHARDS: usize = 16;
+/// Least share of a part: values larger than a part's bytes are not cached.
+const SHARD_ENTRIES: usize = 256;
+const SHARD_BYTES: usize = 4 << 20;
+impl Shards {
+    pub(crate) fn new(config: Option<CacheOptions>) -> Self {
+        let enabled = config.is_some();
+        let opts = config.clone().unwrap_or_default();
+        let mut parts = SHARDS.min(opts.max_entries / SHARD_ENTRIES);
+        if opts.max_bytes > 0 {
+            parts = parts.min(opts.max_bytes / SHARD_BYTES);
+        }
+        let parts = parts.max(1);
+        let share = config.map(|opts| CacheOptions {
+            max_entries: opts.max_entries / parts,
+            max_bytes: opts.max_bytes / parts,
+            ..opts
+        });
+        Self {
+            enabled,
+            opts,
+            hash: RandomState::new(),
+            shards: (0..parts)
+                .map(|_| Mutex::new(Cache::new(share.clone())))
+                .collect(),
+        }
+    }
+    pub(crate) fn shard(&self, key: &str) -> MutexGuard<'_, Cache> {
+        let i = self.hash.hash_one(key) as usize % self.shards.len();
+        self.shards[i].lock().unwrap()
+    }
+    fn each(&self) -> impl Iterator<Item = MutexGuard<'_, Cache>> {
+        self.shards.iter().map(|shard| shard.lock().unwrap())
+    }
+}
+pub(crate) struct Cache {
+    enabled: bool,
+    opts: CacheOptions,
+    slots: HashMap<Arc<str>, Slot>,
+    /// Next victim first: by frequency, then by stamp, which is unique.
+    order: BTreeMap<(u64, u64), Arc<str>>,
     bytes: usize,
     stamp: u64,
     evictions: u64,
@@ -72,7 +121,7 @@ impl Cache {
             enabled,
             opts,
             slots: HashMap::new(),
-            order: BTreeSet::new(),
+            order: BTreeMap::new(),
             bytes: 0,
             stamp: 0,
             evictions: 0,
@@ -83,8 +132,7 @@ impl Cache {
     }
     fn remove(&mut self, key: &str) -> Option<Slot> {
         let slot = self.slots.remove(key)?;
-        self.order
-            .remove(&(slot.frequency, slot.stamp, key.to_owned()));
+        self.order.remove(&(slot.frequency, slot.stamp));
         self.bytes -= slot.size;
         Some(slot)
     }
@@ -103,15 +151,13 @@ impl Cache {
             self.remove(key);
             return None;
         }
-        self.order
-            .remove(&(slot.frequency, slot.stamp, key.to_owned()));
+        let name = self.order.remove(&(slot.frequency, slot.stamp))?;
         self.stamp += 1;
         slot.stamp = self.stamp;
         if self.opts.policy == Policy::Lfu {
             slot.frequency += 1;
         }
-        self.order
-            .insert((slot.frequency, slot.stamp, key.to_owned()));
+        self.order.insert((slot.frequency, slot.stamp), name);
         Some((!slot.negative).then(|| slot.record.clone()))
     }
     fn insert(&mut self, key: &str, record: Record, now: u64) -> bool {
@@ -156,9 +202,10 @@ impl Cache {
         }
         self.stamp += 1;
         self.bytes += size;
-        self.order.insert((frequency, self.stamp, key.to_owned()));
+        let name: Arc<str> = key.into();
+        self.order.insert((frequency, self.stamp), name.clone());
         self.slots.insert(
-            key.to_owned(),
+            name,
             Slot {
                 negative,
                 record,
@@ -168,7 +215,7 @@ impl Cache {
             },
         );
         while self.slots.len() > self.opts.max_entries || (max > 0 && self.bytes > max) {
-            let victim = self.order.first().unwrap().2.clone();
+            let victim = self.order.first_key_value().unwrap().1.clone();
             self.remove(&victim);
             self.evictions += 1;
         }
@@ -206,9 +253,9 @@ impl<S: Storage> Core<S> {
         for waiter in woken {
             waiter.notify_one();
         }
-        let mut cache = self.cache.lock().unwrap();
         for key in touched {
             if let Ok(k) = std::str::from_utf8(&key) {
+                let mut cache = self.cache.shard(k);
                 cache.seen.remove(k);
                 cache.remove(k);
             }
@@ -243,7 +290,7 @@ impl<S: Storage> Core<S> {
         if rename {
             deletes = 0;
         }
-        let mut m = self.metrics.lock().unwrap();
+        let mut m = self.metrics.local();
         if single {
             m.written(self.now(), writes, deletes, bytes)
         } else {
@@ -263,38 +310,44 @@ impl<S: Storage> Core<S> {
                 None => Ok(None),
             };
         }
-        if let Some(hit) = self.cache.lock().unwrap().get(&full, self.now()) {
+        if let Some(hit) = self.cache.shard(&full).get(&full, self.now()) {
             return Ok(hit.map(|r| decode_payload(&r.payload)).transpose()?);
         }
         let Some(record) = self.read_live_record(&full).await? else {
             self.cache
-                .lock()
-                .unwrap()
+                .shard(&full)
                 .admit(&full, None, self.now(), false);
             return Ok(None);
         };
         self.record_read(record.payload.len());
         let value = decode_payload(&record.payload)?;
-        self.cache.lock().unwrap().insert(&full, record, self.now());
+        self.cache.shard(&full).insert(&full, record, self.now());
         Ok(Some(value))
     }
 }
 impl<S: Storage> Core<S> {
     pub(crate) fn cache_gauges(&self) -> (usize, usize, u64) {
-        let c = self.cache.lock().unwrap();
-        (c.slots.len(), c.bytes, c.evictions)
+        self.cache.each().fold((0, 0, 0), |sum, c| {
+            (sum.0 + c.slots.len(), sum.1 + c.bytes, sum.2 + c.evictions)
+        })
     }
     /// Cache lookup totals before interval differencing.
     pub fn cache_counts(&self) -> (u64, u64) {
-        let c = self.cache.lock().unwrap();
-        (c.hits, c.misses)
+        self.cache
+            .each()
+            .fold((0, 0), |sum, c| (sum.0 + c.hits, sum.1 + c.misses))
     }
     /// Cache occupancy and configuration in Node field order.
     pub fn cache_stats(&self) -> Value {
-        let c = self.cache.lock().unwrap();
-        let opts = &c.opts;
+        let (entries, bytes, evictions) = self.cache_gauges();
+        let negative: usize = self
+            .cache
+            .each()
+            .map(|c| c.slots.values().filter(|v| v.negative).count())
+            .sum();
+        let opts = &self.cache.opts;
         Value::Object(vec![
-            ("enabled".into(), Value::Bool(c.enabled)),
+            ("enabled".into(), Value::Bool(self.cache.enabled)),
             (
                 "policy".into(),
                 Value::String(
@@ -317,8 +370,8 @@ impl<S: Storage> Core<S> {
                     .into(),
                 ),
             ),
-            ("entries".into(), Value::Number(c.slots.len() as f64)),
-            ("bytes".into(), Value::Number(c.bytes as f64)),
+            ("entries".into(), Value::Number(entries as f64)),
+            ("bytes".into(), Value::Number(bytes as f64)),
             ("maxEntries".into(), Value::Number(opts.max_entries as f64)),
             (
                 "maxBytes".into(),
@@ -328,38 +381,35 @@ impl<S: Storage> Core<S> {
                     Value::Number(opts.max_bytes as f64)
                 },
             ),
-            ("evictions".into(), Value::Number(c.evictions as f64)),
-            (
-                "negativeEntries".into(),
-                Value::Number(c.slots.values().filter(|v| v.negative).count() as f64),
-            ),
+            ("evictions".into(), Value::Number(evictions as f64)),
+            ("negativeEntries".into(), Value::Number(negative as f64)),
         ])
     }
     /// Drop entries and admission history matching a logical prefix.
     pub fn cache_clear(&self, prefix: &str) -> usize {
         let prefix = keys::storage_key("s", prefix, None);
-        let mut c = self.cache.lock().unwrap();
-        let keys: Vec<_> = c
-            .slots
-            .keys()
-            .filter(|k| k.starts_with(&prefix))
-            .cloned()
-            .collect();
-        c.seen.retain(|k, _| !k.starts_with(&prefix));
-        for k in &keys {
-            c.remove(k);
+        let mut cleared = 0;
+        for mut c in self.cache.each() {
+            let keys: Vec<_> = c
+                .slots
+                .keys()
+                .filter(|k| k.starts_with(&prefix))
+                .cloned()
+                .collect();
+            c.seen.retain(|k, _| !k.starts_with(&prefix));
+            for k in &keys {
+                c.remove(k);
+            }
+            cleared += keys.len();
         }
-        keys.len()
+        cleared
     }
     /// Warm live string keys in bounded pages, bypassing second-hit admission.
     pub async fn cache_warm(&self, prefix: &str, limit: Option<usize>) -> Result<usize> {
-        let max = {
-            let c = self.cache.lock().unwrap();
-            if !c.enabled {
-                return Ok(0);
-            }
-            limit.unwrap_or(c.opts.max_entries)
-        };
+        if !self.cache.enabled {
+            return Ok(0);
+        }
+        let max = limit.unwrap_or(self.cache.opts.max_entries);
         let mut range = crate::core::node_prefix_range(&keys::storage_key("s", prefix, None));
         let mut warmed = 0;
         while warmed < max {
@@ -382,12 +432,7 @@ impl<S: Storage> Core<S> {
                 };
                 let _guard = self.locks.lock(&k).await;
                 if let Some(r) = self.read_record(key).await? {
-                    if self
-                        .cache
-                        .lock()
-                        .unwrap()
-                        .admit(key, Some(r), self.now(), true)
-                    {
+                    if self.cache.shard(key).admit(key, Some(r), self.now(), true) {
                         warmed += 1;
                     }
                 }
@@ -426,7 +471,7 @@ mod tests {
                 db.get(key).await.unwrap();
             }
             {
-                let c = db.cache.lock().unwrap();
+                let c = db.cache.shard("s:a");
                 assert_eq!(c.evictions, 1);
                 assert_eq!(c.slots.contains_key("s:a"), policy == Policy::Lfu);
             }
@@ -485,6 +530,75 @@ mod tests {
         assert_eq!(db.cache_warm("x", Some(1)).await.unwrap(), 1);
         db.get("x").await.unwrap();
         assert_eq!(db.cache_counts(), (32, 4));
+    }
+    /// Many keys and threads: the total never exceeds the limits, and a reader never sees a
+    /// value older than the last finished write.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn cache_shards_keep_limits_and_never_go_stale() {
+        let (max_entries, max_bytes) = (4096, 16 << 20);
+        let db = Arc::new(
+            Core::open(
+                MemStorage::new(),
+                CoreOptions {
+                    cache: Some(CacheOptions {
+                        max_entries,
+                        max_bytes,
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap(),
+        );
+        assert_eq!(db.cache.shards.len(), 4);
+        let mut tasks = tokio::task::JoinSet::new();
+        for task in 0..8 {
+            let db = db.clone();
+            tasks.spawn(async move {
+                for i in 0..1500 {
+                    let key = format!("k{task}:{i}");
+                    db.set(&key, &Value::Number(i as f64), &Default::default())
+                        .await
+                        .unwrap();
+                    db.get(&key).await.unwrap();
+                }
+            });
+        }
+        let done = Arc::new(std::sync::atomic::AtomicU64::new(0));
+        for reader in 0..5 {
+            let (db, done) = (db.clone(), done.clone());
+            tasks.spawn(async move {
+                use std::sync::atomic::Ordering::SeqCst;
+                for i in 1..=2000u64 {
+                    if reader == 0 {
+                        db.set("hot", &Value::Number(i as f64), &Default::default())
+                            .await
+                            .unwrap();
+                        done.store(i, SeqCst);
+                    } else {
+                        let least = done.load(SeqCst) as f64;
+                        match db.get("hot").await.unwrap() {
+                            Some(Value::Number(n)) => assert!(n >= least, "{n} < {least}"),
+                            other => assert!(least == 0., "{other:?}"),
+                        }
+                    }
+                }
+            });
+        }
+        while let Some(r) = tasks.join_next().await {
+            r.unwrap();
+        }
+        let (entries, bytes, evictions) = db.cache_gauges();
+        assert!(entries <= max_entries && bytes <= max_bytes);
+        assert!(evictions > 0);
+        for shard in db.cache.each() {
+            assert_eq!(shard.order.len(), shard.slots.len());
+            assert_eq!(
+                shard.bytes,
+                shard.slots.values().map(|s| s.size).sum::<usize>()
+            );
+        }
     }
     #[test]
     fn cache_bounds() {

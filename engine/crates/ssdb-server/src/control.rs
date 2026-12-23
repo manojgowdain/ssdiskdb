@@ -61,7 +61,6 @@ pub(crate) async fn serve(
     let router = Router::new()
         .route("/call", post(call))
         .layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024))
-        .layer(crate::trace::TraceLayer::Http)
         .with_state(state);
     axum::serve(listener, router)
         .with_graceful_shutdown(async move {

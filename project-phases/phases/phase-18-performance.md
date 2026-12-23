@@ -17,7 +17,7 @@ behaviour changes.
 
 ## A. Measure
 
-- [ ] **18.1 Baseline.** `benchmarks/load/`: first version of the compiled Go
+- [x] **18.1 Baseline.** `benchmarks/load/`: first version of the compiled Go
   load generator that 14.9 extends. GET (hot, missing), SET, MGET-10 and a
   mix over gRPC and RESP at 1, 8 and 64 connections, `async` and `sync`
   durability, every reply checked. Also time the layers inside the engine:
@@ -33,7 +33,7 @@ behaviour changes.
   Estimate: 5–15%.
   **Check:** release builds pass in CI on Linux, macOS and Windows; build
   time and gain recorded.
-- [ ] **18.3 API key checks in memory.** `AuthStore::authenticate`
+- [x] **18.3 API key checks in memory.** `AuthStore::authenticate`
   (`ssdb-server/src/auth.rs`) runs a SQLite query behind one global lock on
   every gRPC and HTTP request and every signed-in RESP command. Serve it from
   memory and refresh on register, block, unblock, reissue and remove. A

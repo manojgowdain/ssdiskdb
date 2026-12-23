@@ -94,18 +94,27 @@ export function EnginePerformance({
   const format = (value: number | undefined, unit: string, divisor = 1) =>
     typeof value === "number" ? (value / divisor).toLocaleString(undefined, { maximumFractionDigits: 3 }) + unit : "—";
 
+  const hits = stats?.cacheHits ?? 0;
+  const lookups = hits + (stats?.cacheMisses ?? 0);
+  // Without reads since the last sample, the share since the server started.
+  const share = interval?.cacheHitPercent ?? (lookups > 0 ? (100 * hits) / lookups : undefined);
+  const readsFromRam = share === undefined ? "No reads yet" : format(share, "%");
   const rows = [
     ["Operations per second", format(interval?.operationsPerSecond, " ops/s")],
     ["P50 latency", format(interval?.p50Ms, " ms")],
     ["P95 latency", format(interval?.p95Ms, " ms")],
     ["P99 latency", format(interval?.p99Ms, " ms")],
-    ["Cache hit rate", format(interval?.cacheHitPercent, "%")],
+    ["Reads from RAM", readsFromRam],
     ["Engine CPU", format(interval?.cpuPercent, "%")],
     ["Resident memory", format(interval?.residentBytes, " MiB", 1048576)],
     ["I/O read", format(interval?.ioReadBytesPerSecond, " KiB/s", 1024)],
     ["I/O write", format(interval?.ioWriteBytesPerSecond, " KiB/s", 1024)]
   ];
 
+  // An interval without reads has no share of its own: keep the one before it.
+  let lastShare: number | undefined;
+  const fromRam = points.map((p) => (lastShare = p.cacheHit ?? lastShare) ?? 0);
+  const everRead = points.some((p) => p.cacheHit !== undefined);
   const times = points.map((p) => p.at);
   const idle = points.length > 0 && points.every((p) => (p.ops ?? 0) === 0);
 
@@ -152,13 +161,13 @@ export function EnginePerformance({
           ]}
         />
         <LineChart
-          title="Cache hit rate and CPU"
+          title={everRead ? "Reads from RAM and CPU" : "CPU"}
           times={times}
           windowMs={windowMs}
           height={180}
           formatValue={withUnit("%")}
           series={[
-            { id: "cache", label: "Cache hit %", color: "#0ea5e9", values: seriesOf(points, (p) => p.cacheHit) },
+            ...(everRead ? [{ id: "cache", label: "Reads from RAM %", color: "#0ea5e9", values: fromRam }] : []),
             { id: "cpu", label: "CPU %", color: "#9333ea", values: seriesOf(points, (p) => p.cpu) }
           ]}
         />

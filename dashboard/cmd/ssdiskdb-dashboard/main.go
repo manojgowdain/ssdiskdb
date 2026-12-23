@@ -17,11 +17,11 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"syscall"
+	"time"
 
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/config"
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/server"
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/store"
-	"github.com/manojgowdain/ssdiskdb/dashboard/internal/tracing"
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/version"
 )
 
@@ -57,6 +57,19 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	}
 
 	log := slog.New(slog.NewTextHandler(stderr, nil))
+	provider, err := server.StartTracing(ctx, getenv)
+	if err != nil {
+		return err
+	}
+	if provider != nil {
+		defer func() {
+			flushCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			if err := provider.Shutdown(flushCtx); err != nil {
+				log.Warn("trace exporter shutdown failed", "error", err)
+			}
+		}()
+	}
 	st, imported, err := store.OpenOrImport(ctx, cfg.DataDir, cfg.EngineConfigDB)
 	if err != nil {
 		return err
@@ -71,9 +84,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	if tokenFile == "" {
 		tokenFile = filepath.Join(filepath.Dir(cfg.EngineConfigDB), "admin.token")
 	}
-	traces := tracing.Start(ctx, getenv, log)
-	defer traces.Stop(log)
-	admin, err := engine.Open(cfg.EngineAdminAddr, tokenFile, traces.DialOptions()...)
+	admin, err := engine.Open(cfg.EngineAdminAddr, tokenFile)
 	if err != nil {
 		return err
 	}
@@ -83,6 +94,16 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		return err
 	}
 	scheme := "http"
+	if cfg.SelfSigned {
+		fingerprint, err := server.EnsureSelfSignedTLS(cfg.DataDir, time.Now())
+		if err != nil {
+			_ = ln.Close()
+			return fmt.Errorf("make a certificate: %w", err)
+		}
+		if fingerprint != "" {
+			log.Info("made a self-signed certificate; browsers warn until you trust it", "sha256", fingerprint)
+		}
+	}
 	tlsCfg, err := server.LoadDashboardTLS(cfg.DataDir)
 	if err != nil {
 		_ = ln.Close()
@@ -91,8 +112,16 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	if tlsCfg != nil {
 		ln = tls.NewListener(ln, tlsCfg)
 		scheme = "https"
+	} else {
+		if cfg.SelfSigned {
+			_ = ln.Close()
+			return errors.New("the tls folder in the data folder needs both cert.pem and key.pem")
+		}
+		if server.OpenWithoutTLS(cfg.Host) {
+			log.Warn("the dashboard is open to the network without HTTPS: passwords can be read on the way. Start it with --tls-self-signed, upload a certificate, or put an HTTPS proxy in front", "host", cfg.Host)
+		}
 	}
-	handler, err := server.NewHandlerWith(ctx, st, stdout, server.Options{Engine: admin, RemoteTransport: traces.Transport})
+	handler, err := server.NewHandler(ctx, st, stdout, admin)
 	if err != nil {
 		_ = ln.Close()
 		return err
@@ -102,5 +131,5 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	if ready != nil {
 		ready <- addr
 	}
-	return server.Serve(ctx, ln, traces.Handler(handler), cfg.ShutdownTimeout, log)
+	return server.Serve(ctx, ln, server.TraceHandler(handler, provider), cfg.ShutdownTimeout, log)
 }

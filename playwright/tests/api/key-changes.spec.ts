@@ -28,7 +28,7 @@ for (const [change, path, method] of [
     const changed = await request.fetch(`${stack().dashboard.url}${path}`, { method, data: { address: ID } });
     expect(changed.ok(), await changed.text()).toBeTruthy();
 
-    expect((await get()).status()).toBe(401);
+    expect((await get()).status()).toBe(403);
     received = "";
     redis.write("GET k\r\n");
     await expect.poll(() => received).toContain("-NOAUTH");
