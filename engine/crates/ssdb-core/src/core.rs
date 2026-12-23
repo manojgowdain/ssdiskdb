@@ -12,9 +12,9 @@
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ssdb_storage::{AsyncStorage, Batch, Direction, KeyRange, Storage};
+use ssdb_storage::{AsyncStorage, Batch, Direction, Entry, KeyRange, Storage};
 
-use crate::codec::{decode_record, encode_record};
+use crate::codec::{DecodedRecord, decode_record, encode_record};
 use crate::js_json;
 use crate::keys::{self, DATA_PREFIXES};
 use crate::locks::KeyLocks;
@@ -379,6 +379,19 @@ pub fn zset_companion_keys(full_key: &str, payload: &[u8]) -> Vec<String> {
     }
 }
 
+/// The kinds with one record per field or member.
+const FIELD_KINDS: [&str; 2] = ["h", "z"];
+/// How many fields of a hash or sorted set a whole-key operation reads and writes at a time.
+const FIELD_PAGE: usize = 512;
+
+fn is_field_kind(kind: &str) -> bool {
+    FIELD_KINDS.contains(&kind)
+}
+
+fn live_at(record: &DecodedRecord<'_>, now: u64) -> bool {
+    record.expires_at.is_none_or(|at| at > now)
+}
+
 impl<S: Storage> Core<S> {
     /// Opens the data model on `storage`. A store with no record at all is a new 0.5
     /// database and gets the two format markers, as 0.5 writes them on first open.
@@ -553,12 +566,167 @@ impl<S: Storage> Core<S> {
         Ok(1)
     }
 
+    /// The one-record kinds among `kinds`: their storage keys under `key` and the values.
+    async fn single_records(
+        &self,
+        key: &str,
+        kinds: &[&str],
+    ) -> Result<(Vec<Vec<u8>>, Vec<Option<Vec<u8>>>)> {
+        let full_keys: Vec<Vec<u8>> = kinds
+            .iter()
+            .filter(|kind| !is_field_kind(kind))
+            .map(|kind| keys::storage_key(kind, key, None).into_bytes())
+            .collect();
+        let values = self.store.multi_get(full_keys.clone()).await?;
+        Ok((full_keys, values))
+    }
+
+    /// Looks at the fields of a hash or sorted set until `look` answers. Reads one snapshot
+    /// in pages that start small, so an early answer costs little.
+    async fn first_field<T>(
+        &self,
+        key: &str,
+        kind: &str,
+        mut look: impl FnMut(&DecodedRecord<'_>) -> Option<T>,
+    ) -> Result<Option<T>> {
+        let snapshot = self.store.snapshot().await?;
+        let mut range = node_prefix_range(&keys::storage_key(kind, key, None));
+        let mut page = 16;
+        loop {
+            let rows = self
+                .store
+                .iter(
+                    range.clone(),
+                    Direction::Forward,
+                    Some(page),
+                    Some(snapshot.clone()),
+                )
+                .await?;
+            if let Some(found) = rows.iter().find_map(|(_, raw)| look(&decode_record(raw))) {
+                return Ok(Some(found));
+            }
+            match rows.into_iter().nth(page - 1) {
+                Some((last, _)) => range.start = std::ops::Bound::Excluded(last),
+                None => return Ok(None),
+            }
+            page = (page * 4).min(FIELD_PAGE);
+        }
+    }
+
+    /// Changes every live record of the logical key `key` under the locks of all its records,
+    /// which are held until the last write: `change` adds the writes of one record to the
+    /// batch and says whether it changed it. Expired records are deleted. A large hash or
+    /// sorted set is read and written a page at a time. Returns how many records changed.
+    async fn change_records(
+        &self,
+        key: &str,
+        kinds: &[&str],
+        mut change: impl FnMut(&str, &DecodedRecord<'_>, &mut Batch) -> bool,
+    ) -> Result<u32> {
+        let fields: Vec<KeyRange> = kinds
+            .iter()
+            .filter(|kind| is_field_kind(kind))
+            .map(|kind| node_prefix_range(&keys::storage_key(kind, key, None)))
+            .collect();
+        let mut shards: Vec<usize> = kinds
+            .iter()
+            .filter(|kind| !is_field_kind(kind))
+            .map(|kind| {
+                self.locks
+                    .shard_of(keys::storage_key(kind, key, None).as_bytes())
+            })
+            .collect();
+        for range in &fields {
+            let mut range = range.clone();
+            loop {
+                let rows = self.fields_page(&range).await?;
+                shards.extend(rows.iter().map(|(k, _)| self.locks.shard_of(k)));
+                shards.sort_unstable();
+                shards.dedup();
+                match rows.into_iter().nth(FIELD_PAGE - 1) {
+                    Some((last, _)) => range.start = std::ops::Bound::Excluded(last),
+                    None => break,
+                }
+            }
+        }
+        let _guard = self.locks.lock_shards(shards.clone()).await;
+        let (full_keys, values) = self.single_records(key, kinds).await?;
+        let rows = full_keys
+            .into_iter()
+            .zip(values)
+            .filter_map(|(k, v)| v.map(|v| (k, v)))
+            .collect::<Vec<_>>();
+        let mut changed = self.change_page(&rows, &mut change).await?;
+        for mut range in fields {
+            loop {
+                let mut rows = self.fields_page(&range).await?;
+                let next = rows.get(FIELD_PAGE - 1).map(|(last, _)| last.clone());
+                // A field added since the first look is newer than this operation, and its
+                // lock may not be held.
+                rows.retain(|(k, _)| shards.binary_search(&self.locks.shard_of(k)).is_ok());
+                changed += self.change_page(&rows, &mut change).await?;
+                match next {
+                    Some(last) => range.start = std::ops::Bound::Excluded(last),
+                    None => break,
+                }
+            }
+        }
+        Ok(changed)
+    }
+
+    async fn fields_page(&self, range: &KeyRange) -> Result<Vec<Entry>> {
+        Ok(self
+            .store
+            .iter(range.clone(), Direction::Forward, Some(FIELD_PAGE), None)
+            .await?)
+    }
+
+    /// One page of [`change_records`](Self::change_records).
+    async fn change_page(
+        &self,
+        rows: &[Entry],
+        change: &mut impl FnMut(&str, &DecodedRecord<'_>, &mut Batch) -> bool,
+    ) -> Result<u32> {
+        let now = self.now();
+        let (mut batch, mut expired, mut gone) = (Batch::new(), Batch::new(), Vec::new());
+        let mut changed = 0;
+        for (key, raw) in rows {
+            let Ok(full) = std::str::from_utf8(key) else {
+                continue;
+            };
+            let record = decode_record(raw);
+            match record.expires_at {
+                Some(at) if at <= now => {
+                    expired
+                        .delete(full)
+                        .delete(keys::ttl_index_key(at as i64, full));
+                    for companion in zset_companion_keys(full, record.payload) {
+                        expired.delete(companion);
+                    }
+                    gone.push(full);
+                }
+                _ => changed += u32::from(change(full, &record, &mut batch)),
+            }
+        }
+        if !gone.is_empty() {
+            self.commit_batch(expired).await?;
+            self.metrics.lock().unwrap().expired_keys += gone.len() as u64;
+            for full in gone {
+                self.notify_expired(full);
+            }
+        }
+        if !batch.is_empty() {
+            self.commit_counted(batch, true, false).await?;
+        }
+        Ok(changed)
+    }
+
     /// Every storage key that can hold part of the logical key `key`: the one record of each
     /// single-record kind (whether or not it exists) and every field of a hash or sorted set.
     async fn storage_keys_of(&self, key: &str, kinds: &[&str]) -> Result<Vec<String>> {
         let mut out = Vec::new();
         for &kind in kinds {
-            if kind == "h" || kind == "z" {
+            if is_field_kind(kind) {
                 let prefix = keys::storage_key(kind, key, None);
                 for (k, _) in self
                     .store
@@ -682,12 +850,18 @@ impl<S: Storage> Core<S> {
     #[ssdb_macros::operation(("del", false))]
     pub async fn del(&self, key: &str, options: &DelOptions) -> Result<u32> {
         let kinds = Self::kinds_of_type(options.r#type.as_deref())?;
-        let full_keys = self.storage_keys_of(key, &kinds).await?;
-        let _guard = self.locks.lock_many(&full_keys).await;
-        let mut removed = 0;
-        for full in &full_keys {
-            removed += self.remove_live_record(full).await?;
-        }
+        let removed = self
+            .change_records(key, &kinds, |full, record, batch| {
+                batch.delete(full);
+                if let Some(at) = record.expires_at {
+                    batch.delete(keys::ttl_index_key(at as i64, full));
+                }
+                for companion in zset_companion_keys(full, record.payload) {
+                    batch.delete(companion);
+                }
+                true
+            })
+            .await?;
         // A deleted stream takes its consumer groups with it (Redis DEL).
         if kinds.contains(&"x") {
             self.drop_stream_groups(key).await?;
@@ -706,15 +880,14 @@ impl<S: Storage> Core<S> {
     pub async fn key_type(&self, key: &str) -> Result<&'static str> {
         let now = self.now();
         for kind in DATA_PREFIXES {
-            let full = keys::storage_key(kind, key, None);
-            let live = if kind == "h" || kind == "z" {
-                self.store
-                    .iter(node_prefix_range(&full), Direction::Forward, None, None)
+            let live = if is_field_kind(kind) {
+                // Stops at the first live field.
+                self.first_field(key, kind, |r| live_at(r, now).then_some(()))
                     .await?
-                    .iter()
-                    .any(|(_, raw)| decode_record(raw).expires_at.is_none_or(|at| at > now))
+                    .is_some()
             } else {
-                self.has_live_record(&full).await?
+                self.has_live_record(&keys::storage_key(kind, key, None))
+                    .await?
             };
             if live {
                 return Ok(keys::kind_type_name(kind).expect("a data prefix"));
@@ -728,17 +901,28 @@ impl<S: Storage> Core<S> {
     #[ssdb_macros::operation(("ttl", true))]
     pub async fn ttl(&self, key: &str) -> Result<i64> {
         let now = self.now();
-        let full_keys = self.storage_keys_of(key, &DATA_PREFIXES).await?;
-        let raw = self
-            .store
-            .multi_get(full_keys.into_iter().map(String::into_bytes).collect())
-            .await?;
         let mut remaining = -2i64;
-        for record in raw.iter().flatten().map(|r| decode_record(r)) {
-            match record.expires_at {
-                Some(at) if at <= now => {}
-                None => return Ok(-1),
-                Some(at) => remaining = remaining.max((at - now) as i64),
+        // Some(()): a live record without an expiry, so nothing else matters.
+        let mut look = |record: &DecodedRecord<'_>| match record.expires_at {
+            None => Some(()),
+            Some(at) => {
+                if at > now {
+                    remaining = remaining.max((at - now) as i64);
+                }
+                None
+            }
+        };
+        let (_, values) = self.single_records(key, &DATA_PREFIXES).await?;
+        if values
+            .iter()
+            .flatten()
+            .any(|raw| look(&decode_record(raw)).is_some())
+        {
+            return Ok(-1);
+        }
+        for kind in FIELD_KINDS {
+            if self.first_field(key, kind, &mut look).await?.is_some() {
+                return Ok(-1);
             }
         }
         Ok(remaining)
@@ -753,21 +937,23 @@ impl<S: Storage> Core<S> {
     /// Gives every live record of `key` the expiry `expires_at`, or with `None` removes it.
     /// Returns how many records changed.
     async fn set_key_expiry(&self, key: &str, expires_at: Option<u64>) -> Result<u32> {
-        let full_keys = self.storage_keys_of(key, &DATA_PREFIXES).await?;
-        let _guard = self.locks.lock_many(&full_keys).await;
-        let mut changed = 0;
-        for full in &full_keys {
-            let Some(record) = self.read_live_record(full).await? else {
-                continue;
-            };
+        self.change_records(key, &DATA_PREFIXES, |full, record, batch| {
             if expires_at.is_none() && record.expires_at.is_none() {
-                continue;
+                return false;
             }
-            self.write_record(full, &record.payload, expires_at, record.expires_at)
-                .await?;
-            changed += 1;
-        }
-        Ok(changed)
+            if let Some(previous) = record.expires_at {
+                batch.delete(keys::ttl_index_key(previous as i64, full));
+            }
+            batch.put(full, encode_record(record.payload, expires_at));
+            if let Some(at) = expires_at {
+                batch.put(keys::ttl_index_key(at as i64, full), Vec::new());
+            }
+            for companion in zset_companion_keys(full, record.payload) {
+                batch.put(companion, encode_record(&[], expires_at));
+            }
+            true
+        })
+        .await
     }
 
     /// `expire` / `pexpire`: expires the whole key, of any type, after `ttl` ms. False if it
@@ -1477,6 +1663,121 @@ mod tests {
                 .unwrap(),
             None
         );
+    }
+
+    /// Fields enough for several pages, with expired ones first, in a hash and a sorted set.
+    async fn large_key(core: &Core<MemStorage>, fields: usize) {
+        for i in 0..fields {
+            let ttl = (i < fields / 2).then_some(10.0);
+            let (field, value) = (format!("f{i:05}"), Value::Number(i as f64));
+            core.hset("big", &field, &value, ttl).await.unwrap();
+            core.zset("big", &field, i as f64, ttl).await.unwrap();
+        }
+    }
+
+    async fn dump(core: &Core<MemStorage>) -> Vec<String> {
+        let all = core.storage();
+        all.iter(KeyRange::all(), Direction::Forward, None, None)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|(k, _)| String::from_utf8(k).unwrap())
+            .filter(|k| !k.starts_with("config:"))
+            .collect()
+    }
+
+    /// Whole-key operations on keys larger than a page: every live field changes with its
+    /// index rows, expired ones go, and nothing is left behind.
+    #[tokio::test]
+    async fn whole_key_operations_cover_every_page() {
+        const FIELDS: usize = 3 * FIELD_PAGE + 7;
+        let live = FIELDS - FIELDS / 2;
+        let t = Arc::new(AtomicU64::new(1000));
+        let core = Core::open(MemStorage::new(), fixed_clock(&t))
+            .await
+            .unwrap();
+        large_key(&core, FIELDS).await;
+        assert_eq!(core.ttl("big").await.unwrap(), -1);
+        t.store(5000, Ordering::SeqCst);
+        // The live fields come after pages of expired ones.
+        assert_eq!(core.key_type("big").await.unwrap(), "hash");
+        assert_eq!(core.ttl("big").await.unwrap(), -1);
+
+        assert!(core.expire("big", 500.0).await.unwrap());
+        assert_eq!(core.ttl("big").await.unwrap(), 500);
+        let rows = dump(&core).await;
+        let count = |prefix: &str| rows.iter().filter(|k| k.starts_with(prefix)).count();
+        assert_eq!(
+            [count("h:"), count("z:"), count("zs:"), count("ttl/")],
+            [live, live, live, 2 * live],
+            "expired fields and their index rows are gone"
+        );
+        assert!(core.persist("big").await.unwrap());
+        assert!(!core.persist("big").await.unwrap());
+        assert_eq!(core.ttl("big").await.unwrap(), -1);
+        assert_eq!(core.zcard("big").await.unwrap(), live);
+
+        let only = DelOptions {
+            r#type: Some("hash".into()),
+        };
+        assert_eq!(core.del("big", &only).await.unwrap(), 1);
+        assert_eq!(core.key_type("big").await.unwrap(), "zset");
+        assert_eq!(core.del("big", &Default::default()).await.unwrap(), 1);
+        assert_eq!(dump(&core).await, Vec::<String>::new());
+        assert_eq!(core.del("big", &Default::default()).await.unwrap(), 0);
+        assert_eq!(core.ttl("big").await.unwrap(), -2);
+        assert_eq!(core.key_type("big").await.unwrap(), "none");
+    }
+
+    /// An expired key counts as absent for `del`, and its rows go.
+    #[tokio::test]
+    async fn del_of_an_expired_large_key_answers_zero() {
+        let t = Arc::new(AtomicU64::new(1000));
+        let core = Core::open(MemStorage::new(), fixed_clock(&t))
+            .await
+            .unwrap();
+        large_key(&core, FIELD_PAGE).await;
+        core.expire("big", 10.0).await.unwrap();
+        t.store(5000, Ordering::SeqCst);
+        assert_eq!(core.key_type("big").await.unwrap(), "none");
+        assert_eq!(core.ttl("big").await.unwrap(), -2);
+        assert_eq!(core.del("big", &Default::default()).await.unwrap(), 0);
+        assert_eq!(dump(&core).await, Vec::<String>::new());
+    }
+
+    /// Writers of single fields wait for `expire`: none of their values is lost.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn whole_key_changes_do_not_lose_field_writes() {
+        let core = Arc::new(
+            Core::open(MemStorage::new(), CoreOptions::default())
+                .await
+                .unwrap(),
+        );
+        let fields = 2 * FIELD_PAGE;
+        for i in 0..fields {
+            core.hset("big", &format!("f{i}"), &Value::Number(0.0), None)
+                .await
+                .unwrap();
+        }
+        let mut writers = tokio::task::JoinSet::new();
+        for w in 0..4 {
+            let core = core.clone();
+            writers.spawn(async move {
+                for i in (w..fields).step_by(4) {
+                    core.hincrby("big", &format!("f{i}"), 1.0).await.unwrap();
+                }
+            });
+        }
+        for _ in 0..5 {
+            core.expire("big", 1e6).await.unwrap();
+            core.persist("big").await.unwrap();
+        }
+        while let Some(done) = writers.join_next().await {
+            done.unwrap();
+        }
+        let all = core.hgetall("big").await.unwrap();
+        assert_eq!(all.len(), fields);
+        assert!(all.iter().all(|(_, v)| *v == Value::Number(1.0)));
     }
 
     /// The background task sweeps on its own and stops cleanly.

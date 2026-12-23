@@ -1,9 +1,18 @@
-//! Async access to any [`Storage`]: each call runs on tokio's blocking thread pool.
+//! Async access to any [`Storage`].
+//!
+//! Handing a call to tokio's blocking thread pool costs several times what a small LevelDB
+//! call takes, so small calls run in place, on the runtime's own thread (steps 18.4, 18.5).
+//! Such a call can still be slow: a read that misses the file system cache, a write that waits
+//! for a compaction. So at most half of the runtime's threads may be inside one at any moment;
+//! the calls beyond that go to the pool, and the other half keeps serving everything else.
+//! Scans without a small limit, `sync` writes and compactions always go to the pool.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::future::Future;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use crate::{Batch, BatchOp, Direction, Entry, Error, ErrorKind, KeyRange, Result, Storage};
 
@@ -49,19 +58,50 @@ fn staged_get(key: &[u8]) -> Option<Option<Vec<u8>>> {
         .flatten()
 }
 
-/// Wraps a [`Storage`] so async code can call it without blocking the reactor: every method
-/// moves its work to `tokio::task::spawn_blocking`. Cheap to clone.
+/// The most keys, entries or batch operations a call may have to run in place.
+const SMALL: usize = 32;
+/// The most bytes a batch may have to be written in place.
+const SMALL_BYTES: usize = 64 << 10;
+
+/// A call running in place; counted until it is dropped.
+struct InPlace<'a>(&'a AtomicUsize);
+
+impl<'a> InPlace<'a> {
+    /// `None` when half of this runtime's threads are already in such calls (always, on a
+    /// runtime with one thread).
+    fn enter(active: &'a AtomicUsize) -> Option<Self> {
+        let limit = tokio::runtime::Handle::current().metrics().num_workers() / 2;
+        let call = Self(active);
+        (active.fetch_add(1, Ordering::Relaxed) < limit).then_some(call)
+    }
+}
+
+impl Drop for InPlace<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::Relaxed);
+    }
+}
+
+/// Wraps a [`Storage`] so async code can call it without blocking the reactor (see the
+/// module's documentation). Cheap to clone.
 #[derive(Debug)]
 pub struct AsyncStorage<S: Storage> {
     inner: Arc<S>,
+    /// Calls running in place right now.
+    in_place: Arc<AtomicUsize>,
 }
 
 impl<S: Storage> Clone for AsyncStorage<S> {
     fn clone(&self) -> Self {
         Self {
             inner: Arc::clone(&self.inner),
+            in_place: Arc::clone(&self.in_place),
         }
     }
+}
+
+fn failed(cause: impl std::fmt::Display) -> Error {
+    Error::new(ErrorKind::Other, format!("storage task failed: {cause}"))
 }
 
 impl<S: Storage> AsyncStorage<S> {
@@ -69,6 +109,7 @@ impl<S: Storage> AsyncStorage<S> {
     pub fn new(storage: S) -> Self {
         Self {
             inner: Arc::new(storage),
+            in_place: Arc::default(),
         }
     }
 
@@ -84,12 +125,25 @@ impl<S: Storage> AsyncStorage<S> {
         let inner = Arc::clone(&self.inner);
         tokio::task::spawn_blocking(move || f(&inner))
             .await
-            .unwrap_or_else(|e| {
-                Err(Error::new(
-                    ErrorKind::Other,
-                    format!("storage task failed: {e}"),
-                ))
-            })
+            .unwrap_or_else(|e| Err(failed(e)))
+    }
+
+    /// Runs a call in place when it is `small` and few others are, else like [`Self::run`].
+    async fn run_small<T: Send + 'static>(
+        &self,
+        small: bool,
+        f: impl FnOnce(&S) -> Result<T> + Send + 'static,
+    ) -> Result<T> {
+        if small {
+            // A call in place never waits, so a long loop of them has to give way itself.
+            tokio::task::consume_budget().await;
+            if let Some(_call) = InPlace::enter(&self.in_place) {
+                // A panic becomes an error here too, as on the pool.
+                return catch_unwind(AssertUnwindSafe(|| f(&self.inner)))
+                    .unwrap_or_else(|_| Err(failed("panic")));
+            }
+        }
+        self.run(f).await
     }
 
     /// [`Storage::get`].
@@ -97,14 +151,14 @@ impl<S: Storage> AsyncStorage<S> {
         if let Some(hit) = staged_get(&key) {
             return Ok(hit);
         }
-        self.run(move |s| s.get(&key)).await
+        self.run_small(true, move |s| s.get(&key)).await
     }
 
     /// [`Storage::multi_get`].
     pub async fn multi_get(&self, keys: Vec<Vec<u8>>) -> Result<Vec<Option<Vec<u8>>>> {
         let hits: Vec<Option<Option<Vec<u8>>>> = keys.iter().map(|k| staged_get(k)).collect();
         let mut values = self
-            .run(move |s| {
+            .run_small(keys.len() <= SMALL, move |s| {
                 let refs: Vec<&[u8]> = keys.iter().map(Vec::as_slice).collect();
                 s.multi_get(&refs)
             })
@@ -131,12 +185,13 @@ impl<S: Storage> AsyncStorage<S> {
             });
             return Ok(());
         }
-        self.run(move |s| s.write(&batch, sync)).await
+        let small = !sync && batch.len() <= SMALL && batch.byte_len() <= SMALL_BYTES;
+        self.run_small(small, move |s| s.write(&batch, sync)).await
     }
 
-    /// [`Storage::snapshot`] (cheap, but taken on the blocking pool like everything else).
+    /// [`Storage::snapshot`].
     pub async fn snapshot(&self) -> Result<S::Snapshot> {
-        self.run(|s| Ok(s.snapshot())).await
+        self.run_small(true, |s| Ok(s.snapshot())).await
     }
 
     /// [`Storage::iter`].
@@ -156,9 +211,12 @@ impl<S: Storage> AsyncStorage<S> {
                     .collect()
             })
             .unwrap_or_default();
+        let small = limit.is_some_and(|n| n <= SMALL);
         if staged.is_empty() {
             return self
-                .run(move |s| s.iter(&range, direction, limit, snapshot.as_ref()))
+                .run_small(small, move |s| {
+                    s.iter(&range, direction, limit, snapshot.as_ref())
+                })
                 .await;
         }
         // Read enough from the store that the staged deletes cannot leave fewer than
@@ -228,6 +286,75 @@ mod staged_tests {
             .iter()
             .map(|(k, _)| String::from_utf8(k.clone()).unwrap())
             .collect()
+    }
+
+    /// Panics or waits on request.
+    #[derive(Default)]
+    struct Probe {
+        store: MemStorage,
+        gate: Arc<std::sync::Mutex<()>>,
+    }
+    impl Storage for Probe {
+        type Snapshot = <MemStorage as Storage>::Snapshot;
+        fn get(&self, key: &[u8]) -> Result<Option<Vec<u8>>> {
+            assert_ne!(key, b"panic");
+            if key == b"slow" {
+                drop(self.gate.lock());
+            }
+            self.store.get(key)
+        }
+        fn write(&self, batch: &Batch, sync: bool) -> Result<()> {
+            self.store.write(batch, sync)
+        }
+        fn snapshot(&self) -> Self::Snapshot {
+            self.store.snapshot()
+        }
+        fn compact(&self, range: &KeyRange) -> Result<()> {
+            self.store.compact(range)
+        }
+        fn property(&self, name: &str) -> Option<String> {
+            self.store.property(name)
+        }
+    }
+
+    /// Slow calls take at most half of the runtime's threads; a panic is an error.
+    #[test]
+    fn slow_calls_leave_threads_free() {
+        let probe = Probe::default();
+        let gate = probe.gate.clone();
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(4)
+            .enable_time()
+            .build()
+            .unwrap();
+        let store = AsyncStorage::new(probe);
+        runtime.block_on(async move {
+            let held = gate.lock().unwrap();
+            let mut slow = tokio::task::JoinSet::new();
+            for _ in 0..16 {
+                let store = store.clone();
+                slow.spawn(async move { store.get(b"slow".to_vec()).await });
+            }
+            let quick = store.clone();
+            let answered = tokio::time::timeout(
+                std::time::Duration::from_secs(10),
+                tokio::spawn(async move { quick.get(b"quick".to_vec()).await }),
+            )
+            .await;
+            assert!(answered.expect("a free thread").unwrap().is_ok());
+            assert!(store.in_place.load(Ordering::Relaxed) <= 2);
+            drop(held);
+            while let Some(done) = slow.join_next().await {
+                done.unwrap().unwrap();
+            }
+            let failure = tokio::spawn(async move {
+                let error = store.get(b"panic".to_vec()).await.unwrap_err();
+                (error, store.in_place.load(Ordering::Relaxed))
+            });
+            let (error, active) = failure.await.unwrap();
+            assert!(error.message().starts_with("storage task failed"));
+            assert_eq!(active, 0);
+        });
     }
 
     #[tokio::test]

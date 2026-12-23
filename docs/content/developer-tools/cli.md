@@ -77,6 +77,7 @@ This opens the database, starts the dashboard on port 8971 and gRPC on port 8972
 | | `SSDISKDB_BACKUP_PASSPHRASE` | Encrypts scheduled backups |
 | | `SSDISKDB_USERNAME`, `SSDISKDB_PASSWORD` | Create the admin account on first start, if none exists |
 | | `SSDISKDB_METRICS_TOKEN` | Bearer token for `GET /metrics` ([Monitoring](/monitoring/)) |
+| | `OTEL_EXPORTER_OTLP_ENDPOINT` | Sends OpenTelemetry traces there; off by default ([Tracing](/monitoring/#tracing)) |
 
 ```bash
 ssdiskdb start --path ./data --port 8971 --grpc-port 8972 \

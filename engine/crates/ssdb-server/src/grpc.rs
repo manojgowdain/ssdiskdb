@@ -713,6 +713,7 @@ mod pubsub_tests {
         grpc: std::net::SocketAddr,
         resp: std::net::SocketAddr,
         core: Arc<Core<LevelStorage>>,
+        auth: Arc<AuthStore>,
         _stop: tokio::sync::watch::Sender<bool>,
         _dir: tempfile::TempDir,
     }
@@ -740,7 +741,7 @@ mod pubsub_tests {
         tokio::spawn(crate::resp::serve(
             Some(resp),
             core.clone(),
-            auth,
+            auth.clone(),
             Default::default(),
             rx,
         ));
@@ -748,6 +749,7 @@ mod pubsub_tests {
             grpc: grpc_address,
             resp: resp_address,
             core,
+            auth,
             _stop: stop,
             _dir: dir,
         }
@@ -792,6 +794,50 @@ mod pubsub_tests {
         s.write_all(&command(&[b"AUTH", id, key])).await.unwrap();
         expect(&mut s, b"+OK\r\n").await;
         s
+    }
+    /// Step 18.3: keys are checked in memory, and a change made through the
+    /// engine applies to the very next request of an open connection.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_changed_key_is_refused_at_once_on_every_transport() {
+        let rig = rig().await;
+        let http = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let http_address = http.local_addr().unwrap();
+        let app = crate::http::router(
+            rig.core.clone(),
+            None,
+            rig.auth.clone(),
+            vec![],
+            Default::default(),
+        )
+        .into_make_service_with_connect_info::<SocketAddr>();
+        tokio::spawn(async move { axum::serve(http, app).await });
+        let mut grpc = client(&rig).await;
+        let mut web = TcpStream::connect(http_address).await.unwrap();
+        for change in ["blocked", "reissued", "removed"] {
+            rig.auth
+                .upsert_server("s1", "key-one", "allowed", 0)
+                .unwrap();
+            let get = || signed("s1", "key-one", GetRequest { key: "k".into() });
+            let post = b"POST /v1/get HTTP/1.1\r\nHost: x\r\nX-Server-Id: s1\r\nX-API-Key: key-one\r\nContent-Type: application/json\r\nContent-Length: 5\r\n\r\n[\"k\"]";
+            let mut redis = resp_as(&rig, b"s1", b"key-one").await;
+            grpc.get(get()).await.unwrap();
+            web.write_all(post).await.unwrap();
+            expect(&mut web, b"HTTP/1.1 200").await;
+            if change == "removed" {
+                assert!(rig.auth.remove_server("s1").unwrap());
+            } else {
+                rig.auth.change_server("s1", change == "reissued").unwrap();
+            }
+            assert_eq!(
+                grpc.get(get()).await.unwrap_err().code(),
+                tonic::Code::Unauthenticated,
+                "{change}"
+            );
+            web.write_all(post).await.unwrap();
+            expect(&mut web, b"HTTP/1.1 401").await;
+            redis.write_all(&command(&[b"GET", b"k"])).await.unwrap();
+            expect(&mut redis, b"-NOAUTH").await;
+        }
     }
     fn subscribe(subjects: &[&str]) -> SubscribeRequest {
         SubscribeRequest {

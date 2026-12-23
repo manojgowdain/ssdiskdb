@@ -2,7 +2,7 @@
 
 A client for [SSDiskDB](https://github.com/manojgowdain/ssdiskdb), a disk-based key-value database with Redis-like data types.
 
-It is a remote client only: it talks to a running server over gRPC (port 8972 by default), or over its HTTP API if you ask for it. It contains no database engine. It needs Java 17 or newer.
+It is a remote client only: it talks to a running server over gRPC (port 8972 by default), or over its HTTP API if you ask for it. It contains no database engine. It needs Java 25 or newer.
 
 ## Install
 

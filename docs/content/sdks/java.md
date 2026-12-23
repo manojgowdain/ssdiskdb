@@ -1,12 +1,12 @@
 ---
 title: "SSDiskDB Java Client: Install, Connect and Use It"
-description: "The SSDiskDB client for Java 17 and newer: a Maven library that connects with an ssdiskdb:// address over gRPC or HTTP and has every operation and typed errors."
+description: "The SSDiskDB client for Java 25 and newer: a Maven library that connects with an ssdiskdb:// address over gRPC or HTTP and has every operation and typed errors."
 keywords: ["SSDiskDB Java","Java key value database client","SSDiskDB Maven","Java persistent cache client","SSDiskDB Java SDK"]
 slug: /sdks/java/
 sidebar_position: 5
 ---
 
-The Java client talks to an SSDiskDB server over gRPC, or over HTTP or HTTPS if you ask for it. It has every data operation, may be shared by many threads, and stores your classes and records. It needs Java 17 or newer. It contains no database engine, so you need a running server.
+The Java client talks to an SSDiskDB server over gRPC, or over HTTP or HTTPS if you ask for it. It has every data operation, may be shared by many threads, and stores your classes and records. It needs Java 25 or newer. It contains no database engine, so you need a running server.
 
 ## Install {#install}
 

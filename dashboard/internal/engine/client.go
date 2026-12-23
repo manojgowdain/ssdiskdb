@@ -21,7 +21,8 @@ type Client struct {
 	conn *grpc.ClientConn
 }
 
-func Open(address, tokenFile string) (*Client, error) {
+// Open prepares the connection. options are added to the dial options (tracing).
+func Open(address, tokenFile string, options ...grpc.DialOption) (*Client, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
 		return nil, err
@@ -61,11 +62,11 @@ func Open(address, tokenFile string) (*Client, error) {
 	}
 	// The admin listener is on loopback. Fixed, modest HTTP/2 windows avoid
 	// growing receive buffers during long streamed backup downloads.
-	conn, err := grpc.NewClient("passthrough:///"+net.JoinHostPort(host, port),
+	conn, err := grpc.NewClient("passthrough:///"+net.JoinHostPort(host, port), append(options,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithInitialWindowSize(256<<10),
 		grpc.WithInitialConnWindowSize(1<<20),
-		grpc.WithUnaryInterceptor(auth), grpc.WithStreamInterceptor(stream))
+		grpc.WithUnaryInterceptor(auth), grpc.WithStreamInterceptor(stream))...)
 	if err != nil {
 		return nil, err
 	}

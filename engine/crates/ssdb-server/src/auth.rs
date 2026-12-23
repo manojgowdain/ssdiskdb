@@ -10,7 +10,15 @@
 use crate::access::{Caller, Rules};
 use rusqlite::{Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
-use std::{path::Path, sync::Mutex, time::Duration};
+use std::{
+    collections::HashMap,
+    path::Path,
+    sync::{
+        Arc, Mutex, RwLock,
+        atomic::{AtomicI64, AtomicU64, Ordering},
+    },
+    time::{Duration, Instant},
+};
 use subtle::ConstantTimeEq;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
@@ -28,14 +36,81 @@ const V1_TABLES: &str = "CREATE TABLE meta(key TEXT PRIMARY KEY,value TEXT NOT N
     CREATE TABLE control_endpoint(id INTEGER PRIMARY KEY CHECK(id=1),pid INTEGER NOT NULL,host TEXT NOT NULL,port INTEGER NOT NULL,token TEXT NOT NULL,started_at INTEGER NOT NULL);
     INSERT INTO meta VALUES ('legacy_leveldb_config_imported','1'),('namespace_prefix_v2','1'),('field_keys_v2','1');";
 
+/// How often a request looks for changes another program made to the file.
+const RECHECK_MS: u64 = 1000;
+
+/// A registered key as requests check it: never the key itself.
+enum StoredKey {
+    /// Schema v2.
+    Hashed { salt: Vec<u8>, digest: Vec<u8> },
+    /// SHA-256 of a plaintext key: schema v1, or a v2 row an older tool wrote
+    /// after start-up.
+    Plain([u8; 32]),
+    /// Nothing matches: no key, or a hash that cannot be read.
+    Unusable,
+}
+
+impl StoredKey {
+    fn new(hash: &str, plain: &str) -> Self {
+        if hash.is_empty() {
+            return if plain.is_empty() {
+                Self::Unusable
+            } else {
+                Self::Plain(Sha256::digest(plain.as_bytes()).into())
+            };
+        }
+        let mut parts = hash.split('$');
+        let (Some("sha256"), Some(salt), Some(digest), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            return Self::Unusable;
+        };
+        match (unhex(salt), unhex(digest)) {
+            (Some(salt), Some(digest)) => Self::Hashed { salt, digest },
+            _ => Self::Unusable,
+        }
+    }
+
+    /// Constant-time in the key.
+    fn matches(&self, key: &str) -> bool {
+        match self {
+            Self::Hashed { salt, digest } => bool::from(salted(salt, key).ct_eq(digest.as_slice())),
+            Self::Plain(digest) => bool::from(Sha256::digest(key.as_bytes()).ct_eq(digest)),
+            Self::Unusable => false,
+        }
+    }
+}
+
+/// One row of `servers`, ready to check requests against.
+struct Registration {
+    key: StoredKey,
+    allowed: bool,
+    rules: Rules,
+}
+
+/// Every registration by address.
+type Registry = HashMap<String, Registration>;
+
 /// Engine configuration database.
+///
+/// Requests are checked against a copy of `servers` in memory (step 18.3).
+/// Every change made here drops that copy first, so the next request reads
+/// the result of the change. A change another program makes to the file is noticed
+/// within [`RECHECK_MS`], with SQLite's `data_version`.
 pub struct AuthStore {
     db: Mutex<Connection>,
+    /// `None`: read it from the database before the next check.
+    registry: RwLock<Option<Arc<Registry>>>,
+    /// SQLite's `data_version` when the registry was read.
+    data_version: AtomicI64,
+    opened: Instant,
+    /// When `data_version` was last compared, in ms since `opened`.
+    checked: AtomicU64,
     /// Schema v2: keys are stored hashed.
     hashed: bool,
     /// Per-key request limits (step 13.4): the GCRA arrival time of each
     /// limited server ID, in memory (a restart starts every limit afresh).
-    limits: Mutex<std::collections::HashMap<String, f64>>,
+    limits: Mutex<HashMap<String, f64>>,
 }
 
 /// A salted SHA-256 of an API key. Generated keys carry 128 random bits, so a
@@ -55,20 +130,6 @@ fn salted(salt: &[u8], key: &str) -> [u8; 32] {
     digest.update(salt);
     digest.update(key.as_bytes());
     digest.finalize().into()
-}
-
-/// Whether `key` matches a stored hash; false for anything malformed.
-fn key_matches(stored: &str, key: &str) -> bool {
-    let mut parts = stored.split('$');
-    let (Some("sha256"), Some(salt), Some(digest), None) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
-        return false;
-    };
-    let (Some(salt), Some(digest)) = (unhex(salt), unhex(digest)) else {
-        return false;
-    };
-    bool::from(salted(&salt, key).ct_eq(digest.as_slice()))
 }
 
 fn hint(key: &str) -> String {
@@ -166,11 +227,91 @@ impl AuthStore {
                  SSDiskDB 0.5 cannot read the result"
             );
         }
-        Ok(Self {
+        let store = Self {
             db: Mutex::new(db),
+            registry: RwLock::default(),
+            data_version: AtomicI64::new(0),
+            opened: Instant::now(),
+            checked: AtomicU64::new(0),
             hashed,
             limits: Mutex::default(),
-        })
+        };
+        store.registry()?;
+        Ok(store)
+    }
+
+    /// The database, for a change to `servers`: drops the copy in memory, and
+    /// requests that need it wait until the change is done (or has failed).
+    fn lock_to_change(&self) -> Result<std::sync::MutexGuard<'_, Connection>> {
+        let db = self.lock()?;
+        *self.registry.write().map_err(|_| "Registry poisoned")? = None;
+        Ok(db)
+    }
+
+    /// Reads every registration into memory. Call it with the database locked.
+    /// If it fails, the next request tries again instead of trusting the old copy.
+    fn reload(&self, db: &Connection) -> Result<Arc<Registry>> {
+        let mut current = self.registry.write().map_err(|_| "Registry poisoned")?;
+        *current = None;
+        // Read first: a change in between is then seen as new at the next check.
+        let version = db.pragma_query_value(None, "data_version", |r| r.get(0))?;
+        let mut query = db.prepare(if self.hashed {
+            "SELECT address,api_key,status,key_hash,scopes FROM servers"
+        } else {
+            "SELECT address,api_key,status,'','' FROM servers"
+        })?;
+        let mut rows = query.query([])?;
+        let mut registry = Registry::new();
+        while let Some(row) = rows.next()? {
+            let (plain, hash): (String, String) = (row.get(1)?, row.get(3)?);
+            registry.insert(
+                row.get(0)?,
+                Registration {
+                    key: StoredKey::new(&hash, &plain),
+                    allowed: row.get::<_, String>(2)? == "allowed",
+                    // Unreadable scopes allow nothing rather than everything.
+                    rules: Rules::parse(&row.get::<_, String>(4)?)
+                        .unwrap_or_else(|_| Rules::none()),
+                },
+            );
+        }
+        let registry = Arc::new(registry);
+        self.data_version.store(version, Ordering::Relaxed);
+        *current = Some(registry.clone());
+        Ok(registry)
+    }
+
+    /// The registrations to check a request against.
+    fn registry(&self) -> Result<Arc<Registry>> {
+        let now = self.opened.elapsed().as_millis() as u64;
+        let last = self.checked.load(Ordering::Relaxed);
+        // One request a second looks; the others do not wait for it.
+        if now >= last + RECHECK_MS
+            && self
+                .checked
+                .compare_exchange(last, now, Ordering::Relaxed, Ordering::Relaxed)
+                .is_ok()
+        {
+            let db = self.lock()?;
+            let version: i64 = db.pragma_query_value(None, "data_version", |r| r.get(0))?;
+            if version != self.data_version.load(Ordering::Relaxed) {
+                return self.reload(&db);
+            }
+        }
+        if let Some(registry) = self.loaded()? {
+            return Ok(registry);
+        }
+        let db = self.lock()?;
+        // Another request may have read it while this one waited.
+        match self.loaded()? {
+            Some(registry) => Ok(registry),
+            None => self.reload(&db),
+        }
+    }
+
+    fn loaded(&self) -> Result<Option<Arc<Registry>>> {
+        let current = self.registry.read().map_err(|_| "Registry poisoned")?;
+        Ok(current.clone())
     }
 
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, Connection>> {
@@ -234,62 +375,26 @@ impl AuthStore {
         if api_key.is_empty() {
             return Ok(None);
         }
-        let db = self.lock()?;
-        let sql = if self.hashed {
-            "SELECT address,api_key,status,key_hash,scopes FROM servers WHERE address=?1"
-        } else {
-            "SELECT address,api_key,status,'','' FROM servers WHERE address=?1"
-        };
-        let lookup = |id: &str| {
-            db.query_row(sql, [id], |r| {
-                Ok((
-                    r.get::<_, String>(0)?,
-                    r.get::<_, String>(1)?,
-                    r.get::<_, String>(2)?,
-                    r.get::<_, String>(3)?,
-                    r.get::<_, String>(4)?,
-                ))
+        let registry = self.registry()?;
+        let check = |id: &str, found: &Registration| {
+            (found.key.matches(api_key) && found.allowed).then(|| Caller {
+                id: id.into(),
+                rules: found.rules.clone(),
+                throttled: None,
             })
-            .optional()
         };
-        let check =
-            |(address, plain, status, hash, scopes): (String, String, String, String, String)| {
-                let matched = if !hash.is_empty() {
-                    key_matches(&hash, api_key)
-                } else {
-                    // Schema v1, or a v2 row an older tool wrote after start-up.
-                    !plain.is_empty()
-                        && bool::from(
-                            Sha256::digest(plain.as_bytes())
-                                .ct_eq(&Sha256::digest(api_key.as_bytes())),
-                        )
-                };
-                if status != "allowed" || !matched {
-                    return None;
-                }
-                // Unreadable scopes allow nothing rather than everything.
-                let rules = Rules::parse(&scopes).unwrap_or_else(|_| Rules::none());
-                Some(Caller {
-                    id: address,
-                    rules,
-                    throttled: None,
-                })
-            };
         let claim = claim.filter(|s| !s.is_empty() && *s != "Local");
         if let Some(id) = claim {
-            if let Some(record) = lookup(id)? {
-                return Ok(check(record));
+            if let Some(found) = registry.get(id) {
+                return Ok(check(id, found));
             }
         }
         for id in [ip.strip_prefix("::ffff:").unwrap_or(ip), ip] {
-            if id.is_empty() {
-                continue;
-            }
-            if let Some(record) = lookup(id)? {
-                if claim.is_some_and(|claimed| claimed != record.0) {
+            if let Some(found) = registry.get(id).filter(|_| !id.is_empty()) {
+                if claim.is_some_and(|claimed| claimed != id) {
                     return Ok(None);
                 }
-                return Ok(check(record));
+                return Ok(check(id, found));
             }
         }
         Ok(None)
@@ -364,7 +469,7 @@ impl AuthStore {
             if !status.is_empty() && !matches!(status, "allowed" | "blocked") {
                 return Err("Server status must be 'allowed' or 'blocked'".into());
             }
-            let db = self.lock()?;
+            let db = self.lock_to_change()?;
             let changed = db.execute(
                 "UPDATE servers SET status=CASE WHEN ?2='' THEN status ELSE ?2 END WHERE address=?1",
                 (address, status),
@@ -399,7 +504,7 @@ impl AuthStore {
         } else {
             key.into()
         };
-        let db = self.lock()?;
+        let db = self.lock_to_change()?;
         if self.hashed {
             db.execute("INSERT INTO servers(address,api_key,status,registered_at,key_hash,key_hint,scopes) VALUES(?1,'',?2,?3,?4,?5,COALESCE(?6,'')) ON CONFLICT(address) DO UPDATE SET api_key='',status=excluded.status,key_hash=excluded.key_hash,key_hint=excluded.key_hint,scopes=COALESCE(?6,scopes)",
                 (address, status, now as i64, hash_key(&key)?, hint(&key), &scopes))?;
@@ -412,10 +517,10 @@ impl AuthStore {
     }
     /// Delete an identity registration.
     pub fn remove_server(&self, address: &str) -> Result<bool> {
-        Ok(self
-            .lock()?
-            .execute("DELETE FROM servers WHERE address=?1", [address])?
-            == 1)
+        let removed = self
+            .lock_to_change()?
+            .execute("DELETE FROM servers WHERE address=?1", [address])?;
+        Ok(removed == 1)
     }
     /// Toggle the server's access state or replace its API key. A new key is
     /// in the answer (shown once with hashed keys).
@@ -424,7 +529,7 @@ impl AuthStore {
         address: &str,
         reissue: bool,
     ) -> Result<Option<crate::admin::proto::Server>> {
-        let db = self.lock()?;
+        let db = self.lock_to_change()?;
         let mut fresh = None;
         if reissue {
             let key = random_api_key()?;
@@ -781,14 +886,34 @@ mod tests {
                 .is_some()
         );
         // A row an older tool writes in plaintext still works, and is hashed at the next start.
-        store.db.lock().unwrap().execute("INSERT INTO servers(address,api_key,status,registered_at) VALUES('old','old-key-1','allowed',1)", []).unwrap();
+        // The other program's change is seen without going through this store.
+        let outside = Connection::open(dir.path().join(FILE)).unwrap();
+        outside.execute("INSERT INTO servers(address,api_key,status,registered_at) VALUES('old','old-key-1','allowed',1)", []).unwrap();
+        std::thread::sleep(Duration::from_millis(RECHECK_MS + 100));
         assert!(
             store
                 .authenticate("::1", Some("old"), "old-key-1")
                 .unwrap()
                 .is_some()
         );
-        drop(store);
+        outside
+            .execute(
+                "UPDATE servers SET status='blocked' WHERE address='old'",
+                [],
+            )
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(RECHECK_MS + 100));
+        assert_eq!(
+            store.authenticate("::1", Some("old"), "old-key-1").unwrap(),
+            None
+        );
+        outside
+            .execute(
+                "UPDATE servers SET status='allowed' WHERE address='old'",
+                [],
+            )
+            .unwrap();
+        drop((store, outside));
         let store = AuthStore::open(dir.path()).unwrap();
         assert_eq!(store.list_servers().unwrap()[1].api_key, "••••ey-1");
         assert!(

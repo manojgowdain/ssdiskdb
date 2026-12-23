@@ -36,6 +36,8 @@ type authAPI struct {
 	sweep        time.Time
 	shutdown     context.Context
 	eventStreams atomic.Int32
+	// remoteTransport wraps the HTTP transport to a remote server (tracing); nil: none.
+	remoteTransport func(http.RoundTripper) http.RoundTripper
 }
 
 func randomToken() string {
@@ -49,11 +51,27 @@ func tokenHash(token string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// Options are the parts of the dashboard a caller can leave out.
+type Options struct {
+	// Engine is the admin client of the local engine.
+	Engine *engine.Client
+	// RemoteTransport wraps the HTTP transport to a remote server (tracing).
+	RemoteTransport func(http.RoundTripper) http.RoundTripper
+}
+
+// NewHandler is NewHandlerWith and only an engine client, if any.
 func NewHandler(ctx context.Context, st *store.Store, console io.Writer, clients ...*engine.Client) (http.Handler, error) {
-	a := &authAPI{remotes: make(map[string]*remoteSession), store: st, now: time.Now, attempts: make(map[string][]time.Time), shutdown: ctx}
+	var options Options
 	if len(clients) > 0 {
-		a.engine = clients[0]
+		options.Engine = clients[0]
 	}
+	return NewHandlerWith(ctx, st, console, options)
+}
+
+// NewHandlerWith returns the dashboard's routes. Without an admin account it
+// prints the setup token to console.
+func NewHandlerWith(ctx context.Context, st *store.Store, console io.Writer, options Options) (http.Handler, error) {
+	a := &authAPI{engine: options.Engine, remoteTransport: options.RemoteTransport, remotes: make(map[string]*remoteSession), store: st, now: time.Now, attempts: make(map[string][]time.Time), shutdown: ctx}
 	empty, err := a.needsSetup(ctx)
 	if err != nil {
 		return nil, err

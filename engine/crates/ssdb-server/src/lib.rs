@@ -23,6 +23,7 @@ pub mod rpc;
 pub mod scope;
 pub mod streams_api;
 mod telemetry;
+pub mod trace;
 pub mod wire;
 /// Engine version.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -186,9 +187,11 @@ pub async fn run(
         core.now(),
         rx.clone(),
     );
-    let admin_server = tonic::transport::Server::builder().add_service(manager.service());
+    let admin_server = tonic::transport::Server::builder()
+        .layer(trace::TraceLayer::Grpc)
+        .add_service(manager.service());
     let grpc = grpc::DataService::new(core.clone(), auth.clone());
-    let mut builder = tonic::transport::Server::builder();
+    let mut builder = tonic::transport::Server::builder().layer(trace::TraceLayer::Grpc);
     if let Some((cert, key)) = tls_pem {
         let identity = tonic::transport::Identity::from_pem(cert, key);
         builder =
@@ -204,27 +207,21 @@ pub async fn run(
     });
     let grpc_task = async move {
         grpc_server
-            .serve_with_incoming_shutdown(
-                tokio_stream::wrappers::TcpListenerStream::new(grpc_listener),
-                async move {
-                    if !*grpc_stop.borrow() {
-                        let _ = grpc_stop.changed().await;
-                    }
-                },
-            )
+            .serve_with_incoming_shutdown(incoming(grpc_listener), async move {
+                if !*grpc_stop.borrow() {
+                    let _ = grpc_stop.changed().await;
+                }
+            })
             .await
             .map_err(std::io::Error::other)
     };
     let admin_task = async move {
         admin_server
-            .serve_with_incoming_shutdown(
-                tokio_stream::wrappers::TcpListenerStream::new(admin_listener),
-                async move {
-                    if !*admin_stop.borrow() {
-                        let _ = admin_stop.changed().await;
-                    }
-                },
-            )
+            .serve_with_incoming_shutdown(incoming(admin_listener), async move {
+                if !*admin_stop.borrow() {
+                    let _ = admin_stop.changed().await;
+                }
+            })
             .await
             .map_err(std::io::Error::other)
     };
@@ -261,12 +258,17 @@ pub async fn run(
                 control.graceful_shutdown(Some(std::time::Duration::from_secs(10)));
             });
             let result = axum_server::from_tcp_rustls(listener.into_std()?, tls)
+                .map(|tls| tls.acceptor(axum_server::accept::NoDelayAcceptor::new()))
                 .handle(handle)
                 .serve(app)
                 .await;
             signal.abort();
             result
         } else {
+            use axum::serve::ListenerExt;
+            let listener = listener.tap_io(|stream| {
+                let _ = stream.set_nodelay(true);
+            });
             axum::serve(listener, app)
                 .with_graceful_shutdown(http_shutdown)
                 .await
@@ -294,6 +296,18 @@ pub async fn run(
     tracing::info!("SSDiskDB engine stopped");
     result?;
     Ok(())
+}
+/// The connections of a gRPC listener. `TCP_NODELAY`: an answer is sent at once instead of
+/// waiting for the client to acknowledge the one before.
+fn incoming(
+    listener: tokio::net::TcpListener,
+) -> impl tokio_stream::Stream<Item = std::io::Result<tokio::net::TcpStream>> {
+    use tokio_stream::StreamExt;
+    tokio_stream::wrappers::TcpListenerStream::new(listener).map(|stream| {
+        stream.inspect(|stream| {
+            let _ = stream.set_nodelay(true);
+        })
+    })
 }
 /// Wait for operating-system termination signals.
 pub async fn shutdown_signal() {

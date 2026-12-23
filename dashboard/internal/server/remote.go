@@ -41,7 +41,11 @@ func (a *authAPI) remoteLogin(w http.ResponseWriter, r *http.Request, uri string
 	if u.Scheme == "ssdiskdb+https" {
 		transport = sdk.HTTPS
 	}
-	client, err := sdk.Connect(r.Context(), uri, sdk.WithTransport(transport), sdk.WithHTTPClient(&http.Client{Transport: http.DefaultTransport.(*http.Transport).Clone(), CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}), sdk.WithTimeout(10*time.Second))
+	var remote http.RoundTripper = http.DefaultTransport.(*http.Transport).Clone()
+	if a.remoteTransport != nil {
+		remote = a.remoteTransport(remote)
+	}
+	client, err := sdk.Connect(r.Context(), uri, sdk.WithTransport(transport), sdk.WithHTTPClient(&http.Client{Transport: remote, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}), sdk.WithTimeout(10*time.Second))
 	if err != nil {
 		problem(w, 401, "Remote handshake failed")
 		return false

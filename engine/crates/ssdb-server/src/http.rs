@@ -53,6 +53,7 @@ pub(crate) fn router(
         .route("/metrics", get(metrics))
         .merge(api)
         .layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024))
+        .layer(crate::trace::TraceLayer::Http)
         .with_state(state)
 }
 /// CORS for /api: a preflight from an allowed origin gets 204 (403 from any

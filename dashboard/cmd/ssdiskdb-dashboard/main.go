@@ -21,6 +21,7 @@ import (
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/config"
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/server"
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/store"
+	"github.com/manojgowdain/ssdiskdb/dashboard/internal/tracing"
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/version"
 )
 
@@ -70,7 +71,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	if tokenFile == "" {
 		tokenFile = filepath.Join(filepath.Dir(cfg.EngineConfigDB), "admin.token")
 	}
-	admin, err := engine.Open(cfg.EngineAdminAddr, tokenFile)
+	traces := tracing.Start(ctx, getenv, log)
+	defer traces.Stop(log)
+	admin, err := engine.Open(cfg.EngineAdminAddr, tokenFile, traces.DialOptions()...)
 	if err != nil {
 		return err
 	}
@@ -89,7 +92,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 		ln = tls.NewListener(ln, tlsCfg)
 		scheme = "https"
 	}
-	handler, err := server.NewHandler(ctx, st, stdout, admin)
+	handler, err := server.NewHandlerWith(ctx, st, stdout, server.Options{Engine: admin, RemoteTransport: traces.Transport})
 	if err != nil {
 		_ = ln.Close()
 		return err
@@ -99,5 +102,5 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	if ready != nil {
 		ready <- addr
 	}
-	return server.Serve(ctx, ln, handler, cfg.ShutdownTimeout, log)
+	return server.Serve(ctx, ln, traces.Handler(handler), cfg.ShutdownTimeout, log)
 }

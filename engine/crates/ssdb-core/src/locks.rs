@@ -65,7 +65,13 @@ impl KeyLocks {
     /// Waits for every key of `keys` (duplicates allowed), taking their shards in ascending
     /// order so that no two callers can deadlock.
     pub async fn lock_many<K: AsRef<[u8]>>(&self, keys: &[K]) -> KeyGuard<'_> {
-        let mut shards: Vec<usize> = keys.iter().map(|k| self.shard_of(k.as_ref())).collect();
+        self.lock_shards(keys.iter().map(|k| self.shard_of(k.as_ref())).collect())
+            .await
+    }
+
+    /// Waits for `shards` (from [`shard_of`](Self::shard_of), duplicates allowed): like
+    /// [`lock_many`](Self::lock_many) for a caller that does not keep its keys.
+    pub async fn lock_shards(&self, mut shards: Vec<usize>) -> KeyGuard<'_> {
         shards.sort_unstable();
         shards.dedup();
         let mut guards = Vec::with_capacity(shards.len());

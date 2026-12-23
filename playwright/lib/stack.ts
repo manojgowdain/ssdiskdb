@@ -78,7 +78,8 @@ function drain(stream: NodeJS.ReadableStream | null, name: string): void {
   createInterface({ input: stream }).on("line", (line) => { if (process.env.SSDB_E2E_VERBOSE) console.log(`[${name}] ${line}`); });
 }
 
-export async function startStack(): Promise<Stack> {
+/** Starts both programs. `env` is added to their environment. */
+export async function startStack(env: Record<string, string> = {}): Promise<Stack> {
   const folder = mkdtempSync(join(tmpdir(), "ssdb-e2e-"));
   const children: ChildProcess[] = [];
   const stop = async () => {
@@ -88,7 +89,7 @@ export async function startStack(): Promise<Stack> {
   try {
     const engineFolder = join(folder, "engine");
     const engine = spawn(engineBinary(), ["--path", engineFolder, "--host", "127.0.0.1", "--port", "0",
-      "--grpc-port", "0", "--admin-port", "0", "--resp-port", "0"], { env: { ...process.env, NO_COLOR: "1" }, stdio: ["ignore", "pipe", "pipe"] });
+      "--grpc-port", "0", "--admin-port", "0", "--resp-port", "0"], { env: { ...process.env, NO_COLOR: "1", ...env }, stdio: ["ignore", "pipe", "pipe"] });
     children.push(engine);
     const line = (await waitForLine(engine, engine.stdout!, /address=127\.0\.0\.1:\d+/, "the engine")).input!;
     drain(engine.stdout, "engine"); drain(engine.stderr, "engine");
@@ -102,7 +103,7 @@ export async function startStack(): Promise<Stack> {
 
     const dashboard = spawn(dashboardBinary(folder), ["--port", "0", "--data-dir", join(folder, "dashboard"),
       "--engine-config-db", join(folder, "absent.sqlite"), "--engine-admin", `127.0.0.1:${ports.admin}`,
-      "--engine-token-file", join(engineFolder, "admin.token")], { stdio: ["ignore", "pipe", "pipe"] });
+      "--engine-token-file", join(engineFolder, "admin.token")], { env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
     children.push(dashboard);
     const tokenLine = waitForLine(dashboard, dashboard.stdout!, /(\S+)\s*$/, "the dashboard (setup token)");
     const urlLine = waitForLine(dashboard, dashboard.stderr!, /url=(http:\/\/[\w.:]+)/, "the dashboard (listener)");

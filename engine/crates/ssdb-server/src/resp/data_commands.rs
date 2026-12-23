@@ -396,7 +396,7 @@ impl Server {
         let wait = self.core.wait_keys(&wait_keys);
         loop {
             {
-                let _guard = self.gate.lock().await;
+                let _guard = self.gate.alone().await;
                 if name == "XREADGROUP" {
                     let reply = Box::pin(self.data_command(ctx, "XREADGROUP", args)).await?;
                     if !matches!(reply, Reply::NullArray) {

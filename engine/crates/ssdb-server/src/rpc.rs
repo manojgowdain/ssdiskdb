@@ -19,6 +19,16 @@ pub async fn call<S: Storage>(
     let Some(op) = find_data(name) else {
         return Err(CoreError::Type(format!("Unknown operation: {name}")));
     };
+    crate::trace::operation(name, Some(&caller.id), run(core, caller, op, args)).await
+}
+
+async fn run<S: Storage>(
+    core: &Core<S>,
+    caller: &Caller,
+    op: &crate::catalog::DataOperation,
+    args: Value,
+) -> Result<Value> {
+    let name = op.name.as_str();
     caller.rules.check_operation(name, op.read_only)?;
     let Value::Array(mut args) = args else {
         return Err(CoreError::Type("Arguments must be a JSON array".into()));

@@ -6,8 +6,8 @@
 //! - [`LevelStorage`]: the implementation on a LevelDB folder (the [`leveldb`] module is the
 //!   safe wrapper over the C API).
 //! - [`MemStorage`]: the same behaviour in memory, for unit tests of the layers above.
-//! - [`AsyncStorage`]: runs the blocking calls of any [`Storage`] on tokio's blocking thread
-//!   pool (`spawn_blocking`), never on the async reactor.
+//! - [`AsyncStorage`]: calls any [`Storage`] from async code: small calls in place, on at most
+//!   half of the runtime's threads, everything else on tokio's blocking thread pool.
 //!
 //! Scans return owned entries, a page at a time (`limit`): a LevelDB iterator borrows its
 //! snapshot and cannot cross an `.await`. To read the next page, scan again from
@@ -129,6 +129,15 @@ impl Batch {
     /// The operations, in order.
     pub fn ops(&self) -> &[BatchOp] {
         &self.ops
+    }
+
+    /// Bytes of the keys and values.
+    pub fn byte_len(&self) -> usize {
+        let size = |op: &BatchOp| match op {
+            BatchOp::Put(k, v) => k.len() + v.len(),
+            BatchOp::Delete(k) => k.len(),
+        };
+        self.ops.iter().map(size).sum()
     }
 
     /// Number of operations.

@@ -3,12 +3,12 @@
 > **Agents: update this file every time a step's Check passes** (rules in
 > [README.md](README.md)).
 
-**Last updated:** 2026-12-23 (office)
+**Last updated:** 2026-12-23 (home)
 **Branch:** `main` (user, 2026-12-22: `main` now points at the 1.0.0 work, the
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
-**Current phase:** Phase 13 (Security); after that 18.1–18.11 (performance fixes), then Phase 14 (Phase 11 is done, by the parallel session)
-**Last step done:** 13.5 Audit page
-**Next step:** **13.6 Tracing**
+**Current phase:** Phase 18, steps 18.1–18.11 (performance fixes); then Phase 14. Phase 13 is done
+**Last step done:** 13.6 Tracing
+**Next step:** **18.1 Baseline**
 **Phase 11 (2026-12-22):** done in a parallel session in the same tree, not committed.
 After a change of `data.proto`, regenerate every copy: `python
 python-sdk/scripts/generate_proto.py` (Python and Java), `cargo run -p
@@ -53,13 +53,13 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [11 Other SDKs](phases/phase-11-other-sdks.md) | 7 / 7 | ✅ Done 2026-12-22 |
 | [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 12 | ⏳ after 12, 13 and 18.1–18.11 |
 | [12 All-in-one modules](phases/phase-12-new-modules.md) | 9 / 9 | ✅ Done 2026-12-23 |
-| [13 Security](phases/phase-13-security.md) | 5 / 6 | 🔄 in progress (moved ahead by the user) |
+| [13 Security](phases/phase-13-security.md) | 6 / 6 | ✅ Done 2026-12-23 |
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| [18 Performance fixes](phases/phase-18-performance.md) | 0 / 13 | ⏳ 18.1–18.11 after 13, before 14; 18.12–18.13 after 1.0 |
+| [18 Performance fixes](phases/phase-18-performance.md) | 0 / 13 | ⏳ next: 18.1–18.11, before 14; 18.12–18.13 after 1.0 |
 | **To 1.0.0** (phases 0–11, 14, 18.1–18.11) | **134 / 157** | |
-| **All** | **148 / 213** | |
+| **All** | **149 / 213** | |
 
 ## Decisions in force (plan section J)
 
@@ -168,6 +168,11 @@ listener) are done (LOG, 2026-12-22).
   `uv python find --managed-python` (the system py launcher is stale).
   Use Deno 2.9.9 for gRPC. Deno 2.4.5 lacks http2.getDefaultSettings (the user
   upgraded the office PC to 2.9.9 on 2026-12-22).
+- **Java 25 (2026-12-23, home):** uncommitted edits, not from step 13.6, raise the
+  Java SDK, its tests, docs and CI from Java 17 to 25. The installed JDK 17 cannot
+  build that. The `java` conformance suites passed with `JAVA_HOME` set to the
+  runtime in VS Code's Java extension
+  (`~/.vscode/extensions/redhat.java-1.59.0-win32-x64/jre/25.0.5.1-win32-x86_64`, has javac).
 - **Java (2026-12-22, home):** JDK 17 is installed, Maven is not on PATH. Set
   `CONFORMANCE_MAVEN` to a `mvn.cmd` (3.9.9) for the `java` conformance suites.
   They install `io.github.manojgowdain:ssdiskdb:1.0.0` into `~/.m2`.

@@ -24,7 +24,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return offline::run(args).await;
     }
     let config = ssdb_server::config::Config::load(args, std::env::vars().collect())?;
-    ssdb_server::run(config, ssdb_server::shutdown_signal()).await
+    let traces = ssdb_server::trace::start();
+    let result = ssdb_server::run(config, ssdb_server::shutdown_signal()).await;
+    if let Some(traces) = traces {
+        traces.stop();
+    }
+    result
 }
 
 /// `migrate-config up|down --path <folder> [--secrets-key-file <file>] [--yes]`: moves the configuration

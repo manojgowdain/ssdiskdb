@@ -19,6 +19,7 @@ use tokio::{
 };
 
 mod data_commands;
+mod gate;
 
 const MAX_REQUEST: usize = 16 * 1024 * 1024;
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
@@ -37,7 +38,28 @@ enum Reply {
     Many(Vec<Reply>),
     Push(Vec<Reply>),
 }
+/// The error codes a reply can start with; any other message is an `ERR`.
+const ERROR_CODES: [&str; 10] = [
+    "ERR ",
+    "NOAUTH ",
+    "WRONGPASS ",
+    "NOPROTO ",
+    "WRONGTYPE ",
+    "READONLY ",
+    "NOPERM ",
+    "EXECABORT ",
+    "NOGROUP ",
+    "BUSYGROUP ",
+];
 impl Reply {
+    /// The code of an error reply, without its message.
+    fn error_code(&self) -> Option<String> {
+        let Self::Error(message) = self else {
+            return None;
+        };
+        let code = ERROR_CODES.iter().find(|p| message.starts_with(*p));
+        Some(code.unwrap_or(&"ERR ").trim_end().to_owned())
+    }
     fn bulk(s: impl Into<Vec<u8>>) -> Self {
         Self::Bulk(Some(s.into()))
     }
@@ -57,21 +79,7 @@ impl Reply {
             Self::Simple(s) => header!("+", s),
             Self::Error(s) => {
                 let s = s.replace(['\r', '\n'], " ");
-                let code = if [
-                    "ERR ",
-                    "NOAUTH ",
-                    "WRONGPASS ",
-                    "NOPROTO ",
-                    "WRONGTYPE ",
-                    "READONLY ",
-                    "NOPERM ",
-                    "EXECABORT ",
-                    "NOGROUP ",
-                    "BUSYGROUP ",
-                ]
-                .iter()
-                .any(|p| s.starts_with(p))
-                {
+                let code = if ERROR_CODES.iter().any(|p| s.starts_with(p)) {
                     ""
                 } else {
                     "ERR "
@@ -392,7 +400,7 @@ struct Server {
     core: Arc<Core<LevelStorage>>,
     auth: Arc<AuthStore>,
     password: Option<Arc<str>>,
-    gate: Arc<tokio::sync::Mutex<()>>,
+    gate: Arc<gate::Gate>,
     cursors: Arc<std::sync::Mutex<ScanCursors>>,
 }
 impl Server {
@@ -435,7 +443,8 @@ impl Server {
             };
             crate::rpc::call(&self.core, &caller, name, Value::Array(args)).await
         } else {
-            ssdb_core::dispatch::dispatch(&self.core, name, &args).await
+            let work = ssdb_core::dispatch::dispatch(&self.core, name, &args);
+            crate::trace::operation(name, None, work).await
         }
     }
     /// Run a data command and publish its keyspace events (step 12.7): the
@@ -479,6 +488,25 @@ impl Server {
         }
         result
     }
+    /// Waits until this data command may run (see [`gate`]).
+    async fn pass(&self, ctx: &Context, name: &str, args: &[Vec<u8>]) -> gate::Pass<'_> {
+        match gate::keys(name, args) {
+            Some(keys) => {
+                let keys: Vec<String> = keys
+                    .into_iter()
+                    .map(|key| {
+                        let key = String::from_utf8_lossy(key);
+                        match &ctx.identity {
+                            Some((id, _)) => crate::scope::Scope::new(id).key(&key),
+                            None => key.into_owned(),
+                        }
+                    })
+                    .collect();
+                self.gate.keys(&keys, READ_COMMANDS.contains(&name)).await
+            }
+            None => self.gate.alone().await,
+        }
+    }
     /// `Some(reply)` when a watched key changed (null array) or cannot be read.
     async fn watch_broken(
         &self,
@@ -493,7 +521,50 @@ impl Server {
         }
         None
     }
+    /// Run a command, in a span when tracing is on (step 13.6). Connection
+    /// housekeeping (PING, AUTH, ...) and queued commands get no span.
     async fn execute(&self, ctx: &mut Context, command: &Command) -> Reply {
+        if crate::trace::enabled() {
+            let name = command
+                .first()
+                .map(|v| String::from_utf8_lossy(v).to_uppercase())
+                .unwrap_or_default();
+            let housekeeping = matches!(
+                name.as_str(),
+                "AUTH"
+                    | "CLIENT"
+                    | "COMMAND"
+                    | "CONFIG"
+                    | "DISCARD"
+                    | "ECHO"
+                    | "HELLO"
+                    | "INFO"
+                    | "MULTI"
+                    | "PING"
+                    | "PSUBSCRIBE"
+                    | "PUBSUB"
+                    | "PUNSUBSCRIBE"
+                    | "QUIT"
+                    | "RESET"
+                    | "SELECT"
+                    | "SUBSCRIBE"
+                    | "TIME"
+                    | "UNSUBSCRIBE"
+                    | "UNWATCH"
+                    | "WATCH"
+            );
+            let traced = name == "EXEC"
+                || (ctx.queued.is_none()
+                    && !housekeeping
+                    && (name == "PUBLISH" || data_commands::bounds(&name).is_some()));
+            if traced {
+                let work = Box::pin(self.execute_command(ctx, command));
+                return crate::trace::command(&name, work, Reply::error_code).await;
+            }
+        }
+        self.execute_command(ctx, command).await
+    }
+    async fn execute_command(&self, ctx: &mut Context, command: &Command) -> Reply {
         let Some(name) = command
             .first()
             .map(|v| String::from_utf8_lossy(v).to_uppercase())
@@ -747,7 +818,7 @@ impl Server {
                 }
             }
             "WATCH" if !args.is_empty() => {
-                let _guard = self.gate.lock().await;
+                let _guard = self.gate.alone().await;
                 for key in args {
                     let Ok(key) = std::str::from_utf8(key) else {
                         return Reply::error("binary (non UTF-8) keys are not supported");
@@ -783,7 +854,7 @@ impl Server {
                         "EXECABORT Transaction discarded because of previous errors.",
                     );
                 }
-                let _guard = self.gate.lock().await;
+                let _guard = self.gate.alone().await;
                 // Step 12.8: the queue runs with its writes staged and is committed as
                 // one batch, so a crash leaves all of it or none. WATCH is checked
                 // before and again before the commit: a write through the native API
@@ -961,7 +1032,7 @@ impl Server {
                 }
             }
             _ => {
-                let _guard = self.gate.lock().await;
+                let _pass = self.pass(ctx, &name, args).await;
                 match Box::pin(self.command_with_events(ctx, &name, args)).await {
                     Ok(reply) => reply,
                     Err(e) => Reply::error(e.message()),
@@ -1136,7 +1207,7 @@ pub(crate) async fn serve(
     while !*stop.borrow() {
         tokio::select! {
             _=stop.changed()=>break,
-            accepted=listener.accept()=>{let(stream,ip)=accepted?;let server=server.clone();let mut rx=stop.clone();let tls=tls.clone();connections.spawn(async move{
+            accepted=listener.accept()=>{let(stream,ip)=accepted?;let _=stream.set_nodelay(true);let server=server.clone();let mut rx=stop.clone();let tls=tls.clone();connections.spawn(async move{
                 if let Some(tls)=tls{
                     let result=tokio::select!{_=rx.changed()=>return,result=tls.accept(stream)=>result};
                     if let Ok(stream)=result{let _=server.connection(stream,ip,rx).await;}

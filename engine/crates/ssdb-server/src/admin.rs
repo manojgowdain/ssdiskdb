@@ -334,15 +334,15 @@ impl SsDiskDbAdmin for AdminService {
                 "{name} requires confirmation"
             )));
         }
-        if crate::added::category(name).is_some() {
-            return fn_result(
-                crate::added::call(&self.core, "", name, &args)
-                    .await
-                    .map_err(status)?,
-            );
-        }
+        let work = async {
+            if crate::added::category(name).is_some() {
+                crate::added::call(&self.core, "", name, &args).await
+            } else {
+                ssdb_core::dispatch::dispatch(&self.core, name, &args).await
+            }
+        };
         fn_result(
-            ssdb_core::dispatch::dispatch(&self.core, name, &args)
+            crate::trace::operation(name, None, work)
                 .await
                 .map_err(status)?,
         )
