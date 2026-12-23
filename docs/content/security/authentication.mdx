@@ -81,6 +81,14 @@ characters to tell keys apart. So a key is shown **once**: when
 Listings show `••••` and those four characters. A lost key cannot be
 recovered: issue a new one.
 
+The running engine keeps a validated copy of the registration records in memory.
+Use the dashboard, CLI or admin API to change a registration. Blocking,
+reissuing or removing a key takes effect on the first request after the change
+returns, including commands on an existing connection. For compatibility with
+older tools, the engine also checks for external SQLite commits every 100 ms
+and refreshes the registration records when a commit is detected. Use the admin
+API for immediate revocation.
+
 A folder that 0.5 created keeps its keys in plaintext (schema v1) until you
 convert it. Stop the server, then:
 

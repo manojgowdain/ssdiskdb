@@ -3,6 +3,8 @@
 // dashboard; the engine applies it at once on HTTP and the Redis protocol.
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { connect, type Socket } from "node:net";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import { stack } from "../../lib/env.ts";
 
 test.use({ baseURL: stack().engine.http });
@@ -103,5 +105,49 @@ test("a request limit refuses with 429 on HTTP and an error on RESP", async ({ r
       r.close();
     }
     await unregister(request, id);
+  }
+});
+
+test("blocking, reissuing and removing a registration take effect on existing connections", async ({ request }) => {
+  const id = "e2e-registry-refresh";
+  const { engine, dashboard } = stack();
+  const sdk = createRequire(import.meta.url)(fileURLToPath(new URL("../../../node-sdk/dist/cjs/index.js", import.meta.url)));
+  const url = `${dashboard.url}/api/servers`;
+  await unregister(request, id);
+  const created = await request.post(url, { data: { address: id } });
+  expect(created.ok()).toBeTruthy();
+  const { apiKey } = await created.json();
+  const grpc = async (key: string) => sdk.connect(`ssdiskdb://${key}@${engine.grpc}/${id}`);
+  const http = (key: string) => request.post("/v1/get", { headers: { "X-Server-Id": id, "X-API-Key": key }, data: ["check"] });
+  const old = await grpc(apiKey);
+  const r = await redis(id, apiKey);
+  const rejected = async (key: string, db: any) => {
+    expect([401, 403]).toContain((await http(key)).status());
+    await expect(db.get("check")).rejects.toThrow();
+    r.send("GET", "check");
+    expect(await r.until("\r\n")).toMatch(/^-NOAUTH/);
+  };
+  try {
+    await old.set("check", "yes");
+    expect((await http(apiKey)).status()).toBe(200);
+    r.send("GET", "check"); await r.until("yes\r\n");
+    expect((await request.post(`${url}/toggle-block`, { data: { address: id } })).ok()).toBeTruthy();
+    await rejected(apiKey, old);
+    expect((await request.post(`${url}/toggle-block`, { data: { address: id } })).ok()).toBeTruthy();
+    expect(await old.get("check")).toBe("yes");
+    r.send("AUTH", id, apiKey); await r.until("+OK");
+    const response = await request.post(`${url}/reissue-key`, { data: { address: id } });
+    expect(response.ok()).toBeTruthy();
+    const fresh = (await response.json()).apiKey;
+    await rejected(apiKey, old);
+    const renewed = await grpc(fresh);
+    try {
+      r.send("AUTH", id, fresh); await r.until("+OK");
+      expect(await renewed.get("check")).toBe("yes");
+      await unregister(request, id);
+      await rejected(fresh, renewed);
+    } finally { await renewed.close(); }
+  } finally {
+    r.close(); await old.close(); await unregister(request, id);
   }
 });

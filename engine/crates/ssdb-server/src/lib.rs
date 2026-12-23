@@ -98,6 +98,25 @@ pub async fn run(
     let admin_address = admin_listener.local_addr()?;
     let token = admin::token_file(&config.path)?;
     let (stop, rx) = tokio::sync::watch::channel(false);
+    let registry = auth.clone();
+    let mut registry_stop = rx.clone();
+    let registry_task = async move {
+        loop {
+            if *registry_stop.borrow() {
+                return Ok::<(), std::io::Error>(());
+            }
+            tokio::select! {
+                _ = registry_stop.changed() => return Ok(()),
+                _ = tokio::time::sleep(std::time::Duration::from_millis(100)) => {}
+            }
+            let registry = registry.clone();
+            match tokio::task::spawn_blocking(move || registry.refresh_external()).await {
+                Ok(Ok(())) => {}
+                Ok(Err(err)) => tracing::warn!(%err, "API key registry refresh failed"),
+                Err(err) => tracing::warn!(%err, "API key registry refresh task failed"),
+            }
+        }
+    };
     let activity = http::Activity::default();
     // Schema v2 keeps the object storage secret encrypted with a key file.
     let secrets = if auth.hashed() {
@@ -289,7 +308,8 @@ pub async fn run(
         admin_task,
         backup_task,
         control_task,
-        resp_task
+        resp_task,
+        registry_task
     );
     signal.abort();
     sweeper.stop().await;
