@@ -11,6 +11,11 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-24 · Steps 18.6, 18.7, 18.8 · home
+- **Changed:** `benchmarks/results-phase-18-ab.md` (new); the code is in `f4ab507`.
+- **Check:** 18.6 `type` on 100,000 fields 0.08 ms, the same as on 10. 18.7 `expire`/`persist`/`del` 10–18x faster, peak heap at most 336 KiB instead of about 19 MiB. 18.8 with 64 connections: gRPC 1.1–1.5x, Redis 2.5–5.2x; `sync` writes over Redis 596 → 16,911/s. Cache, metrics and stale-read tests pass.
+- **Not ticked:** 18.4, because p99 of Redis `MGET` with 64 connections rose from 14.6 to 37.5 ms. 18.9: throughput shows that writers now share an fsync, but writes per fsync are not counted yet. 18.2 waits for CI.
+
 ## 2026-12-24 · Steps 18.3 and 13.7, code of 18.4–18.10, Docker preview · home
 - **Merge:** the office and home PCs both did 13.6 and 18.1. The office versions of tracing, the API key registry and `benchmarks/load/` are kept; home's are in commit `17866a6` only. Home's load generator, which compares builds side by side in turns, is now `benchmarks/ab/`.
 - **18.3:** the office registry in `auth.rs`, plus tests that a blocked, reissued or removed key is refused on the next request over gRPC, HTTP and an open Redis connection (`grpc.rs`, `playwright/tests/api/key-changes.spec.ts`). A known ID with a wrong key gets 403 over HTTP; 401 is for a missing key.

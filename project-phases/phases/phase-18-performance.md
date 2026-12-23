@@ -58,12 +58,12 @@ behaviour changes.
   read and then write (`set` with NX/XX/GET, `incr`, sorted-set members).
   Key locks are still held until the batch is written.
   **Check:** concurrency tests, conformance and restart recovery pass.
-- [ ] **18.6 `type` stops early.** It loads every field of a hash or sorted
+- [x] **18.6 `type` stops early.** It loads every field of a hash or sorted
   set to find one live field. Scan in small pages and stop at the first live
   one. Estimate: 10–100x on large collections.
   **Check:** tests with expired fields before the live one; time on a
   100,000-field hash is close to that of a 10-field hash.
-- [ ] **18.7 `ttl`, `expire` and `del` on large collections.** They list
+- [x] **18.7 `ttl`, `expire` and `del` on large collections.** They list
   every field, then handle fields one by one. Expiry is stored per field, so
   all fields must still be visited: read in pages, combine writes into
   batches and keep each call atomic to other clients.
@@ -72,7 +72,7 @@ behaviour changes.
 
 ## D. Many clients
 
-- [ ] **18.8 Split the global locks.** The value cache and the metrics each
+- [x] **18.8 Split the global locks.** The value cache and the metrics each
   sit behind one mutex taken on every operation (`cache.rs`, `metrics.rs`).
   Shard the cache and use atomics or per-shard counters. Keep the entry and
   byte limits and the eviction policies.
