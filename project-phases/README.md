@@ -43,7 +43,8 @@ Claude Code loads in every session.
 **While doing a step**
 4. Do **only** the step asked for (by default the next unticked one). A step
    starts only when every earlier step in its phase is ticked, and phases go
-   in this order: 0–11, 14, then 12, 13, 15, 16, 17.
+   in this order: 0–13, 18.1–18.11, 14, then 15, 16, 17. An order written in
+   STATUS.md wins.
 5. Follow the step's file list and the decisions in section J of the plan.
    Do not reopen a decision; if one looks wrong, say so and ask.
 6. Keep `node-sdk/` working: `cd node-sdk && npm test` must still pass at the end of

@@ -1,4 +1,4 @@
-# Phase 14: Release 1.0.0 (12 steps; runs before 12 and 13; 14.9–14.11 run right after Phase 9)
+# Phase 14: Release 1.0.0 (12 steps; runs after 12, 13 and 18.1–18.11)
 
 > **Performance (plan G.9).** Before release check the G.9 benchmark report, dashboard readings under load and reopening 0.5 data without layout changes.
 
@@ -8,8 +8,10 @@
 - [ ] **14.0 Performance parity follow-up (from 6.20).** Profile the seven
   cache-disabled regressions recorded in benchmarks/results.md (point misses,
   SET, TTL SET, MGET-10, scan-page-100, mixed eight-client and reconnect GET).
-  Use cached SQLite statements, bounded scan work and storage execution
-  profiling as warranted; preserve 0.5 records, authentication and durability.
+  The fixes are Phase 18 (18.1–18.11); this step is the release gate that
+  measures them. Fix here only what is still slower (scan-page-100 and
+  reconnect GET have no step of their own in Phase 18); preserve 0.5 records,
+  authentication and durability.
   Repeat paired release measurements, including three repeated runs to
   distinguish noise, and verify conformance and recovery after tuning.
   **Check:** Rust matches or exceeds Node in each matched configuration,
@@ -54,8 +56,8 @@
   existing HTTP compatibility, public REST and standard Redis clients.
   Test the canonical URI against a TLS ingress and confirm REST, gRPC and
   Redis access the same authenticated namespace.
-- [ ] **14.9 Benchmark 2 (owner, 2026-12-22).** `benchmarks/load/`: a compiled
-  load generator (Go) with parallel connections drives the 0.5 Node server
+- [ ] **14.9 Benchmark 2 (owner, 2026-12-22).** `benchmarks/load/` (started in
+  18.1): a compiled load generator (Go) with parallel connections drives the 0.5 Node server
   and the Rust engine with the same workloads (get hot, cold and missing,
   set, TTL set, mget/mset 10 and 100, scan pages, mixed read/write; RESP as
   well), at 1, 8 and 64 connections, three runs each. It records ops/s,

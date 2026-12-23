@@ -12,9 +12,8 @@ A web **dashboard** and a **CLI** manage it.
 > [!IMPORTANT]
 > **SSDiskDB 1.0.0 is in its final stage.** The Rust engine, the Go
 > dashboard and CLI, and all five 1.0 clients are built and tested
-> (148 of 200 planned steps; 134 of the 146 steps needed for 1.0.0). What is
-> left before the release: security (Phase 13, in progress), then
-> packaging, benchmarks and the release itself (Phase 14). Live progress:
+> (148 of 213 planned steps; 134 of the 157 steps needed for 1.0.0). What is
+> left before the release: security (Phase 13, in progress), performance fixes (Phase 18), then packaging, benchmarks and the release itself (Phase 14). Live progress:
 > [`project-phases/STATUS.md`](project-phases/STATUS.md).
 >
 > Until 1.0.0 is released, the published version is **0.5** (npm/JSR, the
