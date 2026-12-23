@@ -27,6 +27,7 @@ type settings struct {
 	protocol, address, id, key string
 	keys, hot, size            int
 	rate                       float64
+	random                     bool
 }
 
 func keyOf(i int) string { return fmt.Sprintf("bench:%08d", i) }
@@ -34,6 +35,15 @@ func keyOf(i int) string { return fmt.Sprintf("bench:%08d", i) }
 // valueOf is the only value a key ever has, so any read can be checked.
 func (s settings) valueOf(i int) string {
 	value := fmt.Sprintf("value-%d-", i)
+	if s.random {
+		letters := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+		random := rand.New(rand.NewPCG(2, uint64(i)))
+		filled := append(make([]byte, 0, s.size), value...)
+		for len(filled) < s.size {
+			filled = append(filled, letters[random.IntN(len(letters))])
+		}
+		return string(filled[:s.size])
+	}
 	for len(value) < s.size {
 		value += "abcdefghijklmnopqrstuvwxyz"
 	}
@@ -210,6 +220,7 @@ func main() {
 	flag.IntVar(&s.hot, "hot", 1000, "keys the hot workloads read")
 	flag.Float64Var(&s.rate, "rate", 0, "operations per second over all connections (0: as fast as possible)")
 	flag.IntVar(&s.size, "size", 100, "value size in bytes")
+	flag.BoolVar(&s.random, "random", false, "values that do not compress")
 	workload := flag.String("workload", "get-hot", "seed, get-hot, get-any, get-missing, set, mget-10 or mix")
 	connections := flag.Int("connections", 1, "connections, one request in flight on each")
 	warmup := flag.Duration("warmup", 500*time.Millisecond, "time before measuring")

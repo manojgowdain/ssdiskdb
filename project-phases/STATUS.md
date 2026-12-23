@@ -7,12 +7,12 @@
 **Branch:** `main` (user, 2026-12-22: `main` now points at the 1.0.0 work, the
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
 **Current phase:** Phase 18 (Performance fixes); 18.1–18.11, then Phase 14. Phase 13 is complete.
-**Last step done:** 18.3, 18.6, 18.7, 18.8; 13.7 HTTPS without a certificate of your own
-**Next step:** **18.4**: bring down the p99 of Redis `MGET` with 64 connections (`benchmarks/results-phase-18-ab.md`) and measure data larger than RAM; then close 18.5, 18.9 (count writes per fsync) and 18.10 (Bloom default), then 18.11.
+**Last step done:** 18.2, 18.3, 18.6, 18.7, 18.8; 13.7 HTTPS without a certificate of your own
+**Next step:** **18.4**: each read of data larger than RAM pulls about 1 MiB from disk; try `MADV_RANDOM` for LevelDB table files, repeat the test in `benchmarks/results-phase-18-ab.md`, then choose in place or pool. Then close 18.5, 18.9 (count writes per fsync), 18.10 (Bloom default) and 18.11.
 **Memory rule (user, 2026-12-24):** RAM only makes the engine faster, always within a limit it chooses itself (`--memory`); data lives on disk and nothing may depend on RAM the way Redis does.
 **Docker preview (user, 2026-12-24):** `manoj20002/ssdiskdb:1.0.0-dev` on Docker Hub, built from `docker/Dockerfile`; see step 14.5.
-**18.2 local experiment:** complete on Windows. Fat LTO/one codegen unit was rejected after measuring all 60 cases three times (overall geometric mean throughput 0.961x, RESP 0.901x). Release CI for the retained default profile has been added to the existing three-OS matrix. The step is pending the user's commit/push and successful CI, as the user chose to preserve the CI gate.
-**Order exception (user):** continue 18.3–18.11 through local checks while 18.2 awaits the user's push. Keep 18.12–18.13 deferred until after 1.0.
+**18.2:** done 2026-12-24. The default release profile stays (fat LTO was 0.961x); release builds pass in CI on Linux, macOS and Windows.
+**Deferred:** 18.12–18.13 until after 1.0.
 **Phase 11 (2026-12-22):** done in a parallel session in the same tree, not committed.
 After a change of `data.proto`, regenerate every copy: `python
 python-sdk/scripts/generate_proto.py` (Python and Java), `cargo run -p
@@ -61,7 +61,7 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| [18 Performance fixes](phases/phase-18-performance.md) | 5 / 13 | 🔄 in progress: 18.2–18.11 before 14; 18.12–18.13 after 1.0 |
+| [18 Performance fixes](phases/phase-18-performance.md) | 6 / 13 | 🔄 in progress: 18.2–18.11 before 14; 18.12–18.13 after 1.0 |
 | **To 1.0.0** (phases 0–11, 14, 18.1–18.11) | **135 / 157** | |
 | **All** | **150 / 213** | |
 

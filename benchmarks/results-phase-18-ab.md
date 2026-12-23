@@ -55,8 +55,48 @@ mostly one gRPC connection, are only a rough guide.
 | `persist` | 6,110 | 540 | 19.3 MiB | 336 KiB |
 | `del` | 5,695 | 324 | 18.5 MiB | 229 KiB |
 
+## The same number of requests per second
+
+Redis protocol, 64 connections, `--rate`, `async`, 3 runs of 2 s. Flooded, the new engine does 3–5x the work and
+keeps all 4 cores busy together with the load generator, which is where the long p99 of `MGET` and the mix above
+comes from.
+
+| Workload | Requests/s | Old p50 / p99 ms | New p50 / p99 ms | Old / new CPU µs per op |
+|---|---:|---:|---:|---:|
+| `MGET` of 10 | 4,469 | 0.325 / 0.929 | 0.303 / 0.605 | 97 / 46 |
+| mix | 6,969 | 0.257 / 0.928 | 0.167 / 0.338 | 48 / 30 |
+| `GET`, hot keys | 6,968 | 0.235 / 0.814 | 0.162 / 0.750 | 55 / 45 |
+| `SET` | 6,968 | 0.294 / 5.599 | 0.171 / 0.360 | 73 / 21 |
+
+## In place or on the thread pool
+
+Data in memory, 64 connections: in place is 1.03–1.37x faster than always using the pool. Letting all threads, or
+all but one, run calls in place gains nothing outside the spread over half of them.
+
+## Data larger than RAM
+
+617 MiB that does not compress, container limited to 160 MiB, Linux in WSL 2, Redis protocol, 3 runs; median ops/s
+(lowest–highest), then p99.
+
+| Workload | In place | Pool | In place, Bloom 10 bits |
+|---|---:|---:|---:|
+| `GET`, 1 connection | 366 (365–392), 4.3 ms | 352 (339–354), 4.6 ms | 354 (324–355), 4.7 ms |
+| `GET`, 64 connections | 806 (311–883), 661 ms | 1,434 (1,369–1,536), 109 ms | 1,446 (1,436–1,500), 121 ms |
+| missing key, 64 connections | 835 (696–1,122), 461 ms | 695 (295–1,258), 650 ms | 1,911 (1,312–1,999), 98 ms |
+| hot `GET` beside 64 disk readers | 3,457 (1,539–3,624), 1.2 ms | 2,236 (1,506–3,085), 5.0 ms | 2,710 (1,234–3,331), 2.1 ms |
+
+Every `GET` read about 1 MiB from disk for a 1 KB value. LevelDB maps table files into memory
+(`util/env_posix.cc`) without `MADV_RANDOM`, and read-ahead is 8 MiB on this system: the likely cause, not yet tested.
+
+## Tried and taken back
+
+`MGET` without key locks (one snapshot is enough): 2.65x of the old engine against 3.05x with the locks, no gain.
+
 ## Still open
 
-- Redis `MGET` of 10 keys with 64 connections: 2.5x the throughput, but p99 went from 14.6 to 37.5 ms. The p99
-  of `GET` and the mix also rose a little there. 18.4 asks for a p99 that is no worse, so it stays open.
-- Bloom filters made no difference outside the spread on data that fits in memory; not measured on larger data.
+- 18.4: random reads must stop reading ahead; then repeat the larger-than-RAM test and choose between in place and
+  the pool. As it stands, in place was slower and uneven for 64 disk readers.
+- 18.10: Bloom filters look right as a default (missing keys on disk about 2x faster, no loss in memory); confirm
+  after that fix.
+- 18.7: over gRPC and HTTP, a hash read during `del` or `expire` of a very large hash can still see part of it, as
+  before Phase 18. The time it lasts fell from about 5 s to 0.3–0.5 s. Redis clients never see it.

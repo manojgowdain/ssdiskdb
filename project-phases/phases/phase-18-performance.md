@@ -27,7 +27,7 @@ behaviour changes.
 
 ## B. Quick fixes
 
-- [ ] **18.2 Release profile.** `engine/Cargo.toml` has no
+- [x] **18.2 Release profile.** `engine/Cargo.toml` has no
   `[profile.release]`. Try `lto = "fat"` and `codegen-units = 1`. Keep
   unwinding: failed storage tasks are reported as errors, not a crash.
   Estimate: 5–15%.

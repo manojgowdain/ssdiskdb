@@ -11,6 +11,15 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-24 · Step 18.2: Release profile · home
+- **Check:** CI on `eaa2acd`: the three engine jobs passed, release build included (Linux, macOS, Windows). Gain and decision: `benchmarks/results-perf-release-profile.md`.
+
+## 2026-12-24 · Step 18.4 measured, not done · home
+- **Changed:** `benchmarks/ab` (`-rate`, `-random`), `benchmarks/results-phase-18-ab.md`.
+- **Result:** at the same request rate the new engine's p99 is lower on all four Redis workloads with 64 connections. On data larger than RAM every `GET` reads about 1 MiB from disk, and in-place reads were slower than the pool with 64 disk readers, so 18.4 and 18.5 stay open.
+- **Reverted:** `MGET` without key locks, no gain.
+- **Notes for next session:** compressible test values shrink 600 MB to 50 MB; use `-random` for disk tests.
+
 ## 2026-12-24 · CI repairs (no step) · home
 - **Why:** seven CI jobs failed on `main`, on `ccec493` as well as after the merge.
 - **Fixed:** `node-sdk/scripts/test-runtimes.mjs` took the first log line for the start line; lint findings in `dashboard/internal/server/tracing_test.go`; the 0.x package's embedded dashboard was out of date; four Python tests of 1.0 features ran against the 0.x server; the Playwright job never built `node-sdk/dist`.
