@@ -17,6 +17,8 @@ pub mod grpc;
 pub mod http;
 pub mod locks_api;
 pub mod queues_api;
+/// Request tracing and OTLP configuration.
+pub mod request_tracing;
 mod resp;
 mod rest;
 pub mod rpc;
@@ -186,9 +188,11 @@ pub async fn run(
         core.now(),
         rx.clone(),
     );
-    let admin_server = tonic::transport::Server::builder().add_service(manager.service());
+    let admin_server = tonic::transport::Server::builder()
+        .trace_fn(request_tracing::grpc)
+        .add_service(manager.service());
     let grpc = grpc::DataService::new(core.clone(), auth.clone());
-    let mut builder = tonic::transport::Server::builder();
+    let mut builder = tonic::transport::Server::builder().trace_fn(request_tracing::grpc);
     if let Some((cert, key)) = tls_pem {
         let identity = tonic::transport::Identity::from_pem(cert, key);
         builder =

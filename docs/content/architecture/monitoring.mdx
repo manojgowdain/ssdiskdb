@@ -9,6 +9,33 @@ sidebar_position: 2
 import Tabs from "@theme/Tabs";
 import TabItem from "@theme/TabItem";
 
+## Distributed tracing (1.0) {#tracing}
+
+The Rust engine and Go dashboard can export OpenTelemetry request traces to
+an OTLP gRPC collector. Set the same collector endpoint in both processes'
+environments before starting them. Tracing is off by default.
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4317
+```
+
+Use an `https://` endpoint for a TLS-enabled collector. The
+`OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` variable can override the shared endpoint.
+The collector transport is gRPC, typically on port 4317. Spans are batched and
+flushed on graceful shutdown. The service names are `ssdiskdb-engine` and
+`ssdiskdb-dashboard`.
+
+The engine traces HTTP requests, public and admin gRPC requests, and RESP
+commands. The dashboard traces HTTP requests and its gRPC calls to the local
+engine. W3C `traceparent` and `tracestate` connect HTTP and gRPC spans across
+processes. Exported request metadata includes registered route templates, known
+RPC names and HTTP status codes. Credentials, keys, values, query strings and
+request bodies are excluded. RESP commands start independent traces.
+
+The HTTP and gRPC engine spans cover request handling until the response is
+created, including the setup of streamed responses. They do not measure the
+complete lifetime of a streamed response.
+
 ## Statistics {#stats}
 
 `stats` returns the counters and latencies of the whole server, not only of your namespace. Every client has it:

@@ -17,7 +17,7 @@ behaviour changes.
 
 ## A. Measure
 
-- [ ] **18.1 Baseline.** `benchmarks/load/`: first version of the compiled Go
+- [x] **18.1 Baseline.** `benchmarks/load/`: first version of the compiled Go
   load generator that 14.9 extends. GET (hot, missing), SET, MGET-10 and a
   mix over gRPC and RESP at 1, 8 and 64 connections, `async` and `sync`
   durability, every reply checked. Also time the layers inside the engine:

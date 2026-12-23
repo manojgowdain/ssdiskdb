@@ -6,9 +6,11 @@
 **Last updated:** 2026-12-23 (office)
 **Branch:** `main` (user, 2026-12-22: `main` now points at the 1.0.0 work, the
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
-**Current phase:** Phase 13 (Security); after that 18.1–18.11 (performance fixes), then Phase 14 (Phase 11 is done, by the parallel session)
-**Last step done:** 13.5 Audit page
-**Next step:** **13.6 Tracing**
+**Current phase:** Phase 18 (Performance fixes); 18.1–18.11, then Phase 14. Phase 13 is complete.
+**Last step done:** 18.1 Baseline
+**Next step:** **18.3 API key checks in memory** (18.2 remains pending CI).
+**18.2 local experiment:** complete on Windows. Fat LTO/one codegen unit was rejected after measuring all 60 cases three times (overall geometric mean throughput 0.961x, RESP 0.901x). Release CI for the retained default profile has been added to the existing three-OS matrix. The step is pending the user's commit/push and successful CI, as the user chose to preserve the CI gate.
+**Order exception (user):** continue 18.3–18.11 through local checks while 18.2 awaits the user's push. Keep 18.12–18.13 deferred until after 1.0.
 **Phase 11 (2026-12-22):** done in a parallel session in the same tree, not committed.
 After a change of `data.proto`, regenerate every copy: `python
 python-sdk/scripts/generate_proto.py` (Python and Java), `cargo run -p
@@ -51,15 +53,15 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [9 Go CLI](phases/phase-09-go-cli.md) | 14 / 14 | ✅ Done 2026-12-22 |
 | [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 4 / 4 | ✅ Done 2026-12-22 |
 | [11 Other SDKs](phases/phase-11-other-sdks.md) | 7 / 7 | ✅ Done 2026-12-22 |
-| [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 12 | ⏳ after 12, 13 and 18.1–18.11 |
+| [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 12 | ⏳ after 18.1–18.11 |
 | [12 All-in-one modules](phases/phase-12-new-modules.md) | 9 / 9 | ✅ Done 2026-12-23 |
-| [13 Security](phases/phase-13-security.md) | 5 / 6 | 🔄 in progress (moved ahead by the user) |
+| [13 Security](phases/phase-13-security.md) | 6 / 6 | ✅ Done 2026-12-23 |
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| [18 Performance fixes](phases/phase-18-performance.md) | 0 / 13 | ⏳ 18.1–18.11 after 13, before 14; 18.12–18.13 after 1.0 |
-| **To 1.0.0** (phases 0–11, 14, 18.1–18.11) | **134 / 157** | |
-| **All** | **148 / 213** | |
+| [18 Performance fixes](phases/phase-18-performance.md) | 1 / 13 | 🔄 in progress: 18.2–18.11 before 14; 18.12–18.13 after 1.0 |
+| **To 1.0.0** (phases 0–11, 14, 18.1–18.11) | **135 / 157** | |
+| **All** | **150 / 213** | |
 
 ## Decisions in force (plan section J)
 
@@ -97,10 +99,15 @@ ahead of the release); 18.12–18.13 are not placed yet.
 
 ## Blockers
 
-None. The follow-ups (backup files through the sandboxed service, the service's Redis
-listener) are done (LOG, 2026-12-22).
+- **18.2:** CI release builds on Linux, macOS and Windows are pending the user's commit and push. The local experiment and Windows release build passed; the original profile was retained. The user authorized continuing local checks for 18.3–18.11 while this gate is pending.
 
 ## Machine notes
+
+- **Release profile experiment (office, 2026-12-23):** candidate `CARGO_PROFILE_RELEASE_LTO=fat` and `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1` built in 6m40s vs 4m53s for default, with a smaller binary. [Comparison](../benchmarks/results-perf-release-profile.md) includes all 180 network samples, 14 disjoint gains, 7 disjoint losses and 39 overlaps. Retained the default Cargo profile due to measured RESP and aggregate regressions; restored the baseline executable (SHA-256 matches the baseline report). `.github/workflows/ci.yml` now includes a release build in each engine matrix job. Once CI passes on the user's pushed revision, tick 18.2 and continue 18.3.
+
+- **Phase 18 baseline (office, 2026-12-23):** release build on Windows 11, i5-12450H (12 logical cores), 15.65 GiB RAM. Build: `cargo build --release --locked -p ssdb-server` (4m53s cold), `cargo build --release --locked -p ssdb-core --example perf_layers`, `cd benchmarks/load && go build -o ../../engine/target/load-bench.exe .`; run `python -B benchmarks/load/run.py --duration 1500ms --layer-count 10000`. Use the managed UV Python executable here. The full baseline is [results-perf.md](../benchmarks/results-perf.md) and [results-perf.json](../benchmarks/results-perf.json), 180 network samples and 36 layer samples from three runs. The runner can resume completed durability groups after interruption. The configuration fixture is migrated to schema v2 in disposable directories, and tracing is disabled. Compare on this host using `benchmarks/load/compare.py` and the measured ranges; some rows are noisy. The user confirmed 18.12–18.13 remain deferred until after 1.0.
+
+- **Tracing and test setup (office, 2026-12-23):** the user approved the new OpenTelemetry crates and Go modules. Tracing is opt-in via `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` (OTLP/gRPC); leave these unset for the Phase 18 baseline. A local collector test runs with `SSDB_TRACE_ENGINE` set to the freshly built engine binary, also through the Playwright `OTLP tracing` suite. Rebuilt `node-sdk/dist` for Playwright, corrected the ignored `test/node` and `test/bun` package links with `npm install --no-save --package-lock=false ../../legacy/node-0.x`, and installed `grpcio` and `protobuf` in the ignored Python conformance venv. The 14 selected Node, Python, Go, Bun and Deno conformance suites passed. Rust SDK and Java conformance suites were not run in this step.
 
 - **Windows and macOS services (2026-12-22):** Windows Task Scheduler sign-in
   registration was tested with freshly built native binaries, a unique test

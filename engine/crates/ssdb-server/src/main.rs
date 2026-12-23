@@ -16,15 +16,24 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     if args.first().is_some_and(|arg| arg == "migrate-config") {
         return migrate_config(&args);
     }
-    tracing_subscriber::fmt().with_target(false).init();
     if args
         .first()
         .is_some_and(|arg| matches!(arg.as_str(), "repair" | "restore"))
     {
+        tracing_subscriber::fmt().with_target(false).init();
         return offline::run(args).await;
     }
     let config = ssdb_server::config::Config::load(args, std::env::vars().collect())?;
-    ssdb_server::run(config, ssdb_server::shutdown_signal()).await
+    let provider = ssdb_server::request_tracing::init()?;
+    let result = ssdb_server::run(config, ssdb_server::shutdown_signal()).await;
+    if let Some(provider) = provider {
+        match tokio::task::spawn_blocking(move || provider.shutdown()).await {
+            Ok(Ok(())) => {}
+            Ok(Err(err)) => tracing::warn!(%err, "trace exporter shutdown failed"),
+            Err(err) => tracing::warn!(%err, "trace exporter shutdown task failed"),
+        }
+    }
+    result
 }
 
 /// `migrate-config up|down --path <folder> [--secrets-key-file <file>] [--yes]`: moves the configuration

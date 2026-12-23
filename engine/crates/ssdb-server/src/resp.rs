@@ -17,6 +17,7 @@ use tokio::{
     net::TcpListener,
     sync::watch,
 };
+use tracing::Instrument;
 
 mod data_commands;
 
@@ -1019,8 +1020,10 @@ impl Server {
                                 | "XREADGROUP"
                         )
                     });
+                    let span = crate::request_tracing::resp();
                     let reply = if blocking {
-                        let task = Box::pin(self.execute(&mut ctx, &command));
+                        let task =
+                            Box::pin(self.execute(&mut ctx, &command).instrument(span.clone()));
                         tokio::pin!(task);
                         loop {
                             tokio::select! {
@@ -1034,8 +1037,12 @@ impl Server {
                             }
                         }
                     } else {
-                        Box::pin(self.execute(&mut ctx, &command)).await
+                        Box::pin(self.execute(&mut ctx, &command).instrument(span.clone())).await
                     };
+                    if matches!(reply, Reply::Error(_)) {
+                        span.record("otel.status_code", "ERROR");
+                    }
+                    drop(span);
                     reply.encode(ctx.protocol, &mut output);
                     tokio::select! { _=stop.changed()=>break,r=stream.write_all(&output)=>r? }
                     input.drain(..used);

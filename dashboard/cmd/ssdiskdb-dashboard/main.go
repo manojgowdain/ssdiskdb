@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"syscall"
+	"time"
 
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/config"
 	"github.com/manojgowdain/ssdiskdb/dashboard/internal/server"
@@ -56,6 +57,19 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	}
 
 	log := slog.New(slog.NewTextHandler(stderr, nil))
+	provider, err := server.StartTracing(ctx, getenv)
+	if err != nil {
+		return err
+	}
+	if provider != nil {
+		defer func() {
+			flushCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			if err := provider.Shutdown(flushCtx); err != nil {
+				log.Warn("trace exporter shutdown failed", "error", err)
+			}
+		}()
+	}
 	st, imported, err := store.OpenOrImport(ctx, cfg.DataDir, cfg.EngineConfigDB)
 	if err != nil {
 		return err
@@ -99,5 +113,5 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdout,
 	if ready != nil {
 		ready <- addr
 	}
-	return server.Serve(ctx, ln, handler, cfg.ShutdownTimeout, log)
+	return server.Serve(ctx, ln, server.TraceHandler(handler, provider), cfg.ShutdownTimeout, log)
 }

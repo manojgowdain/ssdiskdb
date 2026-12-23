@@ -1,5 +1,7 @@
 # Phase 13: Security and operations (1.1+, 6 steps)
 
+> Done 2026-12-23.
+
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 
@@ -11,4 +13,4 @@
   with a key file.
 - [x] **13.4 Per-key request limits.** Using the engine's GCRA.
 - [x] **13.5 Audit page.** Dashboard UI for `audit_log`.
-- [ ] **13.6 Tracing.** OpenTelemetry for engine and dashboard.
+- [x] **13.6 Tracing.** OpenTelemetry for engine and dashboard.
