@@ -122,6 +122,7 @@ def main():
     parser.add_argument("--workloads", default=",".join(READS + WRITES))
     parser.add_argument("--keys", default="100000")
     parser.add_argument("--duration", default="2s")
+    parser.add_argument("--rate", default="0", help="operations per second for every engine (0: as fast as possible)")
     parser.add_argument("--output", help="write every row here as JSON")
     args = parser.parse_args()
     engines = args.engine or [("engine", paired.rust, [])]
@@ -148,7 +149,7 @@ def main():
                                     server = servers[name]
                                     before = sample(server["pid"])
                                     row = json.loads(client(server, key, protocol, "-workload", workload, "-keys", args.keys,
-                                                            "-connections", connections, "-duration", args.duration))
+                                                            "-connections", connections, "-duration", args.duration, "-rate", args.rate))
                                     after = sample(server["pid"])
                                     row.update(engine=name, run=run_number + 1, durability=durability, rss=after["rss"],
                                                cpuUsPerOp=(after["cpu_ms"] - before["cpu_ms"]) * 1000 / row["allOps"])

@@ -26,6 +26,7 @@ type client interface {
 type settings struct {
 	protocol, address, id, key string
 	keys, hot, size            int
+	rate                       float64
 }
 
 func keyOf(i int) string { return fmt.Sprintf("bench:%08d", i) }
@@ -147,7 +148,17 @@ func (s settings) measure(workload string, connections int, warmup, duration tim
 		go func() {
 			defer group.Done()
 			random := rand.New(rand.NewPCG(1, uint64(i)))
+			// With a rate, every connection has its own evenly spaced turns.
+			every := time.Duration(0)
+			if s.rate > 0 {
+				every = time.Duration(float64(connections) / s.rate * float64(time.Second))
+			}
+			turn := begin - warmup + every*time.Duration(i)/time.Duration(connections)
 			for {
+				if every > 0 {
+					time.Sleep(turn - clock())
+					turn = max(turn+every, clock())
+				}
 				start := clock()
 				if start > end {
 					return
@@ -197,6 +208,7 @@ func main() {
 	flag.StringVar(&s.id, "id", "benchmark-client", "server ID")
 	flag.IntVar(&s.keys, "keys", 100000, "keys in the data set")
 	flag.IntVar(&s.hot, "hot", 1000, "keys the hot workloads read")
+	flag.Float64Var(&s.rate, "rate", 0, "operations per second over all connections (0: as fast as possible)")
 	flag.IntVar(&s.size, "size", 100, "value size in bytes")
 	workload := flag.String("workload", "get-hot", "seed, get-hot, get-any, get-missing, set, mget-10 or mix")
 	connections := flag.Int("connections", 1, "connections, one request in flight on each")

@@ -39,9 +39,10 @@ let code = 1;
 try {
   const firstLine = await new Promise((resolveLine, reject) => {
     const lines = createInterface({ input: server.stdout });
-    lines.once("line", resolveLine);
+    // Warnings and memory limits may come before it.
+    lines.on("line", (line) => { if (line.includes("engine started")) resolveLine(line); });
     server.once("exit", (c) => reject(new Error(`ssdiskdb-server exited (${c}) before it was ready`)));
-    setTimeout(() => reject(new Error("ssdiskdb-server printed nothing within 30 s")), 30_000);
+    setTimeout(() => reject(new Error("ssdiskdb-server did not start within 30 s")), 30_000);
   });
   server.stdout.resume();
   const http = /address=127\.0\.0\.1:(\d+)/.exec(firstLine)?.[1];

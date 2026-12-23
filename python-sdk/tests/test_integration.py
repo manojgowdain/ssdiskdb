@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import random
 import threading
 import time
@@ -12,6 +13,14 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from ssdiskdb import MISSING, AuthenticationError, OperationError, SSDiskDB, SSDiskDBConnectionError, SSDiskDBError, connect
+
+
+#: Queues, consumer groups, locks and Pub/Sub came with the 1.0 engine: the 0.x Node.js server has none of them.
+needs_1_0 = pytest.mark.skipif(
+    bool(os.environ.get("SSDISKDB_CLI"))
+    and not any(os.environ.get(name) for name in ("SSDISKDB_SERVER", "SSDISKDB_TEST_URL", "SSDISKDB_TEST_GRPC_URL")),
+    reason="needs the 1.0 engine",
+)
 
 
 def test_connect_checks_the_api_key(server_url):
@@ -298,6 +307,7 @@ def test_rate_limit(db):
         db.rate_limit("rl:py", limit=0, period_ms=3000)
 
 
+@needs_1_0
 def test_queue_process_acks_and_retries(db):
     queue = db.queue("py-jobs")
     queue.add({"n": 1})
@@ -319,6 +329,7 @@ def test_queue_process_acks_and_retries(db):
     assert queue.delete()
 
 
+@needs_1_0
 def test_topic_group_consume_and_replay(db):
     topic = db.topic("py-orders")
     group = topic.group("billing")
@@ -337,6 +348,7 @@ def test_topic_group_consume_and_replay(db):
     assert [entry.fields["n"] for entry in topic.replay(int(first.split("-")[0]))] == [1, 2]
 
 
+@needs_1_0
 def test_locks_and_leader_election(db):
     order = []
 
@@ -368,6 +380,7 @@ def test_locks_and_leader_election(db):
     two.stop()
 
 
+@needs_1_0
 def test_publish_and_request(db):
     assert db.publish("py.nobody", "hi") == 0
     with pytest.raises(SSDiskDBError):

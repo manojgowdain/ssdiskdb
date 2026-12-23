@@ -11,6 +11,11 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-24 · CI repairs (no step) · home
+- **Why:** seven CI jobs failed on `main`, on `ccec493` as well as after the merge.
+- **Fixed:** `node-sdk/scripts/test-runtimes.mjs` took the first log line for the start line; lint findings in `dashboard/internal/server/tracing_test.go`; the 0.x package's embedded dashboard was out of date; four Python tests of 1.0 features ran against the 0.x server; the Playwright job never built `node-sdk/dist`.
+- **Check:** each one here: test-runtimes on Node, Bun and Deno; golangci-lint has only line-ending findings on Windows; `embed-dashboard-ui.cjs --check`; pytest 154 passed, 8 skipped with the 0.x server and 162 passed with the engine; Playwright api and dashboard in a Linux container 75 passed, 1 skipped; `legacy/node-0.x` 287 and `node-sdk` 18 tests passed.
+
 ## 2026-12-24 · Steps 18.6, 18.7, 18.8 · home
 - **Changed:** `benchmarks/results-phase-18-ab.md` (new); the code is in `f4ab507`.
 - **Check:** 18.6 `type` on 100,000 fields 0.08 ms, the same as on 10. 18.7 `expire`/`persist`/`del` 10–18x faster, peak heap at most 336 KiB instead of about 19 MiB. 18.8 with 64 connections: gRPC 1.1–1.5x, Redis 2.5–5.2x; `sync` writes over Redis 596 → 16,911/s. Cache, metrics and stale-read tests pass.

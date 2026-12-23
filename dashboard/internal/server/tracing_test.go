@@ -43,7 +43,7 @@ func TestOTLPTracing(t *testing.T) {
 	receiver := &traceCollector{}
 	grpcServer := grpc.NewServer()
 	collector.RegisterTraceServiceServer(grpcServer, receiver)
-	go grpcServer.Serve(listener)
+	go func() { _ = grpcServer.Serve(listener) }()
 	defer grpcServer.Stop()
 	t.Setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://"+listener.Addr().String())
 	t.Setenv("OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", "http://"+listener.Addr().String())
@@ -54,7 +54,7 @@ func TestOTLPTracing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer provider.Shutdown(ctx)
+	defer func() { _ = provider.Shutdown(ctx) }()
 
 	// Optionally exercise the Rust binary and real dashboard admin transport as well.
 	var client *engine.Client
@@ -65,7 +65,7 @@ func TestOTLPTracing(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer l.Close()
+			defer func() { _ = l.Close() }()
 			return strings.Split(l.Addr().String(), ":")[1]
 		}
 		adminPort, httpPort, respPort := freePort(), freePort(), freePort()
@@ -76,12 +76,12 @@ func TestOTLPTracing(t *testing.T) {
 		}
 		done := make(chan error, 1)
 		go func() { done <- cmd.Wait() }()
-		defer cmd.Process.Kill()
+		defer func() { _ = cmd.Process.Kill() }()
 		client, err = engine.Open("127.0.0.1:"+adminPort, filepath.Join(dir, "admin.token"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer client.Close()
+		defer func() { _ = client.Close() }()
 		for {
 			if _, err = client.Health(ctx, &pb.Empty{}); err == nil {
 				break
@@ -102,19 +102,19 @@ func TestOTLPTracing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		res.Body.Close()
+		_ = res.Body.Close()
 		conn, err := net.DialTimeout("tcp", "127.0.0.1:"+respPort, time.Second)
 		if err != nil {
 			t.Fatal(err)
 		}
-		conn.SetDeadline(time.Now().Add(time.Second))
+		_ = conn.SetDeadline(time.Now().Add(time.Second))
 		_, err = conn.Write([]byte("*1\r\n$4\r\nPING\r\n"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		buf := make([]byte, 64)
 		_, err = conn.Read(buf)
-		conn.Close()
+		_ = conn.Close()
 		if err != nil {
 			t.Fatal(err)
 		}
