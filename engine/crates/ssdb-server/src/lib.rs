@@ -37,6 +37,30 @@ fn ring_provider() -> rustls::crypto::CryptoProvider {
     rustls::crypto::ring::default_provider()
 }
 
+/// Lets this process open as many files as the system allows it without extra rights (up to
+/// 65,536). LevelDB keeps up to 1,000 table files open and uses at most a fifth of the limit
+/// for them; with the usual 1,024 it would reopen a file for many reads of a large database.
+pub fn raise_open_file_limit() {
+    #[cfg(unix)]
+    {
+        let mut limit = libc::rlimit {
+            rlim_cur: 0,
+            rlim_max: 0,
+        };
+        // SAFETY: both calls only use the structure passed to them.
+        unsafe {
+            if libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) == 0 {
+                let wanted = limit.rlim_max.min(65_536);
+                if limit.rlim_cur < wanted {
+                    limit.rlim_cur = wanted;
+                    // Refused: the old limit stays, which only costs speed.
+                    libc::setrlimit(libc::RLIMIT_NOFILE, &limit);
+                }
+            }
+        }
+    }
+}
+
 /// Open the engine, start the expiry worker, and release storage on shutdown.
 pub async fn run(
     config: config::Config,
@@ -440,5 +464,51 @@ mod tests {
         ]);
         assert_eq!(c.shares().block_cache, 1 << 20);
         assert_eq!(c.core_options().cache.unwrap().max_bytes, 2 << 20);
+    }
+    #[test]
+    fn bloom_filters_are_on_unless_turned_off() {
+        let load = |args: &[&str]| {
+            config::Config::load(args.iter().map(|s| s.to_string()), Default::default())
+                .map(|c| c.level_options().bloom_bits_per_key)
+        };
+        assert_eq!(load(&[]).unwrap(), 10);
+        assert_eq!(load(&["--bloom-bits-per-key", "0"]).unwrap(), 0);
+        assert!(load(&["--bloom-bits-per-key", "-1"]).is_err());
+    }
+    /// Step 18.10: a 0.5 folder has no filters; the defaults must read it, compact it (which
+    /// adds them) and leave it readable for 0.5, which opens it without filters.
+    #[test]
+    fn folder_of_0_5_opens_with_the_defaults() {
+        use ssdb_storage::{Direction, KeyRange, LevelStorage, Storage, StorageSnapshot};
+        let from = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../conformance/corpus/v0.5-full");
+        let folder = std::env::temp_dir().join(format!("ssdb-defaults-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir(&folder).unwrap();
+        for file in std::fs::read_dir(from).unwrap() {
+            let file = file.unwrap();
+            std::fs::copy(file.path(), folder.join(file.file_name())).unwrap();
+        }
+        let defaults = config::Config::default().level_options();
+        let without = ssdb_storage::leveldb::Options {
+            bloom_bits_per_key: 0,
+            ..defaults.clone()
+        };
+        let mut seen = Vec::new();
+        for options in [&without, &defaults, &without] {
+            let db = LevelStorage::open(&folder, options).unwrap();
+            let all = db
+                .snapshot()
+                .scan(&KeyRange::all(), Direction::Forward, None)
+                .unwrap();
+            assert!(!all.is_empty());
+            for (key, value) in &all {
+                assert_eq!(db.get(key).unwrap().as_ref(), Some(value));
+            }
+            db.compact(&KeyRange::all()).unwrap();
+            seen.push(all);
+        }
+        assert!(seen[0] == seen[1] && seen[1] == seen[2]);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

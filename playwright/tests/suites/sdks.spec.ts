@@ -4,7 +4,7 @@ import { engineBin, suite } from "../../lib/suite.ts";
 suite("node-sdk: npm test", { cwd: "node-sdk", needs: ["npm"], minutes: 10, tags: ["@sdk", "@node"],
   steps: [{ command: "npm", args: ["ci", "--no-audit", "--no-fund"] }, { command: "npm", args: ["test"] }] });
 suite("node 0.x package: npm test", { cwd: "legacy/node-0.x", needs: ["npm"], minutes: 20, tags: ["@sdk", "@node"],
-  steps: [{ command: "npm", args: ["ci", "--no-audit", "--no-fund"] }, { command: "npm", args: ["test"] }] });
+  steps: [{ command: "npm", args: ["ci", "--no-audit", "--no-fund"] }, { command: "npm", args: ["run", "build"] }, { command: "npm", args: ["test"] }] });
 suite("python-sdk: mypy and pytest", { cwd: "python-sdk", needs: ["python"], minutes: 15, tags: ["@sdk", "@python"],
   steps: [
     { command: "python", args: ["-m", "pip", "install", "--quiet", "-e", ".[dev]"] },

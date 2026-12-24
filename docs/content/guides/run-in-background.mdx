@@ -106,7 +106,7 @@ When the service is stopped, the first line reads `ssdiskdb is installed but not
 | `--no-redis` | | Do not open a Redis port |
 | `--env-file <file>` | | A `KEY=value` file with secrets and settings for the server (see below) |
 | `--name <name>` | `ssdiskdb` | Name of the service, to run [several side by side](#several) |
-| `--cache <n>`, `--cache-policy lru\|lfu`, `--cache-max-bytes <n>` | off | In-memory cache |
+| `--cache <n>`, `--cache-policy lru\|lfu`, `--cache-max-bytes <n>` | 0.x: off; 1.0: on, within `--memory` | In-memory cache. See [the 1.0 settings](/performance/#settings) |
 | `--durability async\|sync` | `async` | `sync` waits for the disk on every write |
 | `--read-only` | | Refuse all writes |
 | `--tls-key <file>`, `--tls-cert <file>` | | HTTPS for the dashboard and TLS for gRPC ([TLS](/security/tls/)) |

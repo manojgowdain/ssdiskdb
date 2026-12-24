@@ -78,7 +78,7 @@ behaviour changes.
   byte limits and the eviction policies.
   **Check:** cache and metrics tests pass; no stale read in a concurrent
   read/write test; gain at 64 connections recorded.
-- [ ] **18.9 Parallel `sync` writes.** LevelDB already merges waiting writers
+- [x] **18.9 Parallel `sync` writes.** LevelDB already merges waiting writers
   into one log write and one fsync (`DBImpl::BuildBatchGroup`). Measure how
   many writes share an fsync at 1, 8 and 64 connections. Add a write queue in
   the engine only if this shows that grouping is not working.
@@ -87,7 +87,7 @@ behaviour changes.
 
 ## E. Defaults and result
 
-- [ ] **18.10 Settings and defaults.** Expose the LevelDB write buffer size
+- [x] **18.10 Settings and defaults.** Expose the LevelDB write buffer size
   (fixed at 4 MiB) as flag, environment variable and config key. Choose
   defaults for the value cache (off), Bloom filters (0 bits) and block cache
   (8 MiB) from measurements, with a RAM limit that suits a small server.

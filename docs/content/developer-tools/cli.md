@@ -65,9 +65,9 @@ This opens the database, starts the dashboard on port 8971 and gRPC on port 8972
 | `--cache <n>` | `SSDISKDB_CACHE_ENTRIES` | Most hot records kept in memory; `0` turns the value cache off. In 1.0 it is on, within `--memory`; in 0.x it is off unless this is set. |
 | `--cache-policy lru\|lfu` | `SSDISKDB_CACHE_POLICY` | `lru`, with `--cache` |
 | `--cache-max-bytes <n>` | `SSDISKDB_CACHE_MAX_BYTES` | Bounds the cache by approximate bytes (1.0: half of `--memory`) |
-| `--block-cache-size <bytes>` | `SSDISKDB_BLOCK_CACHE_SIZE` | 1.0 engine: LevelDB's cache of table blocks (three eighths of `--memory`) |
+| `--block-cache-size <bytes>` | `SSDISKDB_BLOCK_CACHE_SIZE` | 1.0 engine: LevelDB's cache of table blocks (three eighths of `--memory`). Raise it when many different keys are read and the machine has RAM to spare. |
 | `--write-buffer-size <bytes>` | `SSDISKDB_WRITE_BUFFER_SIZE` | 1.0 engine: LevelDB's write buffer, of which two can exist (a sixteenth of `--memory`). Larger buffers mean fewer, larger table files and a longer start after a crash. |
-| `--bloom-bits-per-key <n>` | `SSDISKDB_BLOOM_BITS_PER_KEY` | 1.0 engine: filters that skip disk reads for missing keys. Files written earlier get one when they are compacted. |
+| `--bloom-bits-per-key <n>` | `SSDISKDB_BLOOM_BITS_PER_KEY` | 1.0 engine: Bloom filters, which skip disk reads for keys that do not exist. `10` by default (about 1.25 bytes of disk per key); `0` turns them off. Files written before that, for example by 0.5, stay readable and get filters when they are compacted. |
 | `--durability async\|sync` | `SSDISKDB_DURABILITY` | `async`. `sync` waits for the disk on every write, to survive power loss. |
 | `--read-only` | | Rejects every client write |
 | `--resp-port <port>` | `SSDISKDB_RESP_PORT` | Off. Opens the Redis-protocol port. |

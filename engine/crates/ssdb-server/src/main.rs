@@ -2,6 +2,7 @@
 mod offline;
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    ssdb_server::raise_open_file_limit();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--version") {
         println!("ssdiskdb-server {}", ssdb_server::VERSION);

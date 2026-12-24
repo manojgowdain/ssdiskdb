@@ -202,7 +202,7 @@ All methods return promises. Keys are strings. Values are JSON-compatible data o
 4. **One client per process, one process per folder.** LevelDB locks the folder, so a second process cannot open it (a second `ssdiskdb start` exits with "already running"). Share data through server mode instead.
 5. **Always `await db.close()`** on shutdown and at the end of scripts and tests. It stops the TTL worker and releases the folder.
 6. **Use `atomic()`/`cas()` for all-or-nothing writes.** They work locally and remotely. Pub/Sub and `multi`/`exec`/`watch` are embedded-only, and MULTI/EXEC is not atomic.
-7. **The cache is off by default.** Enable it with `cache: { enabled: true, maxEntries: 10_000 }` (embedded; `maxEntries` alone does not enable it) or `ssdiskdb start --cache 10000` (server). It is a speed-up only; data is always on disk.
+7. **In 0.x the cache is off by default; the 1.0 engine turns it on by itself within a RAM limit (`--memory`) and needs no setting.** For 0.x: Enable it with `cache: { enabled: true, maxEntries: 10_000 }` (embedded; `maxEntries` alone does not enable it) or `ssdiskdb start --cache 10000` (server). It is a speed-up only; data is always on disk.
 8. **Don't list everything in production code.** `getAllKeys()` and `keys()` read the whole keyspace; use `scan` or `getAllKeysPage` with a `limit`.
 9. **`incr`/`decr` work on integers only.** A non-integer stored value is an error and is left unchanged.
 10. **Hash and sorted-set names may contain `:`.** `hset("a:b", "c", 1)` and `hset("a", "b:c", 1)` are different records.

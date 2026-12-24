@@ -241,6 +241,29 @@ unsafe extern "C" {
     pub fn leveldb_minor_version() -> c_int;
 }
 
+/// Makes LevelDB read its table files with `pread` instead of memory-mapping them (Linux and
+/// macOS; on Windows it changes nothing). Call it before any other LevelDB function that takes
+/// or makes options: LevelDB reads the setting once, when it creates its default environment.
+///
+/// For each random read of a mapped file that is not in the page cache, Linux loads the whole
+/// read-ahead window (measured: about 1 MiB for a 1 KiB value). With `pread` it sees that the
+/// reads are random and loads only the pages asked for, while the sequential reads of a
+/// compaction still get read-ahead (step 18.4).
+pub fn read_tables_with_pread() {
+    #[cfg(unix)]
+    {
+        unsafe extern "C" {
+            // `leveldb::EnvPosixTestHelper::SetReadOnlyMMapLimit(int)`, in util/env_posix.cc.
+            // The C API has no such setting.
+            #[link_name = "_ZN7leveldb18EnvPosixTestHelper20SetReadOnlyMMapLimitEi"]
+            fn set_read_only_mmap_limit(limit: c_int);
+        }
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        // SAFETY: stores one integer; `Once` keeps two threads from storing it together.
+        ONCE.call_once(|| unsafe { set_read_only_mmap_limit(0) });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

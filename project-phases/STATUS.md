@@ -7,8 +7,8 @@
 **Branch:** `main` (user, 2026-12-22: `main` now points at the 1.0.0 work, the
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
 **Current phase:** Phase 18 (Performance fixes); 18.1–18.11, then Phase 14. Phase 13 is complete.
-**Last step done:** 18.2, 18.3, 18.6, 18.7, 18.8; 13.7 HTTPS without a certificate of your own
-**Next step:** **18.4**: each read of data larger than RAM pulls about 1 MiB from disk; try `MADV_RANDOM` for LevelDB table files, repeat the test in `benchmarks/results-phase-18-ab.md`, then choose in place or pool. Then close 18.5, 18.9 (count writes per fsync), 18.10 (Bloom default) and 18.11.
+**Last step done:** 18.9 (writes share an fsync, no queue needed) and 18.10 (defaults: Bloom filters 10 bits)
+**Next step:** **18.4 and 18.5**: decided and in the code (`pread` for table files, small calls in place); left: conformance on this build, then tick both. Then **18.11**: before and after in `benchmarks/results-perf.md`, conformance, `cd playwright && npm test`, new Docker preview image.
 **Memory rule (user, 2026-12-24):** RAM only makes the engine faster, always within a limit it chooses itself (`--memory`); data lives on disk and nothing may depend on RAM the way Redis does.
 **Docker preview (user, 2026-12-24):** `manoj20002/ssdiskdb:1.0.0-dev` on Docker Hub, built from `docker/Dockerfile`; see step 14.5.
 **18.2:** done 2026-12-24. The default release profile stays (fat LTO was 0.961x); release builds pass in CI on Linux, macOS and Windows.
@@ -61,9 +61,9 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
-| [18 Performance fixes](phases/phase-18-performance.md) | 6 / 13 | 🔄 in progress: 18.2–18.11 before 14; 18.12–18.13 after 1.0 |
-| **To 1.0.0** (phases 0–11, 14, 18.1–18.11) | **135 / 157** | |
-| **All** | **150 / 213** | |
+| [18 Performance fixes](phases/phase-18-performance.md) | 8 / 13 | 🔄 in progress: 18.4, 18.5, 18.11 before 14; 18.12–18.13 after 1.0 |
+| **To 1.0.0** (phases 0–11, 14, 18.1–18.11) | **137 / 157** | |
+| **All** | **152 / 213** | |
 
 ## Decisions in force (plan section J)
 
@@ -101,7 +101,7 @@ ahead of the release); 18.12–18.13 are not placed yet.
 
 ## Blockers
 
-- **18.2:** CI release builds on Linux, macOS and Windows are pending the user's commit and push. The local experiment and Windows release build passed; the original profile was retained. The user authorized continuing local checks for 18.3–18.11 while this gate is pending.
+None.
 
 ## Machine notes
 

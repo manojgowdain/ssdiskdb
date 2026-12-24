@@ -85,7 +85,7 @@ cache_stats() {
 }
 call() { env -u SSDISKDB_DATA_DIR ssdiskdb db call "$2" "$3" --yes --admin "127.0.0.1:$(($1 + 2))" --token-file "$WORK/$4/data/admin.token"; }
 
-P1=$((PORT + 100)) P2=$((PORT + 110)) P3=$((PORT + 120)) D1=$((PORT + 99))
+P1=$((PORT + 100)) P2=$((PORT + 110)) P3=$((PORT + 120)) P4=$((PORT + 130)) D1=$((PORT + 99))
 start_engine cached "$P1" --cache 100 --dashboard-port "$D1" || exit 1
 t "start runs the dashboard too"  0 'dashboard: ok'          -- ssdiskdb health --port "$P1" --dashboard-port "$D1"
 t "start prints the dashboard"    0 "Dashboard: http://127.0.0.1:$D1" -- cat "$WORK/cached/start.log"
@@ -97,12 +97,16 @@ t "SSDISKDB_CACHE_ENTRIES too"    0 ''                       -- call "$P2" set '
 t "  get e"                       0 '"v"'                    -- call "$P2" get '["e"]' envcache
 t "  get e again"                 0 '"v"'                    -- call "$P2" get '["e"]' envcache
 t "  cache hit"                   0 '^[1-9][0-9]* '          -- cache_stats "$P2" envcache
-start_engine nocache "$P3" --no-dashboard || exit 1
-t "no cache: set"                 0 ''                       -- call "$P3" set '["cold","v"]' nocache
-t "no cache: get"                 0 '"v"'                    -- call "$P3" get '["cold"]' nocache
-t "no cache: no lookups"          0 '^0 0$'                  -- cache_stats "$P3" nocache
+start_engine nocache "$P3" --no-dashboard --cache 0 || exit 1
+t "--cache 0: set"                0 ''                       -- call "$P3" set '["cold","v"]' nocache
+t "--cache 0: get"                0 '"v"'                    -- call "$P3" get '["cold"]' nocache
+t "--cache 0: no lookups"         0 '^0 0$'                  -- cache_stats "$P3" nocache
+start_engine auto "$P4" --no-dashboard || exit 1
+t "automatic cache: set"          0 ''                       -- call "$P4" set '["warm","v"]' auto
+for i in 1 2; do t "automatic cache: get $i" 0 '"v"' -- call "$P4" get '["warm"]' auto; done
+t "automatic cache: a hit"        0 '^[1-9][0-9]* '          -- cache_stats "$P4" auto
 t "--no-dashboard: none started"  1 ''                       -- grep -q Dashboard: "$WORK/nocache/start.log"
-for bad in 0 -5 lots 1.5; do
+for bad in -5 lots 1.5; do
   t "start refuses --cache $bad"  1 '--cache'                -- ssdiskdb start --path "$WWORK/bad" --port 0 --no-dashboard --cache "$bad"
 done
 mkdir -p "$WORK/lonely" && cp "$(command -v ssdiskdb)" "$WORK/lonely/"

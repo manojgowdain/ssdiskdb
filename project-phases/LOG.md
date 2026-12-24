@@ -11,6 +11,14 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-24 · Steps 18.9 and 18.10; code of 18.4 and 18.5; CI repairs · home
+- **18.4/18.5 code:** LevelDB reads table files with `pread` (`ssdb-leveldb-sys::read_tables_with_pread`); the engine raises its open-file limit at the start. With data larger than RAM, `GET` with 64 connections went from 4,090 to 20,826/s; equal when data fits in RAM. Small calls stay in place. Not ticked: conformance has not run on this build.
+- **18.9:** 1, about 3.6 and about 12 writes per fsync with 1, 8 and 64 connections: grouping works, no queue.
+- **18.10:** Bloom filters 10 bits by default, `0` turns them off (it was refused before). Tests: `bloom_filters_are_on_unless_turned_off`, `folder_of_0_5_opens_with_the_defaults`. Settings table in `docs/content/architecture/performance.md`.
+- **CI, "Playwright (whole project)" on `eaa2acd`, 4 failures:** the job never built `legacy/node-0.x`; the conformance runner then left its engine running, so two suites hung until their time limit; `cli/test-port.sh` and `test/cli/cli.sh` still expected no cache by default and readable API keys.
+- **Check:** clippy clean; `cargo test --workspace --locked` passes on Windows; `ssdb-storage` tests pass on Linux too, with the new `table_files_are_not_memory_mapped`; `cli/test-port.sh` 0 failed; docs build. Not run yet: conformance and Playwright.
+- **Notes for next session:** run the two parts of the before/after benchmark one after the other, never together.
+
 ## 2026-12-24 · Step 18.2: Release profile · home
 - **Check:** CI on `eaa2acd`: the three engine jobs passed, release build included (Linux, macOS, Windows). Gain and decision: `benchmarks/results-perf-release-profile.md`.
 

@@ -145,6 +145,17 @@ fn nonnull<T>(p: *mut T, what: &str) -> NonNull<T> {
     NonNull::new(p).unwrap_or_else(|| panic!("leveldb: {what} returned null (out of memory)"))
 }
 
+/// LevelDB's default options. The only place that makes them, so table files are always read
+/// the way [`sys::read_tables_with_pread`] says.
+fn new_options() -> NonNull<sys::leveldb_options_t> {
+    sys::read_tables_with_pread();
+    // SAFETY: a plain constructor; the caller frees the result.
+    nonnull(
+        unsafe { sys::leveldb_options_create() },
+        "leveldb_options_create",
+    )
+}
+
 impl Db {
     /// Opens (or, with `create_if_missing`, creates) the database in `path`.
     ///
@@ -156,7 +167,7 @@ impl Db {
         // SAFETY: plain constructors and setters on objects created here; every object is
         // either stored in the returned Db (and freed in Drop) or freed before returning.
         unsafe {
-            let opts = nonnull(sys::leveldb_options_create(), "leveldb_options_create");
+            let opts = new_options();
             let o = opts.as_ptr();
             sys::leveldb_options_set_create_if_missing(o, options.create_if_missing.into());
             sys::leveldb_options_set_error_if_exists(o, options.error_if_exists.into());
@@ -367,7 +378,7 @@ impl Db {
         let mut err: *mut c_char = ptr::null_mut();
         // SAFETY: default options, freed right after the call.
         unsafe {
-            let opts = nonnull(sys::leveldb_options_create(), "leveldb_options_create");
+            let opts = new_options();
             call(opts.as_ptr(), name.as_ptr(), &mut err);
             sys::leveldb_options_destroy(opts.as_ptr());
         }
@@ -1065,6 +1076,34 @@ pub(crate) mod tests {
         drop(snap);
         Db::open(&dir.0, &Options::default()).expect("closed with the last snapshot");
     }
+    /// Step 18.4: mapped table files made each uncached read load about 1 MiB.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn table_files_are_not_memory_mapped() {
+        let dir = TempDir::new("pread");
+        let db = Db::open(&dir.0, &Options::default()).unwrap();
+        for i in 0..2000 {
+            db.put(format!("k{i:05}").as_bytes(), &[7; 100], false)
+                .unwrap();
+        }
+        db.compact_range(None, None);
+        assert!(db.get(b"k00500").unwrap().is_some());
+        let folder = dir.0.to_str().unwrap();
+        let tables = |text: String| {
+            text.lines()
+                .filter(|l| l.contains(folder) && l.contains(".ldb"))
+                .count()
+        };
+        let open: String = std::fs::read_dir("/proc/self/fd")
+            .unwrap()
+            .filter_map(|e| std::fs::read_link(e.ok()?.path()).ok())
+            .map(|p| format!("{}\n", p.display()))
+            .collect();
+        assert!(tables(open) > 0, "no table file is open");
+        let mapped = std::fs::read_to_string("/proc/self/maps").unwrap();
+        assert_eq!(tables(mapped), 0, "a table file is memory-mapped");
+    }
+
     #[test]
     fn compact_range_drops_deleted_data_and_keeps_the_rest() {
         let dir = TempDir::new("compact");

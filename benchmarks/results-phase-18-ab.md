@@ -92,11 +92,51 @@ Every `GET` read about 1 MiB from disk for a 1 KB value. LevelDB maps table file
 
 `MGET` without key locks (one snapshot is enough): 2.65x of the old engine against 3.05x with the locks, no gain.
 
+## Reading table files: mapped or `pread` (step 18.4)
+
+The likely cause above is confirmed. Same data and machine, Bloom 10 bits, calls in place, 3 runs; median ops/s
+(lowest–highest), p99. Compare columns here only: "Mapped" is itself faster than in the table above, whose runs
+had other settings.
+
+| 160 MiB container | Mapped (LevelDB's way) | Mapped, `MADV_RANDOM` | `pread` |
+|---|---:|---:|---:|
+| `GET`, 1 connection | 129 (112–275), 44.9 ms | 1,072 (933–1,265), 4.8 ms | 828 (255–836), 16.5 ms |
+| `GET`, 64 connections | 4,090 (1,059–7,058), 92.9 ms | 21,664 (21,451–22,319), 9.4 ms | 20,826 (16,118–23,470), 10.6 ms |
+| `SET`, 64 connections | 9,269 (4,904–18,139), 29.7 ms | 4,965 (573–12,097), 8.6 ms | 15,648 (13,977–16,031), 10.1 ms |
+| KiB read from disk per `GET`, 1 connection | 633 | 22 | 44 |
+
+With 2 GiB, where everything fits in RAM, `pread` and mapped files are equal within the spread: `GET` 5,383 and
+5,450/s with 1 connection, 38,255 and 38,390/s with 64; `SET` 21,299 and 21,802/s.
+
+**Decision: `pread`.** Its reads match `MADV_RANDOM` with 64 connections (with 1, the runs vary too much to tell),
+compactions keep read-ahead, and LevelDB needs no patch. With it, in place against the pool in 160 MiB:
+
+| 160 MiB container, `pread` | In place | Pool |
+|---|---:|---:|
+| `GET`, 1 connection | 1,839 (1,306–2,221), 3.3 ms | 1,379 (1,062–1,692), 5.6 ms |
+| `GET`, 64 connections | 20,011 (18,362–20,872), 12.4 ms | 17,867 (15,304–21,393), 14.6 ms |
+| `SET`, 64 connections | 14,700 (8,505–15,068), 10.4 ms | 14,695 (11,338–15,166), 10.1 ms |
+| hot `GET` beside 64 disk readers | 903 (654–2,520), 5.2 ms | 803 (779–809), 4.6 ms |
+
+In place is never slower outside the spread, so it stays.
+
+## Writes per fsync (step 18.9)
+
+`sync` durability, `SET`, 100-byte values, fsync calls counted with `strace` in a Linux container (which slows the
+engine, so the speeds are not comparable with the other tables). 3 runs of 2 s.
+
+| Protocol | Connections | Writes/s | Writes per fsync |
+|---|---:|---:|---|
+| Redis | 1 | 137 | 1.0, 1.0, 1.0 |
+| Redis | 8 | 740 | 3.5, 3.6, 3.7 |
+| Redis | 64 | 3,785 | 12.2, 12.4, 12.4 |
+| gRPC | 1 | 154 | 1.0, 1.0, 1.0 |
+| gRPC | 8 | 877 | 3.7, 3.7, 3.6 |
+| gRPC | 64 | 2,539 | 11.9, 11.8, 10.9 |
+
+LevelDB's own grouping works, so the engine gets no write queue.
+
 ## Still open
 
-- 18.4: random reads must stop reading ahead; then repeat the larger-than-RAM test and choose between in place and
-  the pool. As it stands, in place was slower and uneven for 64 disk readers.
-- 18.10: Bloom filters look right as a default (missing keys on disk about 2x faster, no loss in memory); confirm
-  after that fix.
 - 18.7: over gRPC and HTTP, a hash read during `del` or `expire` of a very large hash can still see part of it, as
   before Phase 18. The time it lasts fell from about 5 s to 0.3–0.5 s. Redis clients never see it.

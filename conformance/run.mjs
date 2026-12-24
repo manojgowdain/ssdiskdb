@@ -175,6 +175,8 @@ let serverDir;
 
 function fail(msg) {
   console.error(`conformance: ${msg}`);
+  // A server left running keeps our output open, and whoever reads it waits forever.
+  if (server) { const child = server; server = undefined; child.kill(); }
   process.exit(2);
 }
 

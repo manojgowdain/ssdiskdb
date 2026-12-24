@@ -36,7 +36,9 @@ pub struct Config {
     pub cache_policy: String,
     /// Most memory for the value cache in bytes, instead of its share of `memory`.
     pub cache_max_bytes: Option<usize>,
-    /// LevelDB Bloom filter bits per key (zero disables it).
+    /// LevelDB Bloom filter bits per key (zero: no filters). At 10 bits a table file is read for
+    /// about 1 in 100 keys it does not hold. Files written without filters stay readable and get
+    /// them when they are compacted.
     pub bloom_bits_per_key: u8,
     /// LevelDB block cache in bytes, instead of its share of `memory`.
     pub block_cache_size: Option<usize>,
@@ -89,7 +91,7 @@ impl Default for Config {
             cache: None,
             cache_policy: "lru".into(),
             cache_max_bytes: None,
-            bloom_bits_per_key: 0,
+            bloom_bits_per_key: 10,
             block_cache_size: None,
             write_buffer_size: None,
             tls_key: None,
@@ -183,7 +185,7 @@ impl Config {
                         value
                             .parse::<u64>()
                             .ok()
-                            .filter(|n| *n > 0 || name == "cache" || name.ends_with("port"))
+                            .filter(|n| *n > 0 || matches!(name, "cache" | "bloom_bits_per_key") || name.ends_with("port"))
                             .and_then(|n| i64::try_from(n).ok())
                             .ok_or_else(|| {
                                 format!(

@@ -591,6 +591,9 @@ jobs:
       - name: Build the Node SDK (the API tests load node-sdk/dist)
         working-directory: node-sdk
         run: npm ci --no-audit --no-fund && npm run build
+      - name: Build the 0.x package (its tests and the Node conformance suites load its dist)
+        working-directory: legacy/node-0.x
+        run: npm ci --no-audit --no-fund && npm run build
       - name: Install Playwright and Chromium
         working-directory: playwright
         run: |

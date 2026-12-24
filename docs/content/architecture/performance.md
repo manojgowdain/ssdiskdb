@@ -41,6 +41,23 @@ node benchmark/grpc.cjs            # over gRPC
 
 Watch `stats().operations` and `/metrics` (p50/p95/p99 per operation) in production rather than relying on synthetic numbers.
 
+## 1.0 settings {#settings}
+
+The 1.0 engine keeps all data on disk and uses RAM only to make it faster, within a limit it chooses itself. The defaults suit most servers; change one only when your own measurements ask for it.
+
+| Setting | Default | When to change it |
+| --- | --- | --- |
+| `--memory` | An eighth of the RAM of the machine or container, 16 to 256 MiB | Raise it on a machine that runs only SSDiskDB; lower it when RAM is short |
+| `--cache` | On, half of `--memory` | `0` when keys are almost never read twice |
+| `--block-cache-size` | Three eighths of `--memory` | Raise it when many different keys are read |
+| `--write-buffer-size` | A sixteenth of `--memory` | Raise it for long bursts of writes; the start after a crash takes longer |
+| `--bloom-bits-per-key` | `10` | `0` when reads almost never ask for a missing key |
+| `--durability` | `async` | `sync` when no acknowledged write may be lost in a power cut. Clients that write at the same time share one disk sync. |
+
+Bloom filters cover files written since they were turned on. A folder from 0.5 opens as it is, and its files get filters as they are compacted.
+
+On Linux and macOS the engine raises its own limit of open files up to the hard limit of its user. Allow at least 8,192 (`LimitNOFILE=` in systemd, `--ulimit nofile=` in Docker) for databases of several gigabytes.
+
 ## Trade-offs {#trade-offs}
 
 - Lists, sets, streams and JSON documents are rewritten as one record per change; keep them small.

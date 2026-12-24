@@ -95,9 +95,11 @@ t "0.x get prints JSON"        0 '^"alive"$'                   -- ssdiskdb db ca
 t "0.x del --yes prints 1"     0 '^1$'                         -- ssdiskdb db call del '["e2e:session"]' --yes
 t "0.x del needs --yes"        1 'requires --yes'              -- ssdiskdb db call del '["e2e:session"]'
 t "0.x server add app-a"       0 'app-a'                       -- ssdiskdb server add app-a ssdb_custom_key_abcdef1234
-t "0.x server list masks keys" 0 'ssdb_…1234'                  -- ssdiskdb server list
+# 1.0 stores only a hash of each key (step 13.1), so even --show-keys has none to print.
+t "0.x server list has app-a"  0 '^- app-a'                     -- ssdiskdb server list
 t "0.x server list never prints the key" 1 ''                  -- bash -c "ssdiskdb server list | grep -q ssdb_custom_key_abcdef1234"
-t "0.x server list --show-keys" 0 'ssdb_custom_key_abcdef1234' -- ssdiskdb server list --show-keys
+t "0.x server list --show-keys says why there is none" 0 'only a hash' -- ssdiskdb server list --show-keys
+t "0.x --show-keys never prints the key" 1 ''                -- bash -c "ssdiskdb server list --show-keys | grep -q ssdb_custom_key_abcdef1234"
 t "0.x server remove app-a"    0 ''                            -- ssdiskdb server remove app-a
 t "0.x db call rateLimit"      0 '"?allowed"?: *true'          -- ssdiskdb db call rateLimit '["e2e:rl",{"limit":1,"period":1000}]'
 # Every method the CLI lists is one the engine knows (destructive ones are

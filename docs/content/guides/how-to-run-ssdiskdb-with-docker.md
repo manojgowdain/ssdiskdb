@@ -28,7 +28,8 @@ Set these under `environment:` in `docker-compose.yml`:
 | Variable | Effect |
 | --- | --- |
 | `SSDISKDB_USERNAME`, `SSDISKDB_PASSWORD` | Create the admin account on first start (never overwrites an existing one) |
-| `SSDISKDB_CACHE_ENTRIES` | Enable the in-memory cache with this many entries |
+| `SSDISKDB_CACHE_ENTRIES` | Most entries of the in-memory cache. In 1.0 it is on by default, within `SSDISKDB_MEMORY`; in 0.x it is off unless this is set |
+| `SSDISKDB_MEMORY` | 1.0: the RAM limit for caches in bytes. By default an eighth of the container's memory limit (or of the machine), 16 to 256 MiB. See [all settings](/performance/#settings) |
 | `SSDISKDB_PORT`, `SSDISKDB_DATA_DIR` | Dashboard port and data folder inside the container |
 | `SSDISKDB_DURABILITY` | `sync` to fsync every write |
 | `SSDISKDB_BACKUP_DIR`, `SSDISKDB_BACKUP_INTERVAL_MINUTES`, `SSDISKDB_BACKUP_KEEP` | Scheduled backups (mount the backup folder too) |

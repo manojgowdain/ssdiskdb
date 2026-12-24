@@ -33,6 +33,7 @@ Engine options are passed to ssdiskdb-server, for example:
   --memory <bytes>      most RAM for caches and write buffers (or SSDISKDB_MEMORY; default: an
                         eighth of this machine's RAM, between 16 and 256 MiB)
   --cache <n>           keep at most n hot records in memory, 0 for none (or SSDISKDB_CACHE_ENTRIES)
+  --bloom-bits-per-key <n>  filters that skip disk reads for missing keys (default 10, 0 for none)
   --resp-port <n>       port for Redis clients (default off)
   --read-only           reject client writes
   --config <file>       TOML configuration file
