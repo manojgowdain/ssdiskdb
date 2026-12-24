@@ -66,7 +66,7 @@ describe("the Allowed servers page with hashed keys (step 13.1)", () => {
     await user.type(screen.getByLabelText("Request limit"), "100");
     await user.selectOptions(screen.getByLabelText("Limit period"), "minute");
     await user.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByText(/All permissions · 100 requests per minute/)).toBeInTheDocument();
+    expect(await screen.findByText(/Access for web-1: All permissions · 100 requests per minute/)).toBeInTheDocument();
     expect(sent).toEqual({ address: "web-1", scopes: { permissions: ["read", "write", "publish", "subscribe"], rate: { limit: 100, period: 60000 } } });
   });
 });

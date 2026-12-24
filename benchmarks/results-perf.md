@@ -98,3 +98,71 @@ Individual measurements, sample counts and exact timings are in the accompanying
 
 Fat LTO with one codegen unit built on Windows in 6m40s versus 4m53s for the default profile. Full 180-sample comparison showed geometric mean throughput 0.961x overall (gRPC 1.024x; RESP 0.901x). Retain the default release profile. See [release profile comparison](results-perf-release-profile.md) for all rows and observed ranges.
 
+# Phase 18: before and after (step 18.11)
+
+Measured 2026-12-24 on the home PC. The tables above come from another computer and load generator, so the old engine
+(before Phase 18) was measured again here, taking turns with the new one: `benchmarks/ab/run.py`, 100,000 keys,
+700 ms per cell, medians of 3 runs, both engines with their own defaults. Raw rows: `results-perf-after.json`.
+The spread is (highest - lowest) / median; with 1 connection and in `sync` it is often large.
+
+`async` durability:
+
+| Protocol | Workload | Conns | before ops/s | spread | p50 ms | p99 ms | CPU µs/op | after ops/s | spread | p50 ms | p99 ms | CPU µs/op | after / before |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| grpc | get-hot | 1 | 1,721 | 64% | 0.265 | 3.404 | 358.9 | 5,022 | 75% | 0.139 | 0.773 | 132.9 | 2.92x |
+| grpc | get-hot | 8 | 13,078 | 27% | 0.557 | 1.489 | 333.6 | 17,697 | 31% | 0.397 | 1.255 | 168.4 | 1.35x |
+| grpc | get-hot | 64 | 15,709 | 17% | 3.663 | 15.536 | 267.4 | 21,840 | 31% | 2.558 | 10.821 | 186.5 | 1.39x |
+| grpc | get-missing | 1 | 1,867 | 37% | 0.233 | 7.502 | 247.2 | 5,403 | 23% | 0.136 | 0.730 | 122.1 | 2.89x |
+| grpc | get-missing | 8 | 13,500 | 33% | 0.534 | 1.613 | 302.9 | 19,643 | 13% | 0.366 | 1.042 | 180.8 | 1.46x |
+| grpc | get-missing | 64 | 14,877 | 17% | 3.780 | 16.447 | 240.2 | 21,469 | 4% | 2.565 | 9.874 | 183.9 | 1.44x |
+| grpc | mget-10 | 1 | 1,852 | 80% | 0.300 | 2.173 | 309.2 | 4,028 | 23% | 0.210 | 0.529 | 211.3 | 2.17x |
+| grpc | mget-10 | 8 | 7,788 | 6% | 0.909 | 2.638 | 495.0 | 10,173 | 9% | 0.702 | 1.863 | 381.3 | 1.31x |
+| grpc | mget-10 | 64 | 9,365 | 7% | 5.564 | 25.335 | 520.5 | 11,389 | 16% | 4.471 | 24.109 | 410.9 | 1.22x |
+| grpc | set | 1 | 1,407 | 75% | 0.241 | 11.257 | 281.8 | 4,460 | 85% | 0.153 | 0.683 | 135.6 | 3.17x |
+| grpc | set | 8 | 11,929 | 7% | 0.587 | 1.714 | 351.5 | 16,975 | 9% | 0.420 | 1.230 | 232.4 | 1.42x |
+| grpc | set | 64 | 15,210 | 3% | 3.680 | 16.273 | 280.4 | 19,700 | 8% | 2.816 | 12.256 | 224.0 | 1.30x |
+| grpc | mix | 1 | 1,759 | 46% | 0.236 | 12.481 | 282.6 | 4,866 | 48% | 0.156 | 0.377 | 140.8 | 2.77x |
+| grpc | mix | 8 | 13,154 | 2% | 0.562 | 1.420 | 345.2 | 17,678 | 9% | 0.402 | 1.212 | 201.6 | 1.34x |
+| grpc | mix | 64 | 13,891 | 13% | 3.802 | 19.506 | 274.8 | 19,601 | 8% | 2.803 | 13.598 | 217.7 | 1.41x |
+| resp | get-hot | 1 | 8,028 | 19% | 0.118 | 0.228 | 144.5 | 17,022 | 8% | 0.055 | 0.119 | 46.7 | 2.12x |
+| resp | get-hot | 8 | 12,111 | 23% | 0.644 | 1.016 | 160.2 | 44,302 | 15% | 0.174 | 0.332 | 91.5 | 3.66x |
+| resp | get-hot | 64 | 12,107 | 16% | 5.184 | 7.788 | 167.0 | 50,881 | 12% | 0.945 | 11.582 | 73.4 | 4.20x |
+| resp | get-missing | 1 | 8,242 | 16% | 0.117 | 0.211 | 155.2 | 16,357 | 15% | 0.049 | 0.143 | 50.8 | 1.98x |
+| resp | get-missing | 8 | 13,958 | 18% | 0.561 | 0.754 | 145.6 | 43,898 | 14% | 0.174 | 0.327 | 96.4 | 3.14x |
+| resp | get-missing | 64 | 12,251 | 8% | 5.107 | 6.965 | 150.8 | 53,198 | 13% | 1.115 | 2.865 | 68.6 | 4.34x |
+| resp | mget-10 | 1 | 4,383 | 37% | 0.205 | 0.451 | 254.2 | 6,360 | 20% | 0.143 | 0.315 | 129.6 | 1.45x |
+| resp | mget-10 | 8 | 6,951 | 4% | 1.095 | 1.628 | 222.4 | 15,085 | 19% | 0.493 | 1.071 | 280.1 | 2.17x |
+| resp | mget-10 | 64 | 6,630 | 13% | 9.200 | 12.795 | 223.9 | 14,844 | 17% | 1.602 | 39.631 | 298.2 | 2.24x |
+| resp | set | 1 | 7,544 | 10% | 0.119 | 0.208 | 156.4 | 13,327 | 15% | 0.062 | 0.179 | 66.4 | 1.77x |
+| resp | set | 8 | 11,043 | 8% | 0.691 | 1.029 | 171.0 | 32,658 | 2% | 0.230 | 0.473 | 129.9 | 2.96x |
+| resp | set | 64 | 11,307 | 14% | 5.563 | 7.369 | 170.0 | 36,215 | 13% | 1.381 | 11.640 | 130.5 | 3.20x |
+| resp | mix | 1 | 7,339 | 5% | 0.124 | 0.225 | 164.1 | 13,394 | 19% | 0.067 | 0.159 | 76.0 | 1.82x |
+| resp | mix | 8 | 11,280 | 5% | 0.674 | 1.038 | 183.3 | 37,457 | 11% | 0.204 | 0.401 | 113.3 | 3.32x |
+| resp | mix | 64 | 11,046 | 30% | 5.452 | 10.792 | 167.7 | 47,886 | 7% | 1.097 | 10.328 | 92.9 | 4.34x |
+
+`sync` durability:
+
+| Protocol | Workload | Conns | before ops/s | spread | p50 ms | p99 ms | CPU µs/op | after ops/s | spread | p50 ms | p99 ms | CPU µs/op | after / before |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| grpc | set | 1 | 525 | 53% | 1.726 | 14.543 | 355.7 | 657 | 30% | 1.439 | 2.281 | 267.7 | 1.25x |
+| grpc | set | 8 | 3,304 | 42% | 2.317 | 4.029 | 397.1 | 3,219 | 38% | 2.414 | 3.654 | 393.5 | 0.97x |
+| grpc | set | 64 | 13,233 | 21% | 4.129 | 10.706 | 283.9 | 15,806 | 46% | 3.529 | 9.074 | 268.2 | 1.19x |
+| grpc | mix | 1 | 1,122 | 26% | 0.329 | 11.375 | 393.8 | 2,617 | 10% | 0.181 | 1.574 | 203.0 | 2.33x |
+| grpc | mix | 8 | 10,132 | 12% | 0.475 | 2.829 | 358.3 | 12,225 | 22% | 0.317 | 2.722 | 233.1 | 1.21x |
+| grpc | mix | 64 | 15,209 | 30% | 3.619 | 16.091 | 280.7 | 19,630 | 19% | 2.708 | 11.296 | 226.9 | 1.29x |
+| resp | set | 1 | 622 | 46% | 1.314 | 3.043 | 756.8 | 673 | 19% | 1.353 | 2.664 | 646.1 | 1.08x |
+| resp | set | 8 | 644 | 7% | 11.686 | 19.333 | 821.3 | 2,931 | 23% | 2.488 | 4.054 | 355.9 | 4.55x |
+| resp | set | 64 | 561 | 19% | 101.473 | 107.202 | 1030.8 | 18,349 | 8% | 3.154 | 7.841 | 194.3 | 32.69x |
+| resp | mix | 1 | 2,694 | 22% | 0.175 | 1.520 | 282.1 | 2,632 | 11% | 0.134 | 2.464 | 200.5 | 0.98x |
+| resp | mix | 8 | 3,549 | 27% | 1.977 | 6.110 | 312.8 | 16,182 | 15% | 0.102 | 2.671 | 109.6 | 4.56x |
+| resp | mix | 64 | 3,395 | 12% | 17.827 | 28.878 | 274.0 | 44,167 | 17% | 0.966 | 6.354 | 106.5 | 13.01x |
+
+What did not get better:
+
+- p99 with 64 Redis connections sending as fast as they can is higher for `GET` of hot keys, `SET` and above all
+  `MGET` (12.8 to 39.6 ms), while the engine does 2.2 to 4.2 times the work. At the same request rate the p99 was
+  lower on all four Redis workloads tested ([details](results-phase-18-ab.md)); that test ran on the build before
+  the last change (`pread`, Bloom filters).
+- `sync` gRPC `SET` with 8 connections (0.97x) and `sync` Redis mix with 1 (0.98x): no difference outside the spread.
+
+Data larger than RAM, large hashes and writes per fsync are in [results-phase-18-ab.md](results-phase-18-ab.md).

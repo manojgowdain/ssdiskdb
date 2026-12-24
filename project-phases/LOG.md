@@ -11,6 +11,13 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-24 · Steps 18.5 and 18.11 · home
+- **Changed:** `benchmarks/results-perf.md`, `benchmarks/results-perf-after.json` (new), `dashboard/web/src/pages/Servers.test.tsx` (the test failed on GitHub when the table refreshed before it looked).
+- **Check:** before/after: async 1.2–4.3x; `sync` Redis `SET` with 64 connections 561 → 18,349/s. `cargo test --workspace --locked` passes (concurrency and crash recovery included). Conformance 18/18 on Windows. "Playwright (whole project)" passed on GitHub for `622820b`; api and dashboard projects 75 passed, 1 skipped here. Dashboard vitest 102 passed.
+- **Not ticked:** 18.4, see Blockers in STATUS.md.
+- **Not finished:** a local run of the remaining Playwright suites was stopped (the user moved to the office); GitHub ran them. The Docker preview image was not rebuilt.
+- **Notes for next session:** `git pull` and `git submodule update --init` first.
+
 ## 2026-12-24 · Steps 18.9 and 18.10; code of 18.4 and 18.5; CI repairs · home
 - **18.4/18.5 code:** LevelDB reads table files with `pread` (`ssdb-leveldb-sys::read_tables_with_pread`); the engine raises its open-file limit at the start. With data larger than RAM, `GET` with 64 connections went from 4,090 to 20,826/s; equal when data fits in RAM. Small calls stay in place. Not ticked: conformance has not run on this build.
 - **18.9:** 1, about 3.6 and about 12 writes per fsync with 1, 8 and 64 connections: grouping works, no queue.

@@ -54,7 +54,7 @@ behaviour changes.
   together: 1.2–2x under load.
   **Check:** full engine tests and conformance; p99 at 64 connections is no
   worse than the baseline.
-- [ ] **18.5 Fewer thread handoffs: writes.** The same for operations that
+- [x] **18.5 Fewer thread handoffs: writes.** The same for operations that
   read and then write (`set` with NX/XX/GET, `incr`, sorted-set members).
   Key locks are still held until the batch is written.
   **Check:** concurrency tests, conformance and restart recovery pass.
@@ -94,7 +94,7 @@ behaviour changes.
   Filters cover existing files only after compaction: say so in the docs.
   **Check:** config tests; a 0.5 folder opens with the new defaults; docs
   list each setting, its default and when to change it.
-- [ ] **18.11 Before and after.** Run 18.1 again and write the comparison,
+- [x] **18.11 Before and after.** Run 18.1 again and write the comparison,
   slower rows included. Hand the result to 14.0, the release gate.
   **Check:** `benchmarks/results-perf.md` has both runs; full engine tests,
   conformance and `cd playwright && npm test` pass.
