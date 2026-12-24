@@ -51,8 +51,10 @@ COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 ENV SSDISKDB_DATA_DIR=/data/ssdb-local-db \
     SSDISKDB_DASHBOARD_DATA_DIR=/data/dashboard \
+    SSDISKDB_HOST=0.0.0.0 \
     SSDISKDB_DASHBOARD_HOST=0.0.0.0
-# Dashboard, HTTP API, gRPC.
+# Dashboard, HTTP API, gRPC. Inside the container they listen on every address; who can reach
+# them is decided by the published ports (docker-compose.yml: this computer only).
 EXPOSE 8970 8971 8972
 VOLUME ["/data"]
 

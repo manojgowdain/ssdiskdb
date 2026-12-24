@@ -9,13 +9,17 @@ SSDiskDB has official clients for five languages, and every other language can u
 
 ## Official clients {#official}
 
+:::note What is published today
+npm has 0.5.0, PyPI and Go have 0.1.0. The 1.0 clients described here are finished but not published yet, and the Rust and Java clients come with 1.0. Until then, build them from [the repository](https://github.com/manojgowdain/ssdiskdb), or use the published ones with `ssdiskdb://<api-key>@host:8971/<server-id>`: before 1.0 this address means HTTP, on port **8971**.
+:::
+
 | Client | Install | Transports |
 | --- | --- | --- |
 | [Node.js and TypeScript](/sdks/nodejs/) | `npm install @manojgowdain/ssdiskdb` (also JSR for Deno) | gRPC, HTTP, HTTPS |
 | [Python](/sdks/python/) 3.9+ ([PyPI](https://pypi.org/project/ssdiskdb/)) | `pip install ssdiskdb` | gRPC, HTTP, HTTPS |
 | [Go](/sdks/go/) 1.23+ ([pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go)) | `go get github.com/manojgowdain/ssdiskdb-go` | gRPC, HTTP, HTTPS |
-| [Rust](/sdks/rust/) 1.88+ | `cargo add ssdiskdb` | gRPC, HTTP, HTTPS |
-| [Java](/sdks/java/) 17+ | Maven: `io.github.manojgowdain:ssdiskdb` | gRPC, HTTP, HTTPS |
+| [Rust](/sdks/rust/) 1.88+ | with 1.0: `cargo add ssdiskdb` | gRPC, HTTP, HTTPS |
+| [Java](/sdks/java/) 25+ | with 1.0, Maven: `io.github.manojgowdain:ssdiskdb` | gRPC, HTTP, HTTPS |
 
 All of them connect with the same address, `ssdiskdb://<api-key>@host:8972/<server-id>`, use gRPC unless you choose HTTP or HTTPS, keep the type of your values (numbers, objects, bytes), and work inside the server ID's namespace. None repeats a write whose outcome is unknown. See [Connection strings](/guides/connection-strings/).
 

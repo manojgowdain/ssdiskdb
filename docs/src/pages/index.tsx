@@ -20,7 +20,7 @@ const languages: Array<{ title: string; to: string; install: string; text: strin
   { title: "Python", to: "/python/", install: "pip install ssdiskdb", text: "Synchronous and asyncio clients with type hints. Python 3.9+." },
   { title: "Go", to: "/go/", install: "go get github.com/manojgowdain/ssdiskdb-go", text: "Context on every call, typed values, standard library only. Go 1.21+." },
   { title: "Any language", to: "/rest-api/", install: "curl -u my-app:<api-key> localhost:8971/v1/get/user:1", text: "Plain HTTP: one URL per operation, with an OpenAPI description to generate a client." },
-  { title: "Redis libraries", to: "/resp/", install: "redis://my-app:<api-key>@localhost:6379", text: "Java, .NET, Rust, PHP, Ruby: keep the Redis client you already use." },
+  { title: "Redis libraries", to: "/resp/", install: "redis://my-app:<api-key>@localhost:6379", text: ".NET, PHP, Ruby and others: keep the Redis client you already use." },
 ];
 
 const directory: Array<{ title: string; to: string; text: string }> = [
@@ -47,6 +47,13 @@ const tiers: Array<{ title: string; text: string }> = [
   { title: "RAM for hot data", text: "An optional cache keeps the most-read keys in memory: LRU or LFU, bounded by entries and bytes, with negative caching and warm-up." },
   { title: "SSD for the rest", text: "Everything else lives in LevelDB on the server's SSD or NVMe. It survives restarts and doesn't have to fit in RAM." },
   { title: "Your database stays the source of truth", text: "SSDiskDB caches what is expensive to load. It sits in front of your primary database rather than replacing it." },
+];
+
+const preview: Array<{ title: string; to: string; text: string }> = [
+  { title: "About 52,000 reads a second", to: "/architecture/benchmarks/", text: "And 38,000 writes, on a four-core laptop with 64 connections. 1.3 to 2.2 times faster than 0.5 through the same client." },
+  { title: "Rust engine", to: "/ssdiskdb-1-0/#stack", text: "One program on Google LevelDB, without a runtime to install. It used 16 MiB of memory where 0.5 used 103 MiB." },
+  { title: "Go dashboard and CLI", to: "/cli/#preview", text: "Set up, check and manage a server from your own computer, through SSH or Docker." },
+  { title: "Five client libraries", to: "/sdks/", text: "Node.js, Python, Go, Rust and Java, over gRPC, HTTP or HTTPS. Redis libraries connect unchanged." },
 ];
 
 const architecture = `Usual cache:   Application → Redis / RAM → Database
@@ -183,6 +190,18 @@ export default function Home(): ReactNode {
                 {language.text}
               </Card>
             ))}
+          </div>
+        </section>
+
+        <section id="ssdiskdb-1-0" className={styles.section}>
+          <Heading as="h2">SSDiskDB 1.0 preview: a new engine in Rust</Heading>
+          <p>
+            The database engine is rewritten in Rust, the dashboard and command line in Go. It opens 0.5 data folders as
+            they are. <Link to="/ssdiskdb-1-0/">See what is new</Link> or{" "}
+            <Link to="/guides/install-1-0/">try it with Docker</Link>. The released version is still 0.5.
+          </p>
+          <div className={styles.grid}>
+            {preview.map((entry) => <Card key={entry.title} title={entry.title} to={entry.to}>{entry.text}</Card>)}
           </div>
         </section>
 

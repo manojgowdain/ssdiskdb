@@ -7,7 +7,7 @@ name: Release
 #   a GitHub release with generated notes
 on:
   push:
-    tags: ["v*.*.*"]
+    tags: ["v0.*.*"] # 0.x only; 1.0 and later: bundles.yml
 
 permissions:
   contents: read

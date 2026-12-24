@@ -6,7 +6,7 @@ slug: /questions/how-does-ssdiskdb-store-data/
 sidebar_position: 5
 ---
 
-SSDiskDB stores records in LevelDB, an embedded key-value engine. The configured database path identifies the local storage directory; it is not a SQLite database file or a Redis RDB/AOF directory. Accounts, allowed servers and dashboard sessions are kept apart from the data, in `ssdiskdb-config.sqlite` inside that directory.
+SSDiskDB stores records in LevelDB, a storage engine made by Google. Versions 0.5 and [1.0](/ssdiskdb-1-0/) use the same files. The configured database path identifies the local storage directory; it is not a SQLite database file or a Redis RDB/AOF directory. Accounts, allowed servers and dashboard sessions are kept apart from the data, in `ssdiskdb-config.sqlite` inside that directory.
 
 ## How it works {#how-it-works}
 

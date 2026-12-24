@@ -475,6 +475,23 @@ mod tests {
         assert_eq!(load(&["--bloom-bits-per-key", "0"]).unwrap(), 0);
         assert!(load(&["--bloom-bits-per-key", "-1"]).is_err());
     }
+    /// Step 14.15: other machines can connect only when the owner says so.
+    #[test]
+    fn listens_on_this_computer_unless_told_otherwise() {
+        let load = |args: &[&str], env: &[(&str, &str)]| {
+            config::Config::load(
+                args.iter().map(|s| s.to_string()),
+                env.iter()
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect(),
+            )
+            .unwrap()
+            .host
+        };
+        assert_eq!(load(&[], &[]), "127.0.0.1");
+        assert_eq!(load(&["--host", "0.0.0.0"], &[]), "0.0.0.0");
+        assert_eq!(load(&[], &[("SSDISKDB_HOST", "0.0.0.0")]), "0.0.0.0");
+    }
     /// Step 18.10: a 0.5 folder has no filters; the defaults must read it, compact it (which
     /// adds them) and leave it readable for 0.5, which opens it without filters.
     #[test]
@@ -509,6 +526,12 @@ mod tests {
             seen.push(all);
         }
         assert!(seen[0] == seen[1] && seen[1] == seen[2]);
-        std::fs::remove_dir_all(&folder).unwrap();
+        // On Windows, whoami and icacls (started by other tests through admin::token_file) inherit
+        // LevelDB's open LOG file and keep it in use until they exit.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while let Err(error) = std::fs::remove_dir_all(&folder) {
+            assert!(std::time::Instant::now() < deadline, "{error}");
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
     }
 }

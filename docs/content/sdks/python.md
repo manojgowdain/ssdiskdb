@@ -6,11 +6,15 @@ slug: /sdks/python/
 sidebar_position: 2
 ---
 
+:::note
+This page describes the **1.0** client, which is not on PyPI yet: `pip install ssdiskdb` installs 0.1.0. That version speaks HTTP only: connect it with port **8971** instead of 8972.
+:::
+
 The Python client talks to an SSDiskDB server over gRPC, or over HTTP or HTTPS if you ask for it. It has every data operation, type hints for all of them, a thread-safe client and one for asyncio. It depends on `grpcio` and `protobuf`, and needs Python 3.9 or newer.
 
 | Package | Version | Source | Works with |
 | --- | --- | --- | --- |
-| [`ssdiskdb` on PyPI](https://pypi.org/project/ssdiskdb/) | 1.0.0 | [`python-sdk/`](https://github.com/manojgowdain/ssdiskdb/tree/main/python-sdk) | SSDiskDB 0.4.1 and newer; operations added in 0.5 need a 0.5 server |
+| [`ssdiskdb` on PyPI](https://pypi.org/project/ssdiskdb/) | 0.1.0 (1.0.0 to come) | [`python-sdk/`](https://github.com/manojgowdain/ssdiskdb/tree/main/python-sdk) | SSDiskDB 0.4.1 and newer; operations added in 0.5 need a 0.5 server |
 
 New to SSDiskDB? [Get started in Python](/guides/get-started-python/) walks from installing the server to a working program. On every other page of these docs, choose the **Python** tab once and the whole site shows Python.
 

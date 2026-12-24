@@ -6,11 +6,15 @@ slug: /sdks/go/
 sidebar_position: 3
 ---
 
+:::note
+This page describes the **1.0** client, which is not published yet: `go get` installs v0.1.0. That version speaks HTTP only: connect it with port **8971** instead of 8972.
+:::
+
 The Go client talks to an SSDiskDB server over gRPC, or over HTTP or HTTPS if you ask for it. It has every data operation, takes a `context.Context` on every call, and returns errors that work with `errors.Is` and `errors.As`. It needs Go 1.23 or newer.
 
 | Module | Version | Reference | Works with |
 | --- | --- | --- | --- |
-| [`github.com/manojgowdain/ssdiskdb-go`](https://github.com/manojgowdain/ssdiskdb-go) | v1.0.0 | [pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go) | SSDiskDB 0.4.1 and newer; operations added in 0.5 need a 0.5 server |
+| [`github.com/manojgowdain/ssdiskdb-go`](https://github.com/manojgowdain/ssdiskdb-go) | v0.1.0 (v1.0.0 to come) | [pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go) | SSDiskDB 0.4.1 and newer; operations added in 0.5 need a 0.5 server |
 
 Its CI checks Go 1.23 and the latest Go, and runs the integration tests and examples against a real server; the Go examples in this documentation are compiled there too. The [changelog](https://github.com/manojgowdain/ssdiskdb-go/blob/main/CHANGELOG.md) lists what changed in 1.0.
 

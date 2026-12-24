@@ -6,6 +6,10 @@ slug: /sdks/nodejs/
 sidebar_position: 1
 ---
 
+:::note
+This page describes **0.5**, the version on npm. The [1.0](/ssdiskdb-1-0/) package is a client only: it connects to a server and cannot open a folder.
+:::
+
 The native API is the recommended way to use SSDiskDB. It exposes every feature, has TypeScript declarations, and, embedded, needs no network hop.
 
 ## Install and open {#install}

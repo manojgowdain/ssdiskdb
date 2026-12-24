@@ -12,8 +12,8 @@ A web **dashboard** and a **CLI** manage it.
 > [!IMPORTANT]
 > **SSDiskDB 1.0.0 is in its final stage.** The Rust engine, the Go
 > dashboard and CLI, and all five 1.0 clients are built and tested
-> (148 of 213 planned steps; 134 of the 157 steps needed for 1.0.0). What is
-> left before the release: security (Phase 13, in progress), performance fixes (Phase 18), then packaging, benchmarks and the release itself (Phase 14). Live progress:
+> (170 of 221 planned steps; 153 of the 164 steps needed for 1.0.0). What is
+> left before the release: packaging, benchmarks and the release itself (Phase 14). Live progress:
 > [`project-phases/STATUS.md`](project-phases/STATUS.md).
 >
 > Until 1.0.0 is released, the published version is **0.5** (npm/JSR, the
@@ -29,6 +29,7 @@ A web **dashboard** and a **CLI** manage it.
 
 - [Why disk-first](#why-disk-first)
 - [Features](#features)
+- [How fast it is](#how-fast-it-is)
 - [Architecture](#architecture)
 - [Run SSDiskDB 1.0 from source](#run-ssdiskdb-10-from-source)
 - [Connect from your application](#connect-from-your-application)
@@ -85,6 +86,23 @@ database itself for key-value data.
   and junior (read-only) roles, login throttling, TLS on every transport.
 - **Background service** for Linux (systemd), macOS (launchd) and Windows.
 
+## How fast it is
+
+The 1.0 engine, measured on a four-core laptop (Intel i5-8265U, Windows 10) with
+the load generator on the same machine:
+
+| | Requests a second |
+|---|---:|
+| Reads, Redis protocol, 64 connections | about 52,000 |
+| Writes, Redis protocol, 64 connections | about 38,000 |
+| Reads, gRPC, 64 connections | about 21,000 |
+| Reads with 617 MiB of data in 160 MiB of memory, 64 connections | about 20,000 |
+
+Through the same client it is 1.3 to 2.2 times faster than 0.5 (connecting anew
+for every read: 1.1 times), with 16 MiB of memory instead of 103 MiB. Method and
+all results: [benchmarks](https://ssdiskdb.js.org/architecture/benchmarks/),
+[`benchmarks/`](benchmarks/).
+
 ## Architecture
 
 ```
@@ -119,10 +137,10 @@ the same cross-language conformance suites.
 
 ## Run SSDiskDB 1.0 from source
 
-Needs Rust (stable), Go 1.23+ and Node.js 20+.
+Needs Rust (stable), Go 1.26+ and Node.js 20+.
 
 ```bash
-git clone https://github.com/manojgowdain/ssdiskdb.git && cd ssdiskdb
+git clone --recurse-submodules https://github.com/manojgowdain/ssdiskdb.git && cd ssdiskdb
 
 # The engine
 (cd engine && cargo build --release -p ssdb-server)
@@ -258,7 +276,15 @@ and colours are per user.
 The **CLI** `ssdiskdb` does the same from a terminal: `start`, `service`,
 `server` (add, list, block, reissue, remove), `subaccount`, `backups`, `db`
 (health, integrity, compaction, read-only), `call` for any operation,
-`migrate`, `config`, and `self update`.
+`migrate`, `config`, and `self update`. It also runs on your own computer and
+works with a server elsewhere, through SSH or with an app's connection address:
+
+```bash
+ssdiskdb context add prod --ssh user@your-server --sudo
+ssdiskdb setup        # an app with its key, the dashboard account, daily backups
+ssdiskdb doctor       # what is wrong, and how to fix it
+ssdiskdb dashboard    # opens it in your browser, through SSH
+```
 
 ## Testing
 

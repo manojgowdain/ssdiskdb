@@ -11,6 +11,34 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-25 · Docs for 1.0 (user) · home
+- **Added:** `docs/content/architecture/ssdiskdb-1-0.md` and `benchmarks.md` (from `results-phase-18-ab.md` and `results.md`; 14.10 replaces the numbers with `results-2.json`), a 1.0 section on the home page, `cli.md` and the README. The 1.0 install and upgrade guides are listed now, marked as a preview.
+- **Published today:** npm 0.5.0, PyPI 0.1.0, Go v0.1.0; no Rust crate, no Java package. The docs in `main` describe the 1.0 clients (`ssdiskdb://` is gRPC on 8972), so the site has an announcement bar and notes on the SDK pages. **Remove them at the release (14.7).**
+- **Check:** `cd docs && npm run build`: no broken links, 265 pages, 0 errors; looked at in Chromium, wide and narrow.
+- **Commit and push:** asked for by the user. The site itself is published by hand (Actions, Deploy docs).
+
+## 2026-12-25 · Steps 14.16, 14.17, 14.18: `ssdiskdb setup`, `doctor`, `dashboard` · home
+- **Added:** `cli/cmd/ssdiskdb/{setup,doctor,dashboard}.go`, `setup_test.go`, `cli/test-setup.sh`, a Playwright suite; `saveAdmin` in `accounts.go` is shared with `credentials`; `chooseContext` lets `dashboard` open its own tunnel, and `doctor` works with an API key.
+- **Check:** `go test ./...` ok; `cli/test-setup.sh` 19/19; `cli/test-context.sh --docker` 41 passed over real SSH and containers. Its `docker: dashboard` failed there because Docker Desktop's VM cannot reach ports published on Windows; it passes run on Windows itself, and the script now skips it where the port cannot be reached.
+- **Not checked:** the browser actually opening (`--no-browser` was used); macOS; an engine with TLS (only unit tests).
+- **Measured** (release engine, loopback, Go and Node clients): Go gRPC connect + `GET` 1.72 ms, HTTP 0.54 ms; Node gRPC 10.81 ms, HTTP 1.60 ms; 100 `GET`s 44.7 ms against one `MGET` of 100 1.00 ms; CLI `version` 29 ms, `get` 40 ms.
+
+## 2026-12-25 · Steps 14.2, 14.12, 14.13, 14.15; parts of 14.1, 14.3, 14.4, 14.14; admin token fix · home
+- **Decided (user):** the four recommendations of `docs/superpowers/plans/2026-12-24-install-and-cli.md`.
+- **CLI:** `cli/internal/contexts`, `context.go`, `keys.go` (`context`, `get`, `set`, `del`, `--context`); the CLI now uses `go-sdk/` for connection addresses. `--ssh` runs the same command on the server, so commands that use local files or keys (`backup <file>`, `restore`, `backups connect`, any `--…-file`) are refused there. `self update` keeps a CLI-only install CLI-only.
+- **Install:** `deploy/bundle.sh`, `deploy/install/install.sh`, `install.ps1` and their tests, `.github/workflows/bundles.yml` (not run yet); `release.yml` now runs for `v0.*` tags only. `docs/static/` still has the 0.5 installers.
+- **Engine:** `127.0.0.1` by default; the image sets `SSDISKDB_HOST=0.0.0.0` and the Compose file publishes on `127.0.0.1` (`SSDISKDB_BIND`). `admin.token` is written to a temporary file and renamed; an empty one left by a killed engine is replaced.
+- **Check:** `cli/test-context.sh` 20/20 on Windows, 35/35 with `--docker` (real SSH, sudo, containers). `test-install.sh` 27/27 on Ubuntu 24.04, Debian 12 and Fedora, 17/17 on Alpine; `test-install.ps1` 16/16. shellcheck and actionlint clean. Playwright: api and dashboard 79 passed, 1 skipped; the four `cli:` suites passed. Docs build passes. `folder_of_0_5_opens_with_the_defaults` failed often on Windows, only while deleting its folder: `whoami` and `icacls`, started by the token tests, inherit LevelDB's `LOG` file. The cleanup now waits for them.
+- **Not checked:** the Docker image was not rebuilt with the new default; `install.sh --service` was not run under systemd; macOS.
+- **Notes for next session:** push, then run `bundles.yml` by hand (Actions, Bundles, Run workflow). Whoever runs the preview image from the old Compose file: 8971 and 8972 are now open to this computer only.
+
+## 2026-12-24 · Step 14.0: Performance parity follow-up · home
+- **Result:** no engine change was needed. All 36 comparisons with Node 0.5 are above 1.0x in each of three runs; the seven rows of 6.20 are now 1.05x (reconnect `GET`, mostly client time) to 2.00x (TTL `SET`), scan page 1.45x.
+- **Changed:** `benchmarks/parity.cjs`, `parity.py`, `parity_report.py`, `results-parity.json` (new), `results.md` (6.20 ratios kept as a column, its data stays in `results.json`), `process_sample.py` (several processes), `run.py` (`--cache 0` was not passed, so "cache off" would have used the new default cache; same LevelDB sizes as Node; waits for the admin token), `ab/run.py` (same wait), `results-phase-18-ab.md` (same-rate p99 again), `playwright/tests/dashboard/performance-under-load.spec.ts` (new).
+- **Check:** `python benchmarks/parity.py` 36/36. Conformance 18/18 on the release build. `cargo test -p ssdb-storage` 28 + 2 crash tests. `npx playwright test --project=api --project=dashboard`: 79 passed, 1 skipped (known `fixme`), dashboard interval metrics under load included. `cargo test --workspace` was not run again: no engine code changed.
+- **Same rate, before and after Phase 18:** p99 is lower for `MGET`, `GET` and `SET`; the mix is about equal (0.85 → 0.93 ms).
+- **Notes for next session:** next is 14.1. Java suites need Java 25, see the machine notes.
+
 ## 2026-12-24 · Docker preview rebuilt and pushed (no step) · office
 - **Changed:** `manoj20002/ssdiskdb:1.0.0-dev` on Docker Hub, built from `20ccaff` (linux/amd64), digest `sha256:25618485158e853c35a4b776756f7f9332cf4c46e3e86516c3bd0555fdae51af`; STATUS.md. No code changed.
 - **Check:** `python docker/test_image.py ssdiskdb:preview-20ccaff`: 17/17, before the push; the digest on Docker Hub matches the tested image.

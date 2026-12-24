@@ -68,6 +68,20 @@ comes from.
 | `GET`, hot keys | 6,968 | 0.235 / 0.814 | 0.162 / 0.750 | 55 / 45 |
 | `SET` | 6,968 | 0.294 / 5.599 | 0.171 / 0.360 | 73 / 21 |
 
+Measured again for step 14.0 on `20ccaff` (`pread`, Bloom filters on by default) against `ccec493`, the engine
+before Phase 18. Windows, a desktop in normal use, so compare the columns and not the two tables. 3 runs, `SET` 9:
+
+| Workload | Requests/s | Old p50 / p99 ms | New p50 / p99 ms | Old / new CPU µs per op |
+|---|---:|---:|---:|---:|
+| `MGET` of 10 | 4,469 | 0.464 / 37.046 | 0.282 / 1.255 | 165 / 77 |
+| mix | 6,968 | 0.246 / 0.849 | 0.175 / 0.927 | 58 / 23 |
+| `GET`, hot keys | 6,968 | 0.256 / 1.278 | 0.139 / 0.357 | 48 / 24 |
+| `SET`, 9 runs | 6,968 | 0.502 / 13.121 | 0.327 / 2.899 | 130 / 64 |
+| `SET`, 9 runs, Bloom filters off | 6,968 | | 0.266 / 2.874 | – / 48 |
+
+`SET` was first measured with 3 runs, where the new engine's p99 was the worse one (3.889 against 0.849 ms). The
+nine runs, which vary from 0.89 to 11.31 ms (new) and 2.87 to 41.96 ms (old), replace it.
+
 ## In place or on the thread pool
 
 Data in memory, 64 connections: in place is 1.03–1.37x faster than always using the pool. Letting all threads, or

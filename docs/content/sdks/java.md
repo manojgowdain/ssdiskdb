@@ -6,6 +6,10 @@ slug: /sdks/java/
 sidebar_position: 5
 ---
 
+:::note
+The Java client comes with SSDiskDB 1.0 and is **not on Maven Central yet**. To try it, build the folder [`java-sdk/`](https://github.com/manojgowdain/ssdiskdb/tree/main/java-sdk).
+:::
+
 The Java client talks to an SSDiskDB server over gRPC, or over HTTP or HTTPS if you ask for it. It has every data operation, may be shared by many threads, and stores your classes and records. It needs Java 25 or newer. It contains no database engine, so you need a running server.
 
 ## Install {#install}

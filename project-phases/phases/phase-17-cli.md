@@ -12,9 +12,7 @@
 - [ ] **17.1 Output and scripting.** `--output table|json|yaml`, stable exit
   codes, `--yes`, shell completion for bash, zsh, fish and PowerShell.
   **Check:** golden tests for each format; completion scripts load.
-- [ ] **17.2 Contexts.** `context add|use|list|remove`; admin commands
-  through an SSH tunnel to the remote machine's local admin API (`--ssh`),
-  data commands by URI and API key.
+- [x] **17.2 Contexts.** Done before 1.0 as 14.12 and 14.13 (without a tunnel).
   **Check:** admin and data commands against a container reached over SSH.
 - [ ] **17.3 Keys and data.** `keys scan|get|set|del|ttl|type`, values
   shown by type, `--watch`.

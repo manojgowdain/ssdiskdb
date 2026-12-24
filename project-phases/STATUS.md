@@ -3,12 +3,16 @@
 > **Agents: update this file every time a step's Check passes** (rules in
 > [README.md](README.md)).
 
-**Last updated:** 2026-12-24 (office)
+**Last updated:** 2026-12-25 (home)
 **Branch:** `main` (user, 2026-12-22: `main` now points at the 1.0.0 work, the
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
 **Current phase:** Phase 14 (Release 1.0.0). Phase 18 is complete for 1.0 (18.1–18.11); Phase 13 is complete.
-**Last step done:** 18.4 (office, 2026-12-24)
-**Next step:** **14.0** performance parity follow-up.
+**Last step done:** 14.16, 14.17 and 14.18 (home, 2026-12-25): `ssdiskdb setup`, `doctor` and `dashboard` (user, 2026-12-25).
+**Next step:** **14.1** release bundle: `bundles.yml` is written and must be pushed and run on GitHub.
+**Install and CLI (user, 2026-12-24):** [plan agreed](../docs/superpowers/plans/2026-12-24-install-and-cli.md):
+the CLI also installs alone on your own computer (`install.sh --cli`) and works with servers through SSH, Docker
+or a connection address; the engine listens on `127.0.0.1` by default. New steps 14.12–14.15; 17.2 is done by them.
+Order: 14.1, 14.3–14.5, then the rest.
 **Memory rule (user, 2026-12-24):** RAM only makes the engine faster, always within a limit it chooses itself (`--memory`); data lives on disk and nothing may depend on RAM the way Redis does.
 **Docker preview (user, 2026-12-24):** `manoj20002/ssdiskdb:1.0.0-dev` on Docker Hub, built from `docker/Dockerfile`; see step 14.5. Rebuilt and pushed 2026-12-24 from `20ccaff` (with `pread` and Bloom filters), digest `sha256:25618485158e…`.
 **18.2:** done 2026-12-24. The default release profile stays (fat LTO was 0.961x); release builds pass in CI on Linux, macOS and Windows.
@@ -55,15 +59,15 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [9 Go CLI](phases/phase-09-go-cli.md) | 14 / 14 | ✅ Done 2026-12-22 |
 | [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 4 / 4 | ✅ Done 2026-12-22 |
 | [11 Other SDKs](phases/phase-11-other-sdks.md) | 7 / 7 | ✅ Done 2026-12-22 |
-| [14 Release 1.0.0](phases/phase-14-release.md) | 0 / 12 | ⏳ next: 14.0 |
+| [14 Release 1.0.0](phases/phase-14-release.md) | 8 / 19 | ⏳ next: 14.1 |
 | [12 All-in-one modules](phases/phase-12-new-modules.md) | 9 / 9 | ✅ Done 2026-12-23 |
 | [13 Security](phases/phase-13-security.md) | 7 / 7 | ✅ Done 2026-12-24 |
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
-| [17 CLI 2.0](phases/phase-17-cli.md) | 0 / 10 | ⏳ after 16 (parts can go earlier) |
+| [17 CLI 2.0](phases/phase-17-cli.md) | 1 / 10 | ⏳ after 16 (parts can go earlier; 17.2 done) |
 | [18 Performance fixes](phases/phase-18-performance.md) | 11 / 13 | ✅ 18.1–18.11 done 2026-12-24; 18.12–18.13 after 1.0 |
-| **To 1.0.0** (phases 0–11, 14, 18.1–18.11) | **145 / 157** | |
-| **All** | **161 / 214** | |
+| **To 1.0.0** (phases 0–11, 14, 18.1–18.11) | **153 / 164** | |
+| **All** | **170 / 221** | |
 
 ## Decisions in force (plan section J)
 
@@ -83,7 +87,8 @@ Prioritize caching, Bloom filters, batching and persistent gRPC. Measure
 throughput, latency percentiles, cache hit rate, CPU, RAM and disk I/O in
 the dashboard and benchmarks. Revisit per-element storage after 1.0.
 6.20 measured 29/36 comparisons at or above Node. All cache-enabled rows
-were faster; seven cache-disabled rows need the 14.0 release fix. See
+were faster; the seven slower cache-disabled rows are above Node since
+Phase 18 (14.0: 36/36 in three runs). See
 [benchmarks/results.md](../benchmarks/results.md). Admin Stats now exposes
 performance.sampledAtMs, process counters and latencyHistogram;
 the dashboard uses private admin TCP on 8973 (public gRPC is 8972).
@@ -102,6 +107,7 @@ ahead of the release); 18.12–18.13 are not placed yet.
 ## Blockers
 
 None.
+
 
 ## Machine notes
 
@@ -178,7 +184,9 @@ None.
   Use Deno 2.9.9 for gRPC. Deno 2.4.5 lacks http2.getDefaultSettings (the user
   upgraded the office PC to 2.9.9 on 2026-12-22).
 - **Java (2026-12-22, home):** JDK 17 is installed, Maven is not on PATH. Set
-  `CONFORMANCE_MAVEN` to a `mvn.cmd` (3.9.9) for the `java` conformance suites.
+  `CONFORMANCE_MAVEN` to a `mvn.cmd` (`~/.maven/maven-3.9.15/bin/mvn.cmd` at home) for the `java` conformance suites.
+  Since `17866a6` they need Java 25: without a JDK 25, set `JAVA_HOME` to the one inside the VS Code Java
+  extension (`~/.vscode/extensions/redhat.java-*/jre/25*`), which has `javac`.
   They install `io.github.manojgowdain:ssdiskdb:1.0.0` into `~/.m2`.
 - **Home PC (Windows 10):** Node 20.20, Bun 1.4.3, Python 3.14.6 (`py` and
   `python`; `python3` is the Store alias), cargo 1.100, Go 1.27.5 and Deno

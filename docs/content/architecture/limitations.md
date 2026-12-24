@@ -11,6 +11,8 @@ sidebar_position: 9
 - **Single node.** No replication, failover or sharding yet. One process owns a database folder (LevelDB lock); other processes reach it through the server's transports or the CLI control channel. A [design for replication](https://github.com/manojgowdain/ssdiskdb/blob/main/docs/DISTRIBUTED_ARCHITECTURE.md) exists but is not implemented.
 - **Availability** is that of one machine and its disk. Schedule backups.
 
+- **1.0 is always a server.** Opening a folder inside a Node.js process works in 0.5 only.
+
 ## Data model {#data-model}
 
 - Lists, sets, streams, geo sets, exact-count sets and JSON documents are stored as **one record per key** and rewritten on every change: keep them to thousands of items, not millions. Hashes and sorted sets store one record per field/member and scale much further.
@@ -37,4 +39,4 @@ Full backups only; incremental backups need a change feed the LevelDB binding do
 
 ## Not planned in this roadmap {#not-planned}
 
-Official clients beyond Node.js, [Python](/sdks/python/) and [Go](/sdks/go/), an MCP server and ORM integrations are not planned. Other languages can use the [HTTP API](/rest-api/), [gRPC](/grpc/) or their Redis library.
+Official clients beyond [Node.js, Python, Go, Rust and Java](/sdks/), an MCP server and ORM integrations are not planned. Other languages can use the [HTTP API](/rest-api/), [gRPC](/grpc/) or their Redis library.

@@ -1,11 +1,11 @@
-# Phase 14: Release 1.0.0 (12 steps; runs after 12, 13 and 18.1–18.11)
+# Phase 14: Release 1.0.0 (19 steps; runs after 12, 13 and 18.1–18.11)
 
 > **Performance (plan G.9).** Before release check the G.9 benchmark report, dashboard readings under load and reopening 0.5 data without layout changes.
 
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
 > Background for every step: [the audit and architecture](../../docs/superpowers/plans/2026-12-16-ssdiskdb-1.0.0-rust-engine.md).
 
-- [ ] **14.0 Performance parity follow-up (from 6.20).** Profile the seven
+- [x] **14.0 Performance parity follow-up (from 6.20).** Profile the seven
   cache-disabled regressions recorded in benchmarks/results.md (point misses,
   SET, TTL SET, MGET-10, scan-page-100, mixed eight-client and reconnect GET).
   The fixes are Phase 18 (18.1–18.11); this step is the release gate that
@@ -17,19 +17,33 @@
   **Check:** Rust matches or exceeds Node in each matched configuration,
   with measurements and correctness checks in benchmarks/results.md;
   dashboard interval metrics are verified under load before packaging.
+  **Done 2026-12-24:** 36 of 36 comparisons are above Node 0.5 in each of
+  three runs, without engine changes ([results](../../benchmarks/results.md)).
 
 - [ ] **14.1 Release bundle.** CI job: cargo-dist (server) + goreleaser
   (CLI, dashboard), assembled into `ssdiskdb-<v>-<os>-<arch>.tar.gz|zip`
   with `SHA256SUMS`.
+  Also a CLI-only archive `ssdiskdb-cli-<v>-<os>-<arch>`.
+  Written, not run yet: `.github/workflows/bundles.yml` with `deploy/bundle.sh`
+  (plain `go build` and `cargo build` instead of cargo-dist and goreleaser).
+  Left: push and run it, and the engine's version, which stays `1.0.0-dev`
+  until `engine/Cargo.toml` is changed.
   **Check:** a tag `v1.0.0-rc1` on a fork produces every bundle.
-- [ ] **14.2 `install.sh` 1.0.** Rewrite `docs/static/install.sh` as in
-  G.8 (same URL and env names, 0.x upgrade with backup).
+- [x] **14.2 `install.sh` 1.0.** Rewrite `docs/static/install.sh` as in
+  G.8 (same URL and env names, 0.x upgrade with backup), with `--cli` for the
+  CLI alone. It is `deploy/install/install.sh` until the release; 14.7 copies it
+  over the 0.5 one in `docs/static/`.
   **Check:** `shellcheck` passes; fresh install in an Ubuntu container.
 - [ ] **14.3 `install.ps1` 1.0.** Windows version of 14.2.
+  Written: `deploy/install/install.ps1`; its test passes on the home PC. Left:
+  the Windows runner (`bundles.yml`), and what happens to a 0.x install.
   **Check:** a fresh install on a Windows runner.
 - [ ] **14.4 Installer test matrix.** CI: Ubuntu, Debian, Alpine, Fedora,
   macOS. Install → start → health → upgrade → rollback → uninstall; bad
   checksum aborts; 0.5 install upgrades with a backup.
+  Part done: `deploy/install/test-install.sh` passes in Ubuntu 24.04, Debian 12,
+  Fedora and Alpine (CLI only, the engine needs glibc). Left: macOS, `--service`
+  under systemd, and a real 0.5 install.
   **Check:** the matrix is green.
 - [ ] **14.5 Docker.** New `Dockerfile` (server + dashboard, tiny init),
   the same volume `/data/ssdb-local-db` and port 8971, plus
@@ -39,7 +53,8 @@
   **Preview done (user, 2026-12-24):** `docker/Dockerfile` (engine, dashboard,
   CLI), `docker/docker-compose.yml` and `docker/test_image.py`; pushed to
   Docker Hub as `manoj20002/ssdiskdb:1.0.0-dev` (linux/amd64). Left for this
-  step: replace the root `Dockerfile` and compose file, `docker-install.sh`,
+  step: replace the root `Dockerfile` and compose file, `docker-install.sh`
+  (it should only fetch the Compose file, not clone the repository),
   the CI job, arm64, and the `latest` tag, which is still the 0.x image.
 - [ ] **14.6 Packages.** `.deb`, `.rpm` and the Homebrew tap formula.
   **Check:** install each in a container or on a macOS runner.
@@ -85,3 +100,31 @@
   and latency.
   **Check:** vitest for the view; checked in Chrome against a running
   engine and dashboard, light and dark, narrow and wide.
+- [x] **14.12 Contexts (owner, 2026-12-24).** `ssdiskdb context add|use|list|remove`,
+  `--context`, `SSDISKDB_CONTEXT`; data commands by connection address, and the
+  short commands `get`, `set`, `del`.
+  **Check:** `bash cli/test-context.sh` against a real engine, over gRPC and HTTP.
+- [x] **14.13 `--ssh` and `--docker` contexts.** The CLI runs the same command
+  on the server; the admin token stays there. Replaces the tunnel of 17.2.
+  **Check:** `cli/test-context.sh --docker <image>`: admin and data commands
+  in a container, and over SSH with sudo.
+- [ ] **14.14 Guide.** One page: choose a way to run, first application, CLI on
+  your computer. Written: `docs/content/guides/install-1.0.mdx` (unlisted).
+  Left: list and link it at the release (14.7).
+  **Check:** the docs build has no broken links; every command on the page was run.
+- [x] **14.15 Listen on `127.0.0.1` by default.** The engine and the Compose
+  file; `--host` or `SSDISKDB_BIND` opens them. The 0.5 documentation already
+  described this default.
+  **Check:** `listens_on_this_computer_unless_told_otherwise`.
+- [x] **14.16 `ssdiskdb setup` (owner, 2026-12-25).** Asks for what is missing:
+  an app with its key, the dashboard admin (generated password), daily backups.
+  Prints the connection address and tries it. Never replaces anything.
+  **Check:** `bash cli/test-setup.sh`; over SSH and in a container:
+  `cli/test-context.sh --docker <image>`.
+- [x] **14.17 `ssdiskdb doctor`.** Engine, disk, network and TLS certificate,
+  version, apps, dashboard, backups, each with its fix; exit status 1 for a
+  problem; `--json`. With an API key only, it checks the connection.
+  **Check:** as 14.16.
+- [x] **14.18 `ssdiskdb dashboard`.** Opens the dashboard in the browser; an SSH
+  tunnel for `--ssh`, the published port for `--docker`.
+  **Check:** as 14.16.

@@ -5,7 +5,7 @@ keywords: ["SSDiskDB use cases","embedded database use cases","persistent Node.j
 slug: /use-cases/
 ---
 
-SSDiskDB fits applications that want embedded persistent key-value storage in a Node.js process, optional TTL, and a small set of data structures or network adapters. The suitability depends on data size, write patterns, and operational requirements.
+SSDiskDB fits applications that want persistent key-value storage on SSD, shared by programs in any language or (in 0.5) inside one Node.js process, with optional TTL, and a small set of data structures or network adapters. The suitability depends on data size, write patterns, and operational requirements.
 
 ## Browse use cases pages {#browse}
 
@@ -28,7 +28,7 @@ No. It suits workloads that use the supported commands on one node; clustering, 
 
 ### Can I use it as an embedded store in a Node.js app? {#faq-2}
 
-That is the primary use case: a local Node.js client owns and persists a LevelDB directory.
+With 0.5, yes: a local Node.js client owns a LevelDB directory. [1.0](/ssdiskdb-1-0/) always runs as a server.
 
 ## Related documentation {#related}
 

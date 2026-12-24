@@ -5,7 +5,7 @@ keywords: ["SSDiskDB features","LevelDB database features","persistent Node.js k
 slug: /features/
 ---
 
-SSDiskDB is an embedded JavaScript and TypeScript key-value database. This directory covers features verified in the repository, including persistent LevelDB records, TTL, an in-memory cache with LRU or LFU eviction, transactions, backups, collection APIs, and network transports.
+SSDiskDB is a disk-first key-value database on LevelDB. Its [1.0 engine](/ssdiskdb-1-0/) (preview) is written in Rust and runs as a server; version 0.5 (released) runs in Node.js, as a server or inside your application. This directory covers the features of both, including persistent records, TTL, an in-memory cache with LRU or LFU eviction, transactions, backups, collection APIs, and network transports.
 
 ## Browse features pages {#browse}
 
@@ -30,7 +30,7 @@ SSDiskDB is an embedded JavaScript and TypeScript key-value database. This direc
 
 ## How it works {#how-it-works}
 
-A Node.js process owns a LevelDB directory. The client exposes promise-based methods for strings and several collection families; HTTP RPC and gRPC run the same operation catalog (transactions and Pub/Sub stay local), while the RESP adapter covers a command subset. Feature pages call out those differences rather than implying universal parity.
+One process owns a LevelDB directory. The client exposes promise-based methods for strings and several collection families; HTTP RPC and gRPC run the same operation catalog (transactions and Pub/Sub stay local), while the RESP adapter covers a command subset. Feature pages call out those differences rather than implying universal parity.
 
 ## Limitations and trade-offs {#limitations}
 

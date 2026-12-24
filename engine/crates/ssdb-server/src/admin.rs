@@ -22,18 +22,33 @@ use proto::*;
 type Rpc<T> = Result<Response<T>, Status>;
 
 /// Initialize a persistent private token (32 random bytes encoded as lowercase hex).
-pub fn token_file(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
-    let path = path.join("admin.token");
-    if path.exists() {
-        if std::fs::symlink_metadata(&path)?.file_type().is_symlink() {
+///
+/// A new token is written to a private temporary file and renamed, so `admin.token` is
+/// never seen half written. The caller holds the lock on the data folder.
+pub fn token_file(folder: &Path) -> Result<String, Box<dyn std::error::Error>> {
+    let path = folder.join("admin.token");
+    match std::fs::symlink_metadata(&path) {
+        Ok(found) if found.file_type().is_symlink() => {
             return Err("Admin token cannot be a symbolic link".into());
         }
-        restrict(&path)?;
-        let token = std::fs::read_to_string(&path)?.trim().to_owned();
-        if token.len() != 64 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err("Invalid admin token".into());
+        // Earlier builds could be killed between creating the file and writing it: an
+        // empty file never held a token, so it is replaced.
+        Ok(found) if found.len() > 0 => {
+            restrict(&path)?;
+            let token = std::fs::read_to_string(&path)?.trim().to_owned();
+            if token.len() != 64 || !token.bytes().all(|b| b.is_ascii_hexdigit()) {
+                return Err("Invalid admin token".into());
+            }
+            return Ok(token);
         }
-        return Ok(token);
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+        _ => {}
+    }
+    let temporary = folder.join("admin.token.tmp");
+    // Left behind by an engine that was killed here.
+    match std::fs::remove_file(&temporary) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+        _ => {}
     }
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create_new(true);
@@ -42,8 +57,8 @@ pub fn token_file(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let mut file = options.open(&path)?;
-    restrict(&path)?;
+    let mut file = options.open(&temporary)?;
+    restrict(&temporary)?;
     let mut random = [0u8; 32];
     getrandom::fill(&mut random)?;
     let token = random
@@ -52,6 +67,8 @@ pub fn token_file(path: &Path) -> Result<String, Box<dyn std::error::Error>> {
         .collect::<String>();
     file.write_all(token.as_bytes())?;
     file.sync_all()?;
+    drop(file);
+    std::fs::rename(&temporary, &path)?;
     Ok(token)
 }
 fn restrict(path: &Path) -> std::io::Result<()> {
@@ -870,5 +887,54 @@ impl SsDiskDbAdmin for AdminService {
             }
         })?;
         Ok(Response::new(Empty {}))
+    }
+}
+
+#[cfg(test)]
+mod token_tests {
+    use super::token_file;
+
+    #[test]
+    fn token_is_kept_and_leaves_no_temporary_file() {
+        let folder = tempfile::tempdir().unwrap();
+        let token = token_file(folder.path()).unwrap();
+        assert_eq!(token.len(), 64);
+        assert_eq!(token_file(folder.path()).unwrap(), token);
+        assert!(!folder.path().join("admin.token.tmp").exists());
+    }
+
+    #[test]
+    fn start_after_being_killed_while_creating_the_token() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("admin.token");
+        std::fs::write(&path, "").unwrap();
+        std::fs::write(folder.path().join("admin.token.tmp"), "0123").unwrap();
+        let token = token_file(folder.path()).unwrap();
+        assert_eq!(token.len(), 64);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), token);
+        assert!(!folder.path().join("admin.token.tmp").exists());
+    }
+
+    #[test]
+    fn damaged_token_is_refused_and_kept() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("admin.token");
+        std::fs::write(&path, "not a token").unwrap();
+        assert!(token_file(folder.path()).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "not a token");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn token_is_private_and_never_a_link() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("admin.token");
+        token_file(folder.path()).unwrap();
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+        std::fs::remove_file(&path).unwrap();
+        std::os::unix::fs::symlink(folder.path().join("elsewhere"), &path).unwrap();
+        assert!(token_file(folder.path()).is_err());
     }
 }

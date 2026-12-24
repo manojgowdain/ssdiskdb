@@ -26,6 +26,19 @@ suite("cli: end-to-end script (test/cli against a throwaway engine)", { cwd: "."
     { command: "go", args: ["build", "-o", join(bin, `ssdiskdb-dashboard${exe}`), "./cmd/ssdiskdb-dashboard"], cwd: "dashboard" },
     { command: "bash", args: ["cli/test-port.sh"], env: withBinaries },
   ] });
+// Saved servers (steps 14.12 and 14.13). The SSH and Docker part needs an image: see cli/test-context.sh.
+suite("cli: contexts script", { cwd: ".", needs: ["bash", "go", "curl", engineBin], minutes: 5, tags: ["@cli"],
+  steps: [
+    { command: "go", args: ["build", "-o", join(bin, `ssdiskdb${exe}`), "./cmd/ssdiskdb"], cwd: "cli" },
+    { command: "bash", args: ["cli/test-context.sh"], env: withBinaries },
+  ] });
+// Steps 14.16 to 14.18, with a real engine and dashboard.
+suite("cli: setup, doctor and dashboard script", { cwd: ".", needs: ["bash", "go", "curl", engineBin], minutes: 5, tags: ["@cli"],
+  steps: [
+    { command: "go", args: ["build", "-o", join(bin, `ssdiskdb${exe}`), "./cmd/ssdiskdb"], cwd: "cli" },
+    { command: "go", args: ["build", "-o", join(bin, `ssdiskdb-dashboard${exe}`), "./cmd/ssdiskdb-dashboard"], cwd: "dashboard" },
+    { command: "bash", args: ["cli/test-setup.sh"], env: withBinaries },
+  ] });
 // Accounts, API keys (hashed, step 13.1), scopes (13.2) and backups with an
 // encrypted object storage secret (13.3), against a throwaway engine; the
 // backups script uses the loopback S3 fixture cli/s3-fixture.mjs.

@@ -15,6 +15,10 @@ Read https://ssdiskdb.js.org/ai/ and integrate SSDiskDB into this project.
 
 It contains everything needed to add SSDiskDB to a Node.js project correctly. The full details are in the [reference](/reference/) and the [API reference](/api/). A short index for tools lives at [/llms.txt](https://ssdiskdb.js.org/llms.txt).
 
+## Which version {#version}
+
+The released version is **0.5** (npm `0.5.0`, PyPI and Go `0.1.0`); integrate that one. [1.0](/ssdiskdb-1-0/), with a Rust engine, is a preview: its clients are not published, it has no embedded mode, and its `ssdiskdb://` address means gRPC on port 8972. With the published Python and Go clients, use port **8971**.
+
 ## Instructions for the agent {#instructions}
 
 1. Read this whole page before changing code.

@@ -6,7 +6,9 @@ slug: /performance/
 sidebar_position: 1
 ---
 
-Results depend on the disk, value sizes, cache hit rate, transport and access pattern; measure your own workload. The numbers below are single sequential runs on one machine (Windows x64, Node.js 20, i5-12450H, NVMe), embedded API, `durability: "async"`.
+The 1.0 engine, written in Rust, answers about 52,000 reads or 38,000 writes a second on a four-core laptop, and is 1.3 to 2.2 times faster than 0.5 through the same client: see the [benchmarks](/architecture/benchmarks/).
+
+Results depend on the disk, value sizes, cache hit rate, transport and access pattern; measure your own workload. The numbers below are for version 0.5 used inside a Node.js process, without a network. They are single sequential runs on one machine (Windows x64, Node.js 20, i5-12450H, NVMe), embedded API, `durability: "async"`.
 
 ## 0.5 benchmark {#results}
 
@@ -62,10 +64,11 @@ On Linux and macOS the engine raises its own limit of open files up to the hard 
 
 - Lists, sets, streams and JSON documents are rewritten as one record per change; keep them small.
 - `durability: "sync"` adds an fsync to every write.
-- Network transports add a round trip per call; embedding avoids it.
+- Network transports add a round trip per call. Embedding avoids it in 0.5; in 1.0, keep one connection open and send many keys at once.
 
 ## Related documentation {#related}
 
+- [Benchmarks of the 1.0 engine](/architecture/benchmarks/)
 - [In-memory cache](/features/in-memory-cache/)
 - [Monitoring](/monitoring/)
 - [Limitations](/architecture/limitations/)

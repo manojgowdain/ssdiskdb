@@ -40,6 +40,15 @@ def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1",0));return s.getsockname()[1]
 
+def admin_token(folder):
+    """The ports open before the engine has written its new token."""
+    for _ in range(200):
+        with contextlib.suppress(FileNotFoundError):
+            token=(folder/"admin.token").read_text().strip()
+            if len(token)==64:return token
+        time.sleep(.05)
+    raise RuntimeError("the engine wrote no admin token")
+
 def register_rust(admin,token,key):
     subprocess.run([str(grpcurl),"-plaintext","-import-path",str(root/"proto"),"-proto","ssdiskdb/v1/admin.proto","-H","authorization: Bearer "+token,"-d",json.dumps({"address":server_id,"apiKey":key}),f"127.0.0.1:{admin}","ssdiskdb.admin.v1.SSDiskDBAdmin/UpsertServer"],check=True,stdout=subprocess.DEVNULL)
 
@@ -63,7 +72,8 @@ def server(kind,folder,cache,bloom,key,startup):
         argv=[node,str(cli),"start"]
     else:argv=[str(rust),"--admin-port",str(admin),"--bloom-bits-per-key",str(bloom)]
     argv+=["--path",str(folder),"--host","127.0.0.1","--port",str(http),"--grpc-port",str(grpc)]
-    if cache:argv+=["--cache",str(cache)]
+    if cache or kind=="rust":argv+=["--cache",str(cache)] # the Rust cache is on unless it is set to 0
+    if kind=="rust":argv+=["--block-cache-size",str(8<<20),"--write-buffer-size",str(4<<20)] # LevelDB's defaults, as Node 0.5 uses
     with tempfile.TemporaryFile(mode="w+b") as log:
         proc=subprocess.Popen(argv,env=env,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name=="nt" else 0)
         try:
@@ -76,7 +86,7 @@ def server(kind,folder,cache,bloom,key,startup):
             else:raise RuntimeError("server startup timeout")
             if proc.poll() is not None:
                 log.seek(0);raise RuntimeError(log.read().decode(errors="replace"))
-            if kind=="rust" and startup:register_rust(admin,(folder/"admin.token").read_text().strip(),key)
+            if kind=="rust" and startup:register_rust(admin,admin_token(folder),key)
             yield dict(SSDB_BENCH_URL=f"ssdiskdb+grpc://{key}@127.0.0.1:{grpc}/{server_id}",SSDB_BENCH_METRICS=f"http://127.0.0.1:{http}/metrics",SSDB_BENCH_TOKEN=metrics,SSDB_BENCH_PID=str(proc.pid),SSDB_BENCH_COUNT=str(count))
         finally:
             if proc.poll() is None:

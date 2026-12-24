@@ -163,7 +163,7 @@ func secret(cmd *cobra.Command, name string) (string, error) {
 	return value, nil
 }
 
-// adminPasswordInput is where `subaccount create/remove` reads the admin
+// adminPasswordInput is where setup reads its answers, and `subaccount create/remove` the admin
 // password when no --admin-password-file is given; tests replace it.
 var adminPasswordInput io.Reader = os.Stdin
 
@@ -191,6 +191,42 @@ func confirmAdmin(cmd *cobra.Command, db *sql.DB) error {
 		return errors.New("invalid admin password; nothing was changed")
 	}
 	return nil
+}
+
+var errAdminExists = errors.New("the dashboard already has an admin account")
+
+// saveAdmin creates the dashboard admin, or changes it when replace is set.
+func saveAdmin(db *sql.DB, username, password string, replace bool) (created bool, err error) {
+	hash, err := hashPassword(password)
+	if err != nil {
+		return false, err
+	}
+	tx, err := db.BeginTx(context.Background(), nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	var taken, existing int
+	if err := tx.QueryRow("SELECT COUNT(*) FROM subaccounts WHERE username=?", username).Scan(&taken); err != nil {
+		return false, err
+	}
+	if taken > 0 {
+		return false, fmt.Errorf("%q is already used by a sub-account", username)
+	}
+	if err := tx.QueryRow("SELECT COUNT(*) FROM admin_account").Scan(&existing); err != nil {
+		return false, err
+	}
+	if existing > 0 && !replace {
+		return false, errAdminExists
+	}
+	if _, err := tx.Exec("INSERT INTO admin_account(id,username,password_hash,updated_at) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET username=excluded.username,password_hash=excluded.password_hash,updated_at=excluded.updated_at", username, hash, time.Now().UnixMilli()); err != nil {
+		return false, err
+	}
+	// Signed-in admin sessions belong to the old credentials.
+	if _, err := tx.Exec("DELETE FROM sessions WHERE role='admin'"); err != nil {
+		return false, err
+	}
+	return existing == 0, tx.Commit()
 }
 
 func accountCommands() []*cobra.Command {
@@ -223,40 +259,13 @@ func accountCommands() []*cobra.Command {
 				return err
 			}
 			defer func() { _ = db.Close() }()
-			hash, err := hashPassword(password)
-			if err != nil {
-				return err
-			}
 			out := cmd.OutOrStdout()
 			_, _ = fmt.Fprintf(out, "Opening dashboard accounts at %s...\n", path)
-			ctx := context.Background()
-			tx, err := db.BeginTx(ctx, nil)
+			created, err := saveAdmin(db, username, password, true)
 			if err != nil {
 				return err
 			}
-			defer func() { _ = tx.Rollback() }()
-			var taken int
-			if err := tx.QueryRow("SELECT COUNT(*) FROM subaccounts WHERE username=?", username).Scan(&taken); err != nil {
-				return err
-			}
-			if taken > 0 {
-				return fmt.Errorf("%q is already used by a sub-account", username)
-			}
-			var existing int
-			if err := tx.QueryRow("SELECT COUNT(*) FROM admin_account").Scan(&existing); err != nil {
-				return err
-			}
-			if _, err := tx.Exec("INSERT INTO admin_account(id,username,password_hash,updated_at) VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET username=excluded.username,password_hash=excluded.password_hash,updated_at=excluded.updated_at", username, hash, time.Now().UnixMilli()); err != nil {
-				return err
-			}
-			// Signed-in admin sessions belong to the old credentials.
-			if _, err := tx.Exec("DELETE FROM sessions WHERE role='admin'"); err != nil {
-				return err
-			}
-			if err := tx.Commit(); err != nil {
-				return err
-			}
-			if existing == 0 {
+			if created {
 				_, err = fmt.Fprintf(out, "Admin account created.\nUsername set to: %s\nPassword set. The password is not shown for security.\n", username)
 			} else {
 				_, err = fmt.Fprintf(out, "Admin account updated.\nUsername set to: %s\nPassword updated. The password is not shown for security. Admin dashboard sessions were signed out.\n", username)

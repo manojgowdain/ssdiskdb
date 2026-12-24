@@ -5,6 +5,8 @@ keywords: ["SSDiskDB developer tools","SSDiskDB CLI reference","SSDiskDB dashboa
 slug: /developer-tools/
 ---
 
+In 1.0 (preview) both tools are Go programs, and the CLI also runs on your own computer: see [the new commands](/cli/#preview).
+
 SSDiskDB provides a CLI for startup and selected management/data operations, plus an authenticated browser dashboard for paginated data inspection and administrative workflows.
 
 ## How it works {#how-it-works}

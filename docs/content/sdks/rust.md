@@ -6,6 +6,10 @@ slug: /sdks/rust/
 sidebar_position: 4
 ---
 
+:::note
+The Rust client comes with SSDiskDB 1.0 and is **not on crates.io yet**. To try it, use the folder [`rust-sdk/`](https://github.com/manojgowdain/ssdiskdb/tree/main/rust-sdk) as a path dependency.
+:::
+
 The Rust client talks to an SSDiskDB server over gRPC, or over HTTP or HTTPS if you ask for it. It has every data operation, is async on [Tokio](https://tokio.rs), and converts your types with serde. It needs Rust 1.88 or newer. It contains no database engine, so you need a running server.
 
 ## Install {#install}

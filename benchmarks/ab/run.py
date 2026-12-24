@@ -53,7 +53,7 @@ def engine(binary, flags, folder, key, durability, first):
             else:
                 raise RuntimeError("server startup timeout")
             if first:
-                paired.register_rust(admin, (folder / "admin.token").read_text().strip(), key)
+                paired.register_rust(admin, paired.admin_token(folder), key)
             yield {"pid": process.pid, "grpc": f"127.0.0.1:{grpc}", "resp": f"127.0.0.1:{resp}"}
         finally:
             if process.poll() is None:

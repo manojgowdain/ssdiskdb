@@ -1,0 +1,170 @@
+name: Bundles
+
+# The 1.0 release archives (plan G.8, step 14.1): built, packed and installed on every
+# platform. A tag v1.* also makes a draft GitHub release; a person publishes it.
+on:
+  push:
+    tags: ["v[1-9]*.*.*"]
+  pull_request:
+    paths: ["deploy/**", ".github/workflows/bundles.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.os }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest Ubuntu runner: a program needs at least the glibc it was built with.
+          - { os: linux, arch: x86_64, runner: ubuntu-22.04 }
+          - { os: linux, arch: aarch64, runner: ubuntu-22.04-arm }
+          - { os: darwin, arch: x86_64, runner: macos-15-intel }
+          - { os: darwin, arch: aarch64, runner: macos-latest }
+          - { os: windows, arch: x86_64, runner: windows-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: cli/go.mod
+          cache-dependency-path: |
+            dashboard/go.sum
+            cli/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: dashboard/web/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: npm --prefix dashboard/web ci && npm --prefix dashboard/web run build
+      - run: cargo build --release --locked -p ssdb-server
+        working-directory: engine
+      - name: Build the dashboard and CLI, and pack
+        env:
+          CGO_ENABLED: "0"
+          PYTHON: python
+          OS: ${{ matrix.os }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          exe=; [ "$OS" != windows ] || exe=.exe
+          mkdir -p programs
+          cp "engine/target/release/ssdiskdb-server$exe" programs/
+          (cd dashboard && go build -trimpath -ldflags "-s -w" -o "../programs/ssdiskdb-dashboard$exe" ./cmd/ssdiskdb-dashboard)
+          pack() {
+            (cd cli && go build -trimpath -ldflags "-s -w -X github.com/manojgowdain/ssdiskdb/cli/internal/version.Version=$1" -o "../programs/ssdiskdb$exe" ./cmd/ssdiskdb)
+            bash deploy/bundle.sh "$1" "$OS" "$ARCH" programs "releases/download/v$1"
+          }
+          case "$GITHUB_REF" in
+            refs/tags/v*) pack "${GITHUB_REF_NAME#v}" ;;
+            *) pack 1.0.0-dev ;;
+          esac
+          # Two more releases for the installer tests, one of them with a wrong checksum below.
+          pack 1.0.0-older
+          pack 9.9.9
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundles-${{ matrix.os }}-${{ matrix.arch }}
+          path: releases/
+          retention-days: 7
+
+  install:
+    # install.sh in clean containers, and install.ps1 on Windows.
+    name: Install (${{ matrix.image || matrix.runner }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, image: "ubuntu:22.04" }
+          - { runner: ubuntu-latest, image: "ubuntu:24.04" }
+          - { runner: ubuntu-latest, image: "debian:12" }
+          - { runner: ubuntu-latest, image: "alpine:3" }
+          - { runner: ubuntu-latest, image: "fedora:latest" }
+          - { runner: windows-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bundles-*
+          path: releases
+          merge-multiple: true
+      - name: Make a release server's folder
+        run: |
+          set -euo pipefail
+          for dir in releases/download/v*; do (cd "$dir" && sha256sum --text ssdiskdb-* >SHA256SUMS); done
+          sed -i 's/^......../00000000/' releases/download/v9.9.9/SHA256SUMS
+          for dir in releases/download/v*; do
+            case "$dir" in *-older|*/v9.9.9) ;; *) newer=${dir##*/v} ;; esac
+          done
+          mkdir -p releases/latest/download
+          cp "releases/download/v$newer/SHA256SUMS" releases/latest/download/
+          echo "NEWER=$newer" >>"$GITHUB_ENV"
+      - name: install.sh
+        if: matrix.image
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          python -m http.server 18090 --directory releases >/dev/null 2>&1 &
+          docker run --rm --network host -v "$PWD/deploy/install:/i:ro" -e SSDISKDB_RELEASE_URL=http://127.0.0.1:18090 "$IMAGE" sh -c '
+            if command -v apt-get >/dev/null; then apt-get update -qq && apt-get install -y -qq curl >/dev/null; fi
+            sh /i/test-install.sh /i/install.sh 1.0.0-older "$1"' sh "$NEWER"
+      - name: install.ps1
+        if: matrix.runner == 'windows-latest'
+        run: |
+          python -m http.server 18090 --bind 127.0.0.1 --directory releases >/dev/null 2>&1 &
+          powershell -NoProfile -ExecutionPolicy Bypass -File deploy/install/test-install.ps1 -Releases http://127.0.0.1:18090 -Older 1.0.0-older -Newer "$NEWER"
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck deploy/bundle.sh deploy/install/install.sh deploy/install/test-install.sh
+
+  draft:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [install, shellcheck]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bundles-*
+          path: releases
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd "releases/download/$GITHUB_REF_NAME"
+          cp "$GITHUB_WORKSPACE"/deploy/install/install.* .
+          sha256sum --text ssdiskdb-* >SHA256SUMS
+          pre=; case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; esac
+          gh release create "$GITHUB_REF_NAME" --draft $pre --verify-tag --generate-notes --title "SSDiskDB ${GITHUB_REF_NAME#v}" -- *

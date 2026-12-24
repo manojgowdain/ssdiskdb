@@ -134,6 +134,12 @@ const config: Config = {
       { name: "twitter:card", content: "summary_large_image" },
     ],
     colorMode: { respectPrefersColorScheme: true },
+    // Remove when the 1.0 packages are published.
+    announcementBar: {
+      id: "ssdiskdb-1-0-preview",
+      content: 'SSDiskDB 1.0, with a Rust engine, is in <a href="/ssdiskdb-1-0/">preview</a>. The released packages are 0.5 (npm) and 0.1 (Python, Go): with those, connect Python and Go to port 8971, not 8972.',
+      isCloseable: true,
+    },
     navbar: {
       title: "SSDiskDB",
       logo: { alt: "SSDiskDB logo", src: "images/logo-64.png", width: 32, height: 32 },
@@ -145,6 +151,7 @@ const config: Config = {
           to: "/guides/how-to-install-ssdiskdb/",
           items: [
             { to: "/guides/how-to-install-ssdiskdb/", label: "Install the server" },
+            { to: "/guides/install-1-0/", label: "Try 1.0 (Rust preview)" },
             { to: "/nodejs/", label: "Node.js" },
             { to: "/python/", label: "Python" },
             { to: "/go/", label: "Go" },
@@ -181,6 +188,8 @@ const config: Config = {
           title: "Learn",
           items: [
             { label: "Get started", to: "/guides/how-to-install-ssdiskdb/" },
+            { label: "SSDiskDB 1.0", to: "/ssdiskdb-1-0/" },
+            { label: "Benchmarks", to: "/architecture/benchmarks/" },
             { label: "Guides", to: "/guides/" },
             { label: "Security", to: "/security/" },
             { label: "Reference", to: "/reference/" },

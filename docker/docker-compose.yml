@@ -7,9 +7,12 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
     ports:
+      # Only this computer can connect. Applications in this file use ssdiskdb:8972 without any port here.
+      # For other machines set SSDISKDB_BIND to a private network address of this server. Do not use 0.0.0.0
+      # on a public server without TLS: API keys would travel unencrypted, and Docker bypasses ufw.
       - "127.0.0.1:8970:8970" # dashboard
-      - "8971:8971" # HTTP API
-      - "8972:8972" # gRPC
+      - "${SSDISKDB_BIND:-127.0.0.1}:8971:8971" # HTTP API
+      - "${SSDISKDB_BIND:-127.0.0.1}:8972:8972" # gRPC
     volumes:
       - ssdiskdb:/data
     restart: unless-stopped

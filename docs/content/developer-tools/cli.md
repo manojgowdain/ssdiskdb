@@ -35,6 +35,31 @@ ssdiskdb --version           # prints: ssdiskdb <version>
 | [`backup`, `restore`, `verify`, `export`, `import`](#backup-files) | Backup and export files at any path |
 | [`migrate`](#migrate) | Copies data from Redis and verifies it |
 
+## New in 1.0 (preview) {#preview}
+
+The 1.0 command line is one Go program, without Node.js. You can install it alone on your own computer and work with a server elsewhere. These commands are new; they come with [1.0](/guides/install-1-0/), not with 0.5:
+
+| Command | What it does |
+| --- | --- |
+| `ssdiskdb setup` | Asks a few questions, then creates your app and its key, the dashboard account and daily backups, and prints the connection address |
+| `ssdiskdb doctor` | Checks the engine, disk space, who can connect, certificates, the dashboard and backups, and says how to fix each problem |
+| `ssdiskdb dashboard` | Opens the dashboard in your browser, through an SSH tunnel for a server elsewhere |
+| `ssdiskdb context add prod --ssh user@server` | Saves a server; every command then runs there through your SSH login |
+| `ssdiskdb context add box --docker <container>` | The same for a container |
+| `ssdiskdb context add shop ssdiskdb://<api-key>@<host>/shop` | Works with one application's data, using its key |
+| `ssdiskdb get`, `set`, `del` | Short commands for single keys |
+
+```text
+$ ssdiskdb doctor
+ok       engine     running, storage answers in 0.05 ms
+ok       disk       98.0 GB free of 237.8 GB
+ok       network    only programs on this machine can connect
+WARNING  backups    there are none
+                     fix: ssdiskdb backups schedule --every 1440 --keep 7
+```
+
+The rest of this page describes 0.5, except where it says 1.0. In 1.0 the default data folder is `~/.ssdiskdb/data` and the dashboard uses port 8970.
+
 ## Which database a command uses {#path}
 
 Commands other than `start` work on a database folder, chosen in this order:

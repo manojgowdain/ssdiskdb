@@ -79,7 +79,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             path: "ssdb-local-db".into(),
-            host: "0.0.0.0".into(),
+            host: "127.0.0.1".into(),
             port: 8971,
             grpc_port: 8972,
             admin_port: 8973,

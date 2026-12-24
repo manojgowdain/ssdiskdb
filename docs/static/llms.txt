@@ -4,7 +4,12 @@
 
 To integrate SSDiskDB into a project, read the agent guide first: https://ssdiskdb.js.org/ai/
 
+Released version: 0.5 (TypeScript, Node.js; npm 0.5.0, PyPI and Go clients 0.1.0). Preview: 1.0, a Rust engine on Google LevelDB with a Go dashboard and CLI, server only, about 52,000 reads/s on a 4-core laptop. The 1.0 clients (Node.js, Python, Go, Rust, Java) are not published yet.
+
 ## Start here
+
+- [SSDiskDB 1.0](https://ssdiskdb.js.org/ssdiskdb-1-0/): what is new, technology, features, how to try it
+- [Benchmarks](https://ssdiskdb.js.org/architecture/benchmarks/): measured speed, method and tips
 
 - [Integration guide for AI agents](https://ssdiskdb.js.org/ai/): modes, install, setup code, cache-aside, API cheat sheet, rules
 - [What is SSDiskDB?](https://ssdiskdb.js.org/questions/what-is-ssdiskdb/): product overview, who it is for, how it differs from Redis

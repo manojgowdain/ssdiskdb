@@ -41,6 +41,15 @@ var versionName = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$`
 
 type layout struct{ root, binDir string }
 
+// kind is the archive this install comes from: with the server, or the CLI alone
+// (install.sh --cli).
+func (l layout) kind() (prefix string, programs []string) {
+	if l.current() != "" && !fileExists(filepath.Join(l.root, "current", "bin", "ssdiskdb-server")) {
+		return "ssdiskdb-cli-", commandNames[:1]
+	}
+	return "ssdiskdb-", commandNames
+}
+
 // findLayout is --install-root, SSDISKDB_INSTALL_ROOT, or the install this
 // binary runs from; tests replace executable.
 var executable = os.Executable
@@ -107,6 +116,7 @@ func (l layout) previous() string {
 // makes sure the command links exist.
 func (l layout) activate(v string, out io.Writer) error {
 	old := l.current()
+	_, programs := l.kind()
 	tmp := filepath.Join(l.root, ".current.tmp")
 	_ = os.Remove(tmp)
 	if err := os.Symlink(v, tmp); err != nil {
@@ -127,7 +137,7 @@ func (l layout) activate(v string, out io.Writer) error {
 	if err := os.MkdirAll(l.binDir, 0o755); err != nil {
 		return err
 	}
-	for _, name := range commandNames {
+	for _, name := range programs {
 		link := filepath.Join(l.binDir, name)
 		want := filepath.Join(l.root, "current", "bin", name)
 		if got, err := os.Readlink(link); err == nil {
@@ -267,10 +277,12 @@ func (l layout) install(v string, out io.Writer) (string, error) {
 	}
 	sums := checksums(sumsText.String())
 	name := ""
+	prefix, programs := l.kind()
 	for file := range sums {
-		if strings.HasPrefix(file, "ssdiskdb-") && strings.HasSuffix(file, bundleSuffix()) {
-			found := strings.TrimSuffix(strings.TrimPrefix(file, "ssdiskdb-"), bundleSuffix())
-			if v == "" || found == v {
+		if strings.HasPrefix(file, prefix) && strings.HasSuffix(file, bundleSuffix()) {
+			found := strings.TrimSuffix(strings.TrimPrefix(file, prefix), bundleSuffix())
+			// Not a version: the CLI's archive also starts with "ssdiskdb-".
+			if versionName.MatchString(found) && (v == "" || found == v) {
 				name, v = file, found
 			}
 		}
@@ -315,7 +327,7 @@ func (l layout) install(v string, out io.Writer) (string, error) {
 	if err != nil || strings.TrimSpace(string(got)) != v {
 		return "", fmt.Errorf("%s does not contain version %s: nothing was installed", name, v)
 	}
-	for _, cmd := range commandNames {
+	for _, cmd := range programs {
 		if _, err := os.Stat(filepath.Join(unpacked, "bin", cmd)); err != nil {
 			return "", fmt.Errorf("%s has no bin/%s: nothing was installed", name, cmd)
 		}

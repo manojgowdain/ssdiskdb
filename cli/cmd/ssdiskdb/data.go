@@ -8,9 +8,11 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"time"
 
+	ssdiskdb "github.com/manojgowdain/ssdiskdb-go"
 	"github.com/manojgowdain/ssdiskdb/cli/internal/engine"
 	"github.com/manojgowdain/ssdiskdb/cli/internal/engine/pb"
 	"github.com/spf13/cobra"
@@ -25,6 +27,13 @@ type dataAPI interface {
 
 // openData connects to the engine; tests replace it.
 var openData = func(t engine.Target) (dataAPI, func() error, error) {
+	if active.URL != "" {
+		client, err := ssdiskdb.New(active.URL)
+		if err != nil {
+			return nil, nil, err
+		}
+		return keyData{client}, client.Close, nil
+	}
 	c, err := engine.Open(t)
 	if err != nil {
 		return nil, nil, err
@@ -107,20 +116,19 @@ func dbCommand() *cobra.Command {
 				return errors.New("arguments must be a JSON array")
 			}
 			return withData(callTarget, func(ctx context.Context, api dataAPI) error {
-				ops, err := dataOperations(ctx, api)
-				if err != nil {
-					return err
-				}
-				var op *pb.Operation
-				for _, candidate := range ops {
-					if candidate.GetName() == name {
-						op = candidate
+				needsYes := slices.Contains(confirmed, name)
+				if active.URL == "" { // an API key cannot read the catalog; the engine refuses unknown methods itself
+					ops, err := dataOperations(ctx, api)
+					if err != nil {
+						return err
 					}
+					at := slices.IndexFunc(ops, func(op *pb.Operation) bool { return op.GetName() == name })
+					if at < 0 {
+						return fmt.Errorf("unknown data method %q: see 'ssdiskdb db methods'", name)
+					}
+					needsYes = ops[at].GetRequiresConfirmation()
 				}
-				if op == nil {
-					return fmt.Errorf("unknown data method %q: see 'ssdiskdb db methods'", name)
-				}
-				if op.GetRequiresConfirmation() && !yes {
+				if needsYes && !yes {
 					return fmt.Errorf("%s requires --yes because it can change or remove data", name)
 				}
 				res, err := api.CallUnscoped(ctx, &pb.CallUnscopedRequest{Method: name, ArgsJson: raw, Confirmed: yes})

@@ -12,12 +12,16 @@ sidebar_position: 1
 
 Data lives in LevelDB on SSD/NVMe and survives restarts; an optional in-memory cache (LRU or LFU, bounded by entries and bytes) serves the hottest keys. You use it:
 
-- **embedded** in a Node.js process with the native API (`new SSDiskDB("./data")`), the recommended way;
+- **embedded** in a Node.js process with the native API (`new SSDiskDB("./data")`), in version 0.5 only;
 - **as a server** (`ssdiskdb start`) reached over gRPC or HTTP RPC with per-application API keys, managed from a dashboard and CLI;
 - **through Redis clients**, over the [Redis protocol](/resp/), so existing Redis libraries and applications connect unchanged;
-- **over HTTP and gRPC** from any language, with the [HTTP API](/rest-api/) and [gRPC](/grpc/), and with the [Python](/sdks/python/) and [Go](/sdks/go/) clients.
+- **over HTTP and gRPC** from any language, with the [HTTP API](/rest-api/) and [gRPC](/grpc/), and with the [official clients](/sdks/).
 
 It stores strings, hashes, lists, sets, sorted sets, JSON documents, streams, geo sets and bitmaps, with TTLs, atomic batches, backups, health checks and metrics.
+
+## What it is written in {#stack}
+
+The engine of [SSDiskDB 1.0](/ssdiskdb-1-0/) is written in **Rust** on Google LevelDB. Its dashboard and command line are written in **Go**. On a four-core laptop it answers about [52,000 reads a second](/architecture/benchmarks/). 1.0 is a preview; the released version, 0.5, is written in TypeScript and runs on Node.js.
 
 ## Who should use it {#who}
 
@@ -36,9 +40,11 @@ Redis is an in-memory data store with optional persistence; SSDiskDB is disk-fir
 ## Install {#install}
 
 ```bash
-npm install @manojgowdain/ssdiskdb          # library and CLI
+npm install @manojgowdain/ssdiskdb          # 0.5: library and CLI
 npx ssdiskdb start                         # server with dashboard on :8971, gRPC on :8972
 ```
+
+To try 1.0, use its [Docker preview](/guides/install-1-0/).
 
 ## Official resources {#resources}
 

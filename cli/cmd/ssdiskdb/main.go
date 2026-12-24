@@ -71,6 +71,11 @@ func run(w io.Writer) error {
 	root.AddCommand(accountCommands()...)
 	root.AddCommand(migrateCommand())
 	root.AddCommand(selfCommand(w))
+	root.AddCommand(contextCommand())
+	root.AddCommand(keyCommands()...)
+	root.AddCommand(setupCommand(), doctorCommand(), dashboardCommand())
+	root.PersistentFlags().String("context", "", "the saved server to use, see 'ssdiskdb context' (or SSDISKDB_CONTEXT)")
+	root.PersistentPreRunE = chooseContext
 	return root.Execute()
 }
 

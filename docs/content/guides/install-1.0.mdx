@@ -1,0 +1,169 @@
+---
+title: "Install SSDiskDB 1.0 and Use It From Your Computer"
+description: "Run SSDiskDB 1.0 on a server with Docker or install.sh, connect your first application, and manage the server from your own computer with the ssdiskdb CLI over SSH."
+keywords: ["install SSDiskDB","SSDiskDB Docker Compose","SSDiskDB VPS","ssdiskdb CLI","ssdiskdb context","SSDiskDB over SSH"]
+slug: /guides/install-1-0/
+sidebar_position: 3
+---
+
+:::caution 1.0 is a preview
+**Today, use [Docker](#docker) or [build from source](#source).** The
+`install.sh` and `install.ps1` commands on this page work once 1.0 is released;
+until then those addresses install 0.5. `ssdiskdb setup`, `doctor`, `dashboard`
+and `context` are newer than the preview image: build the image yourself with
+`--build` to have them.
+:::
+
+The database runs on a **server**. On **your own computer** you need only the
+`ssdiskdb` command, or just a browser. Your **application** uses a
+[client library](/sdks/).
+
+## 1. Choose how to run it {#run}
+
+| | Good for | You need |
+|---|---|---|
+| **Docker** | a VPS, or trying it out | Docker |
+| **install.sh** (after the release) | a VPS without Docker | Linux with systemd, or macOS |
+| **From source** | changing SSDiskDB itself | Docker, or Rust, Go and Node.js |
+
+All three run the same programs on the same ports: dashboard **8970**, HTTP
+**8971**, gRPC **8972**.
+
+### Docker {#docker}
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/manojgowdain/ssdiskdb/main/docker/docker-compose.yml
+docker compose up -d
+docker compose logs        # shows the one-time setup token of the dashboard
+```
+
+Open `http://localhost:8970` on that machine and create the admin account with the
+token. To reach it from your computer: `ssh -L 8970:127.0.0.1:8970 user@your-server`.
+
+Update with `docker compose pull && docker compose up -d`. The data stays in
+the `ssdiskdb` volume.
+
+### install.sh, after the release {#install-sh}
+
+```bash
+curl -fsSL https://ssdiskdb.js.org/install.sh | sudo sh -s -- --service
+```
+
+It installs the engine, the dashboard and the CLI, starts them now and after
+every reboot, and prints how to set it up. Update with
+`sudo ssdiskdb self update`, then `sudo ssdiskdb service stop` and
+`sudo ssdiskdb service start`.
+
+### From source {#source}
+
+```bash
+git clone --recurse-submodules https://github.com/manojgowdain/ssdiskdb.git && cd ssdiskdb
+docker compose -f docker/docker-compose.yml up -d --build
+```
+
+To build without Docker, see the README.
+
+## 2. Set it up {#setup}
+
+On the server, or from your computer once you have [saved it](#context):
+
+```bash
+sudo ssdiskdb setup          # with Docker: docker exec -it -u ssdiskdb <container> ssdiskdb setup
+```
+
+It asks for your app's name, a username for the dashboard, and whether to back
+up every day. Then it prints your app's connection address and the dashboard
+password. Both are shown **only once**. Run it again to add another app; it never
+changes what exists.
+
+If anything does not work, `ssdiskdb doctor` checks the engine, disk space, who
+can connect, the dashboard and backups, and says how to fix what it finds.
+
+## 3. Install the CLI on your computer {#cli}
+
+```bash
+curl -fsSL https://ssdiskdb.js.org/install.sh | sh -s -- --cli
+```
+
+On Windows, in PowerShell:
+
+```powershell
+& ([scriptblock]::Create((irm https://ssdiskdb.js.org/install.ps1))) -Cli
+```
+
+This installs one program: no database, no service.
+
+## 4. Save your server {#context}
+
+A saved server is called a *context*. Use the one that matches how you
+installed it:
+
+```bash
+# install.sh on the server (sudo must not ask for a password for ssdiskdb)
+ssdiskdb context add prod --ssh user@your-server --sudo
+
+# Docker on the server (the user must be allowed to run docker)
+ssdiskdb context add prod --ssh user@your-server --docker <container>
+
+# Docker on this computer
+ssdiskdb context add dev --docker <container>
+```
+
+`docker ps` shows the container's name, such as `ssdiskdb-ssdiskdb-1`. With another SSH port, write
+`--ssh ssh://user@your-server:2222`. Then every command runs on that server:
+
+```bash
+ssdiskdb info
+ssdiskdb server add my-app        # allow an application; prints its API key once
+ssdiskdb backups create
+```
+
+`ssdiskdb dashboard` opens the server's dashboard in your browser, through an SSH
+tunnel that stays open until you press Ctrl+C.
+
+The CLI starts `ssdiskdb` on the server through your normal SSH login. No extra
+port is opened, and the server's admin token stays on the server.
+
+| Command | |
+|---|---|
+| `ssdiskdb context list` | the saved servers; `*` marks the current one |
+| `ssdiskdb context use <name>` | send commands there from now on; `local` is this computer |
+| `ssdiskdb --context <name> …` | one command somewhere else |
+| `ssdiskdb context remove <name>` | forget it |
+
+Commands that read or write files, such as `backup <file>`, `restore <file>`
+and `export <file>`, run only on the server itself.
+
+### Only the data of one application {#data-context}
+
+With an application's connection address you can read and write its keys, and
+nothing else:
+
+```bash
+ssdiskdb context add shop ssdiskdb://<api-key>@db.example.com/shop
+ssdiskdb set user:1 '{"name":"Ana"}' --json --ttl 24h
+ssdiskdb get user:1
+ssdiskdb del user:1 --yes
+```
+
+`ssdiskdb context add shop -` reads the address from standard input, which keeps
+the key out of your shell history. Addresses are saved in a file that only your
+user can read.
+
+## 5. Connect your application {#application}
+
+| Where the application runs | How it connects |
+|---|---|
+| Same server | `ssdiskdb://<api-key>@127.0.0.1:8972/my-app` |
+| Same Compose file | `ssdiskdb://<api-key>@ssdiskdb:8972/my-app?tls=false` |
+| Another server | a domain name with [TLS](/security/tls/) |
+
+SSDiskDB accepts connections **from its own machine only** until you change
+that: `--host 0.0.0.0` for the engine, or `SSDISKDB_BIND=<private address>` for
+the Compose file. Do not open 8971 or 8972 to the internet without TLS: API keys
+and data would travel unencrypted. Ports published by Docker also bypass `ufw`.
+
+Give every application its own API key, with only the
+permissions it needs (`ssdiskdb server scopes`). In your code, connect once when
+the program starts and share that connection: connecting again for every request
+is many times slower than the request.

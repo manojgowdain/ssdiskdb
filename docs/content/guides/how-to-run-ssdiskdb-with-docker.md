@@ -6,6 +6,8 @@ slug: /guides/how-to-run-ssdiskdb-with-docker/
 sidebar_position: 7
 ---
 
+This page is about **0.5**. The 1.0 preview has a ready-made image: see [Install SSDiskDB 1.0](/guides/install-1-0/#docker).
+
 The repository includes Docker configuration that builds SSDiskDB locally. Docker Compose can run the application while keeping its LevelDB directory on a mounted data volume. On Linux or macOS, `curl -fsSL https://ssdiskdb.js.org/docker-install.sh | bash` does all of the steps below, installing Docker first if it is missing.
 
 ## How it works {#how-it-works}

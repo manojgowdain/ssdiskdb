@@ -4,13 +4,12 @@ description: "Move an SSDiskDB 0.5 database to 1.0: back up, stop the server, co
 keywords: ["upgrade SSDiskDB","SSDiskDB 1.0 migration","SSDiskDB rollback","ssdiskdb-server","SSDiskDB 0.5 to 1.0"]
 slug: /guides/upgrade-to-1-0/
 sidebar_position: 2
-unlisted: true
 ---
 
-:::caution Draft
-This runbook is written ahead of SSDiskDB 1.0 and is not linked yet. Commands
-that belong to 1.0 (`ssdiskdb-server`, `ssdiskdb-dashboard`) can still change
-before the release. The 0.5 commands are the ones you use today.
+:::caution 1.0 is a preview
+SSDiskDB 1.0 is not released yet, so commands that belong to it
+(`ssdiskdb-server`, `ssdiskdb-dashboard`) can still change. Practise on a copy
+and keep production on 0.5. The 0.5 commands are the ones you use today.
 :::
 
 SSDiskDB 1.0 reads the same data folder as 0.5. The LevelDB data, the
@@ -35,6 +34,9 @@ way back.
   1.0 Node.js package reads `ssdiskdb://` as gRPC (see
   [Node.js applications](#node-sdk)). The dashboard moves to its own port,
   **8970**, and runs on the same machine as the engine.
+- **Who can connect.** The engine accepts connections from its own machine only.
+  If applications on other machines use it, start it with `--host 0.0.0.0` (or a
+  private address), and use [TLS](/security/tls/) unless the network is private.
 - **Disk space.** The copy needs as much free space as the data folder uses
   today (`ssdiskdb usage --path FOLDER` shows it), plus room for one backup.
 - Note the folder path, the ports, and the Redis password if you set one

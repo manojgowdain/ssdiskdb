@@ -338,7 +338,10 @@ func lifecycleCommands(w io.Writer) []*cobra.Command {
 }
 
 func getHealth(url string) (string, error) {
-	client := http.Client{Timeout: 3 * time.Second}
+	return getHealthFrom(&http.Client{Timeout: 3 * time.Second}, url)
+}
+
+func getHealthFrom(client *http.Client, url string) (string, error) {
 	resp, err := client.Get(url)
 	if err != nil {
 		return "", err
