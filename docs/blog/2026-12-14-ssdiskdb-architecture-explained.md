@@ -90,4 +90,4 @@ true 2 { hash: 1, zset: 1 }
 - [What is disk-based caching?](/blog/what-is-disk-based-caching/)
 - [How SSDiskDB stores data](/questions/how-does-ssdiskdb-store-data/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [source on GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [source on GitHub](https://github.com/manojgowdain/ssdiskdb).

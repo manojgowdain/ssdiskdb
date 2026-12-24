@@ -97,4 +97,4 @@ Yes, both reach the same storage engine.
 - [SSDiskDB vs Redis](/blog/ssdiskdb-vs-redis/)
 - [Redis alternative](/redis-alternative/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

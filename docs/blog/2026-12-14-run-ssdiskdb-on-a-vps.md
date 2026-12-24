@@ -27,7 +27,7 @@ A 1–2 GB VPS with a few tens of GB of SSD runs a multi-gigabyte data set comfo
 **npm** (Node.js 20+):
 
 ```bash
-curl -fsSL https://ssdiskdb.js.org/install.sh | bash   # or: sudo npm install -g @manojgowdain/ssdiskdb
+curl -fsSL https://ssdiskdb.js.org/install.sh | bash   # or: sudo npm install -g @manojgowdain/ssdiskdb@0.5
 ```
 
 **Docker Compose** (builds the image locally; data in `./ssdb-local-db` on the host):
@@ -101,4 +101,4 @@ No; the unit above is an example you create yourself.
 - [Docker guide](/guides/how-to-run-ssdiskdb-with-docker/)
 - [TLS guide](/guides/how-to-enable-tls/)
 
-**Install:** `npm install -g @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install -g @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

@@ -31,7 +31,7 @@ Applications are registered with `ssdiskdb server add`, which prints an API key;
 ```bash
 # 1. Install (Node.js 20+). The install script does the same on Linux and macOS:
 #    curl -fsSL https://ssdiskdb.js.org/install.sh | bash
-npm install -g @manojgowdain/ssdiskdb
+npm install -g @manojgowdain/ssdiskdb@0.5
 
 # 2. Create the admin account (no default credentials exist)
 ssdiskdb credentials --username admin --password 'a-long-unique-password' --path /var/lib/ssdiskdb
@@ -114,4 +114,4 @@ Node.js itself, LevelDB's block cache (8 MiB by default) and the record cache yo
 - [Backups](/blog/backup-and-restore-ssdiskdb/)
 - [Redis alternative](/redis-alternative/)
 
-**Install:** `npm install -g @manojgowdain/ssdiskdb` — [installation guide](/guides/how-to-install-ssdiskdb/), [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install -g @manojgowdain/ssdiskdb@0.5` — [installation guide](/guides/how-to-install-ssdiskdb/), [GitHub](https://github.com/manojgowdain/ssdiskdb).

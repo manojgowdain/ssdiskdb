@@ -130,4 +130,4 @@ Store session IDs in a set per user (`sadd("user:42:sessions", [id])`) and remov
 - [Express.js caching middleware](/blog/express-caching-middleware/)
 - [Persistent caching in Node.js](/blog/nodejs-persistent-caching/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

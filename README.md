@@ -182,7 +182,7 @@ A connection URI names the key, the address and the application's server ID:
 `ssdiskdb://<api-key>@<host>:<port>/<server-id>`. The 1.0 clients use gRPC
 (port 8972) by default; each can use HTTP instead.
 
-**Node.js, Bun, Deno** (`npm install @manojgowdain/ssdiskdb`):
+**Node.js, Bun, Deno** (`npm install @manojgowdain/ssdiskdb@0.5`):
 
 ```js
 import { connect } from "@manojgowdain/ssdiskdb";

@@ -8,7 +8,7 @@ const page: LanguagePage = {
   title: "SSDiskDB for Deno: JSR Package and Examples",
   description: "Use SSDiskDB from Deno: deno add the JSR package, connect to a server over HTTP or gRPC with network and environment permissions, and use every data type.",
   lead: <>The package is published on JSR with its TypeScript source, so Deno type-checks it directly. Connect to an SSDiskDB server and use every data type; the code on the Node.js tabs runs unchanged.</>,
-  install: "deno add jsr:@manojgowdain/ssdiskdb",
+  install: "deno add jsr:@manojgowdain/ssdiskdb@0.5",
   requirements: "Deno 2",
   codeLanguage: "ts",
   quickStart: `// main.ts — run with: deno run --allow-net --allow-env main.ts
@@ -44,7 +44,7 @@ await db.close();`,
     { label: "Install guide: Deno", href: "/guides/how-to-install-ssdiskdb/#deno" },
   ],
   facts: [
-    { term: "Package", value: "jsr:@manojgowdain/ssdiskdb" },
+    { term: "Package", value: "jsr:@manojgowdain/ssdiskdb@0.5" },
     { term: "Needs", value: "Deno 2" },
     { term: "Permissions", value: "--allow-net, and --allow-env for the gRPC library's settings" },
     { term: "Talks to", value: "An SSDiskDB server over HTTP, HTTPS or gRPC" },

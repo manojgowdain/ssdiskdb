@@ -10,7 +10,7 @@ A rate limiter allows each user a number of requests per period. SSDiskDB has on
 
 ## Before you start {#before}
 
-Install the package with `npm install @manojgowdain/ssdiskdb`. The program opens an embedded database in `./data`, so it needs no server. To share the limits between processes or machines, start a server and replace `new SSDiskDB("./data")` with `await connect("ssdiskdb://<api-key>@localhost:8971/my-app")`; every call below stays the same.
+Install the package with `npm install @manojgowdain/ssdiskdb@0.5`. The program opens an embedded database in `./data`, so it needs no server. To share the limits between processes or machines, start a server and replace `new SSDiskDB("./data")` with `await connect("ssdiskdb://<api-key>@localhost:8971/my-app")`; every call below stays the same.
 
 ## The program {#program}
 

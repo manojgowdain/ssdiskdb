@@ -104,4 +104,4 @@ Yes. The backup contains exactly the data at the moment it started.
 - [Production configuration](/blog/ssdiskdb-production-configuration/)
 - [Storage, durability and integrity](/architecture/storage-durability/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

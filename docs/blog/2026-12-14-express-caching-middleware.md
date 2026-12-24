@@ -121,4 +121,4 @@ Yes; the middleware uses only `req.method`, `req.originalUrl`, `res.set`, `res.j
 - [Persistent caching in Node.js](/blog/nodejs-persistent-caching/)
 - [Session store](/blog/nodejs-session-store/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

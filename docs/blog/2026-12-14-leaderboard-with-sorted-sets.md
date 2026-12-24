@@ -91,4 +91,4 @@ Yes: `zset(board, member, score, { ttl })` expires that member only.
 - [Rate limiting with sorted sets](/blog/rate-limiting-nodejs/)
 - [SSDiskDB vs Redis](/blog/ssdiskdb-vs-redis/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

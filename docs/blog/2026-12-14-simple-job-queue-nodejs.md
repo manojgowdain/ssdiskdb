@@ -106,4 +106,4 @@ Use a sorted set with the run time as the score and `zrangebyscore(name, "-inf",
 - [Atomic transactions](/blog/atomic-transactions-compare-and-set/)
 - [Leaderboards and sorted sets](/blog/leaderboard-with-sorted-sets/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

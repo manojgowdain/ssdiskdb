@@ -95,4 +95,4 @@ Yes. A common path is to migrate cold or large data sets to SSDiskDB and keep la
 - [Redis compatibility](/resp/)
 - [Redis alternative landing page](/redis-alternative/)
 
-**Get started:** `npm install @manojgowdain/ssdiskdb` — [installation guide](/guides/how-to-install-ssdiskdb/), [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Get started:** `npm install @manojgowdain/ssdiskdb@0.5` — [installation guide](/guides/how-to-install-ssdiskdb/), [GitHub](https://github.com/manojgowdain/ssdiskdb).

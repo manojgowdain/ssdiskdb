@@ -85,4 +85,4 @@ Yes: `ssdiskdb readonly on --path …` on a running server, or `storage: { readO
 - [Storage and durability](/architecture/storage-durability/)
 - [Security](/security/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

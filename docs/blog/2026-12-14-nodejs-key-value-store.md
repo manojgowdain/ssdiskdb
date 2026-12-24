@@ -126,4 +126,4 @@ Yes, they are in LevelDB's write-ahead log. See [durability](/architecture/stora
 - [Strings documentation](/features/strings/)
 - [Batch operations](/features/batch-operations/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

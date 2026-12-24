@@ -9,7 +9,7 @@
 #
 # Settings, as environment variables of bash:
 #   SSDISKDB_NO_SERVICE=1     only install the command, run nothing
-#   SSDISKDB_VERSION=0.5.1    install this version instead of the latest
+#   SSDISKDB_VERSION=0.5.1    install this version instead of the latest 0.5
 #   SSDISKDB_SERVICE_ARGS=""  options for 'ssdiskdb service install', such as "--port 9000"
 #
 # In PowerShell use: irm https://ssdiskdb.js.org/install.ps1 | iex
@@ -18,7 +18,7 @@ set -euo pipefail
 
 NODE_MAJOR=24          # What gets installed when Node.js is missing.
 MIN_NODE="20.19.0"
-PACKAGE="${SSDISKDB_PACKAGE:-@manojgowdain/ssdiskdb@${SSDISKDB_VERSION:-latest}}"
+PACKAGE="${SSDISKDB_PACKAGE:-@manojgowdain/ssdiskdb@${SSDISKDB_VERSION:-0.5}}"
 
 if [ -t 1 ]; then BOLD=$'\033[1m'; GREEN=$'\033[32m'; YELLOW=$'\033[33m'; RED=$'\033[31m'; OFF=$'\033[0m'
 else BOLD=""; GREEN=""; YELLOW=""; RED=""; OFF=""; fi

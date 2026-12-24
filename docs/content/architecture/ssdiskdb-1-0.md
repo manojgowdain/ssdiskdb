@@ -9,7 +9,7 @@ sidebar_position: 0
 SSDiskDB 1.0 is a rewrite. The database engine is now written in **Rust** on top of Google LevelDB, the dashboard and the command line are written in **Go**, and there are clients for **Node.js, Python, Go, Rust and Java**. It opens the data folders, backups and API keys of 0.5 without converting them.
 
 :::info 1.0 is a preview
-The code is complete enough to try, and its Docker image is public. The released version is still **0.5** on npm. The 1.0 packages, installers and clients are not published yet, so do not move production data to it.
+The **1.0 server** can be tried with its public Docker image, but is not released, so do not move production data to it. The released server is **0.5** (`npm install @manojgowdain/ssdiskdb@0.5`). The Node.js client is published as 1.0.0, and the Python and Go clients as 1.0.0 release candidates.
 :::
 
 ## What changes from 0.5 {#changes}

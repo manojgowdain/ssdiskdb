@@ -69,4 +69,4 @@ Yes, through the generic `Call` RPC, and over HTTP RPC. Not over the Redis proto
 - [Geospatial documentation](/features/geospatial/)
 - [Getting started](/blog/getting-started-with-ssdiskdb/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

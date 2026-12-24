@@ -498,7 +498,7 @@ async function install(name: string, args: string[]): Promise<void> {
   const { setupLink, admin } = await launch(service);
 
   if (/[\\/]_npx[\\/]/.test(cli)) {
-    notes.push("You ran this through npx, whose cache can be cleared. For a lasting service: npm install -g @manojgowdain/ssdiskdb, then 'ssdiskdb service install'.");
+    notes.push("You ran this through npx, whose cache can be cleared. For a lasting service: npm install -g @manojgowdain/ssdiskdb@0.5, then 'ssdiskdb service install'.");
   }
   console.log(`SSDiskDB is running in the background (${MANAGER_LABELS[service.manager]}).`);
   console.log(`  Dashboard  ${dashboardUrl(service)}`);

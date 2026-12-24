@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0-rc.1
+## 1.0.0
 
 - Job queues, event topics, locks and leader election: `db.queue(name)`
   (`add`, `process(fn, { concurrency })`, ...), `db.topic(name)` (`publish`,

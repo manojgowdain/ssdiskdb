@@ -9,7 +9,7 @@
 #
 # Settings, as environment variables:
 #   SSDISKDB_NO_SERVICE=1    only install the command, run nothing
-#   SSDISKDB_VERSION=0.5.1   install this version instead of the latest
+#   SSDISKDB_VERSION=0.5.1   install this version instead of the latest 0.5
 #   SSDISKDB_SERVICE_ARGS    options for 'ssdiskdb service install', such as "--port 9000"
 #
 # Windows PowerShell 5.1 reads a script without a byte order mark as ANSI, so
@@ -18,7 +18,7 @@
 function Install-SSDiskDB {
   $ErrorActionPreference = 'Stop'
   $minNode = [version]'20.19.0'
-  $version = if ($env:SSDISKDB_VERSION) { $env:SSDISKDB_VERSION } else { 'latest' }
+  $version = if ($env:SSDISKDB_VERSION) { $env:SSDISKDB_VERSION } else { '0.5' }
   $package = if ($env:SSDISKDB_PACKAGE) { $env:SSDISKDB_PACKAGE } else { "@manojgowdain/ssdiskdb@$version" }
 
   function Write-Step($text) { Write-Host "`n$text" -ForegroundColor Cyan }

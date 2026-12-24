@@ -137,7 +137,7 @@ const config: Config = {
     // Remove when the 1.0 packages are published.
     announcementBar: {
       id: "ssdiskdb-1-0-preview",
-      content: 'SSDiskDB 1.0, with a Rust engine, is in <a href="/ssdiskdb-1-0/">preview</a>. The released packages are 0.5 (npm) and 0.1 (Python, Go): with those, connect Python and Go to port 8971, not 8972.',
+      content: 'SSDiskDB 1.0, with a Rust engine, is in <a href="/ssdiskdb-1-0/">preview</a>. The npm package is now 1.0, a client only. For the 0.5 server or a database inside your app, install @manojgowdain/ssdiskdb@0.5.',
       isCloseable: true,
     },
     navbar: {

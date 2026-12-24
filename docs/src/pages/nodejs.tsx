@@ -7,7 +7,7 @@ const page: LanguagePage = {
   title: "SSDiskDB for Node.js: Client, Guides and Examples",
   description: "Use SSDiskDB from Node.js and TypeScript: npm install, embed it in your process or connect to a server, and open every guide, feature and API page in Node.js.",
   lead: <>The native client has every feature. Embed the database in your process with no server at all, or connect to a shared server over HTTP or gRPC, with TypeScript types throughout.</>,
-  install: "npm install @manojgowdain/ssdiskdb",
+  install: "npm install @manojgowdain/ssdiskdb@0.5",
   requirements: "Node.js 20.19+",
   codeLanguage: "js",
   quickStart: `import { connect } from "@manojgowdain/ssdiskdb";

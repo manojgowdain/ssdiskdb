@@ -40,7 +40,7 @@ SSDiskDB belongs to the third group, with a server mode and a Redis-compatible l
 ## Trying SSDiskDB {#implementation}
 
 ```bash
-npm install @manojgowdain/ssdiskdb
+npm install @manojgowdain/ssdiskdb@0.5
 ```
 
 ```js runnable
@@ -99,4 +99,4 @@ Yes, for supported commands: point it at SSDiskDB's RESP2 port with `RESP: 2`. S
 - [Redis alternative landing page](/redis-alternative/)
 - [Limitations](/architecture/limitations/)
 
-**Get started:** `npm install @manojgowdain/ssdiskdb`, then follow the [installation guide](/guides/how-to-install-ssdiskdb/). Source code: [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Get started:** `npm install @manojgowdain/ssdiskdb@0.5`, then follow the [installation guide](/guides/how-to-install-ssdiskdb/). Source code: [GitHub](https://github.com/manojgowdain/ssdiskdb).

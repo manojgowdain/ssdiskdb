@@ -8,7 +8,7 @@ sidebar_position: 1
 
 `ssdiskdb` is the command that comes with the package. It starts the server and dashboard, runs it in the background, calls data operations, reports storage use, manages backups, accounts and allowed servers, and migrates data from Redis.
 
-Install it globally with one of the [installers](/guides/how-to-install-ssdiskdb/) or `npm install -g @manojgowdain/ssdiskdb`, or run it from a project with `npx ssdiskdb`.
+Install it globally with one of the [installers](/guides/how-to-install-ssdiskdb/) or `npm install -g @manojgowdain/ssdiskdb@0.5`, or run it from a project with `npx ssdiskdb`.
 
 ```bash
 ssdiskdb --help              # every command and option

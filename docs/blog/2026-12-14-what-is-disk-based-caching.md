@@ -85,4 +85,4 @@ It works, but random reads on spinning disks are milliseconds, not microseconds.
 - [LevelDB storage](/features/leveldb-storage/)
 - [Redis alternative](/redis-alternative/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [get started](/blog/getting-started-with-ssdiskdb/).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [get started](/blog/getting-started-with-ssdiskdb/).

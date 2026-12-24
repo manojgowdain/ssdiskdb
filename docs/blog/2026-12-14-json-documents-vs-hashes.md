@@ -78,4 +78,4 @@ A plain value is one read. `hgetall` reads one record per field, which is fine f
 - [JSON documentation](/features/json/)
 - [How to store JSON](/guides/how-to-store-json/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

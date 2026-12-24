@@ -92,4 +92,4 @@ LRU suits recency-driven workloads (recent items are hot). LFU keeps a stable po
 - [Persistent caching in Node.js](/blog/nodejs-persistent-caching/)
 - [Redis alternative](/redis-alternative/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [get started](/blog/getting-started-with-ssdiskdb/).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [get started](/blog/getting-started-with-ssdiskdb/).

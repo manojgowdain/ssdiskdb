@@ -105,4 +105,4 @@ It creates the window with its TTL exactly once. `incr` keeps an existing TTL, s
 - [Sorted sets and leaderboards](/blog/leaderboard-with-sorted-sets/)
 - [Express.js caching middleware](/blog/express-caching-middleware/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

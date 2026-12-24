@@ -94,4 +94,4 @@ The API is similar, but delivery is in-process. Redis clients can `PUBLISH` to S
 - [Publish/subscribe documentation](/features/publish-subscribe/)
 - [How to use Pub/Sub](/guides/how-to-use-pubsub/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

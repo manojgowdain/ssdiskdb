@@ -125,4 +125,4 @@ No. It is closer to WATCH + MULTI + EXEC in one call, with the checks evaluated 
 - [Key-value basics](/blog/nodejs-key-value-store/)
 - [Rate limiting](/blog/rate-limiting-nodejs/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

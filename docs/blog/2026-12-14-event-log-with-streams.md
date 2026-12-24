@@ -82,4 +82,4 @@ Give the whole stream a TTL with `expire`, or rotate keys by period.
 - [Pub/Sub in JavaScript](/blog/pubsub-nodejs/)
 - [Job queue with lists](/blog/simple-job-queue-nodejs/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

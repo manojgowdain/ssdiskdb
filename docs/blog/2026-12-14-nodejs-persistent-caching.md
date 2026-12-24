@@ -144,4 +144,4 @@ Run `ssdiskdb start` and connect each process over gRPC. See [how to connect ove
 - [Caching with Express.js](/blog/express-caching-middleware/)
 - [Caching use case](/use-cases/caching/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [get started](/blog/getting-started-with-ssdiskdb/), [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [get started](/blog/getting-started-with-ssdiskdb/), [GitHub](https://github.com/manojgowdain/ssdiskdb).

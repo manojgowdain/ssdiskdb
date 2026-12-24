@@ -10,7 +10,7 @@ hide_table_of_contents: false
 **SSDiskDB** is an open-source key-value database that keeps data on SSD or NVMe instead of RAM, caches only the hottest keys in memory, and speaks the Redis protocol (RESP2 and RESP3), so Redis applications connect with their existing Redis library and a new `redis://` address. It is Apache-2.0 licensed, self-hosted, and built for Node.js.
 
 ```bash
-npm install @manojgowdain/ssdiskdb
+npm install @manojgowdain/ssdiskdb@0.5
 ```
 
 ## What is SSDiskDB? {#what}

@@ -92,4 +92,4 @@ No. It needs the bearer token or a signed-in admin session.
 - [Production configuration](/blog/ssdiskdb-production-configuration/)
 - [Performance](/performance/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

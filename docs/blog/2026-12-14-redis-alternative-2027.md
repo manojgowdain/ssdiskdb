@@ -92,4 +92,4 @@ SSDiskDB runs inside your Node.js process: `new SSDiskDB("./data")`.
 - [Self-hosted Redis alternative](/blog/self-hosted-redis-alternative/)
 - [Redis alternative landing page](/redis-alternative/)
 
-**Try it:** `npm install @manojgowdain/ssdiskdb` and read the [installation guide](/guides/how-to-install-ssdiskdb/).
+**Try it:** `npm install @manojgowdain/ssdiskdb@0.5` and read the [installation guide](/guides/how-to-install-ssdiskdb/).

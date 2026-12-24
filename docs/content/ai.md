@@ -17,7 +17,7 @@ It contains everything needed to add SSDiskDB to a Node.js project correctly. Th
 
 ## Which version {#version}
 
-The released version is **0.5** (npm `0.5.0`, PyPI and Go `0.1.0`); integrate that one. [1.0](/ssdiskdb-1-0/), with a Rust engine, is a preview: its clients are not published, it has no embedded mode, and its `ssdiskdb://` address means gRPC on port 8972. With the published Python and Go clients, use port **8971**.
+The released server is **0.5**: install `@manojgowdain/ssdiskdb@0.5`, always with `@0.5`. Without it, npm and JSR give 1.0.0, which is only a client: no server, no `ssdiskdb` command, no embedded mode. The [1.0 server](/ssdiskdb-1-0/), with a Rust engine, is a preview. The stable Python and Go clients are `0.1.0`: use port **8971** with them. In 1.0 clients `ssdiskdb://` means gRPC on port 8972.
 
 ## Instructions for the agent {#instructions}
 
@@ -63,16 +63,16 @@ Only **one process** can open a database folder. That decides the mode.
 | One long-running Node.js process (an API server, a worker, a CLI) | **Embedded** | `connect({ storagePath })` inside the app |
 | Several processes or services sharing data (PM2 or Node cluster workers, microservices, several containers) | **Server** | Run `ssdiskdb start` once; every app connects with a URI |
 | Serverless functions (Lambda, Vercel, Cloudflare Workers) | **Server**, or don't use SSDiskDB | Functions have no persistent local disk and run as many instances |
-| Deno | Embedded or server | `jsr:@manojgowdain/ssdiskdb`; LevelDB's native module has a known limitation on Windows |
+| Deno | Embedded or server | `jsr:@manojgowdain/ssdiskdb@0.5`; LevelDB's native module has a known limitation on Windows |
 
 ## Install {#install}
 
 ```bash
-npm install @manojgowdain/ssdiskdb
+npm install @manojgowdain/ssdiskdb@0.5
 ```
 
 ```bash
-deno add jsr:@manojgowdain/ssdiskdb
+deno add jsr:@manojgowdain/ssdiskdb@0.5
 ```
 
 To run SSDiskDB as a standalone server instead of inside an app:

@@ -12,7 +12,7 @@ Everything from installation to deployment on one page. Each topic also has its 
 
 | Method | Command | What you get |
 | --- | --- | --- |
-| npm | `npm install @manojgowdain/ssdiskdb` | The library and the `ssdiskdb` CLI in your project. |
+| npm | `npm install @manojgowdain/ssdiskdb@0.5` | The library and the `ssdiskdb` CLI in your project. |
 | Installer scripts (Linux, macOS, Windows) | [`install.sh` or `install.ps1`, one command](#linux-and-macos) | Node.js if it is missing, a global `ssdiskdb` command and a background service. |
 | Docker Compose | [`docker compose up -d --build`](#docker-compose) in a clone | The server and dashboard in a container built from source. |
 | Docker installer script (Linux, macOS) | [`docker-install.sh`, one command](#docker-installer-script) | Docker if it is missing, then the Docker Compose setup. |
@@ -21,7 +21,7 @@ Everything from installation to deployment on one page. Each topic also has its 
 ### Node.js application
 
 ```bash
-npm install @manojgowdain/ssdiskdb
+npm install @manojgowdain/ssdiskdb@0.5
 npx ssdiskdb --help
 npx ssdiskdb start --path ./data/ssdiskdb
 ```

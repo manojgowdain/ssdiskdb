@@ -40,7 +40,7 @@ Redis is an in-memory data store with optional persistence; SSDiskDB is disk-fir
 ## Install {#install}
 
 ```bash
-npm install @manojgowdain/ssdiskdb          # 0.5: library and CLI
+npm install @manojgowdain/ssdiskdb@0.5          # 0.5: library and CLI
 npx ssdiskdb start                         # server with dashboard on :8971, gRPC on :8972
 ```
 

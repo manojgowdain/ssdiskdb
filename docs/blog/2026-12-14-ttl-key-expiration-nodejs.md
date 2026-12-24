@@ -106,4 +106,4 @@ Milliseconds, with `-1` for no expiry and `-2` for a missing key.
 - [Rate limiting](/blog/rate-limiting-nodejs/)
 - [TTL documentation](/features/ttl-expiration/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

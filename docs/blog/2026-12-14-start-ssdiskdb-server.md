@@ -98,4 +98,4 @@ Ctrl+C or `SIGTERM`; it closes the database cleanly.
 - [Connect over gRPC](/guides/how-to-connect-ssdiskdb-using-grpc/)
 - [CLI reference](/cli/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

@@ -20,7 +20,7 @@ Node.js 20 or later and a project folder. SSDiskDB uses LevelDB through a native
 mkdir ssdiskdb-demo && cd ssdiskdb-demo
 npm init -y
 npm pkg set type=module
-npm install @manojgowdain/ssdiskdb
+npm install @manojgowdain/ssdiskdb@0.5
 ```
 
 ## Step 1: open a database and store a value {#step-1}

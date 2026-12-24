@@ -11,6 +11,12 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-25 · SDKs published (user) · home
+- **Asked for by the user.** Published and installed from the registry: Python `1.0.0rc1` (tag `python-v1.0.0rc1`), Go `v1.0.0-rc.1` (repository `ssdiskdb-go`), Node.js `1.0.0-rc.1` on npm (`next`) and JSR.
+- **Node.js 1.0.0** is to be the default on npm and JSR (user's decision). It is a client only, so the site's `install.sh`/`install.ps1` and all 0.5 docs now install `@0.5`; they must be live before it is published.
+- **Left:** Rust (crates.io login) and Java (Maven namespace, signing and upload setup). `legacy/node-0.x` releases must be published with `--tag`, or npm's default goes back to 0.x; `release.yml` does not do that yet.
+- **Seen:** the 0.x test "a field added to an expiring hash or sorted set expires with it" failed once in CI (Linux, Node 22) and passed on every other run; cause unknown.
+
 ## 2026-12-25 · Docs for 1.0 (user) · home
 - **Added:** `docs/content/architecture/ssdiskdb-1-0.md` and `benchmarks.md` (from `results-phase-18-ab.md` and `results.md`; 14.10 replaces the numbers with `results-2.json`), a 1.0 section on the home page, `cli.md` and the README. The 1.0 install and upgrade guides are listed now, marked as a preview.
 - **Published today:** npm 0.5.0, PyPI 0.1.0, Go v0.1.0; no Rust crate, no Java package. The docs in `main` describe the 1.0 clients (`ssdiskdb://` is gRPC on 8972), so the site has an announcement bar and notes on the SDK pages. **Remove them at the release (14.7).**

@@ -8,7 +8,7 @@ const page: LanguagePage = {
   title: "SSDiskDB for Bun: Client, Redis and Examples",
   description: "Use SSDiskDB from Bun: bun add the npm package, connect to a server over HTTP or gRPC, or point Bun's built-in Redis client at it. Embedded mode needs Node.js.",
   lead: <>The npm package runs in Bun as it is: connect to an SSDiskDB server and use every data type from TypeScript with no build step. Bun's own <code>RedisClient</code> works too, through SSDiskDB's Redis port.</>,
-  install: "bun add @manojgowdain/ssdiskdb",
+  install: "bun add @manojgowdain/ssdiskdb@0.5",
   requirements: "Bun 1.1+",
   codeLanguage: "ts",
   quickStart: `import { connect } from "@manojgowdain/ssdiskdb";

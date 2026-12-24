@@ -78,4 +78,4 @@ No, they are exact; that is the difference from HyperLogLog.
 - [Bit operations documentation](/features/bit-operations/)
 - [Key-value basics](/blog/nodejs-key-value-store/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).

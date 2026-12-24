@@ -143,7 +143,7 @@ New code should use the native API, which has every feature.
 ### Node.js / npm
 
 ```bash
-npm install @manojgowdain/ssdiskdb
+npm install @manojgowdain/ssdiskdb@0.5
 ```
 
 The package provides TypeScript declarations and both ESM and CommonJS
@@ -1165,7 +1165,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full list.
 
 ### Package name
 
-Install the scoped package with `npm install @manojgowdain/ssdiskdb` or import
+Install the scoped package with `npm install @manojgowdain/ssdiskdb@0.5` or import
 it from JSR. The old unscoped npm package `ssdiskdb` remains a separate package;
 this project does not rename or deprecate it. Existing local imports can be
 migrated by changing the package specifier and keeping the same `connect()` and

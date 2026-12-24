@@ -102,4 +102,4 @@ Yes: `const db = await connect({ storagePath })`, or a gRPC URI for a shared ser
 - [Persistent caching in Node.js](/blog/nodejs-persistent-caching/)
 - [Start an SSDiskDB server](/blog/start-ssdiskdb-server/)
 
-**Install:** `npm install @manojgowdain/ssdiskdb` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
+**Install:** `npm install @manojgowdain/ssdiskdb@0.5` — [GitHub](https://github.com/manojgowdain/ssdiskdb).
