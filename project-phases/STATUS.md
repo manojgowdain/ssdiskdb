@@ -8,9 +8,9 @@
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
 **Current phase:** Phase 14 (Release 1.0.0). Phase 18 is complete for 1.0 (18.1–18.11); Phase 13 is complete.
 **Last step done:** 18.4 (office, 2026-12-24)
-**Next step:** **14.0** performance parity follow-up. Also to do: rebuild and push the Docker preview (it still holds the engine from before `pread` and Bloom filters).
+**Next step:** **14.0** performance parity follow-up.
 **Memory rule (user, 2026-12-24):** RAM only makes the engine faster, always within a limit it chooses itself (`--memory`); data lives on disk and nothing may depend on RAM the way Redis does.
-**Docker preview (user, 2026-12-24):** `manoj20002/ssdiskdb:1.0.0-dev` on Docker Hub, built from `docker/Dockerfile`; see step 14.5.
+**Docker preview (user, 2026-12-24):** `manoj20002/ssdiskdb:1.0.0-dev` on Docker Hub, built from `docker/Dockerfile`; see step 14.5. Rebuilt and pushed 2026-12-24 from `20ccaff` (with `pread` and Bloom filters), digest `sha256:25618485158e…`.
 **18.2:** done 2026-12-24. The default release profile stays (fat LTO was 0.961x); release builds pass in CI on Linux, macOS and Windows.
 **Deferred:** 18.12–18.13 until after 1.0.
 **Phase 11 (2026-12-22):** done in a parallel session in the same tree, not committed.

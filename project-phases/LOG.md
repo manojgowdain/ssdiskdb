@@ -11,6 +11,11 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-24 · Docker preview rebuilt and pushed (no step) · office
+- **Changed:** `manoj20002/ssdiskdb:1.0.0-dev` on Docker Hub, built from `20ccaff` (linux/amd64), digest `sha256:25618485158e853c35a4b776756f7f9332cf4c46e3e86516c3bd0555fdae51af`; STATUS.md. No code changed.
+- **Check:** `python docker/test_image.py ssdiskdb:preview-20ccaff`: 17/17, before the push; the digest on Docker Hub matches the tested image.
+- **Notes for next session:** next is 14.0. The first build stopped when Docker lost its connection with about 1 GB of RAM free; it passed after a restart with `--build-arg CARGO_BUILD_JOBS=2`. 14.5 stays open.
+
 ## 2026-12-24 · Step 18.4 ticked; Playwright specs for 18.10 and 13.7 · office
 - **Decision (user):** "p99 no worse than the baseline" is read at the same request rate. Known slower result: Redis `MGET` p99 with 64 connections sending as fast as they can, 12.8 → 39.6 ms at 2.2x the throughput. The same-rate test ran on the build before `pread` and Bloom filters; 14.0 measures again.
 - **Changed:** `playwright/tests/dashboard/reads-from-ram.spec.ts` and `https.spec.ts` (new), `playwright/lib/stack.ts` (`startDashboard`), `lib/env.ts`, `global-setup.ts`; totals in STATUS.md corrected (they were 5 to 6 steps behind).
