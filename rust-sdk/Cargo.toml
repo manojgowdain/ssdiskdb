@@ -2,7 +2,7 @@
 # contract with the engine (proto/), and none of its crates.
 [package]
 name = "ssdiskdb"
-version = "1.0.0"
+version = "1.0.0-rc.1"
 edition = "2024"
 rust-version = "1.88"
 description = "Client for SSDiskDB, a disk-based key-value database with Redis-like data types"

@@ -48,7 +48,7 @@ import (
 )
 
 // Version is the version of this package.
-const Version = "1.0.0"
+const Version = "1.0.0-rc.1"
 
 const (
 	defaultTimeout     = 30 * time.Second

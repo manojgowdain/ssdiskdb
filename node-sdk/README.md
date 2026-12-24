@@ -1,5 +1,9 @@
 # SSDiskDB client for Node.js, Bun and Deno
 
+> **1.0 is a release candidate.** It is for the SSDiskDB 1.0 server, which is a
+> [preview](https://ssdiskdb.js.org/ssdiskdb-1-0/). Install it with `npm install @manojgowdain/ssdiskdb@next`.
+> Version 0.5 is what `npm install @manojgowdain/ssdiskdb` gives you.
+
 [![CI](https://github.com/manojgowdain/ssdiskdb/actions/workflows/ci.yml/badge.svg)](https://github.com/manojgowdain/ssdiskdb/actions/workflows/ci.yml)
 
 Persistent Storage. Intelligent Caching.

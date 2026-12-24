@@ -1,6 +1,6 @@
 {
   "name": "@manojgowdain/ssdiskdb",
-  "version": "1.0.0-dev",
+  "version": "1.0.0-rc.1",
   "description": "SSDiskDB client for Node.js, Bun and Deno: connect to ssdiskdb-server over gRPC or HTTP. Persistent Storage. Intelligent Caching.",
   "repository": {
     "type": "git",

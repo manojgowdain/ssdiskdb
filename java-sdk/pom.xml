@@ -5,7 +5,7 @@
 
   <groupId>io.github.manojgowdain</groupId>
   <artifactId>ssdiskdb</artifactId>
-  <version>1.0.0</version>
+  <version>1.0.0-rc.1</version>
   <name>SSDiskDB client</name>
   <description>Client for SSDiskDB, a disk-based key-value database with Redis-like data types</description>
   <url>https://ssdiskdb.js.org</url>

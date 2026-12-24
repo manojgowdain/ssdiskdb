@@ -1,5 +1,8 @@
 # SSDiskDB client for Go
 
+> **1.0 is a release candidate.** It is for the SSDiskDB 1.0 server, which is a
+> [preview](https://ssdiskdb.js.org/ssdiskdb-1-0/). Install it with `go get github.com/manojgowdain/ssdiskdb-go@v1.0.0-rc.1`.
+
 > Published as [`github.com/manojgowdain/ssdiskdb-go`](https://github.com/manojgowdain/ssdiskdb-go) ([pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go)). This folder is the working copy that this repository's tests and documentation use; releases are made from that repository.
 
 A small client for [SSDiskDB](https://github.com/manojgowdain/ssdiskdb), a disk-based key-value database with Redis-like data types.

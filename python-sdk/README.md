@@ -1,5 +1,8 @@
 # SSDiskDB client for Python
 
+> **1.0 is a release candidate.** It is for the SSDiskDB 1.0 server, which is a
+> [preview](https://ssdiskdb.js.org/ssdiskdb-1-0/). Install it with `pip install --pre ssdiskdb`.
+
 A small client for [SSDiskDB](https://github.com/manojgowdain/ssdiskdb), a disk-based key-value database with Redis-like data types.
 
 - Python 3.9 or newer; `grpcio` and `protobuf` are the only dependencies.

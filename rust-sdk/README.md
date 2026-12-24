@@ -1,5 +1,8 @@
 # SSDiskDB client for Rust
 
+> **1.0 is a release candidate.** It is for the SSDiskDB 1.0 server, which is a
+> [preview](https://ssdiskdb.js.org/ssdiskdb-1-0/). Install it with `cargo add ssdiskdb@1.0.0-rc.1`.
+
 An async client for [SSDiskDB](https://github.com/manojgowdain/ssdiskdb), a disk-based key-value database with Redis-like data types.
 
 It is a remote client only: it talks to a running server over gRPC (port 8972 by default), or over its HTTP API if you ask for it. It contains no database engine. It needs [Tokio](https://tokio.rs) and Rust 1.88 or newer.
