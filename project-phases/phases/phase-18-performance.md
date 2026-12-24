@@ -46,14 +46,15 @@ behaviour changes.
 
 ## C. Storage calls
 
-- [ ] **18.4 Fewer thread handoffs: reads.** Every `AsyncStorage` call
+- [x] **18.4 Fewer thread handoffs: reads.** Every `AsyncStorage` call
   (`ssdb-storage/src/asyncs.rs`) is its own `spawn_blocking`. Compare one
   handoff per operation with running point reads in place, on data in memory
   and on data larger than RAM, and pick by p99 as well as throughput: a slow
   disk read must not stall other clients. Estimate for 18.4 and 18.5
   together: 1.2–2x under load.
   **Check:** full engine tests and conformance; p99 at 64 connections is no
-  worse than the baseline.
+  worse than the baseline at the same request rate (user, 2026-12-24; flooded,
+  Redis `MGET` p99 is higher: `benchmarks/results-perf.md`).
 - [x] **18.5 Fewer thread handoffs: writes.** The same for operations that
   read and then write (`set` with NX/XX/GET, `incr`, sorted-set members).
   Key locks are still held until the batch is written.

@@ -8,8 +8,8 @@ export const stateFile = join(stateDir, "stack.json");
 export const adminState = join(stateDir, "admin.json");
 
 export interface StackState {
-  engine: { http: string; grpc: string; admin: string; resp: number };
-  dashboard: { url: string };
+  engine: { http: string; grpc: string; admin: string; resp: number; tokenFile: string };
+  dashboard: { url: string; binary: string };
   admin: { username: string; password: string };
   app: { serverId: string; apiKey: string };
 }
@@ -17,8 +17,8 @@ export interface StackState {
 // Before global setup has run (e.g. `playwright test --list`) a placeholder is returned
 // so the test files load; no request reaches it.
 const placeholder: StackState = {
-  engine: { http: "http://127.0.0.1:9", grpc: "127.0.0.1:9", admin: "127.0.0.1:9", resp: 9 },
-  dashboard: { url: "http://127.0.0.1:9" },
+  engine: { http: "http://127.0.0.1:9", grpc: "127.0.0.1:9", admin: "127.0.0.1:9", resp: 9, tokenFile: "" },
+  dashboard: { url: "http://127.0.0.1:9", binary: "" },
   admin: { username: "", password: "" },
   app: { serverId: "", apiKey: "" },
 };

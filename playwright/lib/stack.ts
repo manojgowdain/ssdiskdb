@@ -14,9 +14,18 @@ export interface Engine { http: string; grpc: string; admin: string; resp: numbe
 export interface Stack {
   folder: string;
   engine: Engine;
-  dashboard: { url: string; setupToken: string };
+  dashboard: { url: string; setupToken: string; binary: string };
   stop(): Promise<void>;
 }
+export interface Dashboard {
+  url: string;
+  /** The one-time setup token; empty when the data folder already has an account. */
+  setupToken: string;
+  /** What the dashboard logged up to the moment it was listening. */
+  log: string;
+  stop(): Promise<void>;
+}
+export interface DashboardOptions { binary: string; dataDir: string; engineAdmin: string; tokenFile: string; args?: string[]; configured?: boolean }
 
 /** The engine binary: SSDB_ENGINE_BIN, or the debug build in engine/target. */
 export function engineBinary(): string {
@@ -78,10 +87,33 @@ function drain(stream: NodeJS.ReadableStream | null, name: string): void {
   createInterface({ input: stream }).on("line", (line) => { if (process.env.SSDB_E2E_VERBOSE) console.log(`[${name}] ${line}`); });
 }
 
+/** Starts a dashboard on a free port. `configured`: its data folder already has an account, so it prints no setup token. */
+export async function startDashboard(options: DashboardOptions): Promise<Dashboard> {
+  const child = spawn(options.binary, ["--port", "0", "--data-dir", options.dataDir,
+    "--engine-config-db", join(options.dataDir, "absent.sqlite"), "--engine-admin", options.engineAdmin,
+    "--engine-token-file", options.tokenFile, ...(options.args ?? [])], { stdio: ["ignore", "pipe", "pipe"] });
+  let log = "";
+  const collect = (chunk: Buffer) => { log += chunk.toString(); };
+  child.stderr!.on("data", collect);
+  try {
+    const tokenLine = options.configured ? undefined : waitForLine(child, child.stdout!, /(\S+)\s*$/, "the dashboard (setup token)");
+    const urlLine = waitForLine(child, child.stderr!, /url=(https?:\/\/[\w.:]+)/, "the dashboard (listener)");
+    const [token, [, url]] = await Promise.all([tokenLine, urlLine]);
+    child.stderr!.off("data", collect);
+    drain(child.stdout, "dashboard"); drain(child.stderr, "dashboard");
+    return { url, setupToken: token?.[1] ?? "", log, stop: () => stopProcess(child) };
+  } catch (error) {
+    await stopProcess(child);
+    throw error;
+  }
+}
+
 export async function startStack(): Promise<Stack> {
   const folder = mkdtempSync(join(tmpdir(), "ssdb-e2e-"));
   const children: ChildProcess[] = [];
+  let dashboard: Dashboard | undefined;
   const stop = async () => {
+    await dashboard?.stop();
     for (const child of children.reverse()) await stopProcess(child);
     rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   };
@@ -100,20 +132,15 @@ export async function startStack(): Promise<Stack> {
     const ports = { http: port("(?<![a-z_])address"), grpc: port("grpc_address"), admin: port("admin_address"), resp: port("resp_address") };
     const adminToken = readFileSync(join(engineFolder, "admin.token"), "utf8").trim();
 
-    const dashboard = spawn(dashboardBinary(folder), ["--port", "0", "--data-dir", join(folder, "dashboard"),
-      "--engine-config-db", join(folder, "absent.sqlite"), "--engine-admin", `127.0.0.1:${ports.admin}`,
-      "--engine-token-file", join(engineFolder, "admin.token")], { stdio: ["ignore", "pipe", "pipe"] });
-    children.push(dashboard);
-    const tokenLine = waitForLine(dashboard, dashboard.stdout!, /(\S+)\s*$/, "the dashboard (setup token)");
-    const urlLine = waitForLine(dashboard, dashboard.stderr!, /url=(http:\/\/[\w.:]+)/, "the dashboard (listener)");
-    const [[, setupToken], [, url]] = await Promise.all([tokenLine, urlLine]);
-    drain(dashboard.stdout, "dashboard"); drain(dashboard.stderr, "dashboard");
+    const binary = dashboardBinary(folder);
+    dashboard = await startDashboard({ binary, dataDir: join(folder, "dashboard"),
+      engineAdmin: `127.0.0.1:${ports.admin}`, tokenFile: join(engineFolder, "admin.token") });
 
     return {
       folder,
       engine: { http: `http://127.0.0.1:${ports.http}`, grpc: `127.0.0.1:${ports.grpc}`, admin: `127.0.0.1:${ports.admin}`,
         resp: ports.resp, adminToken, folder: engineFolder },
-      dashboard: { url, setupToken },
+      dashboard: { url: dashboard.url, setupToken: dashboard.setupToken, binary },
       stop,
     };
   } catch (error) {

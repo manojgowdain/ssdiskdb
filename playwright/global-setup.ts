@@ -5,6 +5,7 @@
 import { request } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { adminState, stateDir, stateFile, type StackState } from "./lib/env.ts";
 import { startStack } from "./lib/stack.ts";
 
@@ -27,8 +28,9 @@ export default async function globalSetup(): Promise<() => Promise<void>> {
     await api.dispose();
 
     const state: StackState = {
-      engine: { http: running.engine.http, grpc: running.engine.grpc, admin: running.engine.admin, resp: running.engine.resp },
-      dashboard: { url: running.dashboard.url },
+      engine: { http: running.engine.http, grpc: running.engine.grpc, admin: running.engine.admin, resp: running.engine.resp,
+        tokenFile: join(running.engine.folder, "admin.token") },
+      dashboard: { url: running.dashboard.url, binary: running.dashboard.binary },
       admin,
       app,
     };

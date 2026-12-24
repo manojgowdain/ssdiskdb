@@ -11,6 +11,12 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-24 · Step 18.4 ticked; Playwright specs for 18.10 and 13.7 · office
+- **Decision (user):** "p99 no worse than the baseline" is read at the same request rate. Known slower result: Redis `MGET` p99 with 64 connections sending as fast as they can, 12.8 → 39.6 ms at 2.2x the throughput. The same-rate test ran on the build before `pread` and Bloom filters; 14.0 measures again.
+- **Changed:** `playwright/tests/dashboard/reads-from-ram.spec.ts` and `https.spec.ts` (new), `playwright/lib/stack.ts` (`startDashboard`), `lib/env.ts`, `global-setup.ts`; totals in STATUS.md corrected (they were 5 to 6 steps behind).
+- **Check:** `npx playwright test --project=api --project=dashboard` with 4 workers: 78 passed, 1 skipped (known `fixme`); `tsc --noEmit` clean. Engine tests and conformance were not run again: no engine code changed since they passed on `622820b` / `20ccaff`.
+- **Notes for next session:** next is 14.0. The Docker preview still has to be rebuilt and pushed. 18.12–18.13 stay after 1.0.
+
 ## 2026-12-24 · Steps 18.5 and 18.11 · home
 - **Changed:** `benchmarks/results-perf.md`, `benchmarks/results-perf-after.json` (new), `dashboard/web/src/pages/Servers.test.tsx` (the test failed on GitHub when the table refreshed before it looked).
 - **Check:** before/after: async 1.2–4.3x; `sync` Redis `SET` with 64 connections 561 → 18,349/s. `cargo test --workspace --locked` passes (concurrency and crash recovery included). Conformance 18/18 on Windows. "Playwright (whole project)" passed on GitHub for `622820b`; api and dashboard projects 75 passed, 1 skipped here. Dashboard vitest 102 passed.
