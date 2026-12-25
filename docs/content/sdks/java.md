@@ -18,7 +18,7 @@ The Java client talks to an SSDiskDB server over gRPC, or over HTTP or HTTPS if 
 <dependency>
   <groupId>io.github.manojgowdain</groupId>
   <artifactId>ssdiskdb</artifactId>
-  <version>1.0.0-rc.1</version>
+  <version>1.0.0</version>
 </dependency>
 ```
 

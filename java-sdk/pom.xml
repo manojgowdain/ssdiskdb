@@ -5,7 +5,7 @@
 
   <groupId>io.github.manojgowdain</groupId>
   <artifactId>ssdiskdb</artifactId>
-  <version>1.0.0-rc.1</version>
+  <version>1.0.0</version>
   <name>SSDiskDB client</name>
   <description>Client for SSDiskDB, a disk-based key-value database with Redis-like data types</description>
   <url>https://ssdiskdb.js.org</url>
@@ -146,4 +146,40 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- mvn -P release deploy: signs the files and uploads them to Maven Central, where
+         a person publishes them. Used by .github/workflows/publish-java.yml. -->
+    <profile>
+      <id>release</id>
+      <build>
+        <plugins>
+          <plugin>
+            <artifactId>maven-gpg-plugin</artifactId>
+            <version>3.2.8</version>
+            <executions>
+              <execution>
+                <id>sign-artifacts</id>
+                <phase>verify</phase>
+                <goals>
+                  <goal>sign</goal>
+                </goals>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.sonatype.central</groupId>
+            <artifactId>central-publishing-maven-plugin</artifactId>
+            <version>0.12.0</version>
+            <extensions>true</extensions>
+            <configuration>
+              <publishingServerId>central</publishingServerId>
+              <autoPublish>false</autoPublish>
+              <waitUntil>validated</waitUntil>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

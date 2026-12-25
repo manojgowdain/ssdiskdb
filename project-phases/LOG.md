@@ -11,6 +11,12 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-25 · Java publishing prepared, not published (user) · home
+- **Added:** Maven profile `release` (signing, upload to Maven Central, a person presses Publish) and `.github/workflows/publish-java.yml` (tag `java-v1.0.0`; "Run workflow" builds and signs only). Java version set to 1.0.0.
+- **Not run yet:** neither the profile nor the workflow; this machine has no Maven or Java 25.
+- **Waiting for the user:** the `io.github.manojgowdain` namespace (sign in to Maven Central with GitHub), a signing key, and the four repository secrets named in the workflow.
+- **Then:** practice run, push the tag, Publish in the portal, and remove the "not on Maven Central yet" notes in the docs. Rust still waits for `cargo login`.
+
 ## 2026-12-25 · Node.js and Python 1.0.0 are the defaults (user) · home
 - **Node.js 1.0.0** is `latest` on npm and JSR. **Python 1.0.0**: tag `python-v1.0.0`; docs and examples use port 8972.
 - **Check:** 162 Python tests on the Rust engine; the built wheel and npm's default both read and write on a published 0.5.0 server; docs build passes.

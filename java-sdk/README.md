@@ -1,7 +1,6 @@
 # SSDiskDB client for Java
 
-> **1.0 is a release candidate.** It is for the SSDiskDB 1.0 server, which is a
-> [preview](https://ssdiskdb.js.org/ssdiskdb-1-0/).
+> It works with SSDiskDB 0.5 servers and the 1.0 [preview](https://ssdiskdb.js.org/ssdiskdb-1-0/).
 
 A client for [SSDiskDB](https://github.com/manojgowdain/ssdiskdb), a disk-based key-value database with Redis-like data types.
 
@@ -13,7 +12,7 @@ It is a remote client only: it talks to a running server over gRPC (port 8972 by
 <dependency>
   <groupId>io.github.manojgowdain</groupId>
   <artifactId>ssdiskdb</artifactId>
-  <version>1.0.0-rc.1</version>
+  <version>1.0.0</version>
 </dependency>
 ```
 
