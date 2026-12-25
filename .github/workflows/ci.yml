@@ -171,7 +171,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - uses: actions/setup-go@v5
@@ -280,7 +280,7 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: dashboard/web/package-lock.json
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: npm --prefix dashboard/web ci
@@ -580,7 +580,7 @@ jobs:
       - run: npm ci && npm run build
         working-directory: legacy/node-0.x
       # The oldest Python the runner offers (3.9 is no longer available on Ubuntu 26.04).
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.10"
       - name: Python client
@@ -631,7 +631,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - uses: actions/setup-go@v5
