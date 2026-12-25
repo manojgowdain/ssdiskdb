@@ -51,7 +51,8 @@ func (l launchdService) plist(role string) string {
 	return filepath.Join(l.directory, l.label(role)+".plist")
 }
 
-func Run(ctx context.Context, out io.Writer, action string) error {
+// from is a data folder that a new installation starts with (see importData), or "".
+func Run(ctx context.Context, out io.Writer, action, from string) error {
 	location, err := launchdLocation(ctx)
 	if err != nil {
 		return err
@@ -89,6 +90,15 @@ func Run(ctx context.Context, out io.Writer, action string) error {
 			if err != nil {
 				return err
 			}
+		}
+		var own func(string) error
+		if info, err := os.Stat(cfg.dataDir()); err != nil {
+			return err
+		} else if owner := info.Sys().(*syscall.Stat_t); os.Geteuid() == 0 {
+			own = func(path string) error { return os.Chown(path, int(owner.Uid), int(owner.Gid)) }
+		}
+		if err := importData(out, from, cfg.dataDir(), own); err != nil {
+			return err
 		}
 		if err := location.register(cfg); err != nil {
 			return err

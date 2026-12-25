@@ -31,29 +31,67 @@ sha256() {
   if have sha256sum; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d ' ' -f 1
 }
 
-# The npm package of 0.x, if its command is the one that runs now.
-old_command() {
-  found=$(command -v ssdiskdb 2>/dev/null) || return 1
-  case "$(ls -l "$found") $(head -n 1 "$found" 2>/dev/null | tr -d '\0')" in
-    *node_modules*|*"env node"*) printf '%s\n' "$found" ;;
-    *) return 1 ;;
-  esac
+# Finds SSDiskDB 0.x, the npm package: its background service, or its command. Sets
+#   old_node, old_cli   the program, by its real path (1.0 may take over the command's name)
+#   old_data            its data folder
+#   old_service         its service definition, when it runs in the background
+# With sudo, it belongs to the person who typed sudo.
+find_old() {
+  old_cli='' old_node=node old_service='' owner=''
+  home=$HOME
+  if [ "$(id -u)" = 0 ]; then
+    case "${SUDO_USER:-}" in
+      ''|root|*[!0-9A-Za-z._-]*) ;;
+      *) eval "home=~$SUDO_USER"; owner=$SUDO_USER ;;
+    esac
+  fi
+  old_home=${SSDISKDB_HOME:-$home/.ssdiskdb}
+  old_data=${SSDISKDB_DATA_DIR:-$old_home/data}
+  definition="$old_home/services/ssdiskdb.json"
+  if [ ! -f "$definition" ] && [ -n "$owner" ] && [ -f "$HOME/.ssdiskdb/services/ssdiskdb.json" ]; then
+    home=$HOME old_home="$HOME/.ssdiskdb" definition="$HOME/.ssdiskdb/services/ssdiskdb.json"
+  fi
+  if [ -f "$definition" ]; then
+    old_service=$definition
+    if grep -q '"system": true' "$definition"; then owner=''; fi
+    old_node=$(setting node) old_cli=$(setting cli) old_data=$(setting dataPath)
+    [ -n "$old_node" ] && [ -n "$old_cli" ] && [ -n "$old_data" ] || die "cannot read $definition"
+  elif found=$(command -v ssdiskdb 2>/dev/null); then
+    case "$(ls -l "$found") $(head -n 1 "$found" 2>/dev/null | tr -d '\0')" in
+      *node_modules*|*"env node"*) old_cli=$(readlink -f "$found" 2>/dev/null || printf '%s' "$found") ;;
+    esac
+  fi
+}
+setting() { sed -n "s/^  \"$1\": \"\\(.*\\)\",\\{0,1\\}\$/\\1/p" "$definition"; }
+
+# Runs the 0.x command as its owner.
+old() {
+  if [ -n "$owner" ]; then
+    sudo -u "$owner" env HOME="$home" XDG_RUNTIME_DIR="/run/user/$(id -u "$owner")" "$old_node" "$old_cli" "$@"
+  else HOME="$home" "$old_node" "$old_cli" "$@"; fi
 }
 
-# Stops a 0.x server and copies its data before 1.0 opens the folder. The data stays where it is.
+# Stops 0.x and copies its data before 1.0 opens it. The data stays where it is.
 keep_old_data() {
-  old=$(old_command) || return 0
-  data="${SSDISKDB_DATA_DIR:-$HOME/.ssdiskdb/data}"
-  say "Found SSDiskDB 0.x ($old)."
-  if [ "${SSDISKDB_NO_SERVICE:-}" != 1 ]; then "$old" service stop >/dev/null 2>&1 || true; fi
-  if [ -d "$data" ]; then
-    backup="$HOME/.ssdiskdb/backups/pre-1.0-$(date +%Y%m%d-%H%M%S)"
-    mkdir -p "$HOME/.ssdiskdb/backups"
-    chmod 700 "$HOME/.ssdiskdb/backups"
-    cp -Rp "$data" "$backup" || die "cannot copy $data to $backup; nothing was installed"
-    say "Copied its data to $backup"
+  [ -n "$old_cli" ] || return 0
+  say "Found SSDiskDB 0.x ($old_cli)."
+  if [ -n "$old_service" ] && [ "${SSDISKDB_NO_SERVICE:-}" != 1 ]; then
+    old service stop || die "cannot stop the 0.x service; nothing was installed"
   fi
-  say "0.x stays installed. To go back: ssdiskdb self uninstall --yes, then $old service start"
+  [ -f "$old_data/CURRENT" ] || return 0
+  port=8971
+  if [ -n "$old_service" ]; then port=$(sed -n 's/^  "port": \([0-9]*\),\{0,1\}$/\1/p' "$definition"); fi
+  if fetch "http://127.0.0.1:${port:-8971}/health" "$tmp/health" 2>/dev/null; then
+    die "a server still answers on port ${port:-8971}. Stop it (Ctrl+C where 'ssdiskdb start' runs), then run this again; nothing was installed"
+  fi
+  backups="$old_home/backups"
+  backup="$backups/pre-1.0-$(date +%Y%m%d-%H%M%S)"
+  mkdir -p "$backups"
+  chmod 700 "$backups"
+  cp -Rp "$old_data" "$backup" || die "cannot copy $old_data to $backup; nothing was installed"
+  if [ -n "$old_service" ]; then cp -Rp "$old_home/services" "$backup-service"; fi
+  if [ -n "$owner" ]; then chown "$owner" "$backups"; fi
+  say "Copied its data to $backup"
 }
 
 main() {
@@ -135,7 +173,10 @@ main() {
     fi
     chmod -R go+rX "$tmp/unpacked"
   fi
-  [ "$cli" = 1 ] || keep_old_data
+  if [ "$cli" != 1 ]; then
+    find_old
+    [ -e "$root/current/bin/ssdiskdb-server" ] || keep_old_data
+  fi
   [ -f "$root/$release/VERSION" ] || mv "$tmp/unpacked" "$root/$release"
 
   # As 'ssdiskdb self update' does: 'current' is the active version, 'previous' the one before.
@@ -161,9 +202,26 @@ main() {
       "  ssdiskdb info"
   elif [ "$service" = 1 ]; then
     if [ "${SSDISKDB_NO_SERVICE:-}" = 1 ]; then say "SSDISKDB_NO_SERVICE is set: no service was installed."
-    else "$root/current/bin/ssdiskdb" service install; fi
+    else
+      # 0.x must not come back at the next start of the computer and take the ports.
+      if [ -n "$old_service" ]; then old service uninstall || die "cannot remove the 0.x service. 1.0 is in $root"; fi
+      # A running service goes on with the old version until it is restarted.
+      if [ -n "$before" ] && [ "$before" != "$release" ]; then "$root/current/bin/ssdiskdb" service stop >/dev/null 2>&1 || true; fi
+      if [ -f "$old_data/CURRENT" ]; then "$root/current/bin/ssdiskdb" service install --from "$old_data"
+      else "$root/current/bin/ssdiskdb" service install; fi
+    fi
   else
-    say "" "Start it with: ssdiskdb start" "Or in the background, also after a reboot: run this installer with --service"
+    start="ssdiskdb start"
+    if [ -n "$old_cli" ] && [ "$old_data" != "$home/.ssdiskdb/data" ]; then start="$start --path $old_data"; fi
+    say "" "Start it with: $start" "Or in the background, also after a reboot: run this installer with --service"
+  fi
+  if [ "$cli" != 1 ] && [ -n "$old_cli" ]; then
+    say "" "SSDiskDB 0.x stays installed. To go back to it:" "  ssdiskdb self uninstall --yes" \
+      "  $old_node $old_cli service install --path $old_data"
+    first=$(command -v ssdiskdb 2>/dev/null || true)
+    if [ -n "$first" ] && [ "$first" != "$bin/ssdiskdb" ]; then
+      say "'ssdiskdb' still means 0.x here, because $first comes first on your PATH. Put $bin before it."
+    fi
   fi
 }
 

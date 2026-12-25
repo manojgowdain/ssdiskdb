@@ -53,7 +53,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: npm --prefix dashboard/web ci && npm --prefix dashboard/web run build
-      - run: cargo build --release --locked -p ssdb-server
+      - run: |
+          # A tag gives the engine its version; without one it is the version in engine/Cargo.toml.
+          case "$GITHUB_REF" in refs/tags/v*) export SSDISKDB_VERSION="${GITHUB_REF_NAME#v}" ;; esac
+          cargo build --release --locked -p ssdb-server
         working-directory: engine
       - name: Build the dashboard and CLI, and pack
         env:
@@ -66,9 +69,10 @@ jobs:
           exe=; [ "$OS" != windows ] || exe=.exe
           mkdir -p programs
           cp "engine/target/release/ssdiskdb-server$exe" programs/
-          (cd dashboard && go build -trimpath -ldflags "-s -w" -o "../programs/ssdiskdb-dashboard$exe" ./cmd/ssdiskdb-dashboard)
           pack() {
-            (cd cli && go build -trimpath -ldflags "-s -w -X github.com/manojgowdain/ssdiskdb/cli/internal/version.Version=$1" -o "../programs/ssdiskdb$exe" ./cmd/ssdiskdb)
+            for program in dashboard:ssdiskdb-dashboard cli:ssdiskdb; do
+              (cd "${program%:*}" && go build -trimpath -ldflags "-s -w -X github.com/manojgowdain/ssdiskdb/${program%:*}/internal/version.Version=$1" -o "../programs/${program#*:}$exe" "./cmd/${program#*:}")
+            done
             bash deploy/bundle.sh "$1" "$OS" "$ARCH" programs "releases/download/v$1"
           }
           case "$GITHUB_REF" in
@@ -114,16 +118,7 @@ jobs:
           path: releases
           merge-multiple: true
       - name: Make a release server's folder
-        run: |
-          set -euo pipefail
-          for dir in releases/download/v*; do (cd "$dir" && sha256sum --text ssdiskdb-* >SHA256SUMS); done
-          sed -i 's/^......../00000000/' releases/download/v9.9.9/SHA256SUMS
-          for dir in releases/download/v*; do
-            case "$dir" in *-older|*/v9.9.9) ;; *) newer=${dir##*/v} ;; esac
-          done
-          mkdir -p releases/latest/download
-          cp "releases/download/v$newer/SHA256SUMS" releases/latest/download/
-          echo "NEWER=$newer" >>"$GITHUB_ENV"
+        run: echo "NEWER=$(python deploy/install/test_releases.py releases)" >>"$GITHUB_ENV"
       - name: install.sh
         if: matrix.image
         env:
@@ -139,16 +134,48 @@ jobs:
           python -m http.server 18090 --bind 127.0.0.1 --directory releases >/dev/null 2>&1 &
           powershell -NoProfile -ExecutionPolicy Bypass -File deploy/install/test-install.ps1 -Releases http://127.0.0.1:18090 -Older 1.0.0-older -Newer "$NEWER"
 
+  upgrade:
+    # A real 0.5 service, upgraded to 1.0 by the installer, updated, rolled back and removed.
+    name: Upgrade from 0.5 (${{ matrix.runner }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bundles-*
+          path: releases
+          merge-multiple: true
+      - name: Make a release server's folder
+        run: echo "NEWER=$(python deploy/install/test_releases.py releases)" >>"$GITHUB_ENV"
+      - run: |
+          python -m http.server 18090 --bind 127.0.0.1 --directory releases >/dev/null 2>&1 &
+          python deploy/install/test_upgrade.py --releases http://127.0.0.1:18090 --older 1.0.0-older --newer "$NEWER"
+
   shellcheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck deploy/bundle.sh deploy/install/install.sh deploy/install/test-install.sh
+      - run: shellcheck deploy/bundle.sh deploy/prepare-release.sh deploy/install/*.sh
 
   draft:
     name: Draft release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [install, shellcheck]
+    needs: [install, upgrade, shellcheck]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -164,7 +191,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "releases/download/$GITHUB_REF_NAME"
-          cp "$GITHUB_WORKSPACE"/deploy/install/install.* .
+          cp "$GITHUB_WORKSPACE"/deploy/install/{install.sh,install.ps1,docker-install.sh} .
           sha256sum --text ssdiskdb-* >SHA256SUMS
           pre=; case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; esac
           gh release create "$GITHUB_REF_NAME" --draft $pre --verify-tag --generate-notes --title "SSDiskDB ${GITHUB_REF_NAME#v}" -- *

@@ -14,3 +14,6 @@ for (const [name, needs] of suites) {
   suite(`conformance: ${name}`, { cwd: ".", needs, minutes: 20, tags: ["@conformance"],
     steps: [{ command: "node", args: ["conformance/run.mjs", "--rust"], env: { CONFORMANCE_SUITES: name } }] });
 }
+// One copy of a 0.5 folder: 0.5, 1.0, 0.5, 1.0, with these suites after every switch.
+suite("release drill: 0.5 to 1.0, back and again", { cwd: ".", needs: ["node"], minutes: 15, tags: ["@conformance"],
+  steps: [{ command: "node", args: ["conformance/release-drill.mjs"], env: { CONFORMANCE_SUITES: "node,shared" } }] });

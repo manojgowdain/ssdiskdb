@@ -28,7 +28,10 @@ pub mod streams_api;
 mod telemetry;
 pub mod wire;
 /// Engine version.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+pub const VERSION: &str = match option_env!("SSDISKDB_VERSION") {
+    Some(version) => version, // a release build: bundles.yml and docker/Dockerfile
+    None => env!("CARGO_PKG_VERSION"),
+};
 
 // Keep the existing ring provider until the engine's TLS provider can be
 // migrated across all supported platforms together.

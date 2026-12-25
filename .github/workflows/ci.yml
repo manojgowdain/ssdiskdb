@@ -446,12 +446,27 @@ jobs:
   docker:
     name: Docker image and Compose persistence
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     env:
       SSDISKDB_USERNAME: ci-admin
       SSDISKDB_PASSWORD: ci-password-123
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go-sdk/go.mod
+          cache: false
+      - name: Build the 1.0 image and test it with throw-away containers
+        run: |
+          set -euo pipefail
+          docker compose -f docker/docker-compose.yml build
+          (cd node-sdk && npm ci --no-audit --no-fund && npm run build)
+          python3 docker/test_image.py manoj20002/ssdiskdb:1.0.0-dev
       - name: Compose override with initial admin credentials
         run: |
           cat > docker-compose.override.yml <<'YAML'
@@ -496,8 +511,58 @@ jobs:
           }
           docker compose restart && wait_healthy && check
           docker compose down && docker compose up -d && wait_healthy && check
+      - name: docker-install.sh upgrades this 0.5 installation to 1.0, and back
+        run: |
+          set -euo pipefail
+          key=ssdb_$(openssl rand -hex 20)
+          value() { curl -fsS -H 'X-Server-Id: ci-app' -H "X-API-Key: $key" -H 'Content-Type: application/json' -d "$2" "http://127.0.0.1:8971/v1/$1"; }
+          docker compose exec -T ssdiskdb node dist/cjs/cli/index.js server add ci-app "$key" --path /data/ssdb-local-db >/dev/null
+          value set '["ci:app","from-0.5"]'
+          upgrade() {
+            SSDISKDB_HOME="$PWD" SSDISKDB_NO_PULL=1 SSDISKDB_COMPOSE_URL="file://$PWD/docker/docker-compose.yml" sh deploy/install/docker-install.sh
+          }
+          if upgrade; then echo "an override file must stop the upgrade"; exit 1; fi
+          mv docker-compose.override.yml ci-override.yml
+          upgrade | tee upgrade.log
+          grep -q 'Copied its data' upgrade.log
+          sudo test -f ssdb-pre-1.0-*/CURRENT
+          value get '["ci:app"]' | grep -q 'from-0.5'
+          curl -fsS -H 'Content-Type: application/json' -d "{\"username\":\"$SSDISKDB_USERNAME\",\"password\":\"$SSDISKDB_PASSWORD\"}" http://127.0.0.1:8970/api/login >/dev/null
+          value set '["ci:new","from-1.0"]'
+          upgrade | tee upgrade.log
+          if grep -q 'Copied its data' upgrade.log; then echo "1.0 was taken for 0.5"; exit 1; fi
+          value get '["ci:new"]' | grep -q 'from-1.0'
+          # The way back that the installer prints.
+          docker compose down
+          rm docker-compose.override.yml
+          mv docker-compose.0.5.yml docker-compose.yml
+          docker compose up -d
+          for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8971/health >/dev/null && break; sleep 2; done
+          value get '["ci:app"]' | grep -q 'from-0.5'
       - if: always()
         run: docker compose down -v
+
+  tls-ingress:
+    # Step 14.8: gRPC, REST and Redis clients reach one app through a TLS ingress. The release
+    # drill and every client's suites are in the playwright job.
+    name: TLS ingress
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: cd node-sdk && npm ci && npm run build
+      - run: cargo build --locked -p ssdb-server
+        working-directory: engine
+      - run: bash conformance/ingress/check.sh engine/target/debug/ssdiskdb-server
 
   client-sdks:
     name: Python and Go clients

@@ -22,7 +22,9 @@ import (
 func taskName(home string) string { return "SSDiskDB-" + nativeID(home) }
 func stopPath(home string) string { return filepath.Join(home, "service-stop") }
 
-func Run(ctx context.Context, out io.Writer, action string) error {
+// Run manages the sign-in task. from is a data folder that a new installation
+// starts with (see importData), or "".
+func Run(ctx context.Context, out io.Writer, action, from string) error {
 	home, err := nativeHome("")
 	if err != nil {
 		return err
@@ -44,6 +46,9 @@ func Run(ctx context.Context, out io.Writer, action string) error {
 	}
 	switch action {
 	case "install":
+		if err := importData(out, from, cfg.dataDir(), nil); err != nil {
+			return err
+		}
 		if err := registerTask(ctx, out, cfg); err != nil {
 			return err
 		}

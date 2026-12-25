@@ -42,6 +42,30 @@ way back.
 - Note the folder path, the ports, and the Redis password if you set one
   (`ssdiskdb service status` prints them for a background service).
 
+## With the installer {#installer}
+
+After the release, the installers do steps 2 to 4 for you when they find 0.5.
+Take the [backup](#back-up) first. Then, on Linux:
+
+```bash
+curl -fsSL https://ssdiskdb.js.org/install.sh | sudo sh -s -- --service
+```
+
+It stops the 0.5 service, copies the data folder to
+`~/.ssdiskdb/backups/pre-1.0-<date>`, and starts 1.0 with your data, apps, API
+keys and accounts. If 0.5 runs in a terminal, stop it first; the installer
+refuses to copy a folder that is in use. On Linux the 1.0 service works on its own
+copy in `/var/lib/ssdiskdb/data`. On macOS and Windows it continues in the same
+folder, `~/.ssdiskdb/data`, so your way back is the copy in `backups`. 0.5 stays
+installed, and the installer prints the commands that start it again.
+
+For a 0.5 made by `docker-install.sh`, run that script again. It copies
+`ssdb-local-db` next to itself and starts the 1.0 image on it.
+
+The rest of this page does the same by hand. Use it if your 0.5 has special
+options, such as other ports or a Redis password: the installer does not carry
+those over.
+
 ## 1. Back up {#back-up}
 
 Take a consistent backup while 0.5 is still running, then check it:

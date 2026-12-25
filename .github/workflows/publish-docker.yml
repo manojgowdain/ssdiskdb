@@ -1,0 +1,67 @@
+name: Publish Docker image
+
+# docker/Dockerfile for amd64 and arm64, to Docker Hub (step 14.5). A tag v1.2.3 becomes
+# 1.2.3, 1.2, 1 and latest. A pre-release such as v1.0.0-rc1 does not run this. A run by hand
+# builds both platforms and publishes nothing.
+# Needs the repository secrets DOCKERHUB_USERNAME and DOCKERHUB_TOKEN.
+on:
+  push:
+    tags: ["v[1-9]*.*.*", "!v*-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: manoj20002/ssdiskdb
+
+jobs:
+  build:
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, runner: ubuntu-latest }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: docker/setup-buildx-action@v3
+      - name: Version
+        run: |
+          case "$GITHUB_REF" in refs/tags/v*) version=${GITHUB_REF_NAME#v} ;; *) version=1.0.0-dev ;; esac
+          echo "VERSION=$version" >>"$GITHUB_ENV"
+      - name: Build
+        run: docker buildx build --load -f docker/Dockerfile --build-arg "SSDISKDB_VERSION=$VERSION" -t "$IMAGE:$VERSION" .
+      - name: The programs run and know their version
+        run: |
+          for program in ssdiskdb ssdiskdb-server ssdiskdb-dashboard; do
+            docker run --rm "$IMAGE:$VERSION" "$program" --version | tee /dev/stderr | grep -qF "$VERSION"
+          done
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: docker tag "$IMAGE:$VERSION" "$IMAGE:$VERSION-${{ matrix.arch }}" && docker push "$IMAGE:$VERSION-${{ matrix.arch }}"
+
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: One name for both platforms
+        run: |
+          set -euo pipefail
+          version=${GITHUB_REF_NAME#v}
+          docker buildx imagetools create -t "$IMAGE:$version" -t "$IMAGE:${version%.*}" -t "$IMAGE:${version%%.*}" -t "$IMAGE:latest" \
+            "$IMAGE:$version-amd64" "$IMAGE:$version-arm64"

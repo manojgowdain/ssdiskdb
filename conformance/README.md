@@ -6,6 +6,8 @@ server today, the Rust engine in 1.0.0.
 | File | What |
 |---|---|
 | [errors.md](errors.md) | The error contract (codes, gRPC status, HTTP status). |
+| `release-drill.mjs` | One copy of a 0.5 folder goes 0.5 → 1.0 → 0.5 → 1.0, with the suites after every switch. |
+| `ingress/` | The simple `ssdiskdb://` address, REST and Redis clients through one TLS name (nginx). |
 | `run.mjs`, `run.sh`, `run.ps1` | The runner: runs the client suites in [`../test/`](../test/) against one server. |
 
 ## Running

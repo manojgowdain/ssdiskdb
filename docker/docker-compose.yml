@@ -2,7 +2,7 @@
 # Build it here instead: add --build. The first start prints a one-time setup link: docker compose logs
 services:
   ssdiskdb:
-    image: manoj20002/ssdiskdb:1.0.0-dev
+    image: manoj20002/ssdiskdb:${SSDISKDB_VERSION:-1.0.0-dev}
     build:
       context: ..
       dockerfile: docker/Dockerfile

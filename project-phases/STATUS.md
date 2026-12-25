@@ -8,12 +8,13 @@
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
 **Current phase:** Phase 14 (Release 1.0.0). Phase 18 is complete for 1.0 (18.1–18.11); Phase 13 is complete.
 **Last step done:** 14.16, 14.17 and 14.18 (home, 2026-12-25): `ssdiskdb setup`, `doctor` and `dashboard` (user, 2026-12-25).
-**Next step:** **14.1** release bundle: `bundles.yml` is written and must be pushed and run on GitHub.
+**Next step:** **14.1** release bundle: a run of `bundles.yml` with the tag `v1.0.0-rc1`. The code for 14.3, 14.4, 14.5 and 14.8 is written and waits for its runs on GitHub.
+**Order (user, 2026-12-25):** 14.1, 14.3, 14.4, 14.5, 14.8, 14.7 with 14.14, then the user tags `v1.0.0`. 14.6 and 14.9–14.11 move to after the release.
 **Install and CLI (user, 2026-12-24):** [plan agreed](../docs/superpowers/plans/2026-12-24-install-and-cli.md):
 the CLI also installs alone on your own computer (`install.sh --cli`) and works with servers through SSH, Docker
 or a connection address; the engine listens on `127.0.0.1` by default. New steps 14.12–14.15; 17.2 is done by them.
-Order: 14.1, 14.3–14.5, then the rest.
 **Memory rule (user, 2026-12-24):** RAM only makes the engine faster, always within a limit it chooses itself (`--memory`); data lives on disk and nothing may depend on RAM the way Redis does.
+**Docker 1.0.0 (user, 2026-12-25):** `manoj20002/ssdiskdb:1.0.0` (also `1.0`, `1`, `latest`) is on Docker Hub, amd64 only; the old `latest` is `0.x`. See LOG.
 **Docker preview (user, 2026-12-24):** `manoj20002/ssdiskdb:1.0.0-dev` on Docker Hub, built from `docker/Dockerfile`; see step 14.5. Rebuilt and pushed 2026-12-24 from `20ccaff` (with `pread` and Bloom filters), digest `sha256:25618485158e…`.
 **18.2:** done 2026-12-24. The default release profile stays (fat LTO was 0.961x); release builds pass in CI on Linux, macOS and Windows.
 **Deferred:** 18.12–18.13 until after 1.0.

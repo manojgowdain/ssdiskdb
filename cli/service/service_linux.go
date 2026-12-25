@@ -33,8 +33,9 @@ var templates embed.FS
 var units = []string{serverUnit, dashboardUnit}
 
 // Run manages the two services together. Install and uninstall are serialized
-// so a retry cannot race a concurrent removal of the unit files.
-func Run(ctx context.Context, out io.Writer, action string) error {
+// so a retry cannot race a concurrent removal of the unit files. from is a data
+// folder that a new installation starts with (see importData), or "".
+func Run(ctx context.Context, out io.Writer, action, from string) error {
 	switch action {
 	case "install", "uninstall":
 		if os.Geteuid() != 0 {
@@ -53,7 +54,7 @@ func Run(ctx context.Context, out io.Writer, action string) error {
 			return fmt.Errorf("a running systemd manager is required: %w", err)
 		}
 		if action == "install" {
-			return install(ctx, out)
+			return install(ctx, out, from)
 		}
 		return uninstall(ctx, out)
 	case "start", "stop", "status":
@@ -74,7 +75,7 @@ func command(ctx context.Context, out io.Writer, name string, args ...string) er
 	return nil
 }
 
-func install(ctx context.Context, out io.Writer) error {
+func install(ctx context.Context, out io.Writer, from string) error {
 	for _, binary := range []string{"ssdiskdb-server", "ssdiskdb-dashboard"} {
 		path := filepath.Join("/usr/local/bin", binary)
 		info, err := os.Stat(path)
@@ -91,6 +92,9 @@ func install(ctx context.Context, out io.Writer) error {
 		return err
 	}
 	if err := ensureStateDirectory(uid, gid); err != nil {
+		return err
+	}
+	if err := importData(out, from, filepath.Join(stateDir, "data"), func(path string) error { return os.Chown(path, uid, gid) }); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(configDir, 0755); err != nil {

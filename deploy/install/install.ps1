@@ -58,8 +58,41 @@ param([switch]$Cli, [switch]$Service, [string]$Version = $env:SSDISKDB_VERSION)
             Expand-Archive $zip (Join-Path $work 'unpacked')
             $unpacked = Join-Path $work "unpacked\$kind-$release-$platform"
             if ((Get-Content (Join-Path $unpacked 'VERSION') -TotalCount 1) -ne $release) { throw "$file does not hold version $release; nothing was installed" }
-            Move-Item $unpacked $target
         }
+
+        # SSDiskDB 0.x, the npm package: stop its service and copy its data before 1.0 opens it.
+        # Both versions keep it in the same folder, and the format is the same.
+        $old = $null; $oldService = $null
+        $oldHome = if ($env:SSDISKDB_HOME) { $env:SSDISKDB_HOME } else { Join-Path $env:USERPROFILE '.ssdiskdb' }
+        $oldData = if ($env:SSDISKDB_DATA_DIR) { $env:SSDISKDB_DATA_DIR } else { Join-Path $oldHome 'data' }
+        $definition = Join-Path $oldHome 'services\ssdiskdb.json'
+        if (-not $Cli) {
+            if (Test-Path $definition) {
+                $oldService = Get-Content $definition -Raw -Encoding UTF8 | ConvertFrom-Json
+                $old = @($oldService.node, $oldService.cli); $oldData = $oldService.dataPath
+            } else {
+                $command = Get-Command ssdiskdb.cmd -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($command) { $old = @($command.Source) }
+            }
+        }
+        if ($old -and -not (Test-Path (Join-Path $current 'bin\ssdiskdb-server.exe'))) {
+            Write-Host "Found SSDiskDB 0.x ($($old[-1]))."
+            if ($oldService) {
+                & $old[0] $old[1] service stop | Out-Host
+                if ($LASTEXITCODE) { throw 'Cannot stop the 0.x service; nothing was installed' }
+            }
+            if (Test-Path (Join-Path $oldData 'CURRENT')) {
+                $port = if ($oldService) { $oldService.port } else { 8971 }
+                $answers = try { Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$port/health" -TimeoutSec 5 | Out-Null; $true } catch { $false }
+                if ($answers) { throw "A server still answers on port $port. Stop it (Ctrl+C where 'ssdiskdb start' runs), then run this again; nothing was installed" }
+                $backup = Join-Path $oldHome ('backups\pre-1.0-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
+                New-Item -ItemType Directory -Force (Split-Path $backup) | Out-Null
+                Copy-Item -LiteralPath $oldData $backup -Recurse
+                if ($oldService) { Copy-Item -LiteralPath (Split-Path $definition) "$backup-service" -Recurse }
+                Write-Host "Copied its data to $backup"
+            }
+        }
+        if (-not (Test-Path (Join-Path $target 'VERSION'))) { Move-Item $unpacked $target }
 
         # 'current' is a junction to the active version: it needs no administrator, and PATH stays the same.
         # Deleting a junction this way never touches the folder it points to.
@@ -67,6 +100,8 @@ param([switch]$Cli, [switch]$Service, [string]$Version = $env:SSDISKDB_VERSION)
             $item = Get-Item $current -Force
             if ($item.LinkType -ne 'Junction') { throw "$current is not a link made by this installer" }
             $before = Split-Path -Leaf @($item.Target)[0]
+            # A running service goes on with the old version until it is restarted.
+            if ($Service -and $before -ne $release) { try { & (Join-Path $current 'bin\ssdiskdb.exe') service stop 2>&1 | Out-Null } catch {} }
             if ($before -ne $release) { Set-Content (Join-Path $root 'previous') $before }
             $item.Delete()
         }
@@ -79,7 +114,9 @@ param([switch]$Cli, [switch]$Service, [string]$Version = $env:SSDISKDB_VERSION)
     if ($env:SSDISKDB_NO_PATH -ne '1') {
         $path = [Environment]::GetEnvironmentVariable('Path', 'User')
         if (($path -split ';') -notcontains $bin) {
-            [Environment]::SetEnvironmentVariable('Path', ("$path".TrimEnd(';') + ";$bin").TrimStart(';'), 'User')
+            # In front of the npm folder when 0.x is there, so that 'ssdiskdb' means 1.0.
+            $path = if ($old) { "$bin;$path" } else { "$path".TrimEnd(';') + ";$bin" }
+            [Environment]::SetEnvironmentVariable('Path', $path.Trim(';'), 'User')
             Write-Host "Added $bin to your PATH: open a new terminal to use it."
         }
     }
@@ -92,9 +129,21 @@ param([switch]$Cli, [switch]$Service, [string]$Version = $env:SSDISKDB_VERSION)
         Write-Host '  ssdiskdb context add app ssdiskdb://<api-key>@<host>/<app>   # data only, with an app''s key'
         Write-Host '  ssdiskdb info'
     } elseif ($Service) {
-        & (Join-Path $bin 'ssdiskdb.exe') service install
+        if ($oldService) {
+            # 0.x must not come back at the next sign-in and take the ports.
+            & $old[0] $old[1] service uninstall | Out-Host
+            if ($LASTEXITCODE) { throw "Cannot remove the 0.x service. 1.0 is in $root" }
+        }
+        $from = if ($old -and (Test-Path (Join-Path $oldData 'CURRENT'))) { @('--from', $oldData) } else { @() }
+        & (Join-Path $bin 'ssdiskdb.exe') service install @from
         if ($LASTEXITCODE) { throw 'The background service could not be installed; the programs are in place' }
     } else {
-        Write-Host "`nStart it with: ssdiskdb start"
+        $start = 'ssdiskdb start'
+        if ($old -and $oldData -ne (Join-Path $env:USERPROFILE '.ssdiskdb\data')) { $start += " --path `"$oldData`"" }
+        Write-Host "`nStart it with: $start"
+    }
+    if ($old) {
+        Write-Host "`nSSDiskDB 0.x stays installed. To go back to it: stop 1.0 ('ssdiskdb service uninstall'), delete $root, then:"
+        Write-Host "  & `"$($old -join '" "')`" service install --path `"$oldData`""
     }
 }

@@ -1,5 +1,8 @@
 # Phase 14: Release 1.0.0 (19 steps; runs after 12, 13 and 18.1–18.11)
 
+> **After the release (user, 2026-12-25):** 14.6, 14.9, 14.10 and 14.11.
+> At the release: tag `v1.0.0`, publish the draft and the image, run `bash deploy/prepare-release.sh`, then 14.7.
+
 > **Performance (plan G.9).** Before release check the G.9 benchmark report, dashboard readings under load and reopening 0.5 data without layout changes.
 
 > Steps of the 1.0.0 build. Rules: [../README.md](../README.md). Current position: [../STATUS.md](../STATUS.md).
@@ -24,10 +27,10 @@
   (CLI, dashboard), assembled into `ssdiskdb-<v>-<os>-<arch>.tar.gz|zip`
   with `SHA256SUMS`.
   Also a CLI-only archive `ssdiskdb-cli-<v>-<os>-<arch>`.
-  Written, not run yet: `.github/workflows/bundles.yml` with `deploy/bundle.sh`
-  (plain `go build` and `cargo build` instead of cargo-dist and goreleaser).
-  Left: push and run it, and the engine's version, which stays `1.0.0-dev`
-  until `engine/Cargo.toml` is changed.
+  `.github/workflows/bundles.yml` with `deploy/bundle.sh` (plain `go build` and
+  `cargo build` instead of cargo-dist and goreleaser) has built and installed every
+  bundle on GitHub without a tag. All three programs take their version from the tag;
+  `engine/Cargo.toml` stays `1.0.0-dev`. Left: a run with a tag.
   **Check:** a tag `v1.0.0-rc1` on a fork produces every bundle.
 - [x] **14.2 `install.sh` 1.0.** Rewrite `docs/static/install.sh` as in
   G.8 (same URL and env names, 0.x upgrade with backup), with `--cli` for the
@@ -35,15 +38,18 @@
   over the 0.5 one in `docs/static/`.
   **Check:** `shellcheck` passes; fresh install in an Ubuntu container.
 - [ ] **14.3 `install.ps1` 1.0.** Windows version of 14.2.
-  Written: `deploy/install/install.ps1`; its test passes on the home PC. Left:
-  the Windows runner (`bundles.yml`), and what happens to a 0.x install.
+  `deploy/install/install.ps1`. A 0.x install is stopped, its data copied to
+  `~/.ssdiskdb/backups`, and 1.0 goes on with it, as in `install.sh`.
+  `test_upgrade.py` does this with the real 0.5 from npm; it passes on the home PC.
+  Left: the same on the Windows runner.
   **Check:** a fresh install on a Windows runner.
 - [ ] **14.4 Installer test matrix.** CI: Ubuntu, Debian, Alpine, Fedora,
   macOS. Install → start → health → upgrade → rollback → uninstall; bad
   checksum aborts; 0.5 install upgrades with a backup.
   Part done: `deploy/install/test-install.sh` passes in Ubuntu 24.04, Debian 12,
-  Fedora and Alpine (CLI only, the engine needs glibc). Left: macOS, `--service`
-  under systemd, and a real 0.5 install.
+  Fedora and Alpine (CLI only, the engine needs glibc). `test_upgrade.py` and the
+  `upgrade` job cover macOS, `--service` under systemd and a real 0.5 service. Left:
+  run them on GitHub.
   **Check:** the matrix is green.
 - [ ] **14.5 Docker.** New `Dockerfile` (server + dashboard, tiny init),
   the same volume `/data/ssdb-local-db` and port 8971, plus
@@ -52,11 +58,15 @@
   image.
   **Preview done (user, 2026-12-24):** `docker/Dockerfile` (engine, dashboard,
   CLI), `docker/docker-compose.yml` and `docker/test_image.py`; pushed to
-  Docker Hub as `manoj20002/ssdiskdb:1.0.0-dev` (linux/amd64). Left for this
-  step: replace the root `Dockerfile` and compose file, `docker-install.sh`
-  (it should only fetch the Compose file, not clone the repository),
-  the CI job, arm64, and the `latest` tag, which is still the 0.x image.
-- [ ] **14.6 Packages.** `.deb`, `.rpm` and the Homebrew tap formula.
+  Docker Hub as `manoj20002/ssdiskdb:1.0.0-dev` (linux/amd64).
+  Written 2026-12-25: `deploy/install/docker-install.sh` (fetches the Compose file,
+  upgrades a 0.5 made by the old script), the CI job (0.5 data survives, then 1.0
+  takes over, and back), and `publish-docker.yml` (amd64 and arm64, `latest` only for
+  a release). The root `Dockerfile` and compose file are replaced by
+  `deploy/prepare-release.sh` at the release, because the live 0.5 installer builds
+  them from `main`. Left: the CI run, and the secrets `DOCKERHUB_USERNAME` and
+  `DOCKERHUB_TOKEN` (user).
+- [ ] **(After the release) 14.6 Packages.** `.deb`, `.rpm` and the Homebrew tap formula.
   **Check:** install each in a container or on a macOS runner.
 - [ ] **14.7 Docs.** Upgrade guide (from 2.7) linked, architecture,
   CLI reference, install pages and README updated for 1.0. Include client
@@ -76,7 +86,10 @@
   existing HTTP compatibility, public REST and standard Redis clients.
   Test the canonical URI against a TLS ingress and confirm REST, gRPC and
   Redis access the same authenticated namespace.
-- [ ] **14.9 Benchmark 2 (owner, 2026-12-22).** `benchmarks/load/` (started in
+  Drill written 2026-12-25: `conformance/release-drill.mjs`, green on a sample 0.5
+  folder with all 18 suites at every switch. TLS ingress: `conformance/ingress/`.
+  Left: the ingress run in CI, the drill on a copy of a real folder (user), the tag.
+- [ ] **(After the release) 14.9 Benchmark 2 (owner, 2026-12-22).** `benchmarks/load/` (started in
   18.1): a compiled load generator (Go) with parallel connections drives the 0.5 Node server
   and the Rust engine with the same workloads (get hot, cold and missing,
   set, TTL set, mget/mset 10 and 100, scan pages, mixed read/write; RESP as
@@ -87,14 +100,14 @@
   **Check:** the run passes its correctness checks on Linux (Docker) and
   Windows, the three runs agree within the reported spread, and the report
   lists every operation with its Rust / Node ratio, slower ones included.
-- [ ] **14.10 Benchmark in the docs.** `docs/content/architecture/benchmarks.md`
+- [ ] **(After the release) 14.10 Benchmark in the docs.** `docs/content/architecture/benchmarks.md`
   built from `results-2.json`: how much faster (or not) each workload is,
   latency and resource tables and charts, the method, the hardware and how
   to rerun it. Linked from the performance page, the upgrade guide and the
   README.
   **Check:** `cd docs && npm run build` with no broken links; the numbers
   on the page match `results-2.json`.
-- [ ] **14.11 Benchmark in the dashboard.** The Overview performance panel
+- [ ] **(After the release) 14.11 Benchmark in the dashboard.** The Overview performance panel
   gets a "Rust engine vs 0.5" view: the published comparison (embedded from
   `results-2.json` at build time) next to this server's live throughput
   and latency.

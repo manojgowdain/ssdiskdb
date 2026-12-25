@@ -93,9 +93,14 @@ func serviceCommand(w io.Writer) *cobra.Command {
 		return printServiceURLs(w)
 	}})
 	for _, action := range []string{"install", "uninstall", "start", "stop", "status", "logs"} {
-		command.AddCommand(&cobra.Command{Use: action, Short: shorts[action], Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-			return service.Run(cmd.Context(), w, action)
-		}})
+		var from string
+		sub := &cobra.Command{Use: action, Short: shorts[action], Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
+			return service.Run(cmd.Context(), w, action, from)
+		}}
+		if action == "install" {
+			sub.Flags().StringVar(&from, "from", "", "copy this data folder (of SSDiskDB 0.5, stopped) to a new service before it starts")
+		}
+		command.AddCommand(sub)
 	}
 	command.AddCommand(&cobra.Command{Use: "supervise <service-home>", Hidden: true, Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		return service.Supervise(cmd.Context(), args[0])

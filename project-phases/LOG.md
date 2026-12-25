@@ -11,9 +11,23 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-25 · Docker image 1.0.0 published for production (user) · home
+- **Pushed (user's decision):** `manoj20002/ssdiskdb` tags `1.0.0`, `1.0`, `1` and `latest`, digest `sha256:cce6588f6bd3…`, linux/amd64 only. Built from the working tree on top of `e3ebbdb`, before that code was committed and before the `v1.0.0` tag.
+- **The old `latest`** is kept as `0.x`, digest `sha256:57c0163eedf4…`. It calls itself 1.0.2, keeps its data directly in `/data` and has a default password. 1.0 looks in `/data/ssdb-local-db`, so on such a volume it starts empty and leaves the old data unread.
+- **Check:** `python docker/test_image.py manoj20002/ssdiskdb:1.0.0` → 17 passed, before the push and again on the image downloaded from Docker Hub.
+- **Notes for next session:** `publish-docker.yml` at the tag `v1.0.0` would replace these tags (and add arm64).
+
+## 2026-12-25 · Steps 14.1, 14.3, 14.4, 14.5, 14.8: written, waiting for GitHub (none ticked) · home
+- **Order (user):** these first, then 14.7 with 14.14; 14.6 and 14.9–14.11 after the release.
+- **Installers and 0.x:** before, `--service` started 1.0 with an empty folder on Linux, `install.ps1` ignored 0.x and would have opened its data without a copy, and an upgrade left the old engine running. Now: 0.x is stopped, its data copied, 1.0 continues with it (`ssdiskdb service install --from <folder>`), and the 0.x service is removed so it cannot take the ports back.
+- **Added:** `deploy/install/test_upgrade.py`, `docker-install.sh`, `deploy/prepare-release.sh`, `publish-docker.yml`, `conformance/release-drill.mjs`, `conformance/ingress/`; CI jobs for each. `conformance/run.mjs --rust` tries other ports when one is taken (the Java failure in CI).
+- **Check (Windows, this PC):** `test-install.ps1` 16/16; `test_upgrade.py` with the real 0.5 from npm passed; release drill on `v0.5-full` green at all four switches with all 18 suites, 233 of 233 records unchanged; node-sdk 18, 0.x 287, engine 44 and the CLI's Go tests passed.
+- **Not run yet:** everything that needs Linux, macOS or Docker.
+- **Correction:** this PC does have Maven (`~/.maven`) and JDK 25 (inside the VS Code Java extension).
+
 ## 2026-12-25 · Java publishing prepared, not published (user) · home
 - **Added:** Maven profile `release` (signing, upload to Maven Central, a person presses Publish) and `.github/workflows/publish-java.yml` (tag `java-v1.0.0`; "Run workflow" builds and signs only). Java version set to 1.0.0.
-- **Not run yet:** neither the profile nor the workflow; this machine has no Maven or Java 25.
+- **Not run yet:** neither the profile nor the workflow.
 - **Waiting for the user:** the `io.github.manojgowdain` namespace (sign in to Maven Central with GitHub), a signing key, and the four repository secrets named in the workflow.
 - **Then:** practice run, push the tag, Publish in the portal, and remove the "not on Maven Central yet" notes in the docs. Rust still waits for `cargo login`.
 

@@ -421,7 +421,7 @@ func selfCommand(w io.Writer) *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			if unitInstalled() {
-				if err := service.Run(context.Background(), w, "uninstall"); err != nil {
+				if err := service.Run(context.Background(), w, "uninstall", ""); err != nil {
 					return fmt.Errorf("could not remove the service (nothing else was removed): %w", err)
 				}
 			}

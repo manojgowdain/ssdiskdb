@@ -3,7 +3,7 @@
 //
 //   SSDISKDB_URL=ssdiskdb://<key>@host:8971/<server-id> SSDISKDB_API_KEY=<key> node conformance/run.mjs
 //   node conformance/run.mjs --local      # starts a throwaway `ssdiskdb start` (Node 0.5) and runs against it
-//   node conformance/run.mjs --local --path <folder>   # the same, serving an existing folder in place
+//   node conformance/run.mjs --local|--rust --path <folder>   # the same, serving an existing folder in place (see release-drill.mjs)
 //   node conformance/run.mjs --rust [<ssdiskdb-server>] # starts a throwaway Rust server (default: the debug build in engine/target)
 //
 // Inputs (environment):
@@ -162,6 +162,9 @@ function denoArgs(file) {
   return ["run", "-A", ...map, file];
 }
 
+let server; // the child process with --local or --rust
+let serverDir;
+
 const args = process.argv.slice(2);
 const local = args.includes("--local");
 const rustAt = args.indexOf("--rust");
@@ -169,10 +172,7 @@ const rust = rustAt >= 0;
 if (local && rust) fail("--local and --rust cannot be combined");
 const pathAt = args.indexOf("--path");
 const localPath = pathAt >= 0 ? args[pathAt + 1] : undefined;
-if (pathAt >= 0 && (!local || !localPath)) fail("--path <folder> needs --local");
-let server; // the child process in --local mode
-let serverDir;
-
+if (pathAt >= 0 && (!localPath || (!local && !rust))) fail("--path <folder> needs --local or --rust");
 function fail(msg) {
   console.error(`conformance: ${msg}`);
   // A server left running keeps our output open, and whoever reads it waits forever.
@@ -243,22 +243,38 @@ async function startLocal() {
   };
 }
 
-/** Starts ssdiskdb-server on a temporary folder whose 0.5 sample config registers two server IDs. */
+/**
+ * Starts ssdiskdb-server on a temporary folder whose 0.5 sample config registers two server IDs,
+ * or on --path (the release drill's own copy, where the same two are registered). Another program
+ * can take a port between freePort() and the server's start, so it tries again with other ports.
+ */
 async function startRust() {
+  for (let left = 3; ; left--) {
+    const env = await tryRust();
+    if (env) return env;
+    if (left === 1) fail("ssdiskdb-server did not open its ports");
+    console.log("conformance: ssdiskdb-server did not start; trying other ports");
+  }
+}
+
+async function tryRust() {
   const given = args[rustAt + 1];
   const exe = resolve(given && !given.startsWith("--") ? given : join(root, "engine", "target", "debug", isWin ? "ssdiskdb-server.exe" : "ssdiskdb-server"));
   if (!existsSync(exe)) fail(`${exe} not found: build the engine (cargo build -p ssdb-server) or pass its path`);
-  serverDir = mkdtempSync(join(tmpdir(), "ssdiskdb-conformance-"));
-  copyFileSync(join(root, "conformance", "corpus", "sqlite", "v0.5-config.sqlite"), join(serverDir, "ssdiskdb-config.sqlite"));
+  if (localPath && !existsSync(join(resolve(localPath), "CURRENT"))) fail(`--path ${localPath} holds no database`);
+  if (!localPath) {
+    serverDir = mkdtempSync(join(tmpdir(), "ssdiskdb-conformance-"));
+    copyFileSync(join(root, "conformance", "corpus", "sqlite", "v0.5-config.sqlite"), join(serverDir, "ssdiskdb-config.sqlite"));
+  }
   const [http, grpc, resp] = [await freePort(), await freePort(), await freePort()];
   const respPassword = randomBytes(16).toString("hex");
-  server = spawn(exe, ["--path", serverDir, "--host", "127.0.0.1", "--port", String(http), "--grpc-port", String(grpc),
+  server = spawn(exe, ["--path", localPath ? resolve(localPath) : serverDir, "--host", "127.0.0.1", "--port", String(http), "--grpc-port", String(grpc),
     "--admin-port", "0", "--resp-port", String(resp), "--resp-password", respPassword],
     { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, NO_COLOR: "1" } });
   server.on("exit", (code) => { if (server) console.error(`conformance: ssdiskdb-server exited (${code})`); });
   const deadline = Date.now() + 30_000;
   while (!((await portOpen(http)) && (await portOpen(grpc)) && (await portOpen(resp)))) {
-    if (Date.now() > deadline || server.exitCode !== null) { await stopLocal(); fail("ssdiskdb-server did not open its ports"); }
+    if (Date.now() > deadline || server.exitCode !== null) { await stopLocal(); return undefined; }
     await new Promise((r) => setTimeout(r, 100));
   }
   console.log(`conformance: ${exe} on http ${http}, grpc ${grpc}, resp ${resp}`);

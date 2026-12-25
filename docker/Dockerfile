@@ -5,7 +5,7 @@
 #   docker build -f docker/Dockerfile -t ssdiskdb:1.0.0-dev .
 #
 # docker/Dockerfile.dockerignore lists the only folders sent to the build. The Dockerfile in the
-# repository root still builds 0.x and is replaced by this one at the 1.0 release (step 14.5).
+# repository root still builds 0.x; deploy/prepare-release.sh replaces it at the 1.0 release.
 
 FROM node:22-bookworm-slim AS web
 WORKDIR /src/dashboard/web
@@ -16,6 +16,7 @@ RUN npm run build
 
 FROM golang:1.26-bookworm AS go
 ENV CGO_ENABLED=0
+ARG SSDISKDB_VERSION=1.0.0-dev
 WORKDIR /src
 COPY dashboard/go.mod dashboard/go.sum dashboard/
 COPY cli/go.mod cli/go.sum cli/
@@ -24,8 +25,8 @@ RUN cd dashboard && go mod download && cd ../cli && go mod download
 COPY dashboard/ dashboard/
 COPY cli/ cli/
 COPY --from=web /src/dashboard/web/dist dashboard/web/dist
-RUN cd dashboard && go build -trimpath -ldflags "-s -w" -o /out/ssdiskdb-dashboard ./cmd/ssdiskdb-dashboard \
- && cd ../cli && go build -trimpath -ldflags "-s -w" -o /out/ssdiskdb ./cmd/ssdiskdb
+RUN cd dashboard && go build -trimpath -ldflags "-s -w -X github.com/manojgowdain/ssdiskdb/dashboard/internal/version.Version=$SSDISKDB_VERSION" -o /out/ssdiskdb-dashboard ./cmd/ssdiskdb-dashboard \
+ && cd ../cli && go build -trimpath -ldflags "-s -w -X github.com/manojgowdain/ssdiskdb/cli/internal/version.Version=$SSDISKDB_VERSION" -o /out/ssdiskdb ./cmd/ssdiskdb
 
 FROM rust:1-bookworm AS engine
 # Parallel compilers; lower it on a computer with little memory.
@@ -35,6 +36,8 @@ WORKDIR /src
 COPY proto/ proto/
 COPY api-spec/ api-spec/
 COPY engine/ engine/
+# The version the engine reports; the published image is built with the release's.
+ARG SSDISKDB_VERSION=1.0.0-dev
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/src/engine/target \
     cd engine && cargo build --release --locked -p ssdb-server \
  && install -D -s target/release/ssdiskdb-server /out/ssdiskdb-server
