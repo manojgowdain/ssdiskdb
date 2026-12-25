@@ -11,7 +11,8 @@ SSDiskDB has official clients for five languages, and every other language can u
 
 :::note What is published today
 - **Node.js, Bun and Deno:** 1.0.0, a client only. The 0.5 server and embedded database are `@manojgowdain/ssdiskdb@0.5`.
-- **Python and Go:** a 1.0 release candidate: `pip install --pre ssdiskdb`, `go get github.com/manojgowdain/ssdiskdb-go@v1.0.0-rc.1`. Without a version you get 0.1.0, where `ssdiskdb://` means HTTP on port **8971**.
+- **Python:** 1.0.0.
+- **Go:** a 1.0 release candidate: `go get github.com/manojgowdain/ssdiskdb-go@v1.0.0-rc.1`. Without a version you get v0.1.0, where `ssdiskdb://` means HTTP on port **8971**.
 - **Rust and Java:** not published yet; build them from [the repository](https://github.com/manojgowdain/ssdiskdb).
 :::
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0rc1
+## 1.0.0
 
 - Job queues, event topics, locks and leader election: `db.queue(name)` (`add`, `process(handler, concurrency=4)`,
   ...), `db.topic(name)` (`publish`, `replay`, `group(name).consume(handler)`), `db.lock(name)`,

@@ -12,7 +12,7 @@ const page: LanguagePage = {
   codeLanguage: "python",
   quickStart: `import ssdiskdb
 
-with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
     # Expires after 30 minutes
     db.set("user:1", {"name": "Asha"}, ttl_ms=30 * 60_000)
     print(db.get("user:1")["name"])

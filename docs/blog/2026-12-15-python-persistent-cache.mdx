@@ -237,7 +237,7 @@ True
 
 ## Things to know {#limits}
 
-- **It is a remote client.** The Python package talks to the server's HTTP port (8971). Each cache lookup is a network round trip, so cache things that are clearly slower than that: API calls, heavy queries, rendering. There is no embedded mode in Python; that exists only in the Node.js package.
+- **It is a remote client.** The Python package talks to the server over gRPC (port 8972). Each cache lookup is a network round trip, so cache things that are clearly slower than that: API calls, heavy queries, rendering. There is no embedded mode in Python; that exists only in the Node.js package.
 - **One client per process is enough.** `SSDiskDB` is thread-safe and keeps up to 10 connections open for reuse.
 - **Writes are never repeated after a connection failure.** If a write may or may not have reached the server, the client raises `SSDiskDBConnectionError` with `outcome_unknown=True`. For a cache that is harmless: the next read misses or hits.
 - **Namespaces.** Everything your server ID writes lives in its own namespace, and `flush()` deletes only that namespace.

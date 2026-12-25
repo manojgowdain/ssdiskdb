@@ -17,7 +17,7 @@ It contains everything needed to add SSDiskDB to a Node.js project correctly. Th
 
 ## Which version {#version}
 
-The released server is **0.5**: install `@manojgowdain/ssdiskdb@0.5`, always with `@0.5`. Without it, npm and JSR give 1.0.0, which is only a client: no server, no `ssdiskdb` command, no embedded mode. The [1.0 server](/ssdiskdb-1-0/), with a Rust engine, is a preview. The stable Python and Go clients are `0.1.0`: use port **8971** with them. In 1.0 clients `ssdiskdb://` means gRPC on port 8972.
+The released server is **0.5**: install `@manojgowdain/ssdiskdb@0.5`, always with `@0.5`. Without it, npm and JSR give 1.0.0, which is only a client: no server, no `ssdiskdb` command, no embedded mode. The [1.0 server](/ssdiskdb-1-0/), with a Rust engine, is a preview. The Python client is 1.0.0. In 1.0 clients `ssdiskdb://` means gRPC on port **8972**. The stable Go client is still `v0.1.0`: use port **8971** with it.
 
 ## Instructions for the agent {#instructions}
 

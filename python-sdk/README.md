@@ -1,7 +1,8 @@
 # SSDiskDB client for Python
 
-> **1.0 is a release candidate.** It is for the SSDiskDB 1.0 server, which is a
-> [preview](https://ssdiskdb.js.org/ssdiskdb-1-0/). Install it with `pip install --pre ssdiskdb`.
+> **Coming from 0.1?** `ssdiskdb://` now means gRPC: change port 8971 to **8972** in the address, or
+> write `ssdiskdb+http://` to stay on HTTP. To keep the old client: `pip install ssdiskdb==0.1.0`.
+> It works with SSDiskDB 0.5 servers and the 1.0 [preview](https://ssdiskdb.js.org/ssdiskdb-1-0/).
 
 A small client for [SSDiskDB](https://github.com/manojgowdain/ssdiskdb), a disk-based key-value database with Redis-like data types.
 

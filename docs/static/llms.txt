@@ -4,7 +4,7 @@
 
 To integrate SSDiskDB into a project, read the agent guide first: https://ssdiskdb.js.org/ai/
 
-Released server: 0.5 (TypeScript, Node.js), installed with `npm install @manojgowdain/ssdiskdb@0.5`. Without `@0.5`, npm and JSR give 1.0.0, a client only. Stable Python and Go clients: 0.1.0. Preview: 1.0, a Rust engine on Google LevelDB with a Go dashboard and CLI, server only, about 52,000 reads/s on a 4-core laptop. Python and Go have 1.0 release candidates; Rust and Java are not published yet.
+Released server: 0.5 (TypeScript, Node.js), installed with `npm install @manojgowdain/ssdiskdb@0.5`. Without `@0.5`, npm and JSR give 1.0.0, a client only. Python client: 1.0.0. Stable Go client: 0.1.0. Preview: 1.0, a Rust engine on Google LevelDB with a Go dashboard and CLI, server only, about 52,000 reads/s on a 4-core laptop. Go has a 1.0 release candidate; Rust and Java are not published yet.
 
 ## Start here
 

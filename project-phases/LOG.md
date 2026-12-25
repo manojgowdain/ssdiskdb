@@ -11,6 +11,11 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-25 · Node.js and Python 1.0.0 are the defaults (user) · home
+- **Node.js 1.0.0** is `latest` on npm and JSR. **Python 1.0.0**: tag `python-v1.0.0`; docs and examples use port 8972.
+- **Check:** 162 Python tests on the Rust engine; the built wheel and npm's default both read and write on a published 0.5.0 server; docs build passes.
+- **Next:** Go v1.0.0 when the user asks; Rust and Java as below.
+
 ## 2026-12-25 · SDKs published (user) · home
 - **Asked for by the user.** Published and installed from the registry: Python `1.0.0rc1` (tag `python-v1.0.0rc1`), Go `v1.0.0-rc.1` (repository `ssdiskdb-go`), Node.js `1.0.0-rc.1` on npm (`next`) and JSR.
 - **Node.js 1.0.0** is to be the default on npm and JSR (user's decision). It is a client only, so the site's `install.sh`/`install.ps1` and all 0.5 docs now install `@0.5`; they must be live before it is published.

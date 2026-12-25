@@ -14,7 +14,7 @@ from .errors import (
 from .helpers import Election, Lock, LockTaken, Queue, Topic, TopicGroup, Worker
 from .results import AtomicResult, KeyEntry, KeyPage, RateLimitResult, ScanKeysResult, ScanResult, StreamEntry
 
-__version__ = "1.0.0rc1"
+__version__ = "1.0.0"
 
 connect = SSDiskDB.connect
 
