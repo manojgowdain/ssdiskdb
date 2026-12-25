@@ -5,15 +5,14 @@ const page: LanguagePage = {
   tab: "node",
   name: "Node.js",
   title: "SSDiskDB for Node.js: Client, Guides and Examples",
-  description: "Use SSDiskDB from Node.js and TypeScript: npm install, embed it in your process or connect to a server, and open every guide, feature and API page in Node.js.",
-  lead: <>The native client has every feature. Embed the database in your process with no server at all, or connect to a shared server over HTTP or gRPC, with TypeScript types throughout.</>,
-  install: "npm install @manojgowdain/ssdiskdb@0.5",
+  description: "Use SSDiskDB from Node.js and TypeScript: npm install the 1.0 client, connect to a server over gRPC or HTTP, and open every guide, feature and API page in Node.js.",
+  lead: <>Connect to an SSDiskDB server over gRPC, HTTP or HTTPS, with every data operation, TypeScript types and no native modules.</>,
+  install: "npm install @manojgowdain/ssdiskdb",
   requirements: "Node.js 20.19+",
   codeLanguage: "js",
   quickStart: `import { connect } from "@manojgowdain/ssdiskdb";
 
-// Or embedded, with no server: new SSDiskDB("./data")
-const db = await connect("ssdiskdb://<api-key>@localhost:8971/my-app");
+const db = await connect("ssdiskdb://<api-key>@localhost:8972/my-app");
 
 // Expires after 30 minutes
 await db.set("user:1", { name: "Asha" }, { ttl: 30 * 60_000 });
@@ -22,6 +21,13 @@ console.log((await db.get("user:1")).name);
 console.log(await db.incr("views"));
 await db.close();`,
   output: "Asha\n1",
+  limits: (
+    <>
+      <strong>1.0 is only a client.</strong> To open a database folder inside your process, or to get the 0.5 server
+      from npm, install <code>@manojgowdain/ssdiskdb@0.5</code>. The <a href="/sdks/nodejs/#embedded">Node.js page</a>{" "}
+      explains both.
+    </>
+  ),
   packageLinks: [
     { label: "npm: @manojgowdain/ssdiskdb", href: "https://www.npmjs.com/package/@manojgowdain/ssdiskdb" },
     { label: "JSR (Deno)", href: "https://jsr.io/@manojgowdain/ssdiskdb" },
@@ -29,9 +35,9 @@ await db.close();`,
   ],
   facts: [
     { term: "Package", value: "@manojgowdain/ssdiskdb" },
-    { term: "Modes", value: "Embedded, or a server over HTTP, HTTPS or gRPC" },
-    { term: "Needs", value: "Node.js 20.19 or newer; also Deno" },
-    { term: "Extras", value: "Pub/Sub, MULTI/EXEC, backups, the dashboard" },
+    { term: "Modes", value: "A server over gRPC (default), HTTP or HTTPS" },
+    { term: "Needs", value: "Node.js 20.19 or newer; also Bun, Deno and browsers" },
+    { term: "Extras", value: "Job queues, locks, rate limits, Pub/Sub, MULTI/EXEC" },
   ],
   start: [
     { title: "Getting started in Node.js", to: "/blog/getting-started-with-ssdiskdb/", text: "Install, store, expire and query in a few minutes" },
@@ -41,7 +47,7 @@ await db.close();`,
   ],
   features: [
     ...commonFeatures,
-    { title: "Publish and subscribe", to: "/features/publish-subscribe/", text: "In-process channels and patterns" },
+    { title: "Publish and subscribe", to: "/features/publish-subscribe/", text: "Channels, patterns and request/reply" },
     { title: "In-memory cache", to: "/features/in-memory-cache/", text: "LRU or LFU in front of the disk" },
   ],
   guides: [

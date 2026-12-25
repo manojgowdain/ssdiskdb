@@ -6,14 +6,14 @@ const page: LanguagePage = {
   tabLabel: "Node.js",
   name: "Bun",
   title: "SSDiskDB for Bun: Client, Redis and Examples",
-  description: "Use SSDiskDB from Bun: bun add the npm package, connect to a server over HTTP or gRPC, or point Bun's built-in Redis client at it. Embedded mode needs Node.js.",
+  description: "Use SSDiskDB from Bun: bun add the npm package, connect to a server over HTTP or gRPC, or point Bun's built-in Redis client at it. Every data type, no build step.",
   lead: <>The npm package runs in Bun as it is: connect to an SSDiskDB server and use every data type from TypeScript with no build step. Bun's own <code>RedisClient</code> works too, through SSDiskDB's Redis port.</>,
-  install: "bun add @manojgowdain/ssdiskdb@0.5",
+  install: "bun add @manojgowdain/ssdiskdb",
   requirements: "Bun 1.1+",
   codeLanguage: "ts",
   quickStart: `import { connect } from "@manojgowdain/ssdiskdb";
 
-const db = await connect("ssdiskdb://<api-key>@localhost:8971/my-app");
+const db = await connect("ssdiskdb://<api-key>@localhost:8972/my-app");
 
 // Expires after 30 minutes
 await db.set("user:1", { name: "Asha" }, { ttl: 30 * 60_000 });
@@ -24,9 +24,8 @@ await db.close();`,
   output: "Asha\n1",
   limits: (
     <>
-      <strong>Embedded mode does not run in Bun.</strong> <code>new SSDiskDB("./data")</code> opens the database inside your
-      process, and its settings store uses <code>better-sqlite3</code>, which Bun cannot load yet. Run the server with
-      Node.js (the install script does this for you) and connect to it from Bun, as above.
+      <strong>The package is only a client.</strong> Install a server first (the install script does it for you) and
+      connect to it from Bun, as above. The embedded database of version 0.5 does not run in Bun.
     </>
   ),
   packageLinks: [
@@ -36,7 +35,7 @@ await db.close();`,
   ],
   facts: [
     { term: "Package", value: "@manojgowdain/ssdiskdb (npm)" },
-    { term: "Works in Bun", value: "connect() over HTTP, HTTPS or gRPC" },
+    { term: "Works in Bun", value: "connect() over gRPC (default), HTTP or HTTPS" },
     { term: "Not in Bun", value: "Embedded mode; run the server with Node.js" },
     { term: "Tested with", value: "Bun 1.4 on Windows" },
   ],

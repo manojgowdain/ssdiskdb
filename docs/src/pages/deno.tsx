@@ -8,13 +8,13 @@ const page: LanguagePage = {
   title: "SSDiskDB for Deno: JSR Package and Examples",
   description: "Use SSDiskDB from Deno: deno add the JSR package, connect to a server over HTTP or gRPC with network and environment permissions, and use every data type.",
   lead: <>The package is published on JSR with its TypeScript source, so Deno type-checks it directly. Connect to an SSDiskDB server and use every data type; the code on the Node.js tabs runs unchanged.</>,
-  install: "deno add jsr:@manojgowdain/ssdiskdb@0.5",
+  install: "deno add jsr:@manojgowdain/ssdiskdb",
   requirements: "Deno 2",
   codeLanguage: "ts",
   quickStart: `// main.ts — run with: deno run --allow-net --allow-env main.ts
 import { connect } from "@manojgowdain/ssdiskdb";
 
-const db = await connect("ssdiskdb://<api-key>@localhost:8971/my-app");
+const db = await connect("ssdiskdb://<api-key>@localhost:8972/my-app");
 
 // Expires after 30 minutes
 await db.set("user:1", { name: "Asha" }, { ttl: 30 * 60_000 });
@@ -25,13 +25,14 @@ await db.close();`,
   output: "Asha\n1",
   limits: (
     <>
-      <strong>Use Deno as a client.</strong> Embedded mode, <code>new SSDiskDB("./data")</code>, needs the native
-      LevelDB and SQLite modules from npm. Run the server with Node.js (the install script does this for you) and
+      <strong>The package is only a client.</strong> Install a server first (the install script does it for you) and
       connect to it from Deno, as above.
       <br />
-      <strong>gRPC needs SSDiskDB 0.5.1 or newer and a recent Deno.</strong> In 0.5.0 the gRPC client could not
-      find its schema under JSR; HTTP (<code>ssdiskdb://</code>) works with every Deno 2. Deno 2.4 lacks
-      <code>http2.getDefaultSettings</code>, which the gRPC library calls; CI tests gRPC on the latest Deno 2.
+      <strong>gRPC needs a recent Deno.</strong> Deno 2.4 lacks <code>http2.getDefaultSettings</code>, which the gRPC
+      library calls. There, use port 8971 and pass <code>{'{ type: "http" }'}</code> to <code>connect()</code>.
+      <br />
+      <strong>Newly published versions wait 24 hours.</strong> Deno refuses younger packages unless you pass{" "}
+      <code>--min-dep-age=0</code>.
       <br />
       <strong>Inside a folder with a package.json</strong>, Deno looks for npm packages in <code>node_modules</code>
       and stops with "Could not find a matching package". Add a <code>deno.json</code> with{" "}
@@ -44,10 +45,10 @@ await db.close();`,
     { label: "Install guide: Deno", href: "/guides/how-to-install-ssdiskdb/#deno" },
   ],
   facts: [
-    { term: "Package", value: "jsr:@manojgowdain/ssdiskdb@0.5" },
+    { term: "Package", value: "jsr:@manojgowdain/ssdiskdb" },
     { term: "Needs", value: "Deno 2" },
     { term: "Permissions", value: "--allow-net, and --allow-env for the gRPC library's settings" },
-    { term: "Talks to", value: "An SSDiskDB server over HTTP, HTTPS or gRPC" },
+    { term: "Talks to", value: "An SSDiskDB server over gRPC (default), HTTP or HTTPS" },
   ],
   start: [
     { title: "Install the server", to: "/guides/how-to-install-ssdiskdb/", text: "One command; it runs in the background with Node.js" },

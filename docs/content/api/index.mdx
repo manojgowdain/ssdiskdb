@@ -78,7 +78,7 @@ curl -u "$SERVER_ID:$API_KEY" http://localhost:8971/v1/get/user:1
 ```js
 import { connect } from "@manojgowdain/ssdiskdb";
 
-const db = await connect(`ssdiskdb://${process.env.API_KEY}@localhost:8971/my-app`);
+const db = await connect(`ssdiskdb://${process.env.API_KEY}@localhost:8972/my-app`);
 await db.set("user:1", { name: "Asha" });
 console.log(await db.get("user:1")); // { name: 'Asha' }
 await db.close();

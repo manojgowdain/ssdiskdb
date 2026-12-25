@@ -16,7 +16,7 @@ const movedSections = new Set([
 ]);
 
 const languages: Array<{ title: string; to: string; install: string; text: string }> = [
-  { title: "Node.js", to: "/nodejs/", install: "npm install @manojgowdain/ssdiskdb@0.5", text: "JavaScript and TypeScript, embedded in your process or connected to a server. Every feature." },
+  { title: "Node.js", to: "/nodejs/", install: "npm install @manojgowdain/ssdiskdb", text: "JavaScript and TypeScript, also in Bun, Deno and browsers. Every data type, with types." },
   { title: "Python", to: "/python/", install: "pip install ssdiskdb", text: "Synchronous and asyncio clients with type hints. Python 3.9+." },
   { title: "Go", to: "/go/", install: "go get github.com/manojgowdain/ssdiskdb-go", text: "Context on every call, typed values, standard library only. Go 1.21+." },
   { title: "Any language", to: "/rest-api/", install: "curl -u my-app:<api-key> localhost:8971/v1/get/user:1", text: "Plain HTTP: one URL per operation, with an OpenAPI description to generate a client." },
@@ -72,12 +72,10 @@ const docsStoryCas = "// Rename only if the title is still the one this user saw
 
 const quickStarts: Array<{ value: string; label: string; language: string; install: string; code: string }> = [
   {
-    value: "node", label: "Node.js", language: "js", install: "npm install @manojgowdain/ssdiskdb@0.5",
-    code: `import SSDiskDB from "@manojgowdain/ssdiskdb";
+    value: "node", label: "Node.js", language: "js", install: "npm install @manojgowdain/ssdiskdb",
+    code: `import { connect } from "@manojgowdain/ssdiskdb";
 
-// Embedded: the database lives in ./data/ssdiskdb, inside your process.
-// To use a server instead: await SSDiskDB.connect("ssdiskdb://<api-key>@localhost:8971/my-app")
-const db = new SSDiskDB("./data/ssdiskdb");
+const db = await connect("ssdiskdb://<api-key>@localhost:8972/my-app");
 await db.set("user:1", { name: "Asha" });
 console.log(await db.get("user:1"));                    // { name: 'Asha' }
 await db.set("session:9", { userId: 1 }, { ttl: 60_000 }); // expires in 60 s
@@ -87,7 +85,7 @@ await db.close();`,
     value: "python", label: "Python", language: "python", install: "pip install ssdiskdb",
     code: `import ssdiskdb
 
-with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8971/my-app") as db:
+with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
     db.set("user:1", {"name": "Asha"})
     print(db.get("user:1"))                              # {'name': 'Asha'}
     db.set("session:9", {"userId": 1}, ttl_ms=60_000)    # expires in 60 s`,

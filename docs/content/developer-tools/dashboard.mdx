@@ -270,14 +270,14 @@ The table shows each server's status (Online when it sent a heartbeat in the las
 - **New key** (admin) issues a new API key; the old one stops working at once. It is shown once: the server stores only a hash of it.
 - **Remove** deletes the entry. Its key stops working immediately; its data stays in the database.
 
-A server shows as Online while its client sends heartbeats. The Node.js client does so on its own; the Python and Go clients send one when you call `heartbeat`, so call it every few seconds if you want the status to show:
+A server shows as Online while its client sends heartbeats. The Node.js client does so on its own over HTTP, not over gRPC; the Python and Go clients send one when you call `heartbeat`, so call it every few seconds if you want the status to show:
 
 <Tabs groupId="language" queryString="lang">
 <TabItem value="node" label="Node.js">
 
 ```js
-// Nothing to do: a client connected with an ssdiskdb:// address sends a heartbeat every 10 seconds.
-const db = await connect("ssdiskdb://<api-key>@localhost:8971/my-app");
+// Nothing more to do: over HTTP the client sends a heartbeat every 10 seconds.
+const db = await connect("ssdiskdb://<api-key>@localhost:8971/my-app", { type: "http" });
 ```
 
 </TabItem>

@@ -14,6 +14,8 @@ step stops on a blocker.
 ## 2026-12-25 · Node.js and Python 1.0.0 are the defaults (user) · home
 - **Node.js 1.0.0** is `latest` on npm and JSR. **Python 1.0.0**: tag `python-v1.0.0`; docs and examples use port 8972.
 - **Check:** 162 Python tests on the Rust engine; the built wheel and npm's default both read and write on a published 0.5.0 server; docs build passes.
+- **Docs:** the Node.js page, the Node.js, Bun and Deno landing pages and the home page describe client 1.0.0; 0.5 (embedded, server from npm) keeps its own section and `@0.5`. The quick start ran in Node.js, Bun and Deno against a 0.5.0 server.
+- **Gap:** the 1.0 Node.js client sends no heartbeat over gRPC, so the 0.5 dashboard does not show it as online.
 - **Next:** Go v1.0.0 when the user asks; Rust and Java as below.
 
 ## 2026-12-25 · SDKs published (user) · home

@@ -111,13 +111,13 @@ Applications reach the server through a client library. Register your applicatio
 <TabItem value="node" label="Node.js">
 
 ```bash
-npm install @manojgowdain/ssdiskdb@0.5
+npm install @manojgowdain/ssdiskdb
 ```
 
 ```js
 import { connect } from "@manojgowdain/ssdiskdb";
 
-const db = await connect("ssdiskdb://<api-key>@localhost:8971/my-app");
+const db = await connect("ssdiskdb://<api-key>@localhost:8972/my-app");
 await db.set("hello", "world");
 console.log(await db.get("hello"));
 await db.close();

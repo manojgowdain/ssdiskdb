@@ -36,10 +36,9 @@ If only HTTPS gets through, for example behind Cloudflare, use `ssdiskdb+https:/
 ```js
 import { connect } from "@manojgowdain/ssdiskdb";
 
-// In-process, on a local folder
-const db = await connect({ storagePath: "./data" });
-// or to a running server:
-// const db = await connect("ssdiskdb://<api-key>@localhost:8971/my-app");
+const db = await connect("ssdiskdb://<api-key>@localhost:8972/my-app");
+// Version 0.5 can also open a local folder in-process:
+// const db = await connect({ storagePath: "./data" });
 try {
   await db.set("hello", "world");
 } finally {
@@ -109,7 +108,7 @@ redis-cli -u redis://my-app:<api-key>@localhost:6379 SET hello world
 </TabItem>
 </Tabs>
 
-Install the clients with `npm install @manojgowdain/ssdiskdb@0.5`, `pip install ssdiskdb` or `go get github.com/manojgowdain/ssdiskdb-go`. See [Get started in Python](/guides/get-started-python/) and [Get started in Go](/guides/get-started-go/).
+Install the clients with `npm install @manojgowdain/ssdiskdb`, `pip install ssdiskdb` or `go get github.com/manojgowdain/ssdiskdb-go`. See [Get started in Python](/guides/get-started-python/) and [Get started in Go](/guides/get-started-go/).
 
 ## Limitations and trade-offs {#limitations}
 
