@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Stats } from "../../api";
 import { LineChart } from "../../components/LineChart";
 import { Notice } from "../../components/Notice";
+import { EngineComparison } from "./EngineComparison";
 
 interface Interval {
   operationsPerSecond?: number;
@@ -59,6 +60,8 @@ export function EnginePerformance({
   const interval = (stats as { interval?: Interval } | undefined)?.interval;
   const sampledAt = (stats as { performance?: { sampledAtMs?: number } } | undefined)?.performance?.sampledAtMs;
   const [points, setPoints] = useState<PerfPoint[]>(() => (perfHistory.source === source ? perfHistory.points : []));
+
+  const [comparing, setComparing] = useState(false);
 
   useEffect(() => {
     if (perfHistory.source !== source) {
@@ -127,10 +130,15 @@ export function EnginePerformance({
         ) : idle ? (
           <span className="muted small">Idle (0 ops/s)</span>
         ) : null}
+        <div className="tabs" role="group" aria-label="Performance view">
+          <button type="button" aria-pressed={!comparing} onClick={() => setComparing(false)}>Live</button>
+          <button type="button" aria-pressed={comparing} onClick={() => setComparing(true)}>Rust engine vs 0.5</button>
+        </div>
       </div>
       {disconnected && (
         <Notice kind="error">Lost connection to the engine metrics endpoint. Showing the last received sample.</Notice>
       )}
+      {comparing ? <EngineComparison live={interval} /> : <>
       <dl className="facts">
         {rows.map(([label, value]) => (
           <div key={label}>
@@ -194,6 +202,7 @@ export function EnginePerformance({
       <p className="muted small">
         I/O source: {interval?.ioKind ?? "unavailable"}. A dash means no sample is available.
       </p>
+      </>}
     </section>
   );
 }

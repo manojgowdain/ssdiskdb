@@ -1,0 +1,26 @@
+# The .deb and .rpm packages (step 14.6), built by build.sh with nfpm.
+name: ssdiskdb
+arch: ${PACKAGE_ARCH}
+platform: linux
+version: ${PACKAGE_VERSION}
+section: database
+maintainer: SSDiskDB <noreply@ssdiskdb.js.org>
+description: |
+  Key-value database that keeps its data on disk and answers Redis clients.
+  Contains the engine, the dashboard and the ssdiskdb command.
+homepage: https://ssdiskdb.js.org/
+license: Apache-2.0
+contents:
+  - { src: "${PROGRAMS}/ssdiskdb", dst: /usr/bin/ssdiskdb, file_info: { mode: 0755 }, expand: true }
+  - { src: "${PROGRAMS}/ssdiskdb-server", dst: /usr/bin/ssdiskdb-server, file_info: { mode: 0755 }, expand: true }
+  - { src: "${PROGRAMS}/ssdiskdb-dashboard", dst: /usr/bin/ssdiskdb-dashboard, file_info: { mode: 0755 }, expand: true }
+  - { src: LICENSE, dst: /usr/share/doc/ssdiskdb/copyright }
+scripts:
+  postinstall: deploy/packages/postinstall.sh
+  preremove: deploy/packages/preremove.sh
+overrides:
+  # The engine is built on Ubuntu 22.04.
+  deb:
+    depends: ["libc6 (>= 2.35)", libstdc++6, libgcc-s1]
+  rpm:
+    depends: ["glibc >= 2.35", libstdc++, libgcc]

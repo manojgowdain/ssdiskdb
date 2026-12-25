@@ -79,6 +79,12 @@ jobs:
             refs/tags/v*) pack "${GITHUB_REF_NAME#v}" ;;
             *) pack 1.0.0-dev ;;
           esac
+          if [ "$OS" = linux ]; then
+            version=1.0.0-dev; case "$GITHUB_REF" in refs/tags/v*) version=${GITHUB_REF_NAME#v} ;; esac
+            bash deploy/packages/build.sh "$version" "$ARCH" programs "releases/download/v$version"
+            # An older package for the update test; packages sort it before every pre-release.
+            bash deploy/packages/build.sh 1.0.0-0 "$ARCH" programs releases/older-packages
+          fi
           # Two more releases for the installer tests, one of them with a wrong checksum below.
           pack 1.0.0-older
           pack 9.9.9
@@ -166,16 +172,90 @@ jobs:
           python -m http.server 18090 --bind 127.0.0.1 --directory releases >/dev/null 2>&1 &
           python deploy/install/test_upgrade.py --releases http://127.0.0.1:18090 --older 1.0.0-older --newer "$NEWER"
 
+  packages:
+    # The .deb and .rpm packages (step 14.6): in clean containers, and with systemd on the runner.
+    name: Packages (${{ matrix.image || matrix.runner }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-latest, image: "ubuntu:22.04", kind: deb }
+          - { runner: ubuntu-latest, image: "debian:12", kind: deb }
+          - { runner: ubuntu-latest, image: "fedora:latest", kind: rpm }
+          - { runner: ubuntu-latest, kind: deb }
+          - { runner: ubuntu-24.04-arm, kind: deb }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bundles-linux-*
+          path: releases
+          merge-multiple: true
+      - name: Install, update, remove
+        env:
+          IMAGE: ${{ matrix.image }}
+          KIND: ${{ matrix.kind }}
+        run: |
+          set -euo pipefail
+          version=1.0.0-dev; case "$GITHUB_REF" in refs/tags/v*) version=${GITHUB_REF_NAME#v} ;; esac
+          file="linux-$(uname -m).$KIND"
+          test=(sh deploy/packages/test.sh "releases/older-packages/ssdiskdb-1.0.0-0-$file" "releases/download/v$version/ssdiskdb-$version-$file" "$version")
+          if [ -n "$IMAGE" ]; then
+            docker run --rm -v "$PWD:/w:ro" -w /w "$IMAGE" sh -c 'if command -v apt-get >/dev/null; then apt-get update -qq; fi; exec "$@"' sh "${test[@]}"
+          else
+            sudo "${test[@]}"
+          fi
+
+  homebrew:
+    name: Homebrew formula (${{ matrix.runner }})
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bundles-*
+          path: releases
+          merge-multiple: true
+      - name: Install, start, remove
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          set -euo pipefail
+          version=1.0.0-dev; case "$GITHUB_REF" in refs/tags/v*) version=${GITHUB_REF_NAME#v} ;; esac
+          files="$PWD/releases/download/v$version"
+          (cd "$files" && shasum -a 256 ssdiskdb-*.tar.gz >SHA256SUMS)
+          brew tap-new --no-git local/test
+          bash deploy/packages/formula.sh "$version" "$files/SHA256SUMS" "file://$files" >"$(brew --repository local/test)/Formula/ssdiskdb.rb"
+          brew style local/test/ssdiskdb
+          brew install local/test/ssdiskdb
+          brew test local/test/ssdiskdb
+          ssdiskdb-server start --path "$RUNNER_TEMP/data" >"$RUNNER_TEMP/log" 2>&1 &
+          for _ in $(seq 60); do ssdiskdb health && break; sleep 0.5; done
+          ssdiskdb health
+          kill %1
+          brew uninstall ssdiskdb
+          if command -v ssdiskdb; then echo "still installed"; exit 1; fi
+
   shellcheck:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck deploy/bundle.sh deploy/prepare-release.sh deploy/install/*.sh
+      - run: shellcheck deploy/*.sh deploy/install/*.sh deploy/packages/*.sh
 
   draft:
     name: Draft release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [install, upgrade, shellcheck]
+    needs: [install, upgrade, packages, homebrew, shellcheck]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -193,5 +273,7 @@ jobs:
           cd "releases/download/$GITHUB_REF_NAME"
           cp "$GITHUB_WORKSPACE"/deploy/install/{install.sh,install.ps1,docker-install.sh} .
           sha256sum --text ssdiskdb-* >SHA256SUMS
+          # For the Homebrew tap: copy it to Formula/ssdiskdb.rb there.
+          bash "$GITHUB_WORKSPACE/deploy/packages/formula.sh" "${GITHUB_REF_NAME#v}" SHA256SUMS >ssdiskdb.rb
           pre=; case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; esac
           gh release create "$GITHUB_REF_NAME" --draft $pre --verify-tag --generate-notes --title "SSDiskDB ${GITHUB_REF_NAME#v}" -- *

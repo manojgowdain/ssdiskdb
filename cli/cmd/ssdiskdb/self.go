@@ -73,7 +73,7 @@ func findLayout(cmd *cobra.Command) (layout, error) {
 		// <root>/<version>/bin/ssdiskdb
 		candidate := filepath.Dir(filepath.Dir(filepath.Dir(exe)))
 		if _, err := os.Lstat(filepath.Join(candidate, "current")); err != nil {
-			return layout{}, fmt.Errorf("this ssdiskdb (%s) is not part of an install made by install.sh (no %s); pass --install-root <folder>", exe, filepath.Join(candidate, "current"))
+			return layout{}, fmt.Errorf("this ssdiskdb (%s) is not part of an install made by install.sh (no %s). Installed with apt, dnf or Homebrew? Update or remove it with that; otherwise pass --install-root <folder>", exe, filepath.Join(candidate, "current"))
 		}
 		root = candidate
 	}

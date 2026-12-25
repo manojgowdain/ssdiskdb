@@ -348,8 +348,10 @@ pre.value { background: var(--bg); border: 1px solid var(--border); border-radiu
 /* Connect */
 .tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
 .tabs button { background: transparent; color: var(--text); border-color: var(--border); font-weight: 550; }
-.tabs button:hover:not(:disabled) { background: var(--panel-2); }
+.tabs button:hover:not(:disabled):not([aria-pressed="true"]) { background: var(--panel-2); }
 .tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.comparison-toolbar { margin: 1rem 0 .75rem; }
+.comparison-toolbar ~ p { margin-top: .75rem; }
 .code { margin: 0; min-width: 0; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .code figcaption { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: .45rem .5rem .45rem .9rem; border-bottom: 1px solid var(--border); font-size: .88rem; font-weight: 600; }
 .code pre { margin: 0; padding: .85rem .9rem; overflow-x: auto; line-height: 1.6; tab-size: 4; outline-offset: -2px; }

@@ -23,3 +23,13 @@ For a comparison, keep the same engine settings and workload duration, specify a
 Run `python benchmarks/load/compare.py benchmarks/results-perf.json <candidate.json>` to compare medians, tail latencies and disjoint throughput ranges.
 
 The Go load generator uses `SSDB_BENCH_URL` to open the requested transport and reads one line on stdin after warmup to synchronize with the sampler. Unsupported replies or failed readbacks make the run fail.
+
+# Benchmark 2: 0.5 and 1.0 side by side
+
+`versus.py` starts the published 0.5 server and the Rust engine, each with its own defaults, gives both the same data and lets them take turns. Build the engine and the load generator as above and install 0.5 in a folder of its own (`npm install @manojgowdain/ssdiskdb@0.5`), then:
+
+```sh
+python benchmarks/load/versus.py --system Linux --node-cli <folder>/node_modules/@manojgowdain/ssdiskdb/dist/cjs/cli/index.js
+```
+
+It takes about ten minutes and replaces that system's part of `benchmarks/results-2.json`, `results-2.md` and `dashboard/web/src/benchmark.json`, which the dashboard shows. `--report` writes the last two again. Close other programs first.

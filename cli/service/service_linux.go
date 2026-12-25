@@ -75,9 +75,18 @@ func command(ctx context.Context, out io.Writer, name string, args ...string) er
 	return nil
 }
 
+// programDir has the programs the units start: /usr/bin when this command comes
+// from a .deb or .rpm package, else the installer's links in /usr/local/bin.
+func programDir() string {
+	if exe, err := os.Executable(); err == nil && filepath.Dir(exe) == "/usr/bin" {
+		return "/usr/bin"
+	}
+	return "/usr/local/bin"
+}
+
 func install(ctx context.Context, out io.Writer, from string) error {
 	for _, binary := range []string{"ssdiskdb-server", "ssdiskdb-dashboard"} {
-		path := filepath.Join("/usr/local/bin", binary)
+		path := filepath.Join(programDir(), binary)
 		info, err := os.Stat(path)
 		if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
 			return fmt.Errorf("missing executable %s; install the SSDiskDB release bundle first", path)
@@ -116,6 +125,7 @@ func install(ctx context.Context, out io.Writer, from string) error {
 			return err
 		}
 		data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
+		data = bytes.ReplaceAll(data, []byte("ExecStart=/usr/local/bin/"), []byte("ExecStart="+programDir()+"/"))
 		if err := createFile(filepath.Join(unitDir, unit), data, 0644, 0, 0); err != nil {
 			return err
 		}
