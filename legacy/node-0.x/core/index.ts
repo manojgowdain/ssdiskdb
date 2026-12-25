@@ -939,8 +939,9 @@ export class DatabaseCore implements SSDiskDBClient {
 
   /**
    * The expiry every field of a hash or sorted set has in common, which is how
-   * EXPIRE on the whole key looks. Undefined if any field differs. Reads at
-   * most 64 fields.
+   * EXPIRE on the whole key looks. Undefined if any field differs by a second
+   * or more: a field given the shared expiry as a TTL can land some
+   * milliseconds after the others. Reads at most 64 fields.
    */
   async sharedExpiry(kind: "h" | "z", name: string): Promise<number | undefined> {
     const prefix = storageKey(kind, name);
@@ -949,8 +950,8 @@ export class DatabaseCore implements SSDiskDBClient {
     for await (const [, raw] of this.db.iterator({ gte: prefix, lte: `${prefix}\uffff`, limit: 64, valueEncoding: "buffer" } as any)) {
       const { expiresAt } = decodeRecord(Buffer.isBuffer(raw) ? raw : Buffer.from(String(raw)));
       if (expiresAt !== undefined && expiresAt <= now) continue;
-      if (expiresAt === undefined || (shared !== undefined && shared !== expiresAt)) return undefined;
-      shared = expiresAt;
+      if (expiresAt === undefined || (shared !== undefined && Math.abs(shared - expiresAt) >= 1000)) return undefined;
+      shared = Math.min(shared ?? expiresAt, expiresAt);
     }
     return shared;
   }

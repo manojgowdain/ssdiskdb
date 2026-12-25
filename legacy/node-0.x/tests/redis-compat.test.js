@@ -227,6 +227,18 @@ test("a field added to an expiring hash or sorted set expires with it", async (t
   assert.ok(await redis.ttl("rate") > 90);
 });
 
+test("fields whose expiries differ by milliseconds still share them with a new field", async (t) => {
+  const { redis } = await setup(t);
+  // What a clock tick between two writes leaves behind.
+  await redis.hSet("session", { user: "7", seen: "1" });
+  const at = Date.now() + 100_000;
+  await redis.sendCommand(["PEXPIREAT", "session", String(at)]);
+  await redis.hSet("session", "a", "1");
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  for (let i = 0; i < 200; i++) await redis.hIncrBy("session", `hits${i}`, 1);
+  assert.ok(await redis.ttl("session") > 90);
+});
+
 test("binary list items and set members come back as the same bytes", async (t) => {
   const { redis } = await setup(t);
   const { RESP_TYPES } = require("redis");

@@ -17,6 +17,9 @@
 
 ### Fixed
 
+- Redis protocol: a field added to an expiring hash or sorted set could stay forever, and
+  `TTL` then answered -1. It happened when an earlier added field had landed a millisecond
+  after the others.
 - Remote client (`ssdiskdb://`) behind an HTTPS proxy: a server whose proxy redirects
   `http://` to `https://` answered every call with "RPC server error: Not Found" and
   "Heartbeat server error: Not Found", while `connect()` succeeded. `fetch` follows the
