@@ -51,7 +51,7 @@ const tiers: Array<{ title: string; text: string }> = [
 
 const preview: Array<{ title: string; to: string; text: string }> = [
   { title: "About 47,000 reads a second", to: "/architecture/benchmarks/", text: "And 35,000 writes, on a four-core laptop with 64 connections. Usually 1.4 to 5 times as many as 0.5." },
-  { title: "Rust engine", to: "/ssdiskdb-1-0/#stack", text: "One program on Google LevelDB, without a runtime to install. It used 16 MiB of memory where 0.5 used 103 MiB." },
+  { title: "Rust engine", to: "/ssdiskdb-1-0/#stack", text: "One program on Google LevelDB, without a runtime to install. It starts with 10 MiB of memory where 0.5 needs 62 MiB." },
   { title: "Go dashboard and CLI", to: "/cli/#preview", text: "Set up, check and manage a server from your own computer, through SSH or Docker." },
   { title: "Five client libraries", to: "/sdks/", text: "Node.js, Python, Go, Rust and Java, over gRPC, HTTP or HTTPS. Redis libraries connect unchanged." },
 ];

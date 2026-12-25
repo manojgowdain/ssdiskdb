@@ -244,6 +244,7 @@ jobs:
           ssdiskdb health
           kill %1
           brew uninstall ssdiskdb
+          hash -r # forget where the shell found it before
           if command -v ssdiskdb; then echo "still installed"; exit 1; fi
 
   shellcheck:

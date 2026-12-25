@@ -22,7 +22,7 @@ The **1.0 server** can be tried with its public Docker image, but is not release
 | CLI | Node.js | One Go program; works with servers elsewhere through SSH or Docker |
 | Official clients | Node.js; Python and Go over HTTP | Node.js, Python, Go, Rust and Java, over gRPC, HTTP or HTTPS |
 | Memory | Cache off unless you set it | Cache on, within a limit it chooses (`--memory`) |
-| Memory used in our benchmark | 103 MiB | 16 MiB |
+| Memory right after the start (Windows) | 62 MiB | 10 MiB |
 | Speed with the same requests | | [Usually 1.4 to 5 times as many a second](/architecture/benchmarks/) |
 | API keys | Stored in the settings file | Only a salted hash is stored |
 
