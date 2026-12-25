@@ -248,7 +248,7 @@ jobs:
       - run: go test ./...
       - name: golangci-lint (gofmt included)
         if: matrix.os == 'ubuntu-latest'
-        uses: golangci/golangci-lint-action@v8
+        uses: golangci/golangci-lint-action@v9
         with:
           version: v2.16
           working-directory: ${{ matrix.module }}
