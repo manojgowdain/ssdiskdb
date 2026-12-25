@@ -16,7 +16,10 @@ step stops on a blocker.
 - **Check:** 162 Python tests on the Rust engine; the built wheel and npm's default both read and write on a published 0.5.0 server; docs build passes.
 - **Docs:** the Node.js page, the Node.js, Bun and Deno landing pages and the home page describe client 1.0.0; 0.5 (embedded, server from npm) keeps its own section and `@0.5`. The quick start ran in Node.js, Bun and Deno against a 0.5.0 server.
 - **Gap:** the 1.0 Node.js client sends no heartbeat over gRPC, so the 0.5 dashboard does not show it as online.
-- **Next:** Go v1.0.0 when the user asks; Rust and Java as below.
+- **Go v1.0.0:** commit 7d97cda in `ssdiskdb-go`, tagged after that repository's CI passed; `go get` gives it by default. Docs updated (Go 1.23, gRPC, port 8972).
+- **Go against npm's 0.5.0 server:** all integration tests pass except `rateLimit`, which that server does not have.
+- **Gap:** the newest 0.x server on npm is 0.5.0; the source is 0.5.1, which has `rateLimit`. Publishing 0.5.1 (with a `--tag`, not as `latest`) would fix that.
+- **Next:** Rust and Java as below.
 
 ## 2026-12-25 · SDKs published (user) · home
 - **Asked for by the user.** Published and installed from the registry: Python `1.0.0rc1` (tag `python-v1.0.0rc1`), Go `v1.0.0-rc.1` (repository `ssdiskdb-go`), Node.js `1.0.0-rc.1` on npm (`next`) and JSR.

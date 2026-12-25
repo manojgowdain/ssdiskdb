@@ -26,9 +26,9 @@ with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
   ],
   facts: [
     { term: "Package", value: "ssdiskdb on PyPI" },
-    { term: "Version", value: "0.1.0" },
-    { term: "Needs", value: "Python 3.9+, no dependencies" },
-    { term: "Talks to", value: "An SSDiskDB server over HTTP or HTTPS" },
+    { term: "Version", value: "1.0.0" },
+    { term: "Needs", value: "Python 3.9+; brings grpcio and protobuf" },
+    { term: "Talks to", value: "An SSDiskDB server over gRPC (default), HTTP or HTTPS" },
   ],
   start: [
     { title: "Get started in Python", to: "/guides/get-started-python/", text: "Server, API key and a working program in five minutes" },

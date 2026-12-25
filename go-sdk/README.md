@@ -1,7 +1,8 @@
 # SSDiskDB client for Go
 
-> **1.0 is a release candidate.** It is for the SSDiskDB 1.0 server, which is a
-> [preview](https://ssdiskdb.js.org/ssdiskdb-1-0/). Install it with `go get github.com/manojgowdain/ssdiskdb-go@v1.0.0-rc.1`.
+> **Coming from 0.1?** `ssdiskdb://` now means gRPC: change port 8971 to **8972** in the address, or
+> write `ssdiskdb+http://` to stay on HTTP. To keep the old client: `go get github.com/manojgowdain/ssdiskdb-go@v0.1.0`.
+> It works with SSDiskDB 0.5 servers and the 1.0 [preview](https://ssdiskdb.js.org/ssdiskdb-1-0/).
 
 > Published as [`github.com/manojgowdain/ssdiskdb-go`](https://github.com/manojgowdain/ssdiskdb-go) ([pkg.go.dev](https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go)). This folder is the working copy that this repository's tests and documentation use; releases are made from that repository.
 

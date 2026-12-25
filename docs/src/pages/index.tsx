@@ -18,7 +18,7 @@ const movedSections = new Set([
 const languages: Array<{ title: string; to: string; install: string; text: string }> = [
   { title: "Node.js", to: "/nodejs/", install: "npm install @manojgowdain/ssdiskdb", text: "JavaScript and TypeScript, also in Bun, Deno and browsers. Every data type, with types." },
   { title: "Python", to: "/python/", install: "pip install ssdiskdb", text: "Synchronous and asyncio clients with type hints. Python 3.9+." },
-  { title: "Go", to: "/go/", install: "go get github.com/manojgowdain/ssdiskdb-go", text: "Context on every call, typed values, standard library only. Go 1.21+." },
+  { title: "Go", to: "/go/", install: "go get github.com/manojgowdain/ssdiskdb-go", text: "Context on every call, typed values, errors that work with errors.Is. Go 1.23+." },
   { title: "Any language", to: "/rest-api/", install: "curl -u my-app:<api-key> localhost:8971/v1/get/user:1", text: "Plain HTTP: one URL per operation, with an OpenAPI description to generate a client." },
   { title: "Redis libraries", to: "/resp/", install: "redis://my-app:<api-key>@localhost:6379", text: ".NET, PHP, Ruby and others: keep the Redis client you already use." },
 ];
@@ -92,7 +92,7 @@ with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
   },
   {
     value: "go", label: "Go", language: "go", install: "go get github.com/manojgowdain/ssdiskdb-go",
-    code: `db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+    code: `db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
 if err != nil {
 	return err
 }

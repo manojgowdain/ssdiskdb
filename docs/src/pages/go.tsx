@@ -6,9 +6,9 @@ const page: LanguagePage = {
   name: "Go",
   title: "SSDiskDB for Go: Client, Guides and Examples",
   description: "Use SSDiskDB from Go: go get the client, connect with a context, store typed values with expiry, and find every guide, feature and API page shown in Go.",
-  lead: <>A persistent key-value store and cache for Go services: typed values with generics, a context on every call, errors you can match with <code>errors.Is</code>, and nothing beyond the standard library.</>,
+  lead: <>A persistent key-value store and cache for Go services: typed values with generics, a context on every call, errors you can match with <code>errors.Is</code>, over gRPC, HTTP or HTTPS.</>,
   install: "go get github.com/manojgowdain/ssdiskdb-go",
-  requirements: "Go 1.21+",
+  requirements: "Go 1.23+",
   codeLanguage: "go",
   quickStart: `package main
 
@@ -27,7 +27,7 @@ type User struct {
 
 func main() {
 	ctx := context.Background()
-	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8971/my-app")
+	db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -57,9 +57,9 @@ func main() {
   ],
   facts: [
     { term: "Package", value: "github.com/manojgowdain/ssdiskdb-go" },
-    { term: "Version", value: "v0.1.0" },
-    { term: "Needs", value: "Go 1.21+, standard library only" },
-    { term: "Talks to", value: "An SSDiskDB server over HTTP or HTTPS" },
+    { term: "Version", value: "v1.0.0" },
+    { term: "Needs", value: "Go 1.23+; brings gRPC and protobuf" },
+    { term: "Talks to", value: "An SSDiskDB server over gRPC (default), HTTP or HTTPS" },
   ],
   start: [
     { title: "Get started in Go", to: "/guides/get-started-go/", text: "Server, API key and a working program in five minutes" },
