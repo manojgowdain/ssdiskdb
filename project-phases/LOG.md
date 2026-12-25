@@ -11,6 +11,11 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-25 · Docker image 1.0.0 rebuilt and pushed again (user) · home
+- **Pushed:** `manoj20002/ssdiskdb` tags `1.0.0`, `1.0`, `1` and `latest`, digest `sha256:b83c81e9fdca…`, linux/amd64 only, built from `d5e6f31` (CI green). It replaces `sha256:cce6588f6bd3…`. `0.x` is unchanged.
+- **Check:** `python docker/test_image.py ssdb-new:1.0.0` → 17 passed before the push; the digests read back from Docker Hub match.
+- **Practice tags:** `v1.0.0-rc1` built, installed and upgraded on every platform; only the last line of the Homebrew check was wrong (fixed). `v1.0.0-rc2` pushed on `d5e6f31`.
+
 ## 2026-12-25 · Steps 14.9, 14.10, 14.11: benchmark 2, in the docs and in the dashboard · home
 - **Changed:** `benchmarks/load/` (`main.go`, `versus.py`, `docs_page.py`), `benchmarks/results-2.json` and `.md`, `docs/content/architecture/benchmarks.md` with two charts, `dashboard/web` (Overview: "Rust engine vs 0.5"), `playwright/tests/dashboard/engine-comparison.spec.ts`, a check in the CI job `docs`.
 - **Result (medians of three runs, every answer checked):** 1.0 is faster in 64 of 66 measurements on Windows and 66 of 66 on Linux (Docker on the same laptop), usually 1.4 to 5 times.
