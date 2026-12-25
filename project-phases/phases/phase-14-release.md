@@ -23,35 +23,35 @@
   **Done 2026-12-24:** 36 of 36 comparisons are above Node 0.5 in each of
   three runs, without engine changes ([results](../../benchmarks/results.md)).
 
-- [ ] **14.1 Release bundle.** CI job: cargo-dist (server) + goreleaser
+- [x] **14.1 Release bundle.** CI job: cargo-dist (server) + goreleaser
   (CLI, dashboard), assembled into `ssdiskdb-<v>-<os>-<arch>.tar.gz|zip`
   with `SHA256SUMS`.
   Also a CLI-only archive `ssdiskdb-cli-<v>-<os>-<arch>`.
   `.github/workflows/bundles.yml` with `deploy/bundle.sh` (plain `go build` and
   `cargo build` instead of cargo-dist and goreleaser) has built and installed every
   bundle on GitHub without a tag. All three programs take their version from the tag;
-  `engine/Cargo.toml` stays `1.0.0-dev`. Left: a run with a tag.
+  `engine/Cargo.toml` stays `1.0.0-dev`. Done with the tag `v1.0.0-rc2` (2026-12-25).
   **Check:** a tag `v1.0.0-rc1` on a fork produces every bundle.
 - [x] **14.2 `install.sh` 1.0.** Rewrite `docs/static/install.sh` as in
   G.8 (same URL and env names, 0.x upgrade with backup), with `--cli` for the
   CLI alone. It is `deploy/install/install.sh` until the release; 14.7 copies it
   over the 0.5 one in `docs/static/`.
   **Check:** `shellcheck` passes; fresh install in an Ubuntu container.
-- [ ] **14.3 `install.ps1` 1.0.** Windows version of 14.2.
+- [x] **14.3 `install.ps1` 1.0.** Windows version of 14.2.
   `deploy/install/install.ps1`. A 0.x install is stopped, its data copied to
   `~/.ssdiskdb/backups`, and 1.0 goes on with it, as in `install.sh`.
   `test_upgrade.py` does this with the real 0.5 from npm; it passes on the home PC.
-  Left: the same on the Windows runner.
+  Passed on the Windows runner (2026-12-25).
   **Check:** a fresh install on a Windows runner.
-- [ ] **14.4 Installer test matrix.** CI: Ubuntu, Debian, Alpine, Fedora,
+- [x] **14.4 Installer test matrix.** CI: Ubuntu, Debian, Alpine, Fedora,
   macOS. Install → start → health → upgrade → rollback → uninstall; bad
   checksum aborts; 0.5 install upgrades with a backup.
   Part done: `deploy/install/test-install.sh` passes in Ubuntu 24.04, Debian 12,
   Fedora and Alpine (CLI only, the engine needs glibc). `test_upgrade.py` and the
-  `upgrade` job cover macOS, `--service` under systemd and a real 0.5 service. Left:
-  run them on GitHub.
+  `upgrade` job cover macOS, `--service` under systemd and a real 0.5 service. All passed on
+  GitHub for `v1.0.0-rc2`.
   **Check:** the matrix is green.
-- [ ] **14.5 Docker.** New `Dockerfile` (server + dashboard, tiny init),
+- [x] **14.5 Docker.** New `Dockerfile` (server + dashboard, tiny init),
   the same volume `/data/ssdb-local-db` and port 8971, plus
   `docker-install.sh` updated.
   **Check:** the existing "Data survives restart" CI job passes on the new
@@ -64,9 +64,10 @@
   takes over, and back), and `publish-docker.yml` (amd64 and arm64, `latest` only for
   a release). The root `Dockerfile` and compose file are replaced by
   `deploy/prepare-release.sh` at the release, because the live 0.5 installer builds
-  them from `main`. Left: the CI run, and the secrets `DOCKERHUB_USERNAME` and
-  `DOCKERHUB_TOKEN` (user).
-- [ ] **14.6 Packages.** `.deb`, `.rpm` and the Homebrew tap formula.
+  them from `main`. The CI run passed. For arm64 at the release:
+  the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` (user).
+- [x] **14.6 Packages.** `.deb`, `.rpm` and the Homebrew tap formula. The formula is
+  attached to the release; a tap repository waits for the user's decision.
   **Check:** install each in a container or on a macOS runner.
 - [ ] **14.7 Docs.** Upgrade guide (from 2.7) linked, architecture,
   CLI reference, install pages and README updated for 1.0. Include client
@@ -88,7 +89,7 @@
   Redis access the same authenticated namespace.
   Drill written 2026-12-25: `conformance/release-drill.mjs`, green on a sample 0.5
   folder with all 18 suites at every switch. TLS ingress: `conformance/ingress/`.
-  Left: the ingress run in CI, the drill on a copy of a real folder (user), the tag.
+  The ingress run passed in CI. Left: the drill on a copy of a real folder (user), the tag.
 - [x] **14.9 Benchmark 2 (owner, 2026-12-22).** `benchmarks/load/` (started in
   18.1): a compiled load generator (Go) with parallel connections drives the 0.5 Node server
   and the Rust engine with the same workloads (get hot, cold and missing,

@@ -11,6 +11,10 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-25 · Steps 14.1, 14.3, 14.4, 14.5, 14.6: practice release green · home
+- **Check:** `bundles.yml` for the tag `v1.0.0-rc2` (`d5e6f31`), 23 of 23 jobs: bundles for five platforms; installs on Ubuntu, Debian, Fedora, Alpine (CLI) and Windows; upgrade from 0.5 on Linux, macOS and Windows; `.deb` and `.rpm` also under systemd on x64 and arm64; Homebrew on both Macs; a draft release with every file. 14.5: the Docker job of CI on the same commit.
+- **Notes for next session:** the draft `SSDiskDB 1.0.0-rc2` can be deleted after the release; do not publish it. Left in Phase 14: 14.8 (real folder, then the user's tag), 14.7 and 14.14 (local branch `release-1.0.0`).
+
 ## 2026-12-25 · Docker image 1.0.0 rebuilt and pushed again (user) · home
 - **Pushed:** `manoj20002/ssdiskdb` tags `1.0.0`, `1.0`, `1` and `latest`, digest `sha256:b83c81e9fdca…`, linux/amd64 only, built from `d5e6f31` (CI green). It replaces `sha256:cce6588f6bd3…`. `0.x` is unchanged.
 - **Check:** `python docker/test_image.py ssdb-new:1.0.0` → 17 passed before the push; the digests read back from Docker Hub match.

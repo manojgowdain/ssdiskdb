@@ -7,8 +7,8 @@
 **Branch:** `main` (user, 2026-12-22: `main` now points at the 1.0.0 work, the
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
 **Current phase:** Phase 14 (Release 1.0.0). Phase 18 is complete for 1.0 (18.1–18.11); Phase 13 is complete.
-**Last step done:** 14.9, 14.10 and 14.11 (home, 2026-12-25): benchmark 2 on Windows and Linux, in the docs and in the dashboard.
-**Next step:** **14.1** release bundle: the run of `bundles.yml` for the tag `v1.0.0-rc1`, pushed 2026-12-25; with it 14.3, 14.4 and 14.6. The texts for 14.7 and 14.14 are on the local branch `release-1.0.0` and go live after the tag `v1.0.0`.
+**Last step done:** 14.1, 14.3, 14.4, 14.5 and 14.6 (home, 2026-12-25): the practice release `v1.0.0-rc2` is green on every platform and made a draft release.
+**Next step:** **14.8** release drill on a copy of a real 0.5 folder (or the user accepts the sample data), then the user tags `v1.0.0`. After that 14.7 and 14.14: publish the draft and merge the local branch `release-1.0.0`.
 **Order (user, 2026-12-25, later):** all of Phase 14 now, 14.6 and 14.9–14.11 included. The user creates the tag `v1.0.0`.
 **Install and CLI (user, 2026-12-24):** [plan agreed](../docs/superpowers/plans/2026-12-24-install-and-cli.md):
 the CLI also installs alone on your own computer (`install.sh --cli`) and works with servers through SSH, Docker
@@ -60,14 +60,14 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [9 Go CLI](phases/phase-09-go-cli.md) | 14 / 14 | ✅ Done 2026-12-22 |
 | [10 Node SDK 1.0](phases/phase-10-node-sdk.md) | 4 / 4 | ✅ Done 2026-12-22 |
 | [11 Other SDKs](phases/phase-11-other-sdks.md) | 7 / 7 | ✅ Done 2026-12-22 |
-| [14 Release 1.0.0](phases/phase-14-release.md) | 11 / 19 | ⏳ next: 14.1 |
+| [14 Release 1.0.0](phases/phase-14-release.md) | 16 / 19 | ⏳ next: 14.8 |
 | [12 All-in-one modules](phases/phase-12-new-modules.md) | 9 / 9 | ✅ Done 2026-12-23 |
 | [13 Security](phases/phase-13-security.md) | 7 / 7 | ✅ Done 2026-12-24 |
 | [15 Cluster](phases/phase-15-cluster.md) | 0 / 21 | ⏳ after 13 |
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 1 / 10 | ⏳ after 16 (parts can go earlier; 17.2 done) |
 | [18 Performance fixes](phases/phase-18-performance.md) | 11 / 13 | ✅ 18.1–18.11 done 2026-12-24; 18.12–18.13 after 1.0 |
-| **To 1.0.0** (phases 0–11, 14, 18.1–18.11) | **156 / 164** | |
+| **To 1.0.0** (phases 0–11, 14, 18.1–18.11) | **161 / 164** | |
 | **All** | **170 / 221** | |
 
 ## Decisions in force (plan section J)
