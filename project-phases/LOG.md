@@ -11,6 +11,14 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-25 · Steps 14.9, 14.10, 14.11: benchmark 2, in the docs and in the dashboard · home
+- **Changed:** `benchmarks/load/` (`main.go`, `versus.py`, `docs_page.py`), `benchmarks/results-2.json` and `.md`, `docs/content/architecture/benchmarks.md` with two charts, `dashboard/web` (Overview: "Rust engine vs 0.5"), `playwright/tests/dashboard/engine-comparison.spec.ts`, a check in the CI job `docs`.
+- **Result (medians of three runs, every answer checked):** 1.0 is faster in 64 of 66 measurements on Windows and 66 of 66 on Linux (Docker on the same laptop), usually 1.4 to 5 times.
+- **Slower or worse:** `MGET` of 100 keys over the Redis protocol on Windows with 1 and 8 connections (0.83x); the slowest 1% of `MSET` of 100 keys with 64 connections (523 against 136 ms on Windows, 614 against 115 ms on Linux). Both are on the docs page.
+- **Check:** docs build without broken links and `docs_page.py --check`; vitest 105 passed; Playwright `engine-comparison` and `performance-under-load`; 0.x tests 288 of 288.
+- **Notes for next session:** the laptop was in normal use during the runs. After new results run `versus.py --report`, `docs_page.py`, the dashboard build and `legacy/node-0.x/scripts/embed-dashboard-ui.cjs`.
+- **Also:** CI on `9e9428f` is green, and the practice tag `v1.0.0-rc1` points at it.
+
 ## 2026-12-25 · Docker image 1.0.0 published for production (user) · home
 - **Pushed (user's decision):** `manoj20002/ssdiskdb` tags `1.0.0`, `1.0`, `1` and `latest`, digest `sha256:cce6588f6bd3…`, linux/amd64 only. Built from the working tree on top of `e3ebbdb`, before that code was committed and before the `v1.0.0` tag.
 - **The old `latest`** is kept as `0.x`, digest `sha256:57c0163eedf4…`. It calls itself 1.0.2, keeps its data directly in `/data` and has a default password. 1.0 looks in `/data/ssdb-local-db`, so on such a volume it starts empty and leaves the old data unread.

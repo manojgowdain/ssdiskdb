@@ -23,7 +23,7 @@ The **1.0 server** can be tried with its public Docker image, but is not release
 | Official clients | Node.js; Python and Go over HTTP | Node.js, Python, Go, Rust and Java, over gRPC, HTTP or HTTPS |
 | Memory | Cache off unless you set it | Cache on, within a limit it chooses (`--memory`) |
 | Memory used in our benchmark | 103 MiB | 16 MiB |
-| Speed through the same client | | [1.3 to 2.2 times faster](/architecture/benchmarks/) |
+| Speed with the same requests | | [Usually 1.4 to 5 times as many a second](/architecture/benchmarks/) |
 | API keys | Stored in the settings file | Only a salted hash is stored |
 
 **Embedded mode is gone.** Code that opens a folder inside a Node.js process must connect to a server instead. The [upgrade guide](/guides/upgrade-to-1-0/) covers this step by step.

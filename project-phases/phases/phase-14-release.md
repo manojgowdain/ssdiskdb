@@ -1,6 +1,6 @@
 # Phase 14: Release 1.0.0 (19 steps; runs after 12, 13 and 18.1–18.11)
 
-> **After the release (user, 2026-12-25):** 14.6, 14.9, 14.10 and 14.11.
+> **Order (user, 2026-12-25, later):** the whole phase now, with 14.6 and 14.9–14.11 before the release.
 > At the release: tag `v1.0.0`, publish the draft and the image, run `bash deploy/prepare-release.sh`, then 14.7.
 
 > **Performance (plan G.9).** Before release check the G.9 benchmark report, dashboard readings under load and reopening 0.5 data without layout changes.
@@ -66,7 +66,7 @@
   `deploy/prepare-release.sh` at the release, because the live 0.5 installer builds
   them from `main`. Left: the CI run, and the secrets `DOCKERHUB_USERNAME` and
   `DOCKERHUB_TOKEN` (user).
-- [ ] **(After the release) 14.6 Packages.** `.deb`, `.rpm` and the Homebrew tap formula.
+- [ ] **14.6 Packages.** `.deb`, `.rpm` and the Homebrew tap formula.
   **Check:** install each in a container or on a macOS runner.
 - [ ] **14.7 Docs.** Upgrade guide (from 2.7) linked, architecture,
   CLI reference, install pages and README updated for 1.0. Include client
@@ -89,7 +89,7 @@
   Drill written 2026-12-25: `conformance/release-drill.mjs`, green on a sample 0.5
   folder with all 18 suites at every switch. TLS ingress: `conformance/ingress/`.
   Left: the ingress run in CI, the drill on a copy of a real folder (user), the tag.
-- [ ] **(After the release) 14.9 Benchmark 2 (owner, 2026-12-22).** `benchmarks/load/` (started in
+- [x] **14.9 Benchmark 2 (owner, 2026-12-22).** `benchmarks/load/` (started in
   18.1): a compiled load generator (Go) with parallel connections drives the 0.5 Node server
   and the Rust engine with the same workloads (get hot, cold and missing,
   set, TTL set, mget/mset 10 and 100, scan pages, mixed read/write; RESP as
@@ -100,14 +100,14 @@
   **Check:** the run passes its correctness checks on Linux (Docker) and
   Windows, the three runs agree within the reported spread, and the report
   lists every operation with its Rust / Node ratio, slower ones included.
-- [ ] **(After the release) 14.10 Benchmark in the docs.** `docs/content/architecture/benchmarks.md`
+- [x] **14.10 Benchmark in the docs.** `docs/content/architecture/benchmarks.md`
   built from `results-2.json`: how much faster (or not) each workload is,
   latency and resource tables and charts, the method, the hardware and how
   to rerun it. Linked from the performance page, the upgrade guide and the
   README.
   **Check:** `cd docs && npm run build` with no broken links; the numbers
   on the page match `results-2.json`.
-- [ ] **(After the release) 14.11 Benchmark in the dashboard.** The Overview performance panel
+- [x] **14.11 Benchmark in the dashboard.** The Overview performance panel
   gets a "Rust engine vs 0.5" view: the published comparison (embedded from
   `results-2.json` at build time) next to this server's live throughput
   and latency.

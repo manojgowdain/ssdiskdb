@@ -435,6 +435,9 @@ jobs:
           cache-dependency-path: docs/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - name: The benchmark page matches results-2.json
+        working-directory: .
+        run: python3 benchmarks/load/docs_page.py --check
       # Builds the site, then checks every legacy URL, canonical link, the sitemap and SEO metadata.
       - run: npm run build
       # Runs the blog examples against the SDK built from this commit.

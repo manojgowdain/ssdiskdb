@@ -7,12 +7,12 @@
    "runs": 3,
    "facts": {
     "node": {
-     "reopenMs": 531,
-     "endRssMiB": 138
+     "reopenMs": 432,
+     "endRssMiB": 143
     },
     "rust": {
-     "reopenMs": 536,
-     "endRssMiB": 282
+     "reopenMs": 220,
+     "endRssMiB": 293
     }
    },
    "rows": [
@@ -20,853 +20,1795 @@
      "operation": "GET, large folder",
      "transport": "resp",
      "clients": 1,
-     "ratio": 1.86,
+     "ratio": 1.6,
      "node": {
-      "ops": 5203,
-      "p99Ms": 0.4
+      "ops": 6946,
+      "p99Ms": 0.3
      },
      "rust": {
-      "ops": 9681,
-      "p99Ms": 0.2
-     }
-    },
-    {
-     "operation": "GET, large folder",
-     "transport": "resp",
-     "clients": 8,
-     "ratio": 3.13,
-     "node": {
-      "ops": 9352,
-      "p99Ms": 1.53
-     },
-     "rust": {
-      "ops": 29289,
-      "p99Ms": 0.62
-     }
-    },
-    {
-     "operation": "GET, large folder",
-     "transport": "resp",
-     "clients": 64,
-     "ratio": 2.93,
-     "node": {
-      "ops": 10957,
-      "p99Ms": 9.16
-     },
-     "rust": {
-      "ops": 31009,
-      "p99Ms": 18.42
-     }
-    },
-    {
-     "operation": "GET, large folder",
-     "transport": "grpc",
-     "clients": 1,
-     "ratio": 3.85,
-     "node": {
-      "ops": 1091,
-      "p99Ms": 1.61
-     },
-     "rust": {
-      "ops": 4289,
-      "p99Ms": 0.44
-     }
-    },
-    {
-     "operation": "GET, large folder",
-     "transport": "grpc",
-     "clients": 8,
-     "ratio": 6.6,
-     "node": {
-      "ops": 1780,
-      "p99Ms": 7.18
-     },
-     "rust": {
-      "ops": 11738,
-      "p99Ms": 1.95
-     }
-    },
-    {
-     "operation": "GET, large folder",
-     "transport": "grpc",
-     "clients": 64,
-     "ratio": 4.6,
-     "node": {
-      "ops": 2860,
-      "p99Ms": 34.42
-     },
-     "rust": {
-      "ops": 12989,
-      "p99Ms": 21.77
-     }
-    },
-    {
-     "operation": "GET, hot key",
-     "transport": "resp",
-     "clients": 1,
-     "ratio": 1.99,
-     "node": {
-      "ops": 6107,
-      "p99Ms": 0.29
-     },
-     "rust": {
-      "ops": 12613,
-      "p99Ms": 0.16
-     }
-    },
-    {
-     "operation": "GET, hot key",
-     "transport": "resp",
-     "clients": 8,
-     "ratio": 3.31,
-     "node": {
-      "ops": 11059,
-      "p99Ms": 1.23
-     },
-     "rust": {
-      "ops": 36647,
-      "p99Ms": 0.45
-     }
-    },
-    {
-     "operation": "GET, hot key",
-     "transport": "resp",
-     "clients": 64,
-     "ratio": 3.7,
-     "node": {
-      "ops": 11523,
-      "p99Ms": 9.22
-     },
-     "rust": {
-      "ops": 43475,
-      "p99Ms": 5.65
-     }
-    },
-    {
-     "operation": "GET, hot key",
-     "transport": "grpc",
-     "clients": 1,
-     "ratio": 2.64,
-     "node": {
-      "ops": 1700,
-      "p99Ms": 1.03
-     },
-     "rust": {
-      "ops": 4712,
-      "p99Ms": 0.4
-     }
-    },
-    {
-     "operation": "GET, hot key",
-     "transport": "grpc",
-     "clients": 8,
-     "ratio": 5.88,
-     "node": {
-      "ops": 2432,
-      "p99Ms": 5.58
-     },
-     "rust": {
-      "ops": 14264,
-      "p99Ms": 1.67
-     }
-    },
-    {
-     "operation": "GET, hot key",
-     "transport": "grpc",
-     "clients": 64,
-     "ratio": 5.58,
-     "node": {
-      "ops": 2740,
-      "p99Ms": 34.52
-     },
-     "rust": {
-      "ops": 15854,
-      "p99Ms": 20.54
-     }
-    },
-    {
-     "operation": "GET, missing key",
-     "transport": "resp",
-     "clients": 1,
-     "ratio": 1.76,
-     "node": {
-      "ops": 6563,
-      "p99Ms": 0.31
-     },
-     "rust": {
-      "ops": 11247,
+      "ops": 11165,
       "p99Ms": 0.17
      }
     },
     {
-     "operation": "GET, missing key",
+     "operation": "GET, large folder",
      "transport": "resp",
      "clients": 8,
-     "ratio": 2.84,
+     "ratio": 2.29,
      "node": {
-      "ops": 12222,
-      "p99Ms": 1.1
+      "ops": 14872,
+      "p99Ms": 1.06
      },
      "rust": {
-      "ops": 34449,
-      "p99Ms": 0.53
+      "ops": 31695,
+      "p99Ms": 0.54
      }
     },
     {
-     "operation": "GET, missing key",
+     "operation": "GET, large folder",
      "transport": "resp",
      "clients": 64,
-     "ratio": 3.12,
+     "ratio": 2.42,
      "node": {
-      "ops": 12328,
-      "p99Ms": 7.56
+      "ops": 14887,
+      "p99Ms": 6.73
      },
      "rust": {
-      "ops": 38486,
-      "p99Ms": 7.0
+      "ops": 32135,
+      "p99Ms": 14.66
      }
     },
     {
-     "operation": "GET, missing key",
+     "operation": "GET, large folder",
      "transport": "grpc",
      "clients": 1,
-     "ratio": 1.9,
+     "ratio": 3.79,
      "node": {
-      "ops": 1868,
-      "p99Ms": 1.01
+      "ops": 1301,
+      "p99Ms": 1.44
      },
      "rust": {
-      "ops": 3540,
-      "p99Ms": 0.72
+      "ops": 4375,
+      "p99Ms": 0.57
      }
     },
     {
-     "operation": "GET, missing key",
+     "operation": "GET, large folder",
      "transport": "grpc",
      "clients": 8,
-     "ratio": 5.76,
+     "ratio": 5.05,
      "node": {
-      "ops": 2538,
-      "p99Ms": 6.08
+      "ops": 2062,
+      "p99Ms": 6.78
      },
      "rust": {
-      "ops": 13733,
-      "p99Ms": 1.74
+      "ops": 12357,
+      "p99Ms": 1.72
      }
     },
     {
-     "operation": "GET, missing key",
+     "operation": "GET, large folder",
      "transport": "grpc",
      "clients": 64,
-     "ratio": 5.19,
+     "ratio": 4.49,
      "node": {
-      "ops": 2980,
-      "p99Ms": 29.47
+      "ops": 3296,
+      "p99Ms": 29.82
      },
      "rust": {
-      "ops": 15252,
-      "p99Ms": 16.93
+      "ops": 14800,
+      "p99Ms": 17.34
      }
     },
     {
-     "operation": "SET",
+     "operation": "GET, hot key",
      "transport": "resp",
      "clients": 1,
-     "ratio": 1.94,
+     "ratio": 1.39,
      "node": {
-      "ops": 4779,
-      "p99Ms": 0.34
+      "ops": 7746,
+      "p99Ms": 0.31
      },
      "rust": {
-      "ops": 9269,
+      "ops": 11087,
       "p99Ms": 0.2
      }
     },
     {
-     "operation": "SET",
+     "operation": "GET, hot key",
      "transport": "resp",
      "clients": 8,
-     "ratio": 2.89,
+     "ratio": 2.54,
      "node": {
-      "ops": 9000,
-      "p99Ms": 1.64
+      "ops": 15156,
+      "p99Ms": 1.05
      },
      "rust": {
-      "ops": 25458,
-      "p99Ms": 0.76
+      "ops": 39113,
+      "p99Ms": 0.38
      }
     },
     {
-     "operation": "SET",
+     "operation": "GET, hot key",
      "transport": "resp",
      "clients": 64,
      "ratio": 3.0,
      "node": {
-      "ops": 10206,
-      "p99Ms": 9.31
+      "ops": 15633,
+      "p99Ms": 5.48
      },
      "rust": {
-      "ops": 30593,
-      "p99Ms": 8.91
+      "ops": 47576,
+      "p99Ms": 5.06
      }
     },
     {
-     "operation": "SET",
+     "operation": "GET, hot key",
      "transport": "grpc",
      "clients": 1,
-     "ratio": 2.54,
+     "ratio": 2.48,
      "node": {
-      "ops": 1558,
-      "p99Ms": 1.15
+      "ops": 1791,
+      "p99Ms": 1.1
      },
      "rust": {
-      "ops": 3961,
-      "p99Ms": 0.52
+      "ops": 4822,
+      "p99Ms": 0.43
      }
     },
     {
-     "operation": "SET",
+     "operation": "GET, hot key",
      "transport": "grpc",
      "clients": 8,
-     "ratio": 5.52,
+     "ratio": 5.25,
      "node": {
-      "ops": 2209,
-      "p99Ms": 6.47
+      "ops": 2851,
+      "p99Ms": 4.76
      },
      "rust": {
-      "ops": 11615,
-      "p99Ms": 2.18
+      "ops": 15620,
+      "p99Ms": 1.39
      }
     },
     {
-     "operation": "SET",
+     "operation": "GET, hot key",
      "transport": "grpc",
      "clients": 64,
-     "ratio": 5.06,
+     "ratio": 4.75,
      "node": {
-      "ops": 2656,
-      "p99Ms": 33.78
+      "ops": 3550,
+      "p99Ms": 30.34
      },
      "rust": {
-      "ops": 13491,
-      "p99Ms": 19.28
+      "ops": 17038,
+      "p99Ms": 13.82
      }
     },
     {
-     "operation": "SET with expiry",
+     "operation": "GET, missing key",
      "transport": "resp",
      "clients": 1,
-     "ratio": 2.26,
+     "ratio": 1.45,
      "node": {
-      "ops": 3502,
-      "p99Ms": 0.47
+      "ops": 7712,
+      "p99Ms": 0.31
      },
      "rust": {
-      "ops": 8773,
+      "ops": 11170,
       "p99Ms": 0.21
      }
     },
     {
-     "operation": "SET with expiry",
+     "operation": "GET, missing key",
      "transport": "resp",
      "clients": 8,
-     "ratio": 4.34,
+     "ratio": 2.39,
      "node": {
-      "ops": 6028,
-      "p99Ms": 3.62
+      "ops": 16640,
+      "p99Ms": 0.85
      },
      "rust": {
-      "ops": 26316,
-      "p99Ms": 0.62
-     }
-    },
-    {
-     "operation": "SET with expiry",
-     "transport": "resp",
-     "clients": 64,
-     "ratio": 3.75,
-     "node": {
-      "ops": 7125,
-      "p99Ms": 14.5
-     },
-     "rust": {
-      "ops": 28074,
-      "p99Ms": 10.74
-     }
-    },
-    {
-     "operation": "SET with expiry",
-     "transport": "grpc",
-     "clients": 1,
-     "ratio": 2.96,
-     "node": {
-      "ops": 1340,
-      "p99Ms": 1.38
-     },
-     "rust": {
-      "ops": 4032,
-      "p99Ms": 0.52
-     }
-    },
-    {
-     "operation": "SET with expiry",
-     "transport": "grpc",
-     "clients": 8,
-     "ratio": 5.52,
-     "node": {
-      "ops": 2015,
-      "p99Ms": 7.47
-     },
-     "rust": {
-      "ops": 10881,
-      "p99Ms": 2.2
-     }
-    },
-    {
-     "operation": "SET with expiry",
-     "transport": "grpc",
-     "clients": 64,
-     "ratio": 5.78,
-     "node": {
-      "ops": 2282,
-      "p99Ms": 45.66
-     },
-     "rust": {
-      "ops": 13187,
-      "p99Ms": 19.32
-     }
-    },
-    {
-     "operation": "MGET 10 keys",
-     "transport": "resp",
-     "clients": 1,
-     "ratio": 1.88,
-     "node": {
-      "ops": 2758,
-      "p99Ms": 0.67
-     },
-     "rust": {
-      "ops": 4802,
-      "p99Ms": 0.35
-     }
-    },
-    {
-     "operation": "MGET 10 keys",
-     "transport": "resp",
-     "clients": 8,
-     "ratio": 2.59,
-     "node": {
-      "ops": 5468,
-      "p99Ms": 3.03
-     },
-     "rust": {
-      "ops": 13833,
-      "p99Ms": 1.38
-     }
-    },
-    {
-     "operation": "MGET 10 keys",
-     "transport": "resp",
-     "clients": 64,
-     "ratio": 2.83,
-     "node": {
-      "ops": 5350,
-      "p99Ms": 17.64
-     },
-     "rust": {
-      "ops": 15131,
-      "p99Ms": 53.16
-     }
-    },
-    {
-     "operation": "MGET 10 keys",
-     "transport": "grpc",
-     "clients": 1,
-     "ratio": 2.47,
-     "node": {
-      "ops": 1212,
-      "p99Ms": 1.5
-     },
-     "rust": {
-      "ops": 3256,
-      "p99Ms": 0.6
-     }
-    },
-    {
-     "operation": "MGET 10 keys",
-     "transport": "grpc",
-     "clients": 8,
-     "ratio": 4.53,
-     "node": {
-      "ops": 1773,
-      "p99Ms": 7.4
-     },
-     "rust": {
-      "ops": 7838,
-      "p99Ms": 2.57
-     }
-    },
-    {
-     "operation": "MGET 10 keys",
-     "transport": "grpc",
-     "clients": 64,
-     "ratio": 4.15,
-     "node": {
-      "ops": 2194,
-      "p99Ms": 42.73
-     },
-     "rust": {
-      "ops": 9275,
-      "p99Ms": 28.6
-     }
-    },
-    {
-     "operation": "MGET 100 keys",
-     "transport": "resp",
-     "clients": 1,
-     "ratio": 1.11,
-     "node": {
-      "ops": 807,
-      "p99Ms": 2.44
-     },
-     "rust": {
-      "ops": 893,
-      "p99Ms": 2.03
-     }
-    },
-    {
-     "operation": "MGET 100 keys",
-     "transport": "resp",
-     "clients": 8,
-     "ratio": 1.02,
-     "node": {
-      "ops": 1087,
-      "p99Ms": 46.37
-     },
-     "rust": {
-      "ops": 1163,
-      "p99Ms": 18.78
-     }
-    },
-    {
-     "operation": "MGET 100 keys",
-     "transport": "resp",
-     "clients": 64,
-     "ratio": 1.26,
-     "node": {
-      "ops": 1038,
-      "p99Ms": 1028.93
-     },
-     "rust": {
-      "ops": 1312,
-      "p99Ms": 343.99
-     }
-    },
-    {
-     "operation": "MGET 100 keys",
-     "transport": "grpc",
-     "clients": 1,
-     "ratio": 1.35,
-     "node": {
-      "ops": 587,
-      "p99Ms": 3.06
-     },
-     "rust": {
-      "ops": 783,
-      "p99Ms": 2.63
-     }
-    },
-    {
-     "operation": "MGET 100 keys",
-     "transport": "grpc",
-     "clients": 8,
-     "ratio": 1.73,
-     "node": {
-      "ops": 706,
-      "p99Ms": 67.65
-     },
-     "rust": {
-      "ops": 1199,
-      "p99Ms": 18.82
-     }
-    },
-    {
-     "operation": "MGET 100 keys",
-     "transport": "grpc",
-     "clients": 64,
-     "ratio": 1.88,
-     "node": {
-      "ops": 701,
-      "p99Ms": 1049.24
-     },
-     "rust": {
-      "ops": 1320,
-      "p99Ms": 293.93
-     }
-    },
-    {
-     "operation": "MSET 10 keys",
-     "transport": "resp",
-     "clients": 1,
-     "ratio": 2.22,
-     "node": {
-      "ops": 2022,
-      "p99Ms": 0.89
-     },
-     "rust": {
-      "ops": 4501,
+      "ops": 37221,
       "p99Ms": 0.4
      }
     },
     {
-     "operation": "MSET 10 keys",
-     "transport": "resp",
-     "clients": 8,
-     "ratio": 4.3,
-     "node": {
-      "ops": 2634,
-      "p99Ms": 6.21
-     },
-     "rust": {
-      "ops": 10781,
-      "p99Ms": 1.89
-     }
-    },
-    {
-     "operation": "MSET 10 keys",
+     "operation": "GET, missing key",
      "transport": "resp",
      "clients": 64,
-     "ratio": 4.74,
+     "ratio": 2.55,
      "node": {
-      "ops": 2950,
-      "p99Ms": 35.46
+      "ops": 16084,
+      "p99Ms": 5.79
      },
      "rust": {
-      "ops": 13022,
-      "p99Ms": 30.63
+      "ops": 40964,
+      "p99Ms": 6.64
      }
     },
     {
-     "operation": "MSET 10 keys",
+     "operation": "GET, missing key",
      "transport": "grpc",
      "clients": 1,
-     "ratio": 2.15,
+     "ratio": 2.23,
      "node": {
-      "ops": 1001,
-      "p99Ms": 2.07
+      "ops": 1974,
+      "p99Ms": 0.72
      },
      "rust": {
-      "ops": 2040,
-      "p99Ms": 0.99
+      "ops": 4483,
+      "p99Ms": 0.7
      }
     },
     {
-     "operation": "MSET 10 keys",
+     "operation": "GET, missing key",
      "transport": "grpc",
      "clients": 8,
-     "ratio": 4.53,
+     "ratio": 5.15,
      "node": {
-      "ops": 1324,
-      "p99Ms": 11.22
+      "ops": 2891,
+      "p99Ms": 4.4
      },
      "rust": {
-      "ops": 6173,
-      "p99Ms": 3.1
+      "ops": 14879,
+      "p99Ms": 1.47
      }
     },
     {
-     "operation": "MSET 10 keys",
+     "operation": "GET, missing key",
      "transport": "grpc",
      "clients": 64,
-     "ratio": 4.37,
+     "ratio": 5.16,
      "node": {
-      "ops": 1642,
-      "p99Ms": 57.14
+      "ops": 3375,
+      "p99Ms": 35.63
      },
      "rust": {
-      "ops": 6532,
-      "p99Ms": 49.74
+      "ops": 17421,
+      "p99Ms": 15.17
      }
     },
     {
-     "operation": "MSET 100 keys",
+     "operation": "SET",
      "transport": "resp",
      "clients": 1,
-     "ratio": 1.93,
+     "ratio": 1.65,
      "node": {
-      "ops": 372,
-      "p99Ms": 5.43
+      "ops": 6025,
+      "p99Ms": 0.33
      },
      "rust": {
-      "ops": 807,
-      "p99Ms": 2.1
+      "ops": 8715,
+      "p99Ms": 0.25
      }
     },
     {
-     "operation": "MSET 100 keys",
+     "operation": "SET",
      "transport": "resp",
      "clients": 8,
-     "ratio": 2.16,
+     "ratio": 2.28,
      "node": {
-      "ops": 435,
-      "p99Ms": 28.04
+      "ops": 13117,
+      "p99Ms": 1.18
      },
      "rust": {
-      "ops": 962,
-      "p99Ms": 20.89
+      "ops": 30243,
+      "p99Ms": 0.55
      }
     },
     {
-     "operation": "MSET 100 keys",
+     "operation": "SET",
      "transport": "resp",
      "clients": 64,
-     "ratio": 2.63,
+     "ratio": 2.88,
      "node": {
-      "ops": 458,
-      "p99Ms": 169.18
+      "ops": 12386,
+      "p99Ms": 7.56
      },
      "rust": {
-      "ops": 1163,
-      "p99Ms": 973.29
+      "ops": 35230,
+      "p99Ms": 7.07
      }
     },
     {
-     "operation": "MSET 100 keys",
+     "operation": "SET",
      "transport": "grpc",
      "clients": 1,
-     "ratio": 1.55,
+     "ratio": 2.89,
      "node": {
-      "ops": 304,
-      "p99Ms": 6.43
+      "ops": 1686,
+      "p99Ms": 1.14
      },
      "rust": {
-      "ops": 497,
-      "p99Ms": 3.98
+      "ops": 4866,
+      "p99Ms": 0.5
      }
     },
     {
-     "operation": "MSET 100 keys",
+     "operation": "SET",
      "transport": "grpc",
      "clients": 8,
+     "ratio": 5.02,
+     "node": {
+      "ops": 2669,
+      "p99Ms": 4.95
+     },
+     "rust": {
+      "ops": 13599,
+      "p99Ms": 1.53
+     }
+    },
+    {
+     "operation": "SET",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 4.82,
+     "node": {
+      "ops": 3312,
+      "p99Ms": 30.02
+     },
+     "rust": {
+      "ops": 15049,
+      "p99Ms": 16.39
+     }
+    },
+    {
+     "operation": "SET with expiry",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 2.07,
+     "node": {
+      "ops": 4438,
+      "p99Ms": 0.5
+     },
+     "rust": {
+      "ops": 9198,
+      "p99Ms": 0.23
+     }
+    },
+    {
+     "operation": "SET with expiry",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 3.31,
+     "node": {
+      "ops": 8438,
+      "p99Ms": 2.35
+     },
+     "rust": {
+      "ops": 27575,
+      "p99Ms": 0.7
+     }
+    },
+    {
+     "operation": "SET with expiry",
+     "transport": "resp",
+     "clients": 64,
      "ratio": 3.42,
      "node": {
-      "ops": 357,
-      "p99Ms": 37.03
+      "ops": 9698,
+      "p99Ms": 12.41
      },
      "rust": {
-      "ops": 1187,
-      "p99Ms": 12.45
+      "ops": 32083,
+      "p99Ms": 8.73
      }
     },
     {
-     "operation": "MSET 100 keys",
+     "operation": "SET with expiry",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 2.93,
+     "node": {
+      "ops": 1567,
+      "p99Ms": 0.94
+     },
+     "rust": {
+      "ops": 4713,
+      "p99Ms": 0.39
+     }
+    },
+    {
+     "operation": "SET with expiry",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 5.38,
+     "node": {
+      "ops": 2346,
+      "p99Ms": 5.75
+     },
+     "rust": {
+      "ops": 12609,
+      "p99Ms": 1.64
+     }
+    },
+    {
+     "operation": "SET with expiry",
      "transport": "grpc",
      "clients": 64,
-     "ratio": 4.26,
+     "ratio": 4.9,
      "node": {
-      "ops": 357,
-      "p99Ms": 273.11
+      "ops": 2929,
+      "p99Ms": 30.13
      },
      "rust": {
-      "ops": 1521,
-      "p99Ms": 270.95
+      "ops": 14879,
+      "p99Ms": 16.05
      }
     },
     {
-     "operation": "Scan a page of 100",
+     "operation": "MGET 10 keys",
      "transport": "resp",
      "clients": 1,
-     "ratio": 1.97,
+     "ratio": 1.36,
      "node": {
-      "ops": 700,
-      "p99Ms": 2.33
+      "ops": 3588,
+      "p99Ms": 0.68
      },
      "rust": {
-      "ops": 1530,
-      "p99Ms": 1.41
+      "ops": 4273,
+      "p99Ms": 0.57
      }
     },
     {
-     "operation": "Scan a page of 100",
+     "operation": "MGET 10 keys",
      "transport": "resp",
      "clients": 8,
-     "ratio": 1.5,
+     "ratio": 1.99,
      "node": {
-      "ops": 1223,
-      "p99Ms": 8.98
+      "ops": 7568,
+      "p99Ms": 2.27
      },
      "rust": {
-      "ops": 1797,
-      "p99Ms": 7.65
+      "ops": 15088,
+      "p99Ms": 0.97
      }
     },
     {
-     "operation": "Scan a page of 100",
+     "operation": "MGET 10 keys",
      "transport": "resp",
      "clients": 64,
-     "ratio": 1.37,
+     "ratio": 1.96,
      "node": {
-      "ops": 1320,
-      "p99Ms": 64.7
+      "ops": 7404,
+      "p99Ms": 11.65
      },
      "rust": {
-      "ops": 1806,
-      "p99Ms": 48.11
+      "ops": 15191,
+      "p99Ms": 43.89
      }
     },
     {
-     "operation": "Scan a page of 100",
+     "operation": "MGET 10 keys",
      "transport": "grpc",
      "clients": 1,
-     "ratio": 1.61,
+     "ratio": 2.7,
      "node": {
-      "ops": 505,
-      "p99Ms": 3.36
+      "ops": 1474,
+      "p99Ms": 1.15
      },
      "rust": {
-      "ops": 816,
+      "ops": 3390,
+      "p99Ms": 0.51
+     }
+    },
+    {
+     "operation": "MGET 10 keys",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 4.22,
+     "node": {
+      "ops": 2169,
+      "p99Ms": 6.29
+     },
+     "rust": {
+      "ops": 9259,
       "p99Ms": 1.99
      }
     },
     {
+     "operation": "MGET 10 keys",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 3.82,
+     "node": {
+      "ops": 2687,
+      "p99Ms": 31.81
+     },
+     "rust": {
+      "ops": 10257,
+      "p99Ms": 23.01
+     }
+    },
+    {
+     "operation": "MGET 100 keys",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 0.83,
+     "node": {
+      "ops": 852,
+      "p99Ms": 2.38
+     },
+     "rust": {
+      "ops": 747,
+      "p99Ms": 2.76
+     }
+    },
+    {
+     "operation": "MGET 100 keys",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 0.83,
+     "node": {
+      "ops": 1511,
+      "p99Ms": 30.09
+     },
+     "rust": {
+      "ops": 1253,
+      "p99Ms": 16.59
+     }
+    },
+    {
+     "operation": "MGET 100 keys",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 1.05,
+     "node": {
+      "ops": 1441,
+      "p99Ms": 1024.24
+     },
+     "rust": {
+      "ops": 1549,
+      "p99Ms": 285.15
+     }
+    },
+    {
+     "operation": "MGET 100 keys",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 1.4,
+     "node": {
+      "ops": 641,
+      "p99Ms": 2.71
+     },
+     "rust": {
+      "ops": 898,
+      "p99Ms": 1.85
+     }
+    },
+    {
+     "operation": "MGET 100 keys",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 1.44,
+     "node": {
+      "ops": 907,
+      "p99Ms": 46.07
+     },
+     "rust": {
+      "ops": 1375,
+      "p99Ms": 15.49
+     }
+    },
+    {
+     "operation": "MGET 100 keys",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 1.98,
+     "node": {
+      "ops": 894,
+      "p99Ms": 1039.33
+     },
+     "rust": {
+      "ops": 1756,
+      "p99Ms": 252.91
+     }
+    },
+    {
+     "operation": "MSET 10 keys",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 2.13,
+     "node": {
+      "ops": 2478,
+      "p99Ms": 1.1
+     },
+     "rust": {
+      "ops": 5054,
+      "p99Ms": 0.48
+     }
+    },
+    {
+     "operation": "MSET 10 keys",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 3.73,
+     "node": {
+      "ops": 3570,
+      "p99Ms": 4.03
+     },
+     "rust": {
+      "ops": 13320,
+      "p99Ms": 1.13
+     }
+    },
+    {
+     "operation": "MSET 10 keys",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 4.16,
+     "node": {
+      "ops": 3501,
+      "p99Ms": 32.92
+     },
+     "rust": {
+      "ops": 14556,
+      "p99Ms": 22.48
+     }
+    },
+    {
+     "operation": "MSET 10 keys",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 2.69,
+     "node": {
+      "ops": 1151,
+      "p99Ms": 1.73
+     },
+     "rust": {
+      "ops": 3094,
+      "p99Ms": 0.6
+     }
+    },
+    {
+     "operation": "MSET 10 keys",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 3.94,
+     "node": {
+      "ops": 1636,
+      "p99Ms": 8.09
+     },
+     "rust": {
+      "ops": 6574,
+      "p99Ms": 3.26
+     }
+    },
+    {
+     "operation": "MSET 10 keys",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 4.51,
+     "node": {
+      "ops": 1897,
+      "p99Ms": 55.57
+     },
+     "rust": {
+      "ops": 8491,
+      "p99Ms": 39.05
+     }
+    },
+    {
+     "operation": "MSET 100 keys",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 1.91,
+     "node": {
+      "ops": 486,
+      "p99Ms": 4.93
+     },
+     "rust": {
+      "ops": 900,
+      "p99Ms": 2.25
+     }
+    },
+    {
+     "operation": "MSET 100 keys",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 2.56,
+     "node": {
+      "ops": 540,
+      "p99Ms": 21.91
+     },
+     "rust": {
+      "ops": 1384,
+      "p99Ms": 13.15
+     }
+    },
+    {
+     "operation": "MSET 100 keys",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 2.74,
+     "node": {
+      "ops": 562,
+      "p99Ms": 136.3
+     },
+     "rust": {
+      "ops": 1567,
+      "p99Ms": 523.29
+     }
+    },
+    {
+     "operation": "MSET 100 keys",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 1.81,
+     "node": {
+      "ops": 357,
+      "p99Ms": 5.52
+     },
+     "rust": {
+      "ops": 644,
+      "p99Ms": 2.75
+     }
+    },
+    {
+     "operation": "MSET 100 keys",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 3.36,
+     "node": {
+      "ops": 392,
+      "p99Ms": 35.57
+     },
+     "rust": {
+      "ops": 1347,
+      "p99Ms": 10.52
+     }
+    },
+    {
+     "operation": "MSET 100 keys",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 4.02,
+     "node": {
+      "ops": 456,
+      "p99Ms": 233.31
+     },
+     "rust": {
+      "ops": 1808,
+      "p99Ms": 218.8
+     }
+    },
+    {
+     "operation": "Scan a page of 100",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 1.91,
+     "node": {
+      "ops": 911,
+      "p99Ms": 2.44
+     },
+     "rust": {
+      "ops": 1601,
+      "p99Ms": 1.32
+     }
+    },
+    {
+     "operation": "Scan a page of 100",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 1.1,
+     "node": {
+      "ops": 2032,
+      "p99Ms": 5.94
+     },
+     "rust": {
+      "ops": 2228,
+      "p99Ms": 4.68
+     }
+    },
+    {
+     "operation": "Scan a page of 100",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 1.1,
+     "node": {
+      "ops": 2016,
+      "p99Ms": 40.1
+     },
+     "rust": {
+      "ops": 2113,
+      "p99Ms": 35.61
+     }
+    },
+    {
+     "operation": "Scan a page of 100",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 1.49,
+     "node": {
+      "ops": 575,
+      "p99Ms": 2.51
+     },
+     "rust": {
+      "ops": 900,
+      "p99Ms": 1.69
+     }
+    },
+    {
      "operation": "Scan a page of 100",
      "transport": "grpc",
      "clients": 8,
-     "ratio": 2.95,
+     "ratio": 2.74,
      "node": {
-      "ops": 626,
-      "p99Ms": 22.4
+      "ops": 761,
+      "p99Ms": 14.75
      },
      "rust": {
-      "ops": 1840,
-      "p99Ms": 12.61
+      "ops": 2046,
+      "p99Ms": 8.63
      }
     },
     {
      "operation": "Scan a page of 100",
      "transport": "grpc",
      "clients": 64,
-     "ratio": 3.24,
+     "ratio": 2.86,
      "node": {
-      "ops": 719,
-      "p99Ms": 110.2
+      "ops": 873,
+      "p99Ms": 94.56
      },
      "rust": {
-      "ops": 2220,
-      "p99Ms": 152.06
+      "ops": 2586,
+      "p99Ms": 129.67
      }
     },
     {
      "operation": "Mixed",
      "transport": "resp",
      "clients": 1,
-     "ratio": 1.82,
+     "ratio": 1.52,
      "node": {
-      "ops": 4944,
-      "p99Ms": 0.42
+      "ops": 6460,
+      "p99Ms": 0.33
      },
      "rust": {
-      "ops": 9479,
+      "ops": 10011,
+      "p99Ms": 0.31
+     }
+    },
+    {
+     "operation": "Mixed",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 2.58,
+     "node": {
+      "ops": 12724,
+      "p99Ms": 1.28
+     },
+     "rust": {
+      "ops": 31454,
+      "p99Ms": 0.58
+     }
+    },
+    {
+     "operation": "Mixed",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 2.61,
+     "node": {
+      "ops": 12583,
+      "p99Ms": 8.64
+     },
+     "rust": {
+      "ops": 34853,
+      "p99Ms": 8.19
+     }
+    },
+    {
+     "operation": "Mixed",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 2.38,
+     "node": {
+      "ops": 1672,
+      "p99Ms": 1.03
+     },
+     "rust": {
+      "ops": 4235,
+      "p99Ms": 0.64
+     }
+    },
+    {
+     "operation": "Mixed",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 5.06,
+     "node": {
+      "ops": 2658,
+      "p99Ms": 5.16
+     },
+     "rust": {
+      "ops": 13450,
+      "p99Ms": 1.72
+     }
+    },
+    {
+     "operation": "Mixed",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 4.63,
+     "node": {
+      "ops": 3286,
+      "p99Ms": 36.39
+     },
+     "rust": {
+      "ops": 14532,
+      "p99Ms": 19.54
+     }
+    }
+   ]
+  },
+  {
+   "name": "Linux",
+   "date": "2026-12-25",
+   "cpu": "Intel(R) Core(TM) i5-8265U CPU @ 1.60GHz",
+   "runs": 3,
+   "facts": {
+    "node": {
+     "reopenMs": 335,
+     "endRssMiB": 557
+    },
+    "rust": {
+     "reopenMs": 126,
+     "endRssMiB": 262
+    }
+   },
+   "rows": [
+    {
+     "operation": "GET, large folder",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 1.8,
+     "node": {
+      "ops": 3422,
+      "p99Ms": 0.61
+     },
+     "rust": {
+      "ops": 5267,
+      "p99Ms": 0.3
+     }
+    },
+    {
+     "operation": "GET, large folder",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 1.98,
+     "node": {
+      "ops": 10332,
+      "p99Ms": 1.52
+     },
+     "rust": {
+      "ops": 20440,
+      "p99Ms": 0.99
+     }
+    },
+    {
+     "operation": "GET, large folder",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 4.1,
+     "node": {
+      "ops": 11655,
+      "p99Ms": 8.05
+     },
+     "rust": {
+      "ops": 42479,
+      "p99Ms": 6.02
+     }
+    },
+    {
+     "operation": "GET, large folder",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 2.77,
+     "node": {
+      "ops": 1022,
+      "p99Ms": 1.75
+     },
+     "rust": {
+      "ops": 3043,
+      "p99Ms": 0.62
+     }
+    },
+    {
+     "operation": "GET, large folder",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 5.14,
+     "node": {
+      "ops": 1954,
+      "p99Ms": 8.17
+     },
+     "rust": {
+      "ops": 10035,
+      "p99Ms": 2.48
+     }
+    },
+    {
+     "operation": "GET, large folder",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 6.57,
+     "node": {
+      "ops": 3127,
+      "p99Ms": 33.83
+     },
+     "rust": {
+      "ops": 17205,
+      "p99Ms": 12.53
+     }
+    },
+    {
+     "operation": "GET, hot key",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 1.77,
+     "node": {
+      "ops": 3958,
+      "p99Ms": 0.47
+     },
+     "rust": {
+      "ops": 7065,
+      "p99Ms": 0.29
+     }
+    },
+    {
+     "operation": "GET, hot key",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 2.71,
+     "node": {
+      "ops": 10380,
+      "p99Ms": 1.48
+     },
+     "rust": {
+      "ops": 28126,
+      "p99Ms": 0.66
+     }
+    },
+    {
+     "operation": "GET, hot key",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 4.62,
+     "node": {
+      "ops": 12108,
+      "p99Ms": 8.81
+     },
+     "rust": {
+      "ops": 55925,
+      "p99Ms": 5.18
+     }
+    },
+    {
+     "operation": "GET, hot key",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 2.47,
+     "node": {
+      "ops": 1330,
+      "p99Ms": 1.64
+     },
+     "rust": {
+      "ops": 3211,
+      "p99Ms": 0.55
+     }
+    },
+    {
+     "operation": "GET, hot key",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 4.06,
+     "node": {
+      "ops": 2981,
+      "p99Ms": 5.6
+     },
+     "rust": {
+      "ops": 10390,
+      "p99Ms": 2.42
+     }
+    },
+    {
+     "operation": "GET, hot key",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 6.18,
+     "node": {
+      "ops": 3161,
+      "p99Ms": 38.4
+     },
+     "rust": {
+      "ops": 19073,
+      "p99Ms": 11.69
+     }
+    },
+    {
+     "operation": "GET, missing key",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 1.75,
+     "node": {
+      "ops": 4111,
+      "p99Ms": 0.43
+     },
+     "rust": {
+      "ops": 7199,
+      "p99Ms": 0.25
+     }
+    },
+    {
+     "operation": "GET, missing key",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 2.32,
+     "node": {
+      "ops": 10991,
+      "p99Ms": 1.57
+     },
+     "rust": {
+      "ops": 25496,
+      "p99Ms": 0.87
+     }
+    },
+    {
+     "operation": "GET, missing key",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 5.36,
+     "node": {
+      "ops": 12842,
+      "p99Ms": 7.97
+     },
+     "rust": {
+      "ops": 61171,
+      "p99Ms": 3.09
+     }
+    },
+    {
+     "operation": "GET, missing key",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 2.29,
+     "node": {
+      "ops": 1021,
+      "p99Ms": 2.01
+     },
+     "rust": {
+      "ops": 2415,
+      "p99Ms": 0.87
+     }
+    },
+    {
+     "operation": "GET, missing key",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 4.28,
+     "node": {
+      "ops": 2763,
+      "p99Ms": 6.24
+     },
+     "rust": {
+      "ops": 11819,
+      "p99Ms": 1.9
+     }
+    },
+    {
+     "operation": "GET, missing key",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 6.57,
+     "node": {
+      "ops": 2701,
+      "p99Ms": 54.5
+     },
+     "rust": {
+      "ops": 20544,
+      "p99Ms": 10.27
+     }
+    },
+    {
+     "operation": "SET",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 2.25,
+     "node": {
+      "ops": 3149,
+      "p99Ms": 0.59
+     },
+     "rust": {
+      "ops": 7096,
+      "p99Ms": 0.24
+     }
+    },
+    {
+     "operation": "SET",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 1.94,
+     "node": {
+      "ops": 9604,
+      "p99Ms": 1.91
+     },
+     "rust": {
+      "ops": 19623,
+      "p99Ms": 1.09
+     }
+    },
+    {
+     "operation": "SET",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 2.01,
+     "node": {
+      "ops": 10735,
+      "p99Ms": 9.65
+     },
+     "rust": {
+      "ops": 23652,
+      "p99Ms": 6.07
+     }
+    },
+    {
+     "operation": "SET",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 2.45,
+     "node": {
+      "ops": 1214,
+      "p99Ms": 1.74
+     },
+     "rust": {
+      "ops": 2979,
+      "p99Ms": 0.62
+     }
+    },
+    {
+     "operation": "SET",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 3.91,
+     "node": {
+      "ops": 2552,
+      "p99Ms": 5.99
+     },
+     "rust": {
+      "ops": 8714,
+      "p99Ms": 2.78
+     }
+    },
+    {
+     "operation": "SET",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 4.79,
+     "node": {
+      "ops": 3035,
+      "p99Ms": 35.93
+     },
+     "rust": {
+      "ops": 14132,
+      "p99Ms": 11.75
+     }
+    },
+    {
+     "operation": "SET with expiry",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 2.16,
+     "node": {
+      "ops": 2890,
+      "p99Ms": 0.79
+     },
+     "rust": {
+      "ops": 5740,
+      "p99Ms": 0.36
+     }
+    },
+    {
+     "operation": "SET with expiry",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 2.32,
+     "node": {
+      "ops": 8466,
+      "p99Ms": 2.64
+     },
+     "rust": {
+      "ops": 20038,
+      "p99Ms": 0.88
+     }
+    },
+    {
+     "operation": "SET with expiry",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 2.46,
+     "node": {
+      "ops": 9753,
+      "p99Ms": 10.79
+     },
+     "rust": {
+      "ops": 22042,
+      "p99Ms": 7.05
+     }
+    },
+    {
+     "operation": "SET with expiry",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 2.33,
+     "node": {
+      "ops": 1134,
+      "p99Ms": 1.73
+     },
+     "rust": {
+      "ops": 2912,
+      "p99Ms": 0.61
+     }
+    },
+    {
+     "operation": "SET with expiry",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 4.09,
+     "node": {
+      "ops": 2006,
+      "p99Ms": 9.42
+     },
+     "rust": {
+      "ops": 8212,
+      "p99Ms": 2.73
+     }
+    },
+    {
+     "operation": "SET with expiry",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 4.57,
+     "node": {
+      "ops": 3030,
+      "p99Ms": 41.48
+     },
+     "rust": {
+      "ops": 13833,
+      "p99Ms": 11.75
+     }
+    },
+    {
+     "operation": "MGET 10 keys",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 2.02,
+     "node": {
+      "ops": 2312,
+      "p99Ms": 0.82
+     },
+     "rust": {
+      "ops": 4677,
+      "p99Ms": 0.33
+     }
+    },
+    {
+     "operation": "MGET 10 keys",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 2.45,
+     "node": {
+      "ops": 5881,
+      "p99Ms": 3.09
+     },
+     "rust": {
+      "ops": 15648,
+      "p99Ms": 1.27
+     }
+    },
+    {
+     "operation": "MGET 10 keys",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 4.5,
+     "node": {
+      "ops": 5940,
+      "p99Ms": 17.03
+     },
+     "rust": {
+      "ops": 26250,
+      "p99Ms": 8.82
+     }
+    },
+    {
+     "operation": "MGET 10 keys",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 2.16,
+     "node": {
+      "ops": 1153,
+      "p99Ms": 1.71
+     },
+     "rust": {
+      "ops": 2557,
+      "p99Ms": 0.76
+     }
+    },
+    {
+     "operation": "MGET 10 keys",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 3.72,
+     "node": {
+      "ops": 2063,
+      "p99Ms": 7.43
+     },
+     "rust": {
+      "ops": 8488,
+      "p99Ms": 2.72
+     }
+    },
+    {
+     "operation": "MGET 10 keys",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 5.17,
+     "node": {
+      "ops": 2582,
+      "p99Ms": 39.3
+     },
+     "rust": {
+      "ops": 13708,
+      "p99Ms": 14.08
+     }
+    },
+    {
+     "operation": "MGET 100 keys",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 1.36,
+     "node": {
+      "ops": 931,
+      "p99Ms": 1.94
+     },
+     "rust": {
+      "ops": 1269,
+      "p99Ms": 1.23
+     }
+    },
+    {
+     "operation": "MGET 100 keys",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 1.25,
+     "node": {
+      "ops": 1477,
+      "p99Ms": 27.05
+     },
+     "rust": {
+      "ops": 1840,
+      "p99Ms": 10.97
+     }
+    },
+    {
+     "operation": "MGET 100 keys",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 1.45,
+     "node": {
+      "ops": 1494,
+      "p99Ms": 1022.05
+     },
+     "rust": {
+      "ops": 2152,
+      "p99Ms": 181.84
+     }
+    },
+    {
+     "operation": "MGET 100 keys",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 1.74,
+     "node": {
+      "ops": 573,
+      "p99Ms": 3.19
+     },
+     "rust": {
+      "ops": 1047,
+      "p99Ms": 1.5
+     }
+    },
+    {
+     "operation": "MGET 100 keys",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 1.66,
+     "node": {
+      "ops": 850,
+      "p99Ms": 40.35
+     },
+     "rust": {
+      "ops": 1453,
+      "p99Ms": 16.23
+     }
+    },
+    {
+     "operation": "MGET 100 keys",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 1.95,
+     "node": {
+      "ops": 854,
+      "p99Ms": 1041.22
+     },
+     "rust": {
+      "ops": 1568,
+      "p99Ms": 260.35
+     }
+    },
+    {
+     "operation": "MSET 10 keys",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 2.11,
+     "node": {
+      "ops": 2168,
+      "p99Ms": 1.09
+     },
+     "rust": {
+      "ops": 4566,
+      "p99Ms": 0.37
+     }
+    },
+    {
+     "operation": "MSET 10 keys",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 2.87,
+     "node": {
+      "ops": 4217,
+      "p99Ms": 4.67
+     },
+     "rust": {
+      "ops": 11469,
+      "p99Ms": 1.63
+     }
+    },
+    {
+     "operation": "MSET 10 keys",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 2.78,
+     "node": {
+      "ops": 4224,
+      "p99Ms": 31.29
+     },
+     "rust": {
+      "ops": 11835,
+      "p99Ms": 22.07
+     }
+    },
+    {
+     "operation": "MSET 10 keys",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 2.0,
+     "node": {
+      "ops": 1046,
+      "p99Ms": 2.33
+     },
+     "rust": {
+      "ops": 2146,
+      "p99Ms": 1.02
+     }
+    },
+    {
+     "operation": "MSET 10 keys",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 3.16,
+     "node": {
+      "ops": 1893,
+      "p99Ms": 8.44
+     },
+     "rust": {
+      "ops": 5688,
+      "p99Ms": 4.96
+     }
+    },
+    {
+     "operation": "MSET 10 keys",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 3.89,
+     "node": {
+      "ops": 1991,
+      "p99Ms": 62.08
+     },
+     "rust": {
+      "ops": 7360,
+      "p99Ms": 23.83
+     }
+    },
+    {
+     "operation": "MSET 100 keys",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 1.36,
+     "node": {
+      "ops": 598,
+      "p99Ms": 3.58
+     },
+     "rust": {
+      "ops": 955,
+      "p99Ms": 1.96
+     }
+    },
+    {
+     "operation": "MSET 100 keys",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 1.08,
+     "node": {
+      "ops": 797,
+      "p99Ms": 39.38
+     },
+     "rust": {
+      "ops": 794,
+      "p99Ms": 27.56
+     }
+    },
+    {
+     "operation": "MSET 100 keys",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 1.43,
+     "node": {
+      "ops": 920,
+      "p99Ms": 114.96
+     },
+     "rust": {
+      "ops": 1409,
+      "p99Ms": 613.56
+     }
+    },
+    {
+     "operation": "MSET 100 keys",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 1.5,
+     "node": {
+      "ops": 442,
+      "p99Ms": 7.07
+     },
+     "rust": {
+      "ops": 661,
+      "p99Ms": 2.75
+     }
+    },
+    {
+     "operation": "MSET 100 keys",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 1.91,
+     "node": {
+      "ops": 630,
+      "p99Ms": 24.77
+     },
+     "rust": {
+      "ops": 1248,
+      "p99Ms": 11.9
+     }
+    },
+    {
+     "operation": "MSET 100 keys",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 2.33,
+     "node": {
+      "ops": 723,
+      "p99Ms": 138.99
+     },
+     "rust": {
+      "ops": 1546,
+      "p99Ms": 320.08
+     }
+    },
+    {
+     "operation": "Scan a page of 100",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 2.66,
+     "node": {
+      "ops": 596,
+      "p99Ms": 3.55
+     },
+     "rust": {
+      "ops": 1377,
+      "p99Ms": 1.4
+     }
+    },
+    {
+     "operation": "Scan a page of 100",
+     "transport": "resp",
+     "clients": 8,
+     "ratio": 1.42,
+     "node": {
+      "ops": 1308,
+      "p99Ms": 11.44
+     },
+     "rust": {
+      "ops": 1852,
+      "p99Ms": 8.15
+     }
+    },
+    {
+     "operation": "Scan a page of 100",
+     "transport": "resp",
+     "clients": 64,
+     "ratio": 1.44,
+     "node": {
+      "ops": 1324,
+      "p99Ms": 58.65
+     },
+     "rust": {
+      "ops": 2096,
+      "p99Ms": 37.64
+     }
+    },
+    {
+     "operation": "Scan a page of 100",
+     "transport": "grpc",
+     "clients": 1,
+     "ratio": 1.59,
+     "node": {
+      "ops": 482,
+      "p99Ms": 4.48
+     },
+     "rust": {
+      "ops": 768,
+      "p99Ms": 2.43
+     }
+    },
+    {
+     "operation": "Scan a page of 100",
+     "transport": "grpc",
+     "clients": 8,
+     "ratio": 3.01,
+     "node": {
+      "ops": 788,
+      "p99Ms": 16.67
+     },
+     "rust": {
+      "ops": 2161,
+      "p99Ms": 7.73
+     }
+    },
+    {
+     "operation": "Scan a page of 100",
+     "transport": "grpc",
+     "clients": 64,
+     "ratio": 3.81,
+     "node": {
+      "ops": 896,
+      "p99Ms": 93.67
+     },
+     "rust": {
+      "ops": 3410,
+      "p99Ms": 50.61
+     }
+    },
+    {
+     "operation": "Mixed",
+     "transport": "resp",
+     "clients": 1,
+     "ratio": 1.98,
+     "node": {
+      "ops": 3465,
+      "p99Ms": 0.59
+     },
+     "rust": {
+      "ops": 6866,
       "p99Ms": 0.28
      }
     },
@@ -874,70 +1816,70 @@
      "operation": "Mixed",
      "transport": "resp",
      "clients": 8,
-     "ratio": 3.27,
+     "ratio": 2.41,
      "node": {
-      "ops": 8427,
-      "p99Ms": 1.84
+      "ops": 8577,
+      "p99Ms": 2.08
      },
      "rust": {
-      "ops": 28572,
-      "p99Ms": 0.66
+      "ops": 19485,
+      "p99Ms": 1.37
      }
     },
     {
      "operation": "Mixed",
      "transport": "resp",
      "clients": 64,
-     "ratio": 3.46,
+     "ratio": 4.74,
      "node": {
-      "ops": 9830,
-      "p99Ms": 13.92
+      "ops": 10365,
+      "p99Ms": 10.83
      },
      "rust": {
-      "ops": 33194,
-      "p99Ms": 9.53
+      "ops": 49121,
+      "p99Ms": 4.23
      }
     },
     {
      "operation": "Mixed",
      "transport": "grpc",
      "clients": 1,
-     "ratio": 2.29,
+     "ratio": 2.36,
      "node": {
-      "ops": 1574,
-      "p99Ms": 1.15
+      "ops": 1303,
+      "p99Ms": 1.64
      },
      "rust": {
-      "ops": 3688,
-      "p99Ms": 0.65
+      "ops": 3026,
+      "p99Ms": 0.66
      }
     },
     {
      "operation": "Mixed",
      "transport": "grpc",
      "clients": 8,
-     "ratio": 4.87,
+     "ratio": 3.74,
      "node": {
-      "ops": 2079,
-      "p99Ms": 6.42
+      "ops": 2580,
+      "p99Ms": 6.7
      },
      "rust": {
-      "ops": 10658,
-      "p99Ms": 2.56
+      "ops": 9762,
+      "p99Ms": 2.43
      }
     },
     {
      "operation": "Mixed",
      "transport": "grpc",
      "clients": 64,
-     "ratio": 5.06,
+     "ratio": 6.13,
      "node": {
-      "ops": 2742,
-      "p99Ms": 37.98
+      "ops": 3170,
+      "p99Ms": 32.16
      },
      "rust": {
-      "ops": 13894,
-      "p99Ms": 22.45
+      "ops": 18882,
+      "p99Ms": 11.06
      }
     }
    ]

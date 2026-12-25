@@ -6,7 +6,7 @@ slug: /performance/
 sidebar_position: 1
 ---
 
-The 1.0 engine, written in Rust, answers about 52,000 reads or 38,000 writes a second on a four-core laptop, and is 1.3 to 2.2 times faster than 0.5 through the same client: see the [benchmarks](/architecture/benchmarks/).
+The 1.0 engine, written in Rust, answers about 47,000 reads or 35,000 writes a second on a four-core laptop, usually 1.4 to 5 times as many as 0.5: see the [benchmarks](/architecture/benchmarks/).
 
 Results depend on the disk, value sizes, cache hit rate, transport and access pattern; measure your own workload. The numbers below are for version 0.5 used inside a Node.js process, without a network. They are single sequential runs on one machine (Windows x64, Node.js 20, i5-12450H, NVMe), embedded API, `durability: "async"`.
 

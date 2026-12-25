@@ -21,7 +21,7 @@ It stores strings, hashes, lists, sets, sorted sets, JSON documents, streams, ge
 
 ## What it is written in {#stack}
 
-The engine of [SSDiskDB 1.0](/ssdiskdb-1-0/) is written in **Rust** on Google LevelDB. Its dashboard and command line are written in **Go**. On a four-core laptop it answers about [52,000 reads a second](/architecture/benchmarks/). 1.0 is a preview; the released version, 0.5, is written in TypeScript and runs on Node.js.
+The engine of [SSDiskDB 1.0](/ssdiskdb-1-0/) is written in **Rust** on Google LevelDB. Its dashboard and command line are written in **Go**. On a four-core laptop it answers about [47,000 reads a second](/architecture/benchmarks/). 1.0 is a preview; the released version, 0.5, is written in TypeScript and runs on Node.js.
 
 ## Who should use it {#who}
 

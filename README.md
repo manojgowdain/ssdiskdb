@@ -93,14 +93,15 @@ the load generator on the same machine:
 
 | | Requests a second |
 |---|---:|
-| Reads, Redis protocol, 64 connections | about 52,000 |
-| Writes, Redis protocol, 64 connections | about 38,000 |
-| Reads, gRPC, 64 connections | about 21,000 |
+| Reads, Redis protocol, 64 connections | about 47,000 |
+| Writes, Redis protocol, 64 connections | about 35,000 |
+| Reads, gRPC, 64 connections | about 17,000 |
 | Reads with 617 MiB of data in 160 MiB of memory, 64 connections | about 20,000 |
 
-Through the same client it is 1.3 to 2.2 times faster than 0.5 (connecting anew
-for every read: 1.1 times), with 16 MiB of memory instead of 103 MiB. Method and
-all results: [benchmarks](https://ssdiskdb.js.org/architecture/benchmarks/),
+With the same requests it usually answers 1.4 to 5 times as many as 0.5, on Windows
+and Linux. One case was slower: `MGET` of 100 keys over the Redis protocol with few
+connections on Windows (0.83 times). Method and all results:
+[benchmarks](https://ssdiskdb.js.org/architecture/benchmarks/),
 [`benchmarks/`](benchmarks/).
 
 ## Architecture
