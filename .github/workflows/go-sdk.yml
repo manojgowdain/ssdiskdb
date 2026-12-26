@@ -32,7 +32,7 @@ jobs:
         working-directory: go-sdk
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: ${{ matrix.go }}
           cache: false
@@ -64,7 +64,7 @@ jobs:
           nohup node dist/cjs/cli/index.js start --path "$RUNNER_TEMP/db" --port 8971 --grpc-port 8972 > "$RUNNER_TEMP/server.log" 2>&1 &
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:8971/health >/dev/null && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/server.log"; exit 1
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: stable
           cache: false
