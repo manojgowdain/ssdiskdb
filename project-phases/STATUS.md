@@ -15,6 +15,9 @@ old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit
 the CLI also installs alone on your own computer (`install.sh --cli`) and works with servers through SSH, Docker
 or a connection address; the engine listens on `127.0.0.1` by default. New steps 14.12–14.15; 17.2 is done by them.
 **Memory rule (user, 2026-12-24):** RAM only makes the engine faster, always within a limit it chooses itself (`--memory`); data lives on disk and nothing may depend on RAM the way Redis does.
+**Server 1.0.1 (user, 2026-12-27):** tag `v1.0.1` on `93424ff`; `manoj20002/ssdiskdb:1.0.1` (also `1.0`, `1`, `latest`) is on
+Docker Hub, amd64 only. Backups now hold queues, consumer groups, locks and elections. `1.0.0` stays as it was.
+
 **Docker 1.0.0 (user, 2026-12-25):** `manoj20002/ssdiskdb:1.0.0` (also `1.0`, `1`, `latest`) is on Docker Hub, amd64 only, rebuilt from `d5e6f31` the same day; the old `latest` is `0.x`. See LOG.
 **Docker preview (user, 2026-12-24):** `manoj20002/ssdiskdb:1.0.0-dev` on Docker Hub, built from `docker/Dockerfile`; see step 14.5. Rebuilt and pushed 2026-12-24 from `20ccaff` (with `pread` and Bloom filters), digest `sha256:25618485158e…`.
 **18.2:** done 2026-12-24. The default release profile stays (fat LTO was 0.961x); release builds pass in CI on Linux, macOS and Windows.
@@ -109,8 +112,9 @@ ahead of the release); 18.12–18.13 are not placed yet.
 
 ## Blockers
 
-- **The published Docker image 1.0.0 loses queues on restore** (2026-12-27): its backups leave out queues, consumer groups,
-  locks and elections. Fixed in the source, not yet pushed; it needs a new image (user: rebuild 1.0.0 or release 1.0.1).
+- **npm 1.0.1 is not published** (2026-12-27): the version is ready in `node-sdk/`; needs `npm login` (user), then
+  `npm publish` there, and `deno publish` for JSR.
+- **arm64 image** (user): add the secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`, then rerun "Publish Docker image" of `v1.0.1`.
 
 
 ## Machine notes

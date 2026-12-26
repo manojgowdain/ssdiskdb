@@ -11,6 +11,14 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-27 · Release 1.0.1: image, tag and website (user) · home
+- **Changed:** Docker Hub `1.0.1`, `1.0`, `1`, `latest` (built here from `a0a23fe`); tag `v1.0.1` on `93424ff`; website install
+  and backup pages; `node-sdk` version 1.0.1 (clearer errors, not on npm yet); the 0.x copy of the dashboard UI.
+- **Check:** CI 29 of 29 on `93424ff`; `docker/test_image.py` 17 of 17 on the published image; `test/release` on 1.0.1,
+  upgraded from 1.0.0 data: CLI 13 of 13, SDKs 148 of 148, Redis port 6 of 6.
+- **Notes for next session:** changing `dashboard/web` needs `npm run build:dashboard` in `legacy/node-0.x`, or CI fails.
+  The Python and Go clients have no code changes since 1.0.0 and keep that version.
+
 ## 2026-12-27 · Release test of the published 1.0.0, and three fixes (user) · home
 - **Changed:** `test/release/` (new: tests of the Docker Hub image and the published Node, Python and Go clients).
   Engine: backups, exports and the integrity check now cover queues, consumer groups, locks and elections
