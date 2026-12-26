@@ -14,7 +14,7 @@ mkdirSync(join(here, "out"), { recursive: true });
 const made = spawnSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-keyout", "key.pem", "-out", "cert.pem", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost"], { cwd: join(here, "out"), env: { ...process.env, MSYS_NO_PATHCONV: "1" } });
 if (made.status) throw new Error(String(made.stderr));
 chmodSync(join(here, "out/key.pem"), 0o644);
-docker("run", "-d", "--rm", "--name", name, "-p", "127.0.0.1:16379:6379", "-v", `${join(here, "out")}:/tls:ro`, "-e", "SSDISKDB_RESP_KEY=/tls/key.pem", "-e", "SSDISKDB_RESP_CERT=/tls/cert.pem", "-e", "SSDISKDB_RESP_PORT=6379", "-e", "SSDISKDB_RESP_HOST=0.0.0.0", "-e", "SSDISKDB_RESP_PASSWORD=test-only", "manoj20002/ssdiskdb:1.0.0");
+docker("run", "-d", "--rm", "--name", name, "-p", "127.0.0.1:16379:6379", "-v", `${join(here, "out")}:/tls:ro`, "-e", "SSDISKDB_RESP_KEY=/tls/key.pem", "-e", "SSDISKDB_RESP_CERT=/tls/cert.pem", "-e", "SSDISKDB_RESP_PORT=6379", "-e", "SSDISKDB_RESP_HOST=0.0.0.0", "-e", "SSDISKDB_RESP_PASSWORD=test-only", `manoj20002/ssdiskdb:${process.env.SSDISKDB_VERSION ?? "1.0.1"}`);
 let failed = 0;
 try {
   for (let i = 0; i < 60 && spawnSync("docker", ["exec", name, "ssdiskdb", "health"]).status; i++) await new Promise((r) => setTimeout(r, 300));
