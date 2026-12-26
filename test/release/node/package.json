@@ -10,7 +10,7 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "@manojgowdain/ssdiskdb": "^1.0.0",
+    "@manojgowdain/ssdiskdb": "^1.0.1",
     "redis": "^6.4.0"
   }
 }
