@@ -11,6 +11,18 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-26 · Website /ai/ page; full 0.5 (legacy) section for js.org (user) · home
+- **Changed:** website checkout: new `/ai/` (install and use from any language, for AI agents); links and `llms.txt`
+  lead there. Here: `docs/content/legacy/` (8 pages, `embedded.md` moved there), `docs/website.mjs` (`/ai/` keeps its
+  path), `docs/scripts/check-site.mjs`, menu, home page, `llms.txt`, README links. Publish the website before js.org.
+- **Check:** both `npm run build` pass (js.org 52 pages, 224 moved pages; website 0 errors); 10 legacy programs pass with
+  the local 0.5 build, 9 of 10 with the published 0.5.0; the JavaScript, Python, Go and HTTP code of `/ai/` ran with
+  the published 1.0.0 clients against the published 0.5.0 server. CI on `d1e002f`: 29 of 29 jobs green.
+- **Notes for next session:** the published 0.5.0 has no `rateLimit`, and its gRPC fails from ES modules started outside
+  the project folder ("protobuf schema is missing"); both are fixed in the unpublished 0.5.1. The Windows service job
+  failed once on `ba8776d` and passed on `d1e002f`: intermittent, cause unknown. js.org is still the old site until
+  "Deploy docs" runs (19.16).
+
 ## 2026-12-26 · Security check of the dependencies before the 1.0.0 tag (user) · home
 - **npm:** `node-sdk`, the 0.x package, `dashboard/web`, `playwright` and `test/node`: no known vulnerability. `docs/`: 42 packages of the Docusaurus build tools; nothing of them is in a released package.
 - **Changed:** `cli/` and `dashboard/`: grpc 1.86.0, x/net 0.65.0, x/crypto 0.62.0, x/text 0.45.0, OpenTelemetry 1.48.0. `engine/`: quick-xml 0.41.

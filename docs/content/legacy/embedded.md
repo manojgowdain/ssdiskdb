@@ -3,8 +3,8 @@ title: "The Embedded Database (SSDiskDB 0.5)"
 description: "Use SSDiskDB 0.5 as a database inside a Node.js program: install it, open a folder, set up the cache, share it, back it up and know its limits."
 keywords: ["embedded database Node.js", "SSDiskDB 0.5", "LevelDB Node.js database"]
 slug: /embedded/
-sidebar_label: "Embedded database (0.5)"
-sidebar_position: 2
+sidebar_label: "Start here"
+sidebar_position: 1
 ---
 
 Version 0.5 can open a database folder **inside your Node.js program**, without a server. Version 1.0 cannot. There are no new features for 0.5, but it stays on npm.
@@ -89,6 +89,12 @@ Asha
 
 Never copy the folder while a program has it open. Back up instead.
 
-## All options {#more}
+## Everything about 0.5 {#more}
 
-The [0.5 reference](https://ssdiskdb.manojgowda.in/docs/reference/) has every option, and [upgrading](/guides/upgrade-to-1-0/) shows the way to 1.0.
+- [Options](/legacy/options/): storage, cache, expiry
+- [Methods](/legacy/methods/) that differ from 1.0
+- [Server](/legacy/server/), [command line](/legacy/cli/) and [dashboard](/legacy/dashboard/)
+- [Backups](/legacy/backup/)
+- [From 0.3 or 0.4 to 0.5](/legacy/older-versions/)
+
+[Upgrading](/guides/upgrade-to-1-0/) shows the way to 1.0.

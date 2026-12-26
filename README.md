@@ -20,7 +20,7 @@ A web **dashboard** and a **CLI** manage it.
 > install scripts and the Docker image); see [Using 0.5 today](#using-05-today).
 > 1.0 opens 0.5 data folders, backups and API keys without conversion.
 
-- **Documentation:** <https://ssdiskdb.manojgowda.in/docs/> · **JavaScript:** <https://ssdiskdb.js.org> · **For AI agents:** <https://ssdiskdb.manojgowda.in/docs/ai/>
+- **Documentation:** <https://ssdiskdb.manojgowda.in/docs/> · **JavaScript:** <https://ssdiskdb.js.org> · **For AI agents:** <https://ssdiskdb.manojgowda.in/ai/>
 - **Author:** [Manoj Gowda](https://manojgowda.in/) · **License:** Apache-2.0
 
 ---
@@ -378,7 +378,7 @@ store with 0.5 opens in 1.0.
 ## Links
 
 - Documentation: <https://ssdiskdb.manojgowda.in/docs/>, and for JavaScript <https://ssdiskdb.js.org>
-- Integration guide for AI agents: <https://ssdiskdb.manojgowda.in/docs/ai/>
+- Integration guide for AI agents: <https://ssdiskdb.manojgowda.in/ai/>
 - Blog post: <https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching>
 - npm: <https://www.npmjs.com/package/@manojgowdain/ssdiskdb> · JSR: <https://jsr.io/@manojgowdain/ssdiskdb> · PyPI: <https://pypi.org/project/ssdiskdb/>
 - Source and issues: <https://github.com/manojgowdain/ssdiskdb>

@@ -29,7 +29,8 @@ const cards = [
   { title: "Frameworks", to: "/frameworks/", text: "Express, Fastify, Next.js, NestJS and Hono." },
   { title: "API reference", to: "/api/", text: "Every method, with an example and its real answer." },
   { title: "TypeScript", to: "/typescript/", text: "Types are included. Type your values, queues and topics." },
-  { title: "Upgrade from 0.5", to: "/guides/upgrade-to-1-0/", text: "What changed in 1.0, and the embedded database of 0.5." },
+  { title: "Upgrade from 0.5", to: "/guides/upgrade-to-1-0/", text: "What changed in 1.0, and how to move your code and data." },
+  { title: "Version 0.5 (legacy)", to: "/embedded/", text: "The database inside your Node.js app: options, server, command line and backups." },
 ];
 
 export default function Home(): ReactNode {

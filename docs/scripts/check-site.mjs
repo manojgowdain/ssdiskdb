@@ -22,7 +22,8 @@ const here = [
   "/frameworks/", "/frameworks/express/", "/frameworks/fastify/", "/frameworks/nextjs/", "/frameworks/nestjs/", "/frameworks/hono/",
   "/api/", "/api/client/", "/api/queues/", "/api/messaging/", "/api/locks/", "/api/strings/", "/api/counters/", "/api/keys/", "/api/hashes/",
   "/api/lists/", "/api/sets/", "/api/sorted-sets/", "/api/transactions/", "/api/rate-limiting/", "/api/json/", "/api/streams/", "/api/geospatial/",
-  "/api/bits/", "/api/distinct-counters/", "/api/server/", "/guides/upgrade-to-1-0/", "/embedded/"
+  "/api/bits/", "/api/distinct-counters/", "/api/server/", "/guides/upgrade-to-1-0/", "/embedded/",
+  "/legacy/options/", "/legacy/methods/", "/legacy/server/", "/legacy/cli/", "/legacy/dashboard/", "/legacy/backup/", "/legacy/older-versions/"
 ];
 const sitemap = read("sitemap.xml");
 for (const route of here) {
@@ -48,7 +49,7 @@ if (read("CNAME").trim() !== "ssdiskdb.js.org") fail("CNAME must be ssdiskdb.js.
 for (const script of ["install.sh", "docker-install.sh", "install.ps1"]) read(script); // documented installer URLs
 if (!page("/guides/upgrade-to-1-0/").includes('id="node-sdk"')) fail("/guides/upgrade-to-1-0/#node-sdk is in the client's error message and must exist");
 if (!read("robots.txt").includes(`Sitemap: ${JS_SITE}/sitemap.xml`)) fail("robots.txt must point at the sitemap");
-if (!read("llms.txt").includes(`${WEBSITE}/docs/ai/`)) fail("llms.txt must link to the guide for AI agents");
+if (!read("llms.txt").includes(`${WEBSITE}/ai/`)) fail("llms.txt must link to the guide for AI agents");
 
 if (failures.length) {
   console.error(`check-site: ${failures.length} problem(s)\n- ${failures.join("\n- ")}`);

@@ -141,6 +141,7 @@ const config: Config = {
             { label: "Frameworks", to: "/frameworks/" },
             { label: "API reference", to: "/api/" },
             { label: "Upgrade to 1.0", to: "/guides/upgrade-to-1-0/" },
+            { label: "Version 0.5 (legacy)", to: "/embedded/" },
           ],
         },
         {

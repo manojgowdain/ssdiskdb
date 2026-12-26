@@ -12,9 +12,9 @@ Rules: connect once with `await connect("ssdiskdb://<api-key>@localhost:8972/<se
 - [Frameworks](https://ssdiskdb.js.org/frameworks/): Express, Fastify, Next.js, NestJS, Hono
 - [API reference](https://ssdiskdb.js.org/api/): every method with its real answer
 - [Upgrade from 0.5](https://ssdiskdb.js.org/guides/upgrade-to-1-0/)
-- [Embedded database, 0.5](https://ssdiskdb.js.org/embedded/)
+- [Version 0.5 (legacy), the embedded database](https://ssdiskdb.js.org/embedded/): [options](https://ssdiskdb.js.org/legacy/options/), [methods](https://ssdiskdb.js.org/legacy/methods/), [server](https://ssdiskdb.js.org/legacy/server/), [command line](https://ssdiskdb.js.org/legacy/cli/), [dashboard](https://ssdiskdb.js.org/legacy/dashboard/), [backups](https://ssdiskdb.js.org/legacy/backup/), [from 0.3 or 0.4](https://ssdiskdb.js.org/legacy/older-versions/)
 
 ## Everything else
 
-- [Guide for AI agents](https://ssdiskdb.manojgowda.in/docs/ai/)
+- [Guide for AI agents](https://ssdiskdb.manojgowda.in/ai/)
 - [Complete documentation](https://ssdiskdb.manojgowda.in/docs/): server, dashboard, command line, Python, Go, HTTP, Redis protocol

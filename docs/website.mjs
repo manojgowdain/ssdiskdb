@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 export const JS_SITE = "https://ssdiskdb.js.org";
 export const WEBSITE = "https://ssdiskdb.manojgowda.in";
 
-const SAME_PATH = new Set(["blog", "images", "nodejs", "python", "go", "bun", "deno"]);
+const SAME_PATH = new Set(["blog", "images", "nodejs", "python", "go", "bun", "deno", "ai"]);
 
 /** Where the website has the page that ssdiskdb.js.org had at `path`. */
 export function websitePath(path) {
