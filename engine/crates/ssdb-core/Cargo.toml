@@ -15,7 +15,7 @@ workspace = true
 libm = "0.2"
 hmac = "0.12"
 reqwest = {version="0.12", default-features=false, features=["blocking","rustls-tls"]}
-quick-xml = { version="0.38", features=["serialize"] }
+quick-xml = { version="0.41", features=["serialize"] }
 serde = { version="1", features=["derive"] }
 aes-gcm = "0.10"
 scrypt = { version="0.11", default-features=false }

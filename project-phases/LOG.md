@@ -11,6 +11,14 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-26 · Security check of the dependencies before the 1.0.0 tag (user) · home
+- **npm:** `node-sdk`, the 0.x package, `dashboard/web`, `playwright` and `test/node`: no known vulnerability. `docs/`: 42 packages of the Docusaurus build tools; nothing of them is in a released package.
+- **Changed:** `cli/` and `dashboard/`: grpc 1.86.0, x/net 0.65.0, x/crypto 0.62.0, x/text 0.45.0, OpenTelemetry 1.48.0. `engine/`: quick-xml 0.41.
+- **Check:** `govulncheck ./...`: CLI 7 and dashboard 10 reachable vulnerabilities before, 0 after. Go tests pass; Playwright `api` and `dashboard` 80 passed, CLI and OTLP suites 6 passed; `object_storage` tests 6 passed.
+- **Open, needs a decision:** `go-sdk` asks for grpc 1.72 (7 reachable vulnerabilities). The fixed grpc needs Go 1.25, and the SDK promises Go 1.23. Engine: SQLite in rusqlite 0.32 and `time` 0.3.45 need a higher minimum Rust than 1.85; opentelemetry_sdk 0.27 needs 0.32.
+- **Not checked:** the Python and Java clients.
+- **CI:** `d3142e2` failed only on the embedded 0.x dashboard copy; fixed in `ba8776d`.
+
 ## 2026-12-26 · Step 19.15: links, redirects and tests; clear errors for multi() · home
 - **Changed:** links in the READMEs, package metadata, CLI, dashboard and engine; CI job `docs`; `playwright/tests/suites/docs.spec.ts` and `sdks.spec.ts`. The website's Node.js, transactions and batch pages no longer promise MULTI/EXEC.
 - **Node client (user), not published:** `multi`, `exec`, `discard`, `watch`, `unwatch`, `pubsubChannels` and `pubsubNumsub` are deprecated, and their error names what to use (`atomic()` or a Redis library). They never worked over gRPC or HTTP. For the next npm version.
