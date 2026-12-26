@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- `multi`, `exec`, `discard`, `watch`, `unwatch`, `pubsubChannels` and `pubsubNumsub`
+  never worked in this client. They are now marked as deprecated, and their
+  error says what to use instead: `atomic()`, or a Redis library.
+
 ## 1.0.0
 
 - Job queues, event topics, locks and leader election: `db.queue(name)`

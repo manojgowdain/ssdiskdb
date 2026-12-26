@@ -13,7 +13,7 @@ mac_arm=$(file darwin aarch64) mac_intel=$(file darwin x86_64) linux_arm=$(file 
 cat <<EOF
 class Ssdiskdb < Formula
   desc "Key-value database that keeps its data on disk and answers Redis clients"
-  homepage "https://ssdiskdb.js.org/"
+  homepage "https://ssdiskdb.manojgowda.in/"
   version "$version"
   license "Apache-2.0"
 

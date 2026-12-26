@@ -59,7 +59,7 @@ in STATUS.md and in LOG.md. The full rules are in
 | `conformance/` | error contract; later the cross-language test runner and sample databases |
 | `test/` | end-to-end suites for node, bun, deno, python, go, rust, java, cli |
 | `playwright/` | one run for the whole project: engine HTTP API, dashboard in Chromium, and every suite above (CI job `playwright`) |
-| `docs/` | Docusaurus site (ssdiskdb.js.org) and the plan in `docs/superpowers/plans/` |
+| `docs/` | JavaScript-only Docusaurus site (ssdiskdb.js.org); all other documentation is in the repository `ssdiskdb/website` (ssdiskdb.manojgowda.in), cloned next to this one or named by `SSDISKDB_WEBSITE`; and the plan in `docs/superpowers/plans/` |
 | `project-phases/` | build status, log and step checklists |
 
 Coming in later phases: `engine/` (Rust workspace), `dashboard/` (Go),

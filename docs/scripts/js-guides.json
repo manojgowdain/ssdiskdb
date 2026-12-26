@@ -1,0 +1,10 @@
+{
+  "strings": { "title": "Cache a database query", "to": "/examples/cache/" },
+  "keys": { "title": "User sessions", "to": "/how-to/nodejs/store-user-sessions/" },
+  "lists": { "title": "Job queue", "to": "/how-to/nodejs/build-a-job-queue/" },
+  "sorted-sets": { "title": "Leaderboard", "to": "/how-to/nodejs/build-a-leaderboard/" },
+  "transactions": { "title": "Transactions", "to": "/examples/transactions/" },
+  "rate-limiting": { "title": "Rate limiting", "to": "/how-to/nodejs/rate-limit-requests/" },
+  "streams": { "title": "Event log", "to": "/how-to/nodejs/record-an-event-log/" },
+  "distinct-counters": { "title": "Unique visitors", "to": "/how-to/nodejs/count-unique-visitors/" }
+}

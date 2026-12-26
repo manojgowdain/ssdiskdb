@@ -1,6 +1,7 @@
 // The HTTP transport of the remote client: POST /api/rpc on the engine, with
 // a handshake and a heartbeat. Taken from the 0.x RemoteSSDiskDBClient
 // (legacy/node-0.x/core/index.ts) without its local-dashboard members.
+import { noPubSubInspection, noTransactions } from "./unsupported.ts";
 import { fromWire, toWire } from "./wire-json.ts";
 import { Queue, Topic, Lock, withLock as runWithLock, electLeader as startElection, type Caller, type LockOptions, type Lease, type Election } from "./helpers.ts";
 import type {
@@ -231,11 +232,11 @@ export class HttpSSDiskDBClient implements SSDiskDBClient {
     return this.rpc("zdel", [name, key]);
   }
 
-  async multi(): Promise<true> { throw new Error("MULTI is not supported by the remote HTTP transport"); }
-  async exec(): Promise<any[]> { throw new Error("EXEC is not supported by the remote HTTP transport"); }
-  async discard(): Promise<true> { throw new Error("DISCARD is not supported by the remote HTTP transport"); }
-  async watch(_keys: string[]): Promise<true> { throw new Error("WATCH is not supported by the remote HTTP transport"); }
-  async unwatch(): Promise<true> { throw new Error("UNWATCH is not supported by the remote HTTP transport"); }
+  async multi(): Promise<true> { return noTransactions("multi"); }
+  async exec(): Promise<any[]> { return noTransactions("exec"); }
+  async discard(): Promise<true> { return noTransactions("discard"); }
+  async watch(_keys: string[]): Promise<true> { return noTransactions("watch"); }
+  async unwatch(): Promise<true> { return noTransactions("unwatch"); }
   /** Publishes on a subject; returns how many subscribers received it. */
   async publish(subject: string, message: string): Promise<number> {
     return (await this.rest("publish", { subject, message })).receivers;
@@ -309,8 +310,8 @@ export class HttpSSDiskDBClient implements SSDiskDBClient {
     }
     return closed;
   }
-  async pubsubChannels(_pattern = "*"): Promise<string[]> { throw new Error("Pub/Sub is not supported by the remote HTTP transport"); }
-  async pubsubNumsub(_channel: string): Promise<number> { throw new Error("Pub/Sub is not supported by the remote HTTP transport"); }
+  async pubsubChannels(_pattern = "*"): Promise<string[]> { return noPubSubInspection("pubsubChannels"); }
+  async pubsubNumsub(_channel: string): Promise<number> { return noPubSubInspection("pubsubNumsub"); }
 
   async setnx(key: string, value: any, options: SetOptions = {}): Promise<number> {
     return this.rpc("setnx", [key, value, options]);

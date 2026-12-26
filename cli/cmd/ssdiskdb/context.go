@@ -147,7 +147,7 @@ type keyData struct{ client *ssdiskdb.Client }
 var confirmed = []string{"del", "unlink", "rename", "mdelete", "batch", "hdel", "zdel", "zrem", "zremrangebyscore", "lpop", "rpop", "srem", "jsondel", "flush", "flushall"}
 
 func (d keyData) Catalog(context.Context, *pb.Empty, ...grpc.CallOption) (*pb.CatalogResponse, error) {
-	return nil, errors.New("the list of methods needs the server itself: use a context made with --ssh or --docker, or see https://ssdiskdb.js.org/commands/")
+	return nil, errors.New("the list of methods needs the server itself: use a context made with --ssh or --docker, or see https://ssdiskdb.manojgowda.in/docs/commands/")
 }
 
 func (d keyData) CallUnscoped(ctx context.Context, in *pb.CallUnscopedRequest, _ ...grpc.CallOption) (*pb.CallResult, error) {

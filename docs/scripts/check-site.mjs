@@ -1,88 +1,57 @@
-// Post-build check for ssdiskdb.js.org: every URL the old static site
-// published still resolves, and each page carries the metadata search engines
-// and link previews need. Run after `docusaurus build` (npm run build does).
-import { readFileSync, existsSync } from "node:fs";
-import { join, dirname } from "node:path";
+// Checks the built site: every page this domain ever published still answers,
+// here or by sending visitors to its new place, and the things that programs
+// depend on (installers, llms.txt, the link in the client's error) are there.
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { published } from "../plugins/moved-pages.mjs";
+import { JS_SITE, WEBSITE, movedTo } from "../website.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const build = join(root, "build");
-const origin = "https://ssdiskdb.js.org";
-
-// The URLs published by the pre-Docusaurus site (do not remove entries:
-// external links and search results point at them).
-const legacyRoutes = [
-  "/", "/features/", "/features/leveldb-storage/", "/features/persistent-storage/", "/features/in-memory-cache/",
-  "/features/ttl-expiration/", "/features/batch-operations/", "/features/strings/", "/features/hashes/",
-  "/features/lists/", "/features/sets/", "/features/sorted-sets/", "/features/bit-operations/", "/features/geospatial/",
-  "/features/json/", "/features/streams/", "/features/publish-subscribe/", "/protocols/", "/api/", "/grpc/",
-  "/rest-api/", "/resp/", "/security/", "/security/tls/", "/security/authentication/", "/cli/", "/dashboard/",
-  "/sdks/", "/sdks/nodejs/", "/architecture/", "/performance/", "/monitoring/", "/use-cases/",
-  "/use-cases/redis-alternative/", "/use-cases/caching/", "/guides/how-to-install-ssdiskdb/",
-  "/guides/how-to-set-ttl-in-ssdiskdb/", "/guides/how-to-use-pubsub/", "/guides/how-to-connect-ssdiskdb-using-grpc/",
-  "/guides/how-to-use-http-api/", "/guides/how-to-enable-tls/", "/guides/how-to-run-ssdiskdb-with-docker/",
-  "/guides/how-to-store-json/", "/guides/how-to-use-ssdiskdb-as-cache/", "/troubleshooting/ttl-not-working/",
-  "/troubleshooting/connection-refused/", "/questions/what-is-ssdiskdb/", "/questions/is-ssdiskdb-a-redis-alternative/",
-  "/questions/does-ssdiskdb-support-ttl/", "/questions/does-ssdiskdb-support-https/",
-  "/questions/how-does-ssdiskdb-store-data/", "/questions/how-to-connect-ssdiskdb/", "/guides/how-to-use-hashes/",
-  "/guides/", "/questions/", "/troubleshooting/", "/developer-tools/",
-];
-// /ai/ is the integration guide for AI coding agents ("read https://ssdiskdb.js.org/ai/ and integrate it").
-// Pages added since: the language entry points, the API reference and the operations guides.
-const currentRoutes = [
-  "/sdks/python/", "/sdks/go/", "/guides/get-started-python/", "/guides/get-started-go/",
-  "/api/strings/", "/api/counters/", "/api/keys/", "/api/hashes/", "/api/lists/", "/api/sets/", "/api/sorted-sets/",
-  "/api/transactions/", "/api/json/", "/api/streams/", "/api/geospatial/", "/api/bits/", "/api/distinct-counters/",
-  "/api/server/", "/guides/run-in-background/", "/guides/backup-to-s3/", "/features/backup-restore/",
-  "/guides/migrate-from-redis/", "/redis-alternative/", "/developer/", "/go/", "/python/", "/nodejs/", "/bun/", "/deno/", "/commands/", "/commands/hgetall/", "/commands/zincrby/", "/how-to/", "/how-to/go/rate-limit-requests/", "/how-to/python/build-a-job-queue/", "/how-to/nodejs/store-user-sessions/",
-];
-const routes = [...legacyRoutes, ...currentRoutes, "/reference/", "/ai/"];
-
 const failures = [];
 const fail = (message) => failures.push(message);
-const read = (file) => readFileSync(join(build, file), "utf8");
+const read = (file) => (existsSync(join(build, file)) ? readFileSync(join(build, file), "utf8") : (fail(`${file} is missing`), ""));
+const page = (route) => read(join(route, "index.html"));
 
-if (!existsSync(build)) {
-  console.error("check-site: build/ is missing; run `docusaurus build` first.");
-  process.exit(1);
+// The pages of this site. Add new ones; a page that goes away needs a redirect.
+const here = [
+  "/", "/install/", "/connect/", "/nodejs/", "/bun/", "/deno/", "/browser/", "/typescript/",
+  "/examples/", "/examples/cache/", "/examples/transactions/", "/how-to/nodejs/store-user-sessions/", "/how-to/nodejs/build-a-job-queue/",
+  "/how-to/nodejs/build-a-leaderboard/", "/how-to/nodejs/rate-limit-requests/", "/how-to/nodejs/count-unique-visitors/", "/how-to/nodejs/record-an-event-log/",
+  "/frameworks/", "/frameworks/express/", "/frameworks/fastify/", "/frameworks/nextjs/", "/frameworks/nestjs/", "/frameworks/hono/",
+  "/api/", "/api/client/", "/api/queues/", "/api/messaging/", "/api/locks/", "/api/strings/", "/api/counters/", "/api/keys/", "/api/hashes/",
+  "/api/lists/", "/api/sets/", "/api/sorted-sets/", "/api/transactions/", "/api/rate-limiting/", "/api/json/", "/api/streams/", "/api/geospatial/",
+  "/api/bits/", "/api/distinct-counters/", "/api/server/", "/guides/upgrade-to-1-0/", "/embedded/"
+];
+const sitemap = read("sitemap.xml");
+for (const route of here) {
+  if (!page(route).includes(`rel="canonical" href="${JS_SITE}${route}"`)) fail(`${route}: no page, or not the right canonical link`);
+  if (!sitemap.includes(`<loc>${JS_SITE}${route}</loc>`)) fail(`${route}: not in sitemap.xml`);
 }
-
-const sitemap = existsSync(join(build, "sitemap.xml")) ? read("sitemap.xml") : "";
-if (!sitemap) fail("sitemap.xml is missing");
-
-for (const route of routes) {
-  const file = join(route.slice(1), "index.html");
-  if (!existsSync(join(build, file))) {
-    fail(`${route}: no page (expected build/${file})`);
-    continue;
-  }
-  const html = read(file);
-  const canonical = html.match(/<link[^>]+rel="canonical"[^>]+href="([^"]+)"/)?.[1];
-  if (canonical !== `${origin}${route}`) fail(`${route}: canonical is ${canonical ?? "missing"}`);
-  const description = html.match(/<meta[^>]+name="description"[^>]+content="([^"]*)"/)?.[1] ?? "";
-  if (description.length < 50) fail(`${route}: meta description is missing or too short`);
-  if (!/<title[^>]*>[^<]{10,}<\/title>/.test(html)) fail(`${route}: <title> is missing or too short`);
-  if (!/property="og:image"[^>]+content="https:\/\/ssdiskdb\.js\.org\/images\/og-image\.png"/.test(html)) fail(`${route}: og:image is missing`);
-  if (!sitemap.includes(`<loc>${origin}${route}</loc>`)) fail(`${route}: not in sitemap.xml`);
+let moved = 0;
+for (const route of published.filter((route) => !here.includes(route))) {
+  moved++;
+  if (!page(route).includes(`rel="canonical" href="${movedTo(route)}"`)) fail(`${route}: does not lead to ${movedTo(route)}`);
+  if (sitemap.includes(`<loc>${JS_SITE}${route}</loc>`)) fail(`${route}: moved, but still in sitemap.xml`);
 }
+if (moved < 200) fail(`only ${moved} moved pages: scripts/published-urls.json is not complete`);
+
+// Every public method of the client has a place in the reference.
+const types = readFileSync(join(root, "../node-sdk/src/types.ts"), "utf8");
+const client = types.slice(types.indexOf("export interface SSDiskDBClient {"));
+const reference = readdirSync(join(root, "content/api")).filter((name) => name.endsWith(".md")).map((name) => readFileSync(join(root, "content/api", name), "utf8")).join("\n");
+const methods = [...new Set([...client.slice(0, client.indexOf("\n}")).matchAll(/^  ([a-zA-Z]+)[<(]/gm)].map((match) => match[1]))];
+for (const method of methods) if (!new RegExp(`\\{#${method}\\}|\`${method}[(\`]`).test(reference)) fail(`content/api: ${method} is not documented`);
 
 if (read("CNAME").trim() !== "ssdiskdb.js.org") fail("CNAME must be ssdiskdb.js.org");
-// `curl -fsSL https://ssdiskdb.js.org/install.sh | bash` is the documented installer URL.
-for (const script of ["install.sh", "docker-install.sh", "install.ps1"]) {
-  if (!existsSync(join(build, script)) || !(script.endsWith(".ps1") || read(script).startsWith("#!"))) fail(`${script} must be served from the site root`);
-}
-if (!read("robots.txt").includes(`Sitemap: ${origin}/sitemap.xml`)) fail("robots.txt must point at the sitemap");
-// llms.txt (https://llmstxt.org) is where AI tools look first; it must lead to the agent guide.
-if (!existsSync(join(build, "llms.txt")) || !read("llms.txt").startsWith("# SSDiskDB") || !read("llms.txt").includes(`${origin}/ai/`)) {
-  fail("llms.txt must be served from the site root and link to /ai/");
-}
-const home = read("index.html");
-for (const link of ["https://www.npmjs.com/package/@manojgowdain/ssdiskdb", "https://jsr.io/@manojgowdain/ssdiskdb", "https://pypi.org/project/ssdiskdb/", "https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go", "/guides/get-started-python/", "/guides/get-started-go/", "/ai/"]) {
-  if (!home.includes(link)) fail(`home page must link to ${link}`);
-}
+for (const script of ["install.sh", "docker-install.sh", "install.ps1"]) read(script); // documented installer URLs
+if (!page("/guides/upgrade-to-1-0/").includes('id="node-sdk"')) fail("/guides/upgrade-to-1-0/#node-sdk is in the client's error message and must exist");
+if (!read("robots.txt").includes(`Sitemap: ${JS_SITE}/sitemap.xml`)) fail("robots.txt must point at the sitemap");
+if (!read("llms.txt").includes(`${WEBSITE}/docs/ai/`)) fail("llms.txt must link to the guide for AI agents");
 
 if (failures.length) {
   console.error(`check-site: ${failures.length} problem(s)\n- ${failures.join("\n- ")}`);
   process.exit(1);
 }
-console.log(`check-site: ${routes.length} routes present with canonical URLs, descriptions and sitemap entries.`);
+console.log(`check-site: ${here.length} pages, ${moved} moved pages and ${methods.length} client methods are fine`);

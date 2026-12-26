@@ -165,3 +165,16 @@ test("the browser entry loads no gRPC code", () => {
   assert.equal(pkg.exports["."].browser.default, "./dist/esm/browser.js");
   assert.equal(Object.keys(pkg.exports["."])[0], "browser", "bundlers must see the browser condition first");
 });
+
+test("Redis-style transactions are refused with what to use instead, on both transports", async (t) => {
+  const { HttpSSDiskDBClient, GrpcSSDiskDBClient } = sdk;
+  const http = new HttpSSDiskDBClient("http://127.0.0.1:1", K, "app");
+  const grpc = new GrpcSSDiskDBClient({ target: "127.0.0.1:1", apiKey: K, serverId: "app" });
+  t.after(() => Promise.all([http.close(), grpc.close()]));
+  for (const client of [http, grpc]) {
+    for (const method of ["multi", "exec", "discard", "watch", "unwatch"]) {
+      await assert.rejects(client[method]([]), (error) => error.message.startsWith(`${method}() is not available`) && /atomic\(\)/.test(error.message));
+    }
+    for (const method of ["pubsubChannels", "pubsubNumsub"]) await assert.rejects(client[method]("a"), /Redis library/);
+  }
+});

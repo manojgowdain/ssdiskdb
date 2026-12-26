@@ -1,7 +1,9 @@
 import type { Config } from "@docusaurus/types";
 import type * as Preset from "@docusaurus/preset-classic";
 import { themes as prismThemes } from "prism-react-renderer";
+import movedPages from "./plugins/moved-pages.mjs";
 import structuredData from "./plugins/structured-data.mjs";
+import { WEBSITE } from "./website.mjs";
 
 const repository = "https://github.com/manojgowdain/ssdiskdb";
 const origin = "https://ssdiskdb.js.org";
@@ -21,16 +23,16 @@ const website = {
   "@type": "WebSite",
   "@id": `${origin}/#website`,
   name: "SSDiskDB",
-  alternateName: "SSDiskDB documentation",
+  alternateName: "SSDiskDB for JavaScript",
   url: `${origin}/`,
-  description: "Documentation and articles for SSDiskDB, a disk-first key-value database built on LevelDB with intelligent caching and Redis-compatible connectivity.",
+  description: "JavaScript and TypeScript documentation for SSDiskDB: install, examples, frameworks and the client API.",
   publisher: { "@id": `${origin}/#organization` },
   inLanguage: "en",
 };
 
 const config: Config = {
   title: "SSDiskDB",
-  tagline: "Persistent Storage. Intelligent Caching.",
+  tagline: "The JavaScript and TypeScript client.",
   favicon: "images/favicon.ico",
   url: "https://ssdiskdb.js.org",
   baseUrl: "/",
@@ -64,37 +66,14 @@ const config: Config = {
           // lastmod and TechArticle dateModified.
           showLastUpdateTime: true,
         },
-        blog: {
-          path: "blog",
-          routeBasePath: "blog",
-          blogTitle: "SSDiskDB Blog: Disk Caching and Node.js Storage",
-          blogDescription: "Technical articles about SSDiskDB: persistent disk-based caching for Node.js, TTLs, sorted sets, backups, transactions and moving from Redis, with tested code.",
-          blogSidebarTitle: "All articles",
-          blogSidebarCount: "ALL",
-          postsPerPage: "ALL",
-          archiveBasePath: null,
-          showReadingTime: true,
-          authorsMapPath: "authors.yml",
-          tags: "tags.yml",
-          onInlineTags: "throw",
-          onInlineAuthors: "throw",
-          onUntruncatedBlogPosts: "throw",
-          editUrl: `${repository}/edit/main/docs/`,
-          feedOptions: {
-            type: ["rss", "atom"],
-            title: "SSDiskDB Blog",
-            description: "Technical articles about SSDiskDB and disk-based caching, with examples in Node.js, Python, Go, Redis clients and curl.",
-            copyright: "SSDiskDB contributors, Apache-2.0",
-          },
-        },
+        blog: false, // the blog is on the website
         theme: { customCss: "./src/css/custom.css" },
         sitemap: {
           filename: "sitemap.xml",
           lastmod: "date",
           changefreq: null,
           priority: null,
-          // Internal search results and thin listing pages are not landing pages.
-          ignorePatterns: ["/search/**", "/blog/tags/**", "/blog/page/**", "/blog/archive/**", "/blog/authors/**"],
+          ignorePatterns: ["/search/**"],
         },
       } satisfies Preset.Options,
     ],
@@ -105,9 +84,7 @@ const config: Config = {
       "@easyops-cn/docusaurus-search-local",
       {
         hashed: true,
-        indexBlog: true,
-        blogRouteBasePath: "/blog",
-        blogDir: "blog",
+        indexBlog: false,
         docsRouteBasePath: "/",
         docsDir: "content",
         indexPages: true,
@@ -117,7 +94,7 @@ const config: Config = {
     ],
   ],
 
-  plugins: [structuredData],
+  plugins: [structuredData, movedPages],
 
   headTags: [
     { tagName: "script", attributes: { type: "application/ld+json" }, innerHTML: JSON.stringify(organization) },
@@ -134,50 +111,22 @@ const config: Config = {
       { name: "twitter:card", content: "summary_large_image" },
     ],
     colorMode: { respectPrefersColorScheme: true },
-    // Remove when the 1.0 packages are published.
     announcementBar: {
-      id: "ssdiskdb-1-0-preview",
-      content: 'SSDiskDB 1.0, with a Rust engine, is in <a href="/ssdiskdb-1-0/">preview</a>. The npm package is now 1.0, a client only. For the 0.5 server or a database inside your app, install @manojgowdain/ssdiskdb@0.5.',
+      id: "ssdiskdb-1-0-client",
+      content: 'The npm package is now 1.0, a client for an SSDiskDB server. Do you need a database inside your app? See <a href="/embedded/">0.5</a>.',
       isCloseable: true,
     },
     navbar: {
       title: "SSDiskDB",
       logo: { alt: "SSDiskDB logo", src: "images/logo-64.png", width: 32, height: 32 },
       items: [
-        {
-          type: "dropdown",
-          label: "Get started",
-          position: "left",
-          to: "/guides/how-to-install-ssdiskdb/",
-          items: [
-            { to: "/guides/how-to-install-ssdiskdb/", label: "Install the server" },
-            { to: "/guides/install-1-0/", label: "Try 1.0 (Rust preview)" },
-            { to: "/nodejs/", label: "Node.js" },
-            { to: "/python/", label: "Python" },
-            { to: "/go/", label: "Go" },
-            { to: "/bun/", label: "Bun" },
-            { to: "/deno/", label: "Deno" },
-            { to: "/rest-api/", label: "Any language (HTTP)" },
-            { to: "/resp/", label: "Redis libraries" },
-          ],
-        },
-        { to: "/guides/", label: "Guides", position: "left", activeBaseRegex: "^/guides/" },
-        { to: "/features/", label: "Features", position: "left", activeBaseRegex: "^/features/" },
+        { to: "/install/", label: "Get started", position: "left" },
+        { to: "/examples/", label: "Examples", position: "left" },
+        { to: "/frameworks/", label: "Frameworks", position: "left" },
         { to: "/api/", label: "API", position: "left" },
-        { to: "/reference/", label: "Reference", position: "left" },
-        { to: "/blog/", label: "Blog", position: "left" },
-        { to: "/ai/", label: "For AI agents", position: "right" },
-        {
-          type: "dropdown",
-          label: "Packages",
-          position: "right",
-          items: [
-            { href: "https://www.npmjs.com/package/@manojgowdain/ssdiskdb", label: "npm (Node.js)" },
-            { href: "https://pypi.org/project/ssdiskdb/", label: "PyPI (Python)" },
-            { href: "https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go", label: "pkg.go.dev (Go)" },
-            { href: "https://jsr.io/@manojgowdain/ssdiskdb", label: "JSR (Deno)" },
-          ],
-        },
+        { href: `${WEBSITE}/docs/`, label: "All SSDiskDB docs", position: "right" },
+        { href: "https://www.npmjs.com/package/@manojgowdain/ssdiskdb", label: "npm", position: "right" },
+        { href: "https://jsr.io/@manojgowdain/ssdiskdb", label: "JSR", position: "right" },
         { href: repository, label: "GitHub", position: "right" },
       ],
     },
@@ -185,53 +134,40 @@ const config: Config = {
       style: "dark",
       links: [
         {
-          title: "Learn",
+          title: "JavaScript",
           items: [
-            { label: "Get started", to: "/guides/how-to-install-ssdiskdb/" },
-            { label: "SSDiskDB 1.0", to: "/ssdiskdb-1-0/" },
-            { label: "Benchmarks", to: "/architecture/benchmarks/" },
-            { label: "Guides", to: "/guides/" },
-            { label: "Security", to: "/security/" },
-            { label: "Reference", to: "/reference/" },
-            { label: "For AI agents", to: "/ai/" },
-            { label: "Questions", to: "/questions/" },
-            { label: "Blog", to: "/blog/" },
-            { label: "Redis alternative", to: "/redis-alternative/" },
-            { label: "Migrate from Redis", to: "/guides/migrate-from-redis/" },
+            { label: "Install", to: "/install/" },
+            { label: "Examples", to: "/examples/" },
+            { label: "Frameworks", to: "/frameworks/" },
+            { label: "API reference", to: "/api/" },
+            { label: "Upgrade to 1.0", to: "/guides/upgrade-to-1-0/" },
           ],
         },
         {
-          title: "Interfaces",
+          title: "SSDiskDB",
           items: [
-            { label: "API reference", to: "/api/" },
-            { label: "HTTP API", to: "/rest-api/" },
-            { label: "gRPC", to: "/grpc/" },
-            { label: "Redis protocol", to: "/resp/" },
-            { label: "Python and Go", to: "/sdks/" },
-            { label: "CLI", to: "/cli/" },
-            { label: "Dashboard", to: "/dashboard/" },
+            { label: "Website", href: `${WEBSITE}/` },
+            { label: "Install a server", href: `${WEBSITE}/install/` },
+            { label: "All documentation", href: `${WEBSITE}/docs/` },
+            { label: "Blog", href: `${WEBSITE}/blog/` },
           ],
         },
         {
           title: "Project",
           items: [
             { label: "npm package", href: "https://www.npmjs.com/package/@manojgowdain/ssdiskdb" },
-            { label: "PyPI package", href: "https://pypi.org/project/ssdiskdb/" },
-            { label: "Go module", href: "https://pkg.go.dev/github.com/manojgowdain/ssdiskdb-go" },
             { label: "JSR package", href: "https://jsr.io/@manojgowdain/ssdiskdb" },
             { label: "Source and issues", href: repository },
-            { label: "Blog: SSD/NVMe caching", href: "https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching" },
-            { label: "About the developer", to: "/developer/" },
             { label: "Apache-2.0 license", href: `${repository}/blob/main/LICENSE` },
           ],
         },
       ],
-      copyright: `SSDiskDB documentation. Feature status reflects the repository implementation, not a compatibility certification. Licensed under Apache-2.0.`,
+      copyright: "SSDiskDB is open source, under the Apache-2.0 license.",
     },
     prism: {
       theme: prismThemes.github,
       darkTheme: prismThemes.dracula,
-      additionalLanguages: ["bash", "protobuf", "yaml", "json"],
+      additionalLanguages: ["bash", "json"],
     },
     tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 },
   } satisfies Preset.ThemeConfig,

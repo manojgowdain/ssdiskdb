@@ -8,7 +8,7 @@
   <version>1.0.0</version>
   <name>SSDiskDB client</name>
   <description>Client for SSDiskDB, a disk-based key-value database with Redis-like data types</description>
-  <url>https://ssdiskdb.js.org</url>
+  <url>https://ssdiskdb.manojgowda.in</url>
   <licenses>
     <license>
       <name>Apache-2.0</name>

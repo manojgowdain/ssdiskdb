@@ -58,7 +58,7 @@ export function EngineComparison({ live }: { live?: { operationsPerSecond?: numb
       </div>
       <p className="muted small">
         The table is a published benchmark, not a measurement of this server: {system.cpu}, {system.date}, median of {system.runs} runs,
-        the clients on the same computer. <a href="https://ssdiskdb.js.org/architecture/benchmarks/" target="_blank" rel="noreferrer">How it was measured</a>
+        the clients on the same computer. <a href="https://ssdiskdb.manojgowda.in/docs/architecture/benchmarks/" target="_blank" rel="noreferrer">How it was measured</a>
       </p>
     </>
   );

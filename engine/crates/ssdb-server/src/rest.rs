@@ -287,7 +287,7 @@ async fn execute(
                 .into_response());
         }
         let entries:Vec<_>=crate::catalog::data_operations().map(|op|serde_json::json!({"name":op.name,"methods":if op.read_only{vec!["GET","POST"]}else{vec!["POST"]},"category":if let Some(c)=crate::added::category(&op.name){serde_json::json!(c)}else{spec()["paths"][format!("/v1/{}",op.name)]["post"]["tags"][0].clone()},"example":if crate::added::category(&op.name).is_some(){serde_json::from_str(crate::added::example(&op.name)).unwrap_or_default()}else{spec()["paths"][format!("/v1/{}",op.name)]["post"]["requestBody"]["content"]["application/json"]["example"].clone()}})).collect();
-        return Ok(axum::Json(serde_json::json!({"documentation":"https://ssdiskdb.js.org/rest-api/","openapi":"/v1/openapi.json","operations":entries})).into_response());
+        return Ok(axum::Json(serde_json::json!({"documentation":"https://ssdiskdb.manojgowda.in/docs/rest-api/","openapi":"/v1/openapi.json","operations":entries})).into_response());
     }
     let (claim, key) = credentials(headers);
     let key=key.filter(|s|!s.is_empty()).ok_or_else(||error(StatusCode::UNAUTHORIZED,"Send your server ID and API key: Authorization: Bearer <api-key> with X-Server-Id, or Basic authentication"))?;

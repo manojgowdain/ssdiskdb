@@ -1,4 +1,6 @@
-// Writes the API reference (content/api/*.mdx and the table in content/api/index.mdx).
+// Writes the API reference of https://ssdiskdb.manojgowda.in into a checkout of ssdiskdb/website
+// (content/api/*.mdx, the table in content/api/index.mdx, and content/commands/).
+// The JavaScript reference of this site is written by generate-js-api.mjs.
 //
 // Every example in api-examples.mjs runs against a real server over HTTP, the
 // Redis protocol, gRPC, HTTP RPC, the CLI and the Node.js and Python clients.
@@ -15,12 +17,17 @@ import net from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { websiteFolder, websitePath } from "../website.mjs";
 import { inspect, promisify } from "node:util";
 import { EXAMPLES, PAGES } from "./api-examples.mjs";
 
 const run = promisify(execFile);
 const docs = join(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = join(docs, "..");
+const website = websiteFolder();
+// Links are written as /api/..., and the website has these pages below /docs/.
+const links = (text) => text.replace(/(\]\(|href="|to=")(\/[^)"\s]*)/g, (_, start, path) => start + (path.startsWith("/docs/") ? path : websitePath(path)));
+const writePage = (path, text) => writeFileSync(path, links(text));
 const requireFromSdk = createRequire(join(repo, "legacy", "node-0.x", "package.json"));
 const { connect } = requireFromSdk("./dist/cjs/core/index.js");
 const { DATA_OPERATIONS, getDataOperation } = requireFromSdk("./dist/cjs/core/operation-catalog.js");
@@ -147,7 +154,7 @@ const { stdout } = await run(python, ["-c", `
 import json, sys
 sys.stdout.reconfigure(encoding="utf-8")
 import ssdiskdb
-db = ssdiskdb.connect(sys.argv[2])
+db = ssdiskdb.connect(sys.argv[2], transport="http")
 out = {}
 for item in json.load(open(sys.argv[1], encoding="utf-8")):
     db.flush()
@@ -230,11 +237,11 @@ ${fence("json", '{"status":"ok","service":"ssdiskdb"}', "Answer")}
 Backups, compaction, integrity checks and restores are not data operations, so a server ID cannot call them. Use the [dashboard](/dashboard/), the [command line](/cli/) or the [Node.js API](/sdks/nodejs/) on the machine that has the data.
 `;
 
-const out = join(docs, "content", "api");
+const out = join(website, "content", "api");
 mkdirSync(out, { recursive: true });
 PAGES.forEach((page, index) => {
   const keywords = [...page.ops.slice(0, 4).map((name) => `SSDiskDB ${name}`), `${page.label} API`, `${page.label.toLowerCase()} over HTTP`];
-  writeFileSync(join(out, `${page.file}.mdx`), `---
+  writePage(join(out, `${page.file}.mdx`), `---
 title: "${page.title}"
 description: "${page.description}"
 keywords: ${JSON.stringify(keywords)}
@@ -266,15 +273,15 @@ const table = PAGES.map((page) => `### [${page.label}](/api/${page.file}/) {#${p
 | --- | --- |
 ${page.ops.map((name) => `| [\`${name}\`](/api/${page.file}/#${name}) | ${prose(OPERATION_DOCS[name].summary.replace(/\|/g, "\\|").split(/(?<=\.) /)[0])} |`).join("\n")}
 `).join("\n");
-writeFileSync(index, `${text.slice(0, start)}${marks[0]}\n\n${table}\n${text.slice(end)}`);
+writePage(index, `${text.slice(0, start)}${marks[0]}\n\n${table}\n${text.slice(end)}`);
 
 // --- One page per operation: /commands/<name>/ ---------------------------------
 // Aliases ("The same as del.") get no page of their own: they are named on the page
 // of the operation they stand for, so no two pages say the same thing.
-const commands = join(docs, "content", "commands");
+const commands = join(website, "content", "commands");
 rmSync(commands, { recursive: true, force: true });
 mkdirSync(commands, { recursive: true });
-writeFileSync(join(commands, "_category_.json"), `${JSON.stringify({ label: "Commands A–Z", position: 3.6, collapsed: true, link: { type: "doc", id: "commands/index" } }, null, 2)}\n`);
+writePage(join(commands, "_category_.json"), `${JSON.stringify({ label: "Commands A–Z", position: 3.6, collapsed: true, link: { type: "doc", id: "commands/index" } }, null, 2)}\n`);
 const pageOf = Object.fromEntries(PAGES.flatMap((page) => page.ops.map((name) => [name, page])));
 const firstSentence = (name) => OPERATION_DOCS[name].summary.split(/(?<=\.) /)[0];
 const aliasesOf = (name) => Object.entries(ALIASES).filter(([, target]) => target === name).map(([alias]) => alias);
@@ -313,7 +320,7 @@ for (const name of commandNames) {
   const aliases = aliasesOf(name);
   const related = page.ops.filter((other) => other !== name && !ALIASES[other]);
   const keywords = [`SSDiskDB ${name}`, `${name} Node.js`, `${name} Python`, `${name} Go`, ...(redisName ? [`Redis ${redisName}`] : []), `${page.label} API`];
-  writeFileSync(join(commands, `${name}.mdx`), `---
+  writePage(join(commands, `${name}.mdx`), `---
 title: ${JSON.stringify(commandTitle(name))}
 description: ${JSON.stringify(commandDescription(name))}
 keywords: ${JSON.stringify(keywords)}
@@ -353,7 +360,7 @@ ${related.map((other) => `| [\`${other}\`](/commands/${other}/) | ${prose(firstS
 }
 
 const letters = [...new Set(commandNames.map((name) => name[0].toUpperCase()))];
-writeFileSync(join(commands, "index.mdx"), `---
+writePage(join(commands, "index.mdx"), `---
 title: "SSDiskDB Commands A–Z: Every Operation"
 description: "Every SSDiskDB operation from append to zset on its own page, with examples in Node.js, Python, Go, Redis, curl, gRPC and the CLI, and the real answers."
 keywords: ["SSDiskDB commands", "SSDiskDB operations list", "SSDiskDB command reference", "Redis commands in SSDiskDB"]

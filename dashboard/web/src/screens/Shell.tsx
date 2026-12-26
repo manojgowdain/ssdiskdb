@@ -86,7 +86,7 @@ export function Shell() {
                       <Icon name={item.icon} />{item.label}
                     </a>
                   ))}
-                  {group === "You" && <a href="https://ssdiskdb.js.org/" target="_blank" rel="noreferrer"><Icon name="docs" />Documentation<Icon name="external" size={13} /></a>}
+                  {group === "You" && <a href="https://ssdiskdb.manojgowda.in/docs/" target="_blank" rel="noreferrer"><Icon name="docs" />Documentation<Icon name="external" size={13} /></a>}
                 </div>
               );
             })}

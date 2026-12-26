@@ -22,3 +22,9 @@ suite("rust-sdk: fmt, clippy, codegen check and tests", { cwd: "rust-sdk", needs
   ] });
 suite("java-sdk: mvn verify", { cwd: "java-sdk", needs: [process.env.CONFORMANCE_MAVEN || "mvn"], minutes: 20, tags: ["@sdk", "@java"],
   steps: [{ command: process.env.CONFORMANCE_MAVEN || "mvn", args: ["-q", "-B", "verify"] }] });
+// In this file, so that no other suite tests the packages while they are rebuilt.
+suite("docs: examples, frameworks and API reference", { cwd: "docs", needs: ["npm"], minutes: 20, tags: ["@docs", "@node"],
+  steps: [
+    ...["node-sdk", "legacy/node-0.x"].map((cwd) => ({ command: "npm", args: ["run", "build"], cwd })),
+    ...["api:reference -- --check", "check:examples", "check:frameworks"].map((script) => ({ command: "npm", args: ["run", ...script.split(" ")] })),
+  ] });

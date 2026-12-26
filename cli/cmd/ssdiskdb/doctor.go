@@ -207,7 +207,7 @@ func checkListeners(ctx context.Context, report *findings, l *pb.Listeners) {
 	secure := l.GetHttp().GetTls() && l.GetGrpc().GetTls()
 	ip := net.ParseIP(host)
 	private := ip != nil && ip.IsPrivate()
-	const enable = "turn on TLS (https://ssdiskdb.js.org/security/tls/), or listen on this machine only: --host 127.0.0.1"
+	const enable = "turn on TLS (https://ssdiskdb.manojgowda.in/docs/security/tls/), or listen on this machine only: --host 127.0.0.1"
 	switch {
 	case secure:
 		checkCertificate(ctx, report, dial, time.Now())
@@ -265,7 +265,7 @@ func checkCertificate(ctx context.Context, report *findings, dial string, now ti
 	defer func() { _ = conn.Close() }()
 	expires := conn.(*tls.Conn).ConnectionState().PeerCertificates[0].NotAfter
 	days := int(expires.Sub(now).Hours() / 24)
-	const renew = "renew it, set the new one, then restart the engine (https://ssdiskdb.js.org/security/tls/)"
+	const renew = "renew it, set the new one, then restart the engine (https://ssdiskdb.manojgowda.in/docs/security/tls/)"
 	switch {
 	case !now.Before(expires):
 		report.problem("tls", "the certificate expired on "+expires.Format(time.DateOnly), renew)
@@ -370,7 +370,7 @@ func checkConnection(ctx context.Context, report *findings, address string) {
 	report.ok("connection", "the key works; connecting took %.1f ms, the next request %.1f ms (keep one connection open in your app)",
 		milliseconds(first), milliseconds(time.Since(start)))
 	if openText(address) {
-		report.warn("network", "this connection is not encrypted: the key and data can be read on the way", "turn on TLS on the server: https://ssdiskdb.js.org/security/tls/")
+		report.warn("network", "this connection is not encrypted: the key and data can be read on the way", "turn on TLS on the server: https://ssdiskdb.manojgowda.in/docs/security/tls/")
 	}
 }
 

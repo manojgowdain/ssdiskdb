@@ -1,4 +1,4 @@
-// The REST examples of docs/content/protocols/rest-api.md, with plain fetch and
+// The REST examples of the website page content/protocols/rest-api.md, with plain fetch and
 // no SDK, on Node, Bun or Deno; then the same data read back through the SDK
 // over gRPC, which shows both protocols share one namespace.
 //   <runtime> rest.mjs <client-module-url> <http-base-url> <server-id> <api-key> <grpc-uri>

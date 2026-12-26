@@ -3,6 +3,7 @@ import * as protoLoader from "@grpc/proto-loader";
 import type { SSDiskDBClient, SetOptions, MSetEntry, BatchOperation, ScanOptions, ScanResult, StatsSnapshot, PubSubSubscription } from "../types.ts";
 import { SSDISKDB_PROTO_JSON } from "./proto-schema.generated.ts";
 import { decodeValue, encodeValue } from "./value.ts";
+import { noPubSubInspection, noTransactions } from "../unsupported.ts";
 import { fromWire, toWire } from "../wire-json.ts";
 import { Queue, Topic, Lock, withLock as runWithLock, electLeader as startElection, type Caller, type LockOptions, type Lease, type Election } from "../helpers.ts";
 
@@ -208,10 +209,6 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
     return fromWire(JSON.parse(response.resultJson || "{\"$ssdb\":\"undefined\"}"));
   }
 
-  private unsupported(method: string): never {
-    throw new Error(`${method} is not implemented by the gRPC transport yet`);
-  }
-
   async setnx(...args: any[]): Promise<number> { return this.invoke("setnx", args); }
   async getset(...args: any[]): Promise<any> { return this.invoke("getset", args); }
   async append(...args: any[]): Promise<number> { return this.invoke("append", args); }
@@ -267,11 +264,11 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
   async smembers(...args: any[]): Promise<any[]> { return this.invoke("smembers", args); }
   async sismember(...args: any[]): Promise<boolean> { return this.invoke("sismember", args); }
   async scard(...args: any[]): Promise<number> { return this.invoke("scard", args); }
-  async multi(): Promise<true> { return this.unsupported("MULTI"); }
-  async exec(): Promise<any[]> { return this.unsupported("EXEC"); }
-  async discard(): Promise<true> { return this.unsupported("DISCARD"); }
-  async watch(): Promise<true> { return this.unsupported("WATCH"); }
-  async unwatch(): Promise<true> { return this.unsupported("UNWATCH"); }
+  async multi(): Promise<true> { return noTransactions("multi"); }
+  async exec(): Promise<any[]> { return noTransactions("exec"); }
+  async discard(): Promise<true> { return noTransactions("discard"); }
+  async watch(): Promise<true> { return noTransactions("watch"); }
+  async unwatch(): Promise<true> { return noTransactions("unwatch"); }
   /** Publishes on a subject; returns how many subscribers received it. */
   async publish(subject: string, message: string): Promise<number> {
     return (await this.rpc("publish", { subject, payload: Buffer.from(message) })).receivers;
@@ -319,8 +316,8 @@ export class GrpcSSDiskDBClient implements SSDiskDBClient {
     }
     return closed;
   }
-  async pubsubChannels(): Promise<string[]> { return this.unsupported("PUBSUB CHANNELS"); }
-  async pubsubNumsub(): Promise<number> { return this.unsupported("PUBSUB NUMSUB"); }
+  async pubsubChannels(): Promise<string[]> { return noPubSubInspection("pubsubChannels"); }
+  async pubsubNumsub(): Promise<number> { return noPubSubInspection("pubsubNumsub"); }
   async setbit(...args: any[]): Promise<number> { return this.invoke("setbit", args); }
   async getbit(...args: any[]): Promise<number> { return this.invoke("getbit", args); }
   async bitcount(...args: any[]): Promise<number> { return this.invoke("bitcount", args); }

@@ -3,7 +3,7 @@
 > **1.0 is only a client: it needs a running SSDiskDB server.** To open a folder inside your
 > Node.js process, or to run the 0.5 server and its `ssdiskdb` command from npm, install 0.5:
 > `npm install @manojgowdain/ssdiskdb@0.5`. The 1.0 server is a
-> [preview](https://ssdiskdb.js.org/ssdiskdb-1-0/); see the
+> [preview](https://ssdiskdb.manojgowda.in/docs/ssdiskdb-1-0/); see the
 > [upgrade guide](https://ssdiskdb.js.org/guides/upgrade-to-1-0/).
 
 [![CI](https://github.com/manojgowdain/ssdiskdb/actions/workflows/ci.yml/badge.svg)](https://github.com/manojgowdain/ssdiskdb/actions/workflows/ci.yml)

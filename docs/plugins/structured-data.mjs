@@ -2,9 +2,9 @@
 // descriptions and last-update dates):
 //   - every documentation page: TechArticle, with dateModified taken from the
 //     page's git-based "Last updated" time (genuine, never invented);
-//   - "/" and "/redis-alternative/": SoftwareApplication describing SSDiskDB.
+//   - "/": SoftwareApplication describing SSDiskDB.
 // Site-wide Organization and WebSite data come from headTags in
-// docusaurus.config.ts; blog posts get BlogPosting from Docusaurus itself.
+// docusaurus.config.ts.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { join } from "node:path";
 
@@ -17,12 +17,11 @@ export const softwareApplication = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "@id": SOFTWARE_ID,
-  name: "SSDiskDB",
-  description: "SSDiskDB is a disk-first key-value database built on LevelDB, offering persistent storage, intelligent caching, multiple data structures and Redis-compatible connectivity.",
+  name: "SSDiskDB client for JavaScript",
+  description: "The JavaScript and TypeScript client of SSDiskDB, an open-source key-value database that keeps its data on disk.",
   applicationCategory: "DeveloperApplication",
   applicationSubCategory: "Database",
-  operatingSystem: "Linux, macOS, Windows (Node.js 20 or later)",
-  softwareRequirements: "Node.js",
+  operatingSystem: "Linux, macOS, Windows",
   license: "https://www.apache.org/licenses/LICENSE-2.0",
   isAccessibleForFree: true,
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
@@ -57,10 +56,10 @@ export default function structuredDataPlugin() {
           }
           continue;
         }
-        if (!route.endsWith("/") || route.startsWith("/search/") || route.startsWith("/blog/") || route === "/blog") continue;
+        if (!route.endsWith("/") || route.startsWith("/search/")) continue;
         const file = join(outDir, route.slice(1), "index.html");
         if (!existsSync(file)) continue;
-        if (route === "/" || route === "/redis-alternative/") {
+        if (route === "/") {
           inject(file, softwareApplication);
           continue;
         }

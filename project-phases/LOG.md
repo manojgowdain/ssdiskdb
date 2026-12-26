@@ -11,6 +11,38 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-26 · Step 19.15: links, redirects and tests; clear errors for multi() · home
+- **Changed:** links in the READMEs, package metadata, CLI, dashboard and engine; CI job `docs`; `playwright/tests/suites/docs.spec.ts` and `sdks.spec.ts`. The website's Node.js, transactions and batch pages no longer promise MULTI/EXEC.
+- **Node client (user), not published:** `multi`, `exec`, `discard`, `watch`, `unwatch`, `pubsubChannels` and `pubsubNumsub` are deprecated, and their error names what to use (`atomic()` or a Redis library). They never worked over gRPC or HTTP. For the next npm version.
+- **Check:** full Playwright run: 110 passed, 2 failed, 4 skipped (three need Maven). Both failed suites were run again alone: 0.x package 288 of 288; dashboard web 104 of 105. `node-sdk` 19 of 19.
+- **Known:** `dashboard/web/src/pages/Keys.test.tsx` "counts down, and says never" passes or fails between equal runs on this busy PC: it waits only one second for the first page. The file is unchanged since `d5775e7`.
+- **Push (user):** the user asked for this work to be committed and pushed.
+
+## 2026-12-26 · Steps 19.9–19.14: complete docs on the website, ssdiskdb.js.org for JavaScript only · home
+- **Decision (user):** the complete docs, every language included, are on ssdiskdb.manojgowda.in; ssdiskdb.js.org has only JavaScript.
+- **19.9:** `ssdiskdb/website` commit `fb0064c`: all docs, language pages, blog and search. Live; every page of the old js.org sitemap has a counterpart.
+- **19.10–19.14, in `docs/`:** 45 pages: install, runtimes, 8 examples, 5 frameworks, API reference, upgrade, 0.5 embedded database. New scripts: `engine.mjs`, `generate-js-api.mjs`, `check-examples.mjs` (rewritten), `check-frameworks.mjs`.
+- **Check:** `npm run build` → 45 pages, 224 redirects, all 113 client methods documented, 0 SEO errors; `check:examples` → 22 programs, 0 failed; `check:frameworks` → 5 applications, 0 failed; `api:reference -- --check` → up to date; every redirect target is a live page.
+- **Found:** in the 1.0 Node client `multi`, `exec`, `discard`, `watch`, `unwatch`, `pubsubChannels` and `pubsubNumsub` always throw, over gRPC and HTTP, although they are in the types. The JavaScript docs say so. `geodist` for a missing member answers `undefined` over gRPC and throws over HTTP.
+- **Found:** keys of a 0.5 embedded database are not visible to a 1.0 client until they are renamed to `client:<server-id>:<key>`. The upgrade page has a script for it, tested with seven data types.
+- **Fixed:** `generate-api-reference.mjs` called the 0.5 HTTP port with the 1.0 Python client, which uses gRPC. It now writes the website's pages and reproduces them without a difference.
+- **Notes for next session:** CI needs `ssdiskdb/website` (public) for the benchmark page and the Python and Go examples. The branch `release-1.0.0` edits docs pages that are now on the website: make those edits there at the release. `docs/seo/keywords.mjs` still names pages that moved. The js.org blog feeds (`/blog/rss.xml`, `/blog/atom.xml`) end; XML cannot redirect.
+
+## 2026-12-26 · Steps 19.1–19.8: ssdiskdb.manojgowda.in is live · home
+- **Made:** the public repository `ssdiskdb/website` (nine pages, commit `f68fc84`), GitHub Pages from Actions with HTTPS enforced, and two Cloudflare records: `CNAME ssdiskdb` to `ssdiskdb.github.io` (DNS only) and the `TXT` record that verifies the domain for the organization.
+- **Check:** build, typecheck and 54 external links pass; the deploy workflow is green; every page answers 200 over HTTPS; the performance numbers equal the benchmark page, and `docs_page.py --check` passes. Seen in Chrome in light and dark; no page overflows at 390 px.
+- **Not run:** the Docker commands of the install page, because Docker was not running. Run them once.
+- **Notes for next session:** until 19.9 the Docs and Blog links lead to ssdiskdb.js.org.
+
+## 2026-12-26 · Phase 19 added: two websites (user) · home
+- **Changed:** `project-phases/phases/phase-19-websites.md` (16 steps), `STATUS.md`.
+- **Decision (user):** a new public repository `ssdiskdb/website` for `ssdiskdb.manojgowda.in`; `ssdiskdb.js.org` stays in this repository, for JavaScript only.
+
+## 2026-12-25 · Step 14.8: real-folder drill skipped (user), not ticked · home
+- **Decision (user):** no drill on a copy of a real 0.5 folder. The upgrade is proven on sample data only.
+- **Check:** CI and CodeQL are green on `cfaee88`.
+- **Left:** the Docker Hub secrets on GitHub, then the user's tag `v1.0.0`.
+
 ## 2026-12-25 · Steps 14.1, 14.3, 14.4, 14.5, 14.6: practice release green · home
 - **Check:** `bundles.yml` for the tag `v1.0.0-rc2` (`d5e6f31`), 23 of 23 jobs: bundles for five platforms; installs on Ubuntu, Debian, Fedora, Alpine (CLI) and Windows; upgrade from 0.5 on Linux, macOS and Windows; `.deb` and `.rpm` also under systemd on x64 and arm64; Homebrew on both Macs; a draft release with every file. 14.5: the Docker job of CI on the same commit.
 - **Notes for next session:** the draft `SSDiskDB 1.0.0-rc2` can be deleted after the release; do not publish it. Left in Phase 14: 14.8 (real folder, then the user's tag), 14.7 and 14.14 (local branch `release-1.0.0`).

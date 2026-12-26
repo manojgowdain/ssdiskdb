@@ -31,24 +31,6 @@
   margin: 1.5rem 0;
 }
 
-.pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pills a {
-  display: inline-block;
-  padding: 0.25rem 0.75rem;
-  border: 1px solid var(--ssdb-card-border);
-  border-radius: 999px;
-  background: var(--ssdb-soft);
-  font-size: 0.9rem;
-}
-
 .section {
   margin-bottom: 3rem;
 }
@@ -73,46 +55,4 @@
 
 .card p {
   margin: 0;
-}
-
-/* Five language cards share one row on laptops, then wrap evenly. */
-.languageGrid {
-  grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
-}
-
-.languageCard {
-  display: flex;
-  flex-direction: column;
-}
-
-.languageCard p {
-  flex: 1;
-}
-
-/* The install line sits at the bottom of each card and wraps anywhere rather than overflowing. */
-.install {
-  display: block;
-  margin-top: 0.9rem;
-  padding: 0.45rem 0.6rem;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  font-size: 0.78rem;
-  line-height: 1.5;
-  border-radius: 6px;
-}
-
-/* The developer's own note: set apart from the product copy around it. */
-.note {
-  padding: 1.25rem 1.5rem;
-  border-left: 4px solid var(--ifm-color-primary);
-  border-radius: var(--ifm-card-border-radius);
-  background: var(--ssdb-soft);
-}
-
-.note > :last-child {
-  margin-bottom: 0;
-}
-
-.signature {
-  font-style: italic;
 }

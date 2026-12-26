@@ -209,10 +209,15 @@ export interface AtomicResult {
 }
 
 export interface SSDiskDBClient {
+  /** @deprecated Always throws: a remote connection has no transaction session. Use {@link SSDiskDBClient.atomic}. */
   multi(): Promise<true>;
+  /** @deprecated Always throws: a remote connection has no transaction session. Use {@link SSDiskDBClient.atomic}. */
   exec(): Promise<any[]>;
+  /** @deprecated Always throws: a remote connection has no transaction session. Use {@link SSDiskDBClient.atomic}. */
   discard(): Promise<true>;
+  /** @deprecated Always throws: a remote connection has no transaction session. Use {@link SSDiskDBClient.atomic}. */
   watch(keys: string[]): Promise<true>;
+  /** @deprecated Always throws: a remote connection has no transaction session. Use {@link SSDiskDBClient.atomic}. */
   unwatch(): Promise<true>;
   /** Publishes on a subject; returns how many subscribers received it. */
   publish(subject: string, message: string): Promise<number>;
@@ -235,7 +240,9 @@ export interface SSDiskDBClient {
   unsubscribe(channel?: string): Promise<number>;
   psubscribe(pattern: string, listener: (channel: string, message: string) => void): Promise<PubSubSubscription>;
   punsubscribe(pattern?: string): Promise<number>;
+  /** @deprecated Always throws. Use PUBSUB with a Redis library on the server's Redis port. */
   pubsubChannels(pattern?: string): Promise<string[]>;
+  /** @deprecated Always throws. Use PUBSUB with a Redis library on the server's Redis port. */
   pubsubNumsub(channel: string): Promise<number>;
   set(key: string, value: any, options?: SetOptions): Promise<any>;
   get(key: string): Promise<any>;

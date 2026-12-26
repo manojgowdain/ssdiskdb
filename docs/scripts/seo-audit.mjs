@@ -42,6 +42,7 @@ const pages = [];
 for (const file of htmlFiles(build)) {
   const route = `/${relative(build, dirname(file)).split(sep).join("/")}/`.replace(/^\/\/$/, "/").replace(/^\/\.\/$/, "/");
   const html = readFileSync(file, "utf8");
+  if (html.includes('http-equiv="refresh"')) continue; // a page that moved to the website
   const robots = meta(html, "name", "robots") ?? "";
   if (route.startsWith("/search/")) continue; // internal search page (noindex)
   const jsonLd = [...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].flatMap((match) => {

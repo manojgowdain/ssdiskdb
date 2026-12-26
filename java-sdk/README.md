@@ -1,6 +1,6 @@
 # SSDiskDB client for Java
 
-> It works with SSDiskDB 0.5 servers and the 1.0 [preview](https://ssdiskdb.js.org/ssdiskdb-1-0/).
+> It works with SSDiskDB 0.5 servers and the 1.0 [preview](https://ssdiskdb.manojgowda.in/docs/ssdiskdb-1-0/).
 
 A client for [SSDiskDB](https://github.com/manojgowdain/ssdiskdb), a disk-based key-value database with Redis-like data types.
 

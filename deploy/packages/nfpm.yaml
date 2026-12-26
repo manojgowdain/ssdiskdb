@@ -8,7 +8,7 @@ maintainer: SSDiskDB <noreply@ssdiskdb.js.org>
 description: |
   Key-value database that keeps its data on disk and answers Redis clients.
   Contains the engine, the dashboard and the ssdiskdb command.
-homepage: https://ssdiskdb.js.org/
+homepage: https://ssdiskdb.manojgowda.in/
 license: Apache-2.0
 contents:
   - { src: "${PROGRAMS}/ssdiskdb", dst: /usr/bin/ssdiskdb, file_info: { mode: 0755 }, expand: true }

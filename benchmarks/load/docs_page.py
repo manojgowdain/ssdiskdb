@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Writes the numbers and charts of docs/content/architecture/benchmarks.md from benchmarks/results-2.json.
+"""Writes the numbers and charts of the website page content/architecture/benchmarks.md (ssdiskdb/website) from benchmarks/results-2.json.
 
   python benchmarks/load/docs_page.py          # write them
   python benchmarks/load/docs_page.py --check  # fail when the page is out of date
 
 The text between the `<!-- results -->` markers is generated, and so are the charts in
-docs/static/images/benchmarks/. The rest of the page is written by hand.
+static/images/benchmarks/ there. The rest of the page is written by hand.
 """
 import json
+import os
 import statistics
 import sys
 from pathlib import Path
@@ -15,8 +16,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from versus import ENGINES, OPS, ROOT, summary  # noqa: E402
 
-PAGE = ROOT / "docs/content/architecture/benchmarks.md"
-CHARTS = ROOT / "docs/static/images/benchmarks"
+# A checkout of ssdiskdb/website
+WEBSITE = Path(os.environ.get("SSDISKDB_WEBSITE") or ROOT.parent / "ssdiskdb-website").resolve()
+PAGE = WEBSITE / "content/architecture/benchmarks.md"
+CHARTS = WEBSITE / "static/images/benchmarks"
 BEGIN, END = "<!-- results -->", "<!-- /results -->"
 COLORS = {"node": "#c96b1c", "rust": "#257de0"}
 NAMES = {"node": "0.5 (Node.js)", "rust": "1.0 (Rust)"}
@@ -103,11 +106,11 @@ def main():
     files[PAGE] = before + BEGIN + "\n\n" + "\n".join(lines) + "\n" + END + rest.split(END)[1]
     stale = [p for p, text in files.items() if not p.exists() or p.read_text(encoding="utf-8") != text]
     if "--check" in sys.argv:
-        sys.exit("Out of date, run benchmarks/load/docs_page.py: " + ", ".join(str(p.relative_to(ROOT)) for p in stale) if stale else 0)
+        sys.exit("Out of date, run benchmarks/load/docs_page.py: " + ", ".join(str(p.relative_to(WEBSITE)) for p in stale) if stale else 0)
     CHARTS.mkdir(parents=True, exist_ok=True)
     for path in stale:
         path.write_text(files[path], encoding="utf-8", newline="\n")
-        print("wrote", path.relative_to(ROOT))
+        print("wrote", path.relative_to(WEBSITE))
 
 
 if __name__ == "__main__":

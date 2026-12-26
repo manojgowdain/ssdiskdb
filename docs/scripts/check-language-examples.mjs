@@ -1,4 +1,4 @@
-// Checks the Python and Go examples in the documentation pages.
+// Checks the Python and Go examples of the website (a checkout of ssdiskdb/website).
 //
 // A code block is checked when its info string contains `runnable` or `snippet`:
 //
@@ -25,9 +25,11 @@ import { tmpdir } from "node:os";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
+import { websiteFolder } from "../website.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const repo = join(root, "..");
+const website = websiteFolder();
 const cli = join(repo, "legacy", "node-0.x", "dist", "cjs", "cli", "index.js");
 const PLACEHOLDER = "ssdiskdb://<api-key>@localhost:8972/my-app";
 const args = process.argv.slice(2);
@@ -89,7 +91,7 @@ func main() {
 }
 
 const blocks = [];
-for (const file of [...pages(join(root, "content")), ...pages(join(root, "blog"))]) {
+for (const file of [...pages(join(website, "content")), ...pages(join(website, "blog"))]) {
   if (filter && !file.replace(/\\/g, "/").includes(filter.replace(/\\/g, "/"))) continue;
   const text = readFileSync(file, "utf8").replace(/\r\n/g, "\n");
   // Code fences inside <TabItem> may be indented; strip the common indent.
@@ -106,7 +108,7 @@ for (const file of [...pages(join(root, "content")), ...pages(join(root, "blog")
       ? next[4].split("\n").map((l) => l.startsWith(next[1]) ? l.slice(next[1].length) : l).join("\n").trim()
       : undefined;
     const line = text.slice(0, match.index).split("\n").length;
-    blocks.push({ file: relative(root, file).replace(/\\/g, "/"), line, lang, code, expected });
+    blocks.push({ file: relative(website, file).replace(/\\/g, "/"), line, lang, code, expected });
   });
 }
 

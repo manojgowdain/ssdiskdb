@@ -89,7 +89,8 @@
   Redis access the same authenticated namespace.
   Drill written 2026-12-25: `conformance/release-drill.mjs`, green on a sample 0.5
   folder with all 18 suites at every switch. TLS ingress: `conformance/ingress/`.
-  The ingress run passed in CI. Left: the drill on a copy of a real folder (user), the tag.
+  The ingress run passed in CI. The user skipped the drill on a copy of a
+  real folder (2026-12-25): the sample result stands. Left: the tag (user).
 - [x] **14.9 Benchmark 2 (owner, 2026-12-22).** `benchmarks/load/` (started in
   18.1): a compiled load generator (Go) with parallel connections drives the 0.5 Node server
   and the Rust engine with the same workloads (get hot, cold and missing,

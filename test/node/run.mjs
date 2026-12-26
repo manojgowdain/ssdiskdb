@@ -91,7 +91,7 @@ async function redisSuite(name, cmd) {
   await t("multi/exec", async () => { const x = await cmd("__MULTI__", p); return x; });
   await t("scan", async () => { const [, keys] = await cmd("SCAN", "0", "MATCH", `${p}*`, "COUNT", "100"); return keys.length >= 6 ? true : `keys=${keys.length}`; });
   await t("unknown cmd error", async () => { try { await cmd("EVAL", "return 1", "0"); return "EVAL succeeded"; } catch (e) { return /unknown command|ERR/i.test(e.message) ? true : e.message; } });
-  // Documented difference (docs/content/protocols/resp.md#types): no WRONGTYPE, one name holds several types.
+  // Documented difference (https://ssdiskdb.manojgowda.in/docs/resp/#types): no WRONGTYPE, one name holds several types.
   await t("types share name (documented)", async () => { await cmd("LPUSH", `${p}s`, "x"); return eq([await cmd("GET", `${p}s`), await cmd("LRANGE", `${p}s`, "0", "-1")], ["v", ["x"]]); });
   await t("cleanup", async () => { const [, keys] = await cmd("SCAN", "0", "MATCH", `${p}*`, "COUNT", "1000"); if (keys.length) await cmd("DEL", ...keys); const [, left] = await cmd("SCAN", "0", "MATCH", `${p}*`, "COUNT", "1000"); return eq(left.length, 0); });
   return r;

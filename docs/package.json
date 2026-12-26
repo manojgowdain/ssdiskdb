@@ -2,7 +2,7 @@
   "name": "@ssdiskdb/docs",
   "private": true,
   "version": "0.4.0",
-  "description": "ssdiskdb.js.org: the SSDiskDB documentation site (Docusaurus).",
+  "description": "ssdiskdb.js.org: SSDiskDB for JavaScript and TypeScript (Docusaurus).",
   "scripts": {
     "start": "docusaurus start",
     "build": "docusaurus build && node scripts/check-site.mjs && node scripts/seo-audit.mjs --strict",
@@ -10,8 +10,10 @@
     "clear": "docusaurus clear",
     "typecheck": "tsc --noEmit",
     "check:examples": "node scripts/check-examples.mjs",
+    "check:frameworks": "node scripts/check-frameworks.mjs",
     "seo:audit": "node scripts/seo-audit.mjs --warnings",
-    "api:reference": "node scripts/generate-api-reference.mjs"
+    "api:reference": "node scripts/generate-js-api.mjs",
+    "website:api": "node scripts/generate-api-reference.mjs"
   },
   "browserslist": {
     "production": [

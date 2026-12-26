@@ -20,7 +20,7 @@ A web **dashboard** and a **CLI** manage it.
 > install scripts and the Docker image); see [Using 0.5 today](#using-05-today).
 > 1.0 opens 0.5 data folders, backups and API keys without conversion.
 
-- **Documentation:** <https://ssdiskdb.js.org> · **For AI agents:** <https://ssdiskdb.js.org/ai/>
+- **Documentation:** <https://ssdiskdb.manojgowda.in/docs/> · **JavaScript:** <https://ssdiskdb.js.org> · **For AI agents:** <https://ssdiskdb.manojgowda.in/docs/ai/>
 - **Author:** [Manoj Gowda](https://manojgowda.in/) · **License:** Apache-2.0
 
 ---
@@ -101,7 +101,7 @@ the load generator on the same machine:
 With the same requests it usually answers 1.4 to 5 times as many as 0.5, on Windows
 and Linux. One case was slower: `MGET` of 100 keys over the Redis protocol with few
 connections on Windows (0.83 times). Method and all results:
-[benchmarks](https://ssdiskdb.js.org/architecture/benchmarks/),
+[benchmarks](https://ssdiskdb.manojgowda.in/docs/architecture/benchmarks/),
 [`benchmarks/`](benchmarks/).
 
 ## Architecture
@@ -231,7 +231,7 @@ curl -u my-app:<api-key> -N "http://localhost:8971/v1/subscribe?subject=orders.*
 Each SDK's README has the full guide: [Node.js](node-sdk/README.md),
 [Python](python-sdk/README.md), [Go](go-sdk/README.md),
 [Rust](rust-sdk/README.md), [Java](java-sdk/README.md). The
-[API reference](https://ssdiskdb.js.org/api/) shows every operation over each
+[API reference](https://ssdiskdb.manojgowda.in/docs/api/) shows every operation over each
 transport.
 
 ## Redis compatibility and migration
@@ -251,7 +251,7 @@ RESP2 and RESP3 work; node-redis, ioredis, connect-redis and redis-py are
 tested, along with Pub/Sub, blocking commands, transactions and stream
 consumer groups. Lua scripts are not supported, so tools built on them (BullMQ,
 redis-py's `Lock`) do not work yet; see
-[Redis compatibility](https://ssdiskdb.js.org/resp/). Data written through
+[Redis compatibility](https://ssdiskdb.manojgowda.in/docs/resp/). Data written through
 Redis is read by the native clients and the other way round.
 
 Move an existing Redis deployment with the CLI:
@@ -263,7 +263,7 @@ ssdiskdb migrate redis --source redis://localhost:6379 --target redis://localhos
 
 Keys of types SSDiskDB cannot store are listed in the report, never dropped
 silently. See the
-[migration guide](https://ssdiskdb.js.org/guides/migrate-from-redis/).
+[migration guide](https://ssdiskdb.manojgowda.in/docs/guides/migrate-from-redis/).
 
 ## Dashboard and CLI
 
@@ -358,7 +358,7 @@ the dashboard moves to its own port, 8970.
 | [`conformance/`](conformance/), [`test/`](test/) | The error contract and the cross-language suites every client must pass |
 | [`playwright/`](playwright/) | One test run for the whole project, in a real browser and over HTTP |
 | [`legacy/node-0.x/`](legacy/node-0.x/) | The 0.x npm/JSR package (library, CLI, dashboard); no new work |
-| [`docs/`](docs/) | The documentation site, <https://ssdiskdb.js.org> (Docusaurus) |
+| [`docs/`](docs/) | The JavaScript documentation, <https://ssdiskdb.js.org> (Docusaurus). The complete documentation is in [ssdiskdb/website](https://github.com/ssdiskdb/website) |
 | [`project-phases/`](project-phases/) | Build status, step checklists and session log |
 
 ## Using 0.5 today
@@ -377,8 +377,8 @@ store with 0.5 opens in 1.0.
 
 ## Links
 
-- Documentation: <https://ssdiskdb.js.org>
-- Integration guide for AI agents: <https://ssdiskdb.js.org/ai/>
+- Documentation: <https://ssdiskdb.manojgowda.in/docs/>, and for JavaScript <https://ssdiskdb.js.org>
+- Integration guide for AI agents: <https://ssdiskdb.manojgowda.in/docs/ai/>
 - Blog post: <https://manojgowda.iotkit.in/blog/ssdiskdb-ssd-nvme-disk-backed-caching>
 - npm: <https://www.npmjs.com/package/@manojgowdain/ssdiskdb> · JSR: <https://jsr.io/@manojgowdain/ssdiskdb> · PyPI: <https://pypi.org/project/ssdiskdb/>
 - Source and issues: <https://github.com/manojgowdain/ssdiskdb>
