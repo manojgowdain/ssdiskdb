@@ -72,4 +72,5 @@ Until `v1.0.0` is tagged, the website calls 1.0 a preview.
 
 - [ ] **19.16 Publish js.org with 1.0.0.** After 14.8 and 14.7: the user runs "Deploy docs";
   the website changes "preview" to "released".
+  js.org part done 2026-12-27, before the tag (user); "released" on the website is left.
   **Check:** both sites answer, and a sample of old URLs reaches the new pages.

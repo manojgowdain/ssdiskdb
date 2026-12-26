@@ -3,13 +3,13 @@
 > **Agents: update this file every time a step's Check passes** (rules in
 > [README.md](README.md)).
 
-**Last updated:** 2026-12-26 (home)
+**Last updated:** 2026-12-27 (home)
 **Branch:** `main` (user, 2026-12-22: `main` now points at the 1.0.0 work, the
 old 0.x `main` is kept as tag `main-0.x-backup`; `rust-1.0.0` is the same commit)
 **Current phase:** Phase 14 (Release 1.0.0). Phase 18 is complete for 1.0 (18.1–18.11); Phase 13 is complete.
 **Last step done:** 14.1, 14.3, 14.4, 14.5 and 14.6 (home, 2026-12-25): the practice release `v1.0.0-rc2` is green on every platform and made a draft release.
 **Next step:** **14.8** the user tags `v1.0.0` (the drill on a real 0.5 folder is skipped, user 2026-12-25; the sample-data drill is green). The Docker Hub secrets must be on GitHub first. After that 14.7 and 14.14: publish the draft and merge the local branch `release-1.0.0`.
-**Websites (user, 2026-12-26):** [Phase 19](phases/phase-19-websites.md) runs beside 14.8: a new product site `ssdiskdb.manojgowda.in` (repository `ssdiskdb/website`), and `ssdiskdb.js.org` stays in `docs/` for JavaScript only. 19.1–19.15 are done: the website has the complete docs, and `docs/` is the JavaScript site (publish it with 1.0.0). Next there: **19.16**, after the tag.
+**Websites (user, 2026-12-26):** [Phase 19](phases/phase-19-websites.md) runs beside 14.8: a new product site `ssdiskdb.manojgowda.in` (repository `ssdiskdb/website`), and `ssdiskdb.js.org` stays in `docs/` for JavaScript only. 19.1–19.15 are done: the website has the complete docs, and `docs/` is the JavaScript site, live since 2026-12-27 (user approved it before the tag). Left in **19.16**, after the tag: "preview" becomes "released" on the website.
 **Order (user, 2026-12-25, later):** all of Phase 14 now, 14.6 and 14.9–14.11 included. The user creates the tag `v1.0.0`.
 **Install and CLI (user, 2026-12-24):** [plan agreed](../docs/superpowers/plans/2026-12-24-install-and-cli.md):
 the CLI also installs alone on your own computer (`install.sh --cli`) and works with servers through SSH, Docker
@@ -68,7 +68,7 @@ in `.github/workflows/deploy-docs.yml`; the user publishes docs by hand when rea
 | [16 Backups 2.0](phases/phase-16-backups.md) | 0 / 8 | ⏳ after 15 (16.1–16.5 can go earlier) |
 | [17 CLI 2.0](phases/phase-17-cli.md) | 1 / 10 | ⏳ after 16 (parts can go earlier; 17.2 done) |
 | [18 Performance fixes](phases/phase-18-performance.md) | 11 / 13 | ✅ 18.1–18.11 done 2026-12-24; 18.12–18.13 after 1.0 |
-| [19 Two websites](phases/phase-19-websites.md) | 15 / 16 | ⏳ next: 19.16, js.org goes live with 1.0.0 |
+| [19 Two websites](phases/phase-19-websites.md) | 15 / 16 | ⏳ js.org is live; 19.16 finishes after the tag |
 | **To 1.0.0** (phases 0–11, 14, 18.1–18.11) | **161 / 164** | |
 | **All** | **185 / 237** | |
 

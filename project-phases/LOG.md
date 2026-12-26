@@ -11,6 +11,11 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-27 · Step 19.16, first part: js.org is live, JavaScript only (user) · home
+- **Changed:** website `ab3eeae` and this repository `18110b5` pushed; "Deploy docs" #20 ran on `main`.
+- **Check:** live: 52 js.org pages and 224 old URLs answer, and all 224 targets on the website answer; the install
+  scripts did not change. Not ticked: the website still says "preview" until the 1.0.0 tag.
+
 ## 2026-12-26 · Website /ai/ page; full 0.5 (legacy) section for js.org (user) · home
 - **Changed:** website checkout: new `/ai/` (install and use from any language, for AI agents); links and `llms.txt`
   lead there. Here: `docs/content/legacy/` (8 pages, `embedded.md` moved there), `docs/website.mjs` (`/ai/` keeps its
@@ -20,8 +25,7 @@ step stops on a blocker.
   the published 1.0.0 clients against the published 0.5.0 server. CI on `d1e002f`: 29 of 29 jobs green.
 - **Notes for next session:** the published 0.5.0 has no `rateLimit`, and its gRPC fails from ES modules started outside
   the project folder ("protobuf schema is missing"); both are fixed in the unpublished 0.5.1. The Windows service job
-  failed once on `ba8776d` and passed on `d1e002f`: intermittent, cause unknown. js.org is still the old site until
-  "Deploy docs" runs (19.16).
+  failed once on `ba8776d` and passed on `d1e002f`: intermittent, cause unknown.
 
 ## 2026-12-26 · Security check of the dependencies before the 1.0.0 tag (user) · home
 - **npm:** `node-sdk`, the 0.x package, `dashboard/web`, `playwright` and `test/node`: no known vulnerability. `docs/`: 42 packages of the Docusaurus build tools; nothing of them is in a released package.
