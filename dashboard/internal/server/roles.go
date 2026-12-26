@@ -1,11 +1,15 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
+	"sync"
 )
 
 type identity struct {
@@ -72,8 +76,48 @@ type auditDB interface {
 }
 
 func (a *authAPI) audit(db auditDB, r *http.Request, id identity, action string) error {
-	_, err := db.ExecContext(r.Context(), "INSERT INTO audit_log(at,actor,role,action,target,remote_addr) VALUES(?,?,?,?,?,?)", a.now().UnixMilli(), id.name, id.role, action, r.URL.Path, r.RemoteAddr)
+	return a.auditDetail(db, r, id, action, "")
+}
+
+func (a *authAPI) auditDetail(db auditDB, r *http.Request, id identity, action, detail string) error {
+	_, err := db.ExecContext(r.Context(), "INSERT INTO audit_log(at,actor,role,action,target,detail,remote_addr) VALUES(?,?,?,?,?,?,?)", a.now().UnixMilli(), id.name, id.role, action, r.URL.Path, detail, r.RemoteAddr)
 	return err
+}
+
+// readOnlyOperations are the operations that never change data.
+var readOnlyOperations = sync.OnceValue(func() map[string]bool {
+	var ops []struct {
+		Name     string
+		ReadOnly bool
+	}
+	names := map[string]bool{}
+	if json.Unmarshal(catalog, &ops) == nil {
+		for _, op := range ops {
+			names[op.Name] = op.ReadOnly
+		}
+	}
+	return names
+})
+
+// requestedOperation names the operation a POST /api/operations asks for and leaves the body
+// readable. Anything but a valid request for a known
+// operation comes back as ("", false), so it is audited.
+func requestedOperation(r *http.Request) (name string, readOnly bool) {
+	var read bytes.Buffer
+	var body struct{ Method string }
+	err := json.NewDecoder(io.TeeReader(io.LimitReader(r.Body, maxBody), &read)).Decode(&body)
+	r.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(&read, r.Body), r.Body}
+	if err != nil {
+		return "", false
+	}
+	readOnly, known := readOnlyOperations()[body.Method]
+	if !known {
+		return "", false
+	}
+	return body.Method, readOnly
 }
 
 func (a *authAPI) dataRoute(w http.ResponseWriter, r *http.Request) {
@@ -100,8 +144,13 @@ func (a *authAPI) dataRoute(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Persist the request before dispatch so an engine mutation always has an audit trail.
-	if r.Method != "GET" {
-		if err := a.audit(a.store.DB(), r, id, "request."+r.Method); err != nil {
+	// Operations that only read are left out: the Queues, Streams and Locks pages send several every few seconds.
+	operation, readOnly := "", false
+	if r.Method == "POST" && r.URL.Path == "/api/operations" {
+		operation, readOnly = requestedOperation(r)
+	}
+	if r.Method != "GET" && !readOnly {
+		if err := a.auditDetail(a.store.DB(), r, id, "request."+r.Method, operation); err != nil {
 			unavailable(w)
 			return
 		}

@@ -27,7 +27,7 @@ export function CreateBackup({ connected, onSaved, onClose }: { connected: boole
   return (
     <Modal title="Back up now" onClose={onClose}>
       <form className="stack" onSubmit={submit}>
-        <p>This saves everything in the database as it is right now. Apps can keep reading and writing meanwhile.</p>
+        <p>This saves all keys, queues, consumer groups and locks as they are right now. Apps can keep reading and writing meanwhile.</p>
         <label className="check-label"><input type="checkbox" checked={encrypt} onChange={(event) => setEncrypt(event.target.checked)} />Encrypt it with a passphrase</label>
         {encrypt && (
           <>

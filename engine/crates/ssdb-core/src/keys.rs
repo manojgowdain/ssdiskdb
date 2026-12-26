@@ -98,6 +98,29 @@ pub fn parse_side_record_key(raw_key: &str) -> Option<String> {
         .then(|| unescape_key_name(rest))
 }
 
+/// Reads the storage key of any record a backup holds: a data record or a side record.
+/// `None` for derived indexes, configuration and unknown keys.
+pub fn parse_record_key(raw_key: &str) -> Option<ParsedStorageKey> {
+    parse_storage_key(raw_key).or_else(|| {
+        Some(ParsedStorageKey {
+            name: parse_side_record_key(raw_key)?,
+            kind: raw_key.split_once(':')?.0.into(),
+            field: None,
+        })
+    })
+}
+
+/// The type name of a data or side record kind, as exports and integrity checks write it.
+pub fn record_type_name(kind: &str) -> Option<&'static str> {
+    kind_type_name(kind).or(match kind {
+        "xg" => Some("consumer-groups"),
+        "q" => Some("queue"),
+        "lk" => Some("lock"),
+        "le" => Some("leader"),
+        _ => None,
+    })
+}
+
 /// Reverses [`escape_key_name`] (`%3A` first, then `%25`, as 0.5 does).
 pub fn unescape_key_name(escaped: &str) -> String {
     escaped.replace("%3A", ":").replace("%25", "%")

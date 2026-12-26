@@ -14,12 +14,13 @@ const ACTIONS: Array<{ value: string; label: string }> = [
 ];
 
 /** Plain words for what an entry records. */
-export function describeAction(entry: Pick<AuditEntry, "action" | "target">): string {
-  const { action, target } = entry;
+export function describeAction(entry: Pick<AuditEntry, "action" | "target"> & { detail?: string }): string {
+  const { action, target, detail } = entry;
   if (action === "/api/login" || action === "/api/setup") return action === "/api/setup" ? "Set up the dashboard" : "Signed in";
   if (action === "logout") return "Signed out";
   if (action === "remote.login") return "Connected to a remote server";
   if (action.startsWith("import.")) return `Imported settings (${action.slice("import.".length)})`;
+  if (action === "request.POST" && target === "/api/operations") return detail ? `Ran ${detail}` : "Ran an operation";
   if (action.startsWith("request.")) {
     const verb = { POST: "Changed", PUT: "Changed", DELETE: "Removed" }[action.slice("request.".length)] ?? action.slice("request.".length);
     return `${verb} ${target.replace(/^\/api\//, "")}`;
@@ -78,7 +79,7 @@ export function Audit() {
               <tr key={entry.id}>
                 <td className="muted">{new Date(entry.at).toLocaleString()}</td>
                 <td>{entry.actor} <span className={`badge role-${entry.role}`}>{entry.role}</span></td>
-                <td title={`${entry.action} ${entry.target}`.trim()}>{describeAction(entry)}{entry.detail && <div className="muted">{entry.detail}</div>}</td>
+                <td title={`${entry.action} ${entry.target}`.trim()}>{describeAction(entry)}{entry.detail && !entry.action.startsWith("request.") && <div className="muted">{entry.detail}</div>}</td>
                 <td className="muted">{entry.remoteAddr || "—"}</td>
               </tr>
             ))}

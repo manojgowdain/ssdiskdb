@@ -58,6 +58,19 @@ test("Audit log: a change made in the dashboard is listed (step 13.5)", async ({
   await page.getByLabel("Show").selectOption("request.");
   await page.getByRole("button", { name: "Filter" }).click();
   await expect(page.getByRole("row").filter({ hasText: "Changed servers" }).first()).toBeVisible();
+  // Opening a page that polls the database is not a change; pausing a queue is.
+  const latest = async () => (await (await page.request.get("/api/audit?limit=1&action=request.")).json()).entries[0].id;
+  const before = await latest();
+  const polled = page.waitForResponse((response) => response.url().endsWith("/api/operations") && response.request().method() === "POST");
+  await open(page, "queues", "Queues");
+  await polled;
+  const operation = (method: string, args: unknown[], confirmed = false) => page.request.post("/api/operations", { data: { method, args, confirmed } });
+  expect((await operation("queueNames", [])).status()).toBe(200);
+  expect(await latest()).toBe(before);
+  await operation("queuePause", ["e2e-audit-queue"]);
+  await open(page, "audit", "Audit log");
+  await expect(page.getByRole("row").filter({ hasText: "Ran queuePause" }).first()).toBeVisible();
+  await operation("queueDelete", ["e2e-audit-queue"], true);
   // Clean up through the API.
   await page.request.fetch("/api/servers", { method: "DELETE", data: { address: "e2e-audit-server" } });
 });

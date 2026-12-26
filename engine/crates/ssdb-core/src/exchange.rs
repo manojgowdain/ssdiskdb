@@ -28,9 +28,9 @@ fn decode(line: &str, index: usize) -> Result<(String, Vec<u8>)> {
         _ => None,
     };
     let kind = keys::DATA_PREFIXES
-        .iter()
-        .copied()
-        .find(|k| keys::kind_type_name(k) == string("type"))
+        .into_iter()
+        .chain(keys::SIDE_RECORD_PREFIXES)
+        .find(|k| keys::record_type_name(k) == string("type"))
         .ok_or_else(|| bad("unknown type"))?;
     let key = string("key").ok_or_else(|| bad("key must be a string"))?;
     let field = string("field");
@@ -49,13 +49,26 @@ fn decode(line: &str, index: usize) -> Result<(String, Vec<u8>)> {
     if kind == "z" && !matches!(value,Value::Number(n) if n.is_finite()) {
         return Err(bad("a zset value must be a finite score"));
     }
+    let side = keys::SIDE_RECORD_PREFIXES.contains(&kind);
+    if side
+        && !matches!(
+            (kind, &value),
+            ("xg", Value::Object(_)) | ("q" | "lk" | "le", Value::String(_))
+        )
+    {
+        return Err(bad("the value does not fit its type"));
+    }
     let at = match o.get("expiresAt") {
         None => None,
         Some(J::Number(v)) if is_safe_integer(*v) && *v >= 0. => Some(*v as u64),
         _ => return Err(bad("expiresAt must be a millisecond timestamp")),
     };
     Ok((
-        keys::storage_key(kind, key, field),
+        if side {
+            format!("{kind}:{}", keys::escape_key_name(key))
+        } else {
+            keys::storage_key(kind, key, field)
+        },
         encode_record(&encode_payload(&value), at),
     ))
 }
@@ -69,11 +82,11 @@ impl<S: Storage> Core<S> {
             atomic_file(&path, |file| {
                 let mut out = BufWriter::new(file);
                 let count = live(&snapshot, now, |key, raw| {
-                    let p = keys::parse_storage_key(key).expect("live primary");
+                    let p = keys::parse_record_key(key).expect("live primary");
                     let mut o = JsObject::new();
                     o.insert(
                         "type",
-                        J::String(keys::kind_type_name(&p.kind).unwrap().into()),
+                        J::String(keys::record_type_name(&p.kind).unwrap().into()),
                     );
                     o.insert("key", J::String(p.name));
                     if let Some(field) = p.field {
@@ -108,6 +121,73 @@ impl<S: Storage> Core<S> {
         .map_err(error)??;
         self.apply_records(records, mode).await
     }
+}
+
+/// Backup, restore, export, import and the integrity check cover queues, consumer groups,
+/// locks and elections, not only plain keys.
+#[tokio::test]
+async fn side_records_survive_backup_and_export() {
+    use crate::{coord::LockMode, queue::AddOptions};
+    let db = Core::open(ssdb_storage::MemStorage::new(), Default::default())
+        .await
+        .unwrap();
+    let p = "client:app:";
+    let (queue, events, lock) = (
+        format!("{p}mail:q%"),
+        format!("{p}events"),
+        format!("{p}lock"),
+    );
+    let add = AddOptions::default();
+    for text in ["first", "é😀"] {
+        db.queue_add(&queue, &Value::String(text.into()), &add)
+            .await
+            .unwrap();
+    }
+    db.incr("plain", 1.).await.unwrap();
+    db.xgroup_create(&events, "g", "$", true).await.unwrap();
+    let lease = db
+        .lock_acquire(&lock, "me", 600_000, 1, LockMode::Write)
+        .await
+        .unwrap();
+    assert!(lease.0.is_some());
+    db.leader_elect("workers", "me", 600_000).await.unwrap();
+    let rows = async || {
+        let all = ssdb_storage::KeyRange::all();
+        db.store
+            .iter(all, ssdb_storage::Direction::Forward, None, None)
+            .await
+            .unwrap()
+    };
+    let before = rows().await;
+    for prefix in ["q:", "xg:", "lk:", "le:", "s:"] {
+        assert!(before.iter().any(|(k, _)| k.starts_with(prefix.as_bytes())));
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let (backup, export) = (dir.path().join("a.ssdbak"), dir.path().join("a.jsonl"));
+    assert_eq!(db.backup(&backup, true).await.unwrap().records, 5);
+    assert_eq!(crate::backup::verify_backup(&backup, None).unwrap(), 5);
+    assert_eq!(db.export_data(&export).await.unwrap(), 5);
+    let Value::Object(report) = db.check_integrity(false).await.unwrap() else {
+        panic!()
+    };
+    assert!(report.contains(&("unknownKeys".into(), Value::Number(0.))));
+    assert!(report.contains(&("records".into(), Value::Number(5.))));
+
+    for from_backup in [true, false] {
+        db.queue_add(&queue, &Value::Null, &add).await.unwrap();
+        db.queue_add("later", &Value::Null, &add).await.unwrap();
+        db.lock_release(&lock, "me").await.unwrap();
+        if from_backup {
+            db.restore(&backup, None, Mode::Replace).await.unwrap();
+        } else {
+            db.import_data(&export, Mode::Replace).await.unwrap();
+        }
+        assert_eq!(rows().await, before);
+        assert_eq!(db.queue_counts(&queue).await.unwrap().waiting, 2);
+    }
+    std::fs::write(&export, "{\"type\":\"queue\",\"key\":\"q\",\"value\":1}\n").unwrap();
+    assert!(db.import_data(&export, Mode::Merge).await.is_err());
 }
 
 #[tokio::test]

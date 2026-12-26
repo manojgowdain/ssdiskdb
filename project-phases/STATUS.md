@@ -109,7 +109,8 @@ ahead of the release); 18.12–18.13 are not placed yet.
 
 ## Blockers
 
-None.
+- **The published Docker image 1.0.0 loses queues on restore** (2026-12-27): its backups leave out queues, consumer groups,
+  locks and elections. Fixed in the source, not yet pushed; it needs a new image (user: rebuild 1.0.0 or release 1.0.1).
 
 
 ## Machine notes

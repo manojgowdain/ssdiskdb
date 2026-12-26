@@ -148,8 +148,11 @@ func serveData(w http.ResponseWriter, r *http.Request, target dataTarget, namesp
 	}
 }
 
+// maxBody is the largest JSON request the dashboard reads.
+const maxBody = 1 << 20
+
 func readBody(w http.ResponseWriter, r *http.Request, v any) bool {
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(v); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(v); err != nil {
 		problem(w, 400, "Invalid JSON")
 		return false
 	}

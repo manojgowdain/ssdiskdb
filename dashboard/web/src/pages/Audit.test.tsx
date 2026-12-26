@@ -49,6 +49,8 @@ describe("the Audit log page (step 13.5)", () => {
   it("describes actions in plain words", () => {
     expect(describeAction({ action: "logout", target: "/api/logout" })).toBe("Signed out");
     expect(describeAction({ action: "import.v0.5", target: "x" })).toBe("Imported settings (v0.5)");
+    expect(describeAction({ action: "request.POST", target: "/api/operations", detail: "queuePause" })).toBe("Ran queuePause");
+    expect(describeAction({ action: "request.POST", target: "/api/operations", detail: "" })).toBe("Ran an operation");
     expect(describeAction({ action: "request.PUT", target: "/api/connection" })).toBe("Changed connection");
   });
 });

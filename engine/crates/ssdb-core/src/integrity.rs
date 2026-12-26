@@ -84,7 +84,7 @@ impl Report {
             }
             return;
         }
-        let Some(p) = keys::parse_storage_key(key) else {
+        let Some(p) = keys::parse_record_key(key) else {
             self.unknown += 1;
             return;
         };
@@ -100,7 +100,7 @@ impl Report {
             return;
         }
         self.records += 1;
-        let kind = keys::kind_type_name(&p.kind).unwrap_or("unknown");
+        let kind = keys::record_type_name(&p.kind).unwrap_or("unknown");
         if let Some((_, Value::Number(n))) = self.types.iter_mut().find(|(k, _)| k == kind) {
             *n += 1.;
         } else {

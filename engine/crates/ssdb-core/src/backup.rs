@@ -57,8 +57,7 @@ pub(crate) fn live(
             let Ok(key) = std::str::from_utf8(&k) else {
                 continue;
             };
-            if keys::is_derived_key(key)
-                || keys::parse_storage_key(key).is_none()
+            if keys::parse_record_key(key).is_none()
                 || decode_record(&v).expires_at.is_some_and(|t| t <= now)
             {
                 continue;
@@ -287,7 +286,7 @@ pub(crate) fn read_backup(path: &Path, key: Option<&Secret>) -> Result<Records> 
         let entry: Json = serde_json::from_str(&line.map_err(error)?).map_err(error)?;
         let k = entry["k"]
             .as_str()
-            .filter(|s| keys::parse_storage_key(s).is_some() && !keys::is_derived_key(s))
+            .filter(|s| keys::parse_record_key(s).is_some())
             .ok_or_else(|| error("Unknown backup key"))?;
         let v = STANDARD
             .decode(
@@ -403,7 +402,7 @@ pub fn verify_backup(path: &Path, key: Option<&Secret>) -> Result<usize> {
         let entry: Json = serde_json::from_str(&line.map_err(error)?).map_err(error)?;
         entry["k"]
             .as_str()
-            .filter(|k| keys::parse_storage_key(k).is_some() && !keys::is_derived_key(k))
+            .filter(|k| keys::parse_record_key(k).is_some())
             .ok_or_else(|| error("Unknown backup key"))?;
         STANDARD
             .decode(

@@ -82,6 +82,27 @@ func TestLocalSignInLifecycle(t *testing.T) {
 	if got := call("GET", "/api/audit?action=logout", "", c, 200).Body.String(); !strings.Contains(got, `"action":"logout"`) || strings.Contains(got, "request.") || !strings.Contains(got, `"next":null`) {
 		t.Fatal("audit filter", got)
 	}
+	// Reading through /api/operations is not a change; writing is, with the operation's name.
+	// The body still reaches the operation: "nope" is refused by name, not as invalid JSON.
+	operation := func(body string) {
+		t.Helper()
+		r := httptest.NewRequest("POST", "https://localhost/api/operations", strings.NewReader(body))
+		r.AddCookie(c)
+		h.ServeHTTP(httptest.NewRecorder(), r)
+	}
+	for _, step := range []struct{ body, want string }{
+		{`{"method":"queueNames","args":[]}`, `"target":"/api/flush"`},
+		{`{"method":"queuePause","args":["q"]}`, `"target":"/api/operations","detail":"queuePause"`},
+		{`{"method":"get","args":["k"]}`, `"detail":"queuePause"`},
+		{`{"method":"nope","method2":"get"}`, `"target":"/api/operations","detail":""`},
+		{`{"method":"get","method":"set","args":["k",1]}`, `"detail":"set"`},
+		{`not json`, `"target":"/api/operations","detail":""`},
+	} {
+		operation(step.body)
+		if got := call("GET", "/api/audit?limit=1&action=request.", "", c, 200).Body.String(); !strings.Contains(got, step.want) {
+			t.Fatal("audit after", step.body, got)
+		}
+	}
 	call("GET", "/api/audit?limit=0", "", c, 400)
 	call("GET", "/api/audit?before=x", "", c, 400)
 	call("GET", "/api/audit", "", nil, 401)

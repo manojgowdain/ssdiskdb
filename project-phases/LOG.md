@@ -11,6 +11,18 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-27 · Release test of the published 1.0.0, and three fixes (user) · home
+- **Changed:** `test/release/` (new: tests of the Docker Hub image and the published Node, Python and Go clients).
+  Engine: backups, exports and the integrity check now cover queues, consumer groups, locks and elections
+  (`keys.rs`, `backup.rs`, `exchange.rs`, `integrity.rs`). Dashboard: operations that only read are no longer in the
+  audit log, writes show their name; Pub/Sub and Back up now texts. `playwright/tests/api/backups.spec.ts` (new) and
+  `flows.spec.ts`. Website checkout: backup and audit log pages (not pushed).
+- **Check:** published 1.0.0: SDKs 148 of 148, CLI 12 of 13 (queues lost by a restore), Redis port 6 of 6. After the
+  fixes: ssdb-core and ssdb-server tests, clippy, dashboard `go test`, 105 web tests, Playwright api and dashboard
+  81 passed, 1 skipped.
+- **Notes for next session:** the published 1.0.0 image has the backup bug, so the fix needs a new image. A backup with
+  queues made by the fixed engine is refused by 1.0.0 and 0.5 ("Unknown backup key").
+
 ## 2026-12-27 · Step 19.16, first part: js.org is live, JavaScript only (user) · home
 - **Changed:** website `ab3eeae` and this repository `18110b5` pushed; "Deploy docs" #20 ran on `main`.
 - **Check:** live: 52 js.org pages and 224 old URLs answer, and all 224 targets on the website answer; the install

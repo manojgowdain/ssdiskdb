@@ -73,8 +73,8 @@ function LivePubSub({ writable }: { writable: boolean }) {
   return (
     <div className="pubsub">
       <p className="muted small pubsub-intro">
-        Messages published on this server appear here as they happen: from the Publish form, the RESP listener's
-        PUBLISH command, or application code in the same process. Remote HTTP and gRPC clients can't publish.
+        Messages published on this server appear here as they happen: from applications over gRPC,
+        HTTP or the Redis port, and from the Publish form.
       </p>
 
       <form className="toolbar" onSubmit={watch} role="search">
