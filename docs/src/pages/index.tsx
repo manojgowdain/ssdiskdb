@@ -26,6 +26,7 @@ await db.incr("visits");                                   // 1`;
 const cards = [
   { title: "Get started", to: "/install/", text: "Install the package, connect and store your first key." },
   { title: "Examples", to: "/examples/", text: "Caching, sessions, job queues, rate limits: complete programs that run." },
+  { title: "AI applications", to: "/ai/overview/", text: "Chat memory, LLM caching, agents and RAG, with tested code." },
   { title: "Frameworks", to: "/frameworks/", text: "Express, Fastify, Next.js, NestJS and Hono." },
   { title: "API reference", to: "/api/", text: "Every method, with an example and its real answer." },
   { title: "TypeScript", to: "/typescript/", text: "Types are included. Type your values, queues and topics." },

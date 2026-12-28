@@ -11,6 +11,18 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-27 · AI documentation on both sites (user) · home
+- **Changed:** website checkout: `content/ai/` (48 pages with the category pages), `/ai/`, home page, menu, roadmap, limitations,
+  `llms.txt`, `check-site.mjs`, `CardGrid`. Here: `docs/content/ai/` (7 pages), menu, home page, `llms.txt`, `check-site.mjs`,
+  `docs/scripts/check-ai-examples.mjs` (new, `npm run check:ai`, in CI), `engine.mjs` (also opens a Redis port). Both sites use
+  the new dependency `@docusaurus/theme-mermaid`.
+- **Check:** both `npm run build` pass. `check-ai-examples.mjs --frameworks`: website 65 programs, js.org 4, 0 failed; `check:examples ai/`
+  9, 0 failed. CrewAI ran in a Python 3.13 container; Go, Rust, curl and the Ollama programs (with a stand-in for Ollama) by hand;
+  20 programs also with the 0.5 server. Chromium: all 47 diagrams render, no page is wider than a phone.
+- **Notes for next session:** `INFO cluster` answers without `cluster_enabled`, so LangChain's `RedisChatMessageHistory` stops with a
+  KeyError; an engine fix would be small. No framework has an official package; the AI roadmap marks them all as planned.
+  Programs that need a framework do not run in CI: use `--frameworks` with `SSDISKDB_AI_PYTHON` and `SSDISKDB_AI_NODE`.
+
 ## 2026-12-27 · Release 1.0.1: image, tag and website (user) · home
 - **Changed:** Docker Hub `1.0.1`, `1.0`, `1`, `latest` (built here from `a0a23fe`); tag `v1.0.1` on `93424ff`; website install
   and backup pages; `node-sdk` version 1.0.1 (clearer errors, not on npm yet); the 0.x copy of the dashboard UI.

@@ -19,6 +19,7 @@ const here = [
   "/", "/install/", "/connect/", "/nodejs/", "/bun/", "/deno/", "/browser/", "/typescript/",
   "/examples/", "/examples/cache/", "/examples/transactions/", "/how-to/nodejs/store-user-sessions/", "/how-to/nodejs/build-a-job-queue/",
   "/how-to/nodejs/build-a-leaderboard/", "/how-to/nodejs/rate-limit-requests/", "/how-to/nodejs/count-unique-visitors/", "/how-to/nodejs/record-an-event-log/",
+  "/ai/overview/", "/ai/memory/", "/ai/caching/", "/ai/agents/", "/ai/rag/", "/ai/limits-and-usage/", "/ai/frameworks/",
   "/frameworks/", "/frameworks/express/", "/frameworks/fastify/", "/frameworks/nextjs/", "/frameworks/nestjs/", "/frameworks/hono/",
   "/api/", "/api/client/", "/api/queues/", "/api/messaging/", "/api/locks/", "/api/strings/", "/api/counters/", "/api/keys/", "/api/hashes/",
   "/api/lists/", "/api/sets/", "/api/sorted-sets/", "/api/transactions/", "/api/rate-limiting/", "/api/json/", "/api/streams/", "/api/geospatial/",

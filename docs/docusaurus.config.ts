@@ -47,6 +47,7 @@ const config: Config = {
   markdown: {
     // .md files are CommonMark (no JSX), .mdx files are MDX.
     format: "detect",
+    mermaid: true,
     hooks: { onBrokenMarkdownLinks: "throw" },
   },
 
@@ -80,6 +81,7 @@ const config: Config = {
   ],
 
   themes: [
+    "@docusaurus/theme-mermaid",
     [
       "@easyops-cn/docusaurus-search-local",
       {
@@ -122,6 +124,7 @@ const config: Config = {
       items: [
         { to: "/install/", label: "Get started", position: "left" },
         { to: "/examples/", label: "Examples", position: "left" },
+        { to: "/ai/overview/", label: "AI", position: "left", activeBaseRegex: "^/ai/" },
         { to: "/frameworks/", label: "Frameworks", position: "left" },
         { to: "/api/", label: "API", position: "left" },
         { href: `${WEBSITE}/docs/`, label: "All SSDiskDB docs", position: "right" },
@@ -138,6 +141,7 @@ const config: Config = {
           items: [
             { label: "Install", to: "/install/" },
             { label: "Examples", to: "/examples/" },
+            { label: "AI applications", to: "/ai/overview/" },
             { label: "Frameworks", to: "/frameworks/" },
             { label: "API reference", to: "/api/" },
             { label: "Upgrade to 1.0", to: "/guides/upgrade-to-1-0/" },
@@ -170,6 +174,7 @@ const config: Config = {
       darkTheme: prismThemes.dracula,
       additionalLanguages: ["bash", "json"],
     },
+    mermaid: { options: { flowchart: { useMaxWidth: false }, sequence: { useMaxWidth: false }, state: { useMaxWidth: false } } },
     tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 },
   } satisfies Preset.ThemeConfig,
 };

@@ -464,6 +464,11 @@ jobs:
       - run: npm run api:reference -- --check
       - run: npm run check:examples
       - run: npm run check:frameworks
+      # The AI section of the website, with the 1.0 engine (examples that need an AI framework are run by hand).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install grpcio protobuf && npm run check:ai
 
   docker:
     name: Docker image and Compose persistence

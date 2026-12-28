@@ -10,6 +10,7 @@
     "clear": "docusaurus clear",
     "typecheck": "tsc --noEmit",
     "check:examples": "node scripts/check-examples.mjs",
+    "check:ai": "node scripts/check-ai-examples.mjs",
     "check:frameworks": "node scripts/check-frameworks.mjs",
     "seo:audit": "node scripts/seo-audit.mjs --warnings",
     "api:reference": "node scripts/generate-js-api.mjs",
@@ -33,6 +34,7 @@
   "dependencies": {
     "@docusaurus/core": "^3.10.2",
     "@docusaurus/preset-classic": "^3.10.2",
+    "@docusaurus/theme-mermaid": "^3.10.2",
     "@easyops-cn/docusaurus-search-local": "^0.55.3",
     "@mdx-js/react": "^3.1.1",
     "clsx": "^2.1.1",

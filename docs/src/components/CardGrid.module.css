@@ -1,0 +1,25 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  margin: 0;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--ssdb-card-border);
+  border-radius: var(--ifm-card-border-radius);
+  background: var(--ifm-background-surface-color);
+}
+
+.card a {
+  font-weight: 600;
+}
+
+.card p {
+  margin: 0.3rem 0 0;
+  font-size: 0.95rem;
+}

@@ -100,6 +100,7 @@ for (const file of [...pages(join(website, "content")), ...pages(join(website, "
   found.forEach((match, index) => {
     const [, indent, lang, info, body] = match;
     if (!["python", "go"].includes(lang) || !/\b(runnable|snippet)\b/.test(info)) return;
+    if (lang === "python" && /[\\/]content[\\/]ai[\\/]/.test(file)) return; // check-ai-examples.mjs runs these with the 1.0 engine
     const raw = body.split("\n").map((line) => line.startsWith(indent) ? line.slice(indent.length) : line).join("\n");
     const code = /\bsnippet\b/.test(info) ? wrap(lang, raw) : raw;
     const next = found[index + 1];

@@ -28,8 +28,8 @@ export async function startEngine(folder) {
   for (let attempt = 1; ; attempt++) {
     const dir = folder ?? mkdtempSync(join(tmpdir(), "ssdiskdb-docs-"));
     copyFileSync(join(repo, "conformance/corpus/sqlite/v0.5-config.sqlite"), join(dir, "ssdiskdb-config.sqlite"));
-    const [http, grpc] = [await freePort(), await freePort()];
-    const child = spawn(program, ["--path", dir, "--host", "127.0.0.1", "--port", String(http), "--grpc-port", String(grpc), "--admin-port", "0"],
+    const [http, grpc, redis] = [await freePort(), await freePort(), await freePort()];
+    const child = spawn(program, ["--path", dir, "--host", "127.0.0.1", "--port", String(http), "--grpc-port", String(grpc), "--admin-port", "0", "--resp-port", String(redis)],
       { stdio: ["ignore", "ignore", "inherit"], env: { ...process.env, NO_COLOR: "1" } });
     const exited = new Promise((resolve) => child.once("exit", resolve));
     const stop = async () => {
@@ -38,8 +38,8 @@ export async function startEngine(folder) {
     };
     const deadline = Date.now() + 20_000;
     while (child.exitCode === null && Date.now() < deadline) {
-      if (await isOpen(http) && await isOpen(grpc)) {
-        return { url: `ssdiskdb://${API_KEY}@127.0.0.1:${grpc}/${SERVER_ID}`, httpUrl: `ssdiskdb://${API_KEY}@127.0.0.1:${http}/${SERVER_ID}`, http, grpc, stop };
+      if (await isOpen(http) && await isOpen(grpc) && await isOpen(redis)) {
+        return { url: `ssdiskdb://${API_KEY}@127.0.0.1:${grpc}/${SERVER_ID}`, httpUrl: `ssdiskdb://${API_KEY}@127.0.0.1:${http}/${SERVER_ID}`, redisUrl: `redis://${SERVER_ID}:${API_KEY}@127.0.0.1:${redis}`, http, grpc, stop };
       }
       await new Promise((resolve) => setTimeout(resolve, 50));
     }

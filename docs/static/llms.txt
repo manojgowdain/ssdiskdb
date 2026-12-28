@@ -9,6 +9,7 @@ Rules: connect once with `await connect("ssdiskdb://<api-key>@localhost:8972/<se
 - [Install](https://ssdiskdb.js.org/install/)
 - [Connect](https://ssdiskdb.js.org/connect/): addresses, HTTPS, errors
 - [Examples](https://ssdiskdb.js.org/examples/): cache, sessions, job queue, leaderboard, rate limits, event log, transactions
+- [AI applications](https://ssdiskdb.js.org/ai/overview/): [chat memory](https://ssdiskdb.js.org/ai/memory/), [LLM caching](https://ssdiskdb.js.org/ai/caching/), [agents](https://ssdiskdb.js.org/ai/agents/), [RAG](https://ssdiskdb.js.org/ai/rag/), [limits and usage](https://ssdiskdb.js.org/ai/limits-and-usage/), [Vercel AI SDK, LangChain.js, LangGraph.js, MCP](https://ssdiskdb.js.org/ai/frameworks/)
 - [Frameworks](https://ssdiskdb.js.org/frameworks/): Express, Fastify, Next.js, NestJS, Hono
 - [API reference](https://ssdiskdb.js.org/api/): every method with its real answer
 - [Upgrade from 0.5](https://ssdiskdb.js.org/guides/upgrade-to-1-0/)
@@ -16,5 +17,5 @@ Rules: connect once with `await connect("ssdiskdb://<api-key>@localhost:8972/<se
 
 ## Everything else
 
-- [Guide for AI agents](https://ssdiskdb.manojgowda.in/ai/)
+- [Guide for coding agents](https://ssdiskdb.manojgowda.in/ai/)
 - [Complete documentation](https://ssdiskdb.manojgowda.in/docs/): server, dashboard, command line, Python, Go, HTTP, Redis protocol

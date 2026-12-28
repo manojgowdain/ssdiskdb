@@ -47,3 +47,22 @@ pre,
 code {
   tab-size: 4;
 }
+
+/* Diagrams: centred; on a small screen they keep their size and scroll in their own box. */
+.docusaurus-mermaid-container {
+  overflow-x: auto;
+  text-align: center;
+}
+
+@media (min-width: 997px) {
+  .docusaurus-mermaid-container svg {
+    max-width: 100%;
+    height: auto;
+  }
+}
+
+@media (max-width: 996px) {
+  .docusaurus-mermaid-container svg {
+    max-width: none !important; /* the theme sets 100% */
+  }
+}

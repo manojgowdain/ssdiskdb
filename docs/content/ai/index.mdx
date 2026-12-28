@@ -1,0 +1,61 @@
+---
+title: "Memory and Caching for AI Apps in JavaScript"
+description: "Build AI applications in JavaScript with persistent memory: chat history, LLM caching, agent checkpoints and RAG caches in SSDiskDB, with tested code."
+keywords: ["AI memory database JavaScript","LLM cache Node.js","AI agent database","persistent AI memory"]
+slug: /ai/overview/
+sidebar_label: "Overview"
+sidebar_position: 0
+---
+
+import CardGrid from "@site/src/components/CardGrid";
+
+SSDiskDB gives AI applications, language models and agents a **persistent memory**: a disk-backed place for conversations, cached answers and agent state. This section has the JavaScript and TypeScript code.
+
+```mermaid
+flowchart TD
+    A[Your JavaScript application] --> L[LLM]
+    A --> V[Vector database]
+    A --> S[(SSDiskDB)]
+    S --> M[Chats and memory]
+    S --> C[Response cache]
+    S --> G[Agent checkpoints]
+    S --> Q[Queues and locks]
+```
+
+<CardGrid cards={[
+  { title: "Chat memory", to: "/ai/memory/", text: "Conversations, facts and preferences that survive a restart." },
+  { title: "LLM caching", to: "/ai/caching/", text: "Do not pay twice for the same answer, embedding or tool call." },
+  { title: "Agents", to: "/ai/agents/", text: "Checkpoints, recovery, messages between agents, and background work." },
+  { title: "RAG", to: "/ai/rag/", text: "Chunk texts and search results beside your vector database." },
+  { title: "Limits and usage", to: "/ai/limits-and-usage/", text: "Token limits, monthly quotas and prompt versions." },
+  { title: "Frameworks", to: "/ai/frameworks/", text: "Vercel AI SDK, LangChain.js, LangGraph.js, MCP and Ollama." },
+]} />
+
+## Start {#start}
+
+[Install the client](/install/), then save your first message:
+
+```js runnable
+import { connect } from "@manojgowdain/ssdiskdb";
+
+const db = await connect(process.env.SSDISKDB_URL);
+
+await db.rpush("ai:chat:c1:messages", [{ role: "user", content: "My name is Asha" }]);
+await db.expire("ai:chat:c1:messages", 90 * 24 * 3600 * 1000); // 90 days
+
+console.log((await db.lrange("ai:chat:c1:messages", -10, -1))[0].content);
+await db.close();
+```
+
+```text output
+My name is Asha
+```
+
+## Good to know {#notes}
+
+- SSDiskDB does not run models and has **no vector similarity search**. Use a vector database beside it.
+- Queues, locks, topics, Pub/Sub and rate limits need a [1.0 server](https://ssdiskdb.manojgowda.in/docs/ssdiskdb-1-0/). The rest works with 0.5 too.
+- Keep the connection on the server. The API key does not belong in a browser.
+- The [complete AI section](https://ssdiskdb.manojgowda.in/docs/ai/overview/) also has Python, architecture, [rules for keys and private data](https://ssdiskdb.manojgowda.in/docs/ai/keys-and-data/) and the [AI roadmap](https://ssdiskdb.manojgowda.in/docs/ai/roadmap/).
+
+Do you want a coding agent, such as Claude Code or Cursor, to add SSDiskDB to your project? Give it the [guide for coding agents](https://ssdiskdb.manojgowda.in/ai/#setup).
