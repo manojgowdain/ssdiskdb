@@ -106,7 +106,7 @@ class IntegrationTest {
         Page<Entry> rest = db.scan(ScanOptions.create().limit(3).cursor(first.cursor().orElseThrow()));
         assertEquals("1 Optional.empty", rest.entries().size() + " " + rest.cursor());
         assertEquals(4, db.getAllKeys().size());
-        Page<Entry> page = db.getAllKeysPage(ScanOptions.create().search("d").type("string"));
+        Page<Entry> page = db.getAllKeysPage(ScanOptions.create().search(":d").type("string"));
         assertEquals("s:d", page.entries().get(0).key());
         assertTrue(page.entries().get(0).expiresAt().orElseThrow().isAfter(Instant.now()));
 

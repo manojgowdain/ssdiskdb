@@ -257,6 +257,44 @@ impl Scope {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// A search must not match the server ID that is part of every stored key.
+    #[tokio::test]
+    async fn page_search_ignores_the_server_id() {
+        let db = Core::open(ssdb_storage::MemStorage::new(), Default::default())
+            .await
+            .unwrap();
+        let scope = Scope::new("sdk-test");
+        for key in ["a", "d"] {
+            db.set(&scope.key(key), &Value::Null, &Default::default())
+                .await
+                .unwrap();
+        }
+        db.hset(&scope.key("app:user"), "Name", &Value::Null, None)
+            .await
+            .unwrap();
+        for (search, expected) in [
+            ("D", vec!["s:d"]),
+            ("s:a", vec!["s:a"]),
+            ("client", vec![]),
+            ("sdk", vec![]),
+            ("user:name", vec!["h:app%3Auser:Name"]),
+        ] {
+            let options = ssdb_core::scan::KeyPageOptions {
+                search: Some(search.into()),
+                ..Default::default()
+            };
+            let page = db
+                .get_all_keys_page_under(&options, Some(&scope.prefix))
+                .await
+                .unwrap();
+            let keys: Vec<_> = page
+                .entries
+                .iter()
+                .map(|row| scope.raw_key(&row.key).unwrap())
+                .collect();
+            assert_eq!(keys, expected, "{search}");
+        }
+    }
     #[tokio::test]
     async fn namespaces() {
         let db = Core::open(ssdb_storage::MemStorage::new(), Default::default())

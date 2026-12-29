@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+
+- README: queues, locks, topics, leader election and Pub/Sub. No code changes.
+
 ## 1.0.1
 
 - `multi`, `exec`, `discard`, `watch`, `unwatch`, `pubsubChannels` and `pubsubNumsub`

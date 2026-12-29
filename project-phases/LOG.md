@@ -11,6 +11,28 @@ step stops on a blocker.
 - **Notes for next session:** …
 -->
 
+## 2026-12-29 · Fixes after the test round; client releases prepared, not published (user, no step) · office
+- **Engine:** a client's `getAllKeysPage` search no longer matches its own server ID in the stored key (`scan.rs`; 0.5 still does); `INFO` has
+  `# Cluster` with `cluster_enabled:0`. Tests: `scope.rs`, `engine-http.spec.ts`, `resp-transactions.spec.ts`. Both need a new server image.
+- **Playwright:** `lib/stack.ts` rebuilds the dashboard UI when its source is newer than `dist`.
+- **Versions prepared:** Node 1.0.2, Python 1.0.1, Go 1.0.1 (changelog only; released from `ssdiskdb-go`): README changes, no code. Rust 1.0.0
+  (was rc.1). Java stays 1.0.0. After Rust and Java are out, remove "not on crates.io / Maven Central yet" in the READMEs and on the website.
+- **Website checkout (`../ssdiskdb-website`, branch `ai-docs`), not committed:** queues, topics, locks and messages on the Python, Go and Rust pages.
+- **Check:** clippy and fmt clean; engine 200 passed; Playwright api and dashboard 83 passed, 1 skipped; conformance node, shared, python and go
+  (gRPC too); Node 19, Rust 20; `npm pack`, `twine check --strict` and `cargo publish --dry-run` pass; website build passes.
+- **Not run:** `RedisChatMessageHistory` itself against the new `INFO`; the Java publish workflow (it has never run).
+
+## 2026-12-29 · Test round on `ai-docs`; SDK READMEs corrected (user, no step) · office
+- **Changed:** READMEs of the five clients: queues, topics, locks, leader election and `publish`/`request` (Python and Go said Pub/Sub
+  was not available; Java does not have these helpers and now says so); Rust and Java say they are not published yet. Root `README.md`:
+  Node install without `@0.5`, step counts, Phase 13. `docs/content/ai/limits-and-usage.md`: `retryAfter` is milliseconds.
+  `java-sdk` `IntegrationTest`: searches `:d`, so it also passes with the server ID `sdk-test` that the README suggests.
+- **Check:** engine fmt, clippy and tests; all five clients (Java in a Maven container against the image 1.0.1, gRPC and HTTP); conformance
+  16 suites (not Java); release drill green at all four switches; 0.x 288 of 288; Playwright api and dashboard, five CLI and OTLP suites; docs build,
+  `check:ai` 56, `check:examples` 38, `check:frameworks` 5; image 1.0.1 17 of 17; the AI pages in Chrome. The new README programs
+  of Node, Python, Go and Rust ran over gRPC and HTTP.
+- **Notes for next session:** what this round found is fixed in the entry above.
+
 ## 2026-12-27 · AI documentation on both sites (user) · home
 - **Changed:** website checkout: `content/ai/` (48 pages with the category pages), `/ai/`, home page, menu, roadmap, limitations,
   `llms.txt`, `check-site.mjs`, `CardGrid`. Here: `docs/content/ai/` (7 pages), menu, home page, `llms.txt`, `check-site.mjs`,

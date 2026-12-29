@@ -677,6 +677,7 @@ impl<S: Storage> Core<S> {
     }
 
     /// Page only records with the supplied logical prefix, independent of namespace labels.
+    /// `search` then looks at the key without that prefix, as the namespace's owner sees it.
     pub async fn get_all_keys_page_under(
         &self,
         options: &KeyPageOptions,
@@ -714,11 +715,22 @@ impl<S: Storage> Core<S> {
                 return Ok(Walk::Next);
             }
             if let Some(search) = &search {
-                if !key.to_lowercase().contains(search.as_str())
-                    && !keys::readable_storage_key(&key)
-                        .to_lowercase()
-                        .contains(search.as_str())
-                {
+                let found = match (prefix, keys::parse_storage_key(&key)) {
+                    (Some(prefix), Some(p)) => {
+                        let name = p.name.strip_prefix(prefix).unwrap_or(&p.name);
+                        let field = p.field.map_or_else(String::new, |f| format!(":{f}"));
+                        format!("{}:{name}{field}", p.kind)
+                            .to_lowercase()
+                            .contains(search.as_str())
+                    }
+                    _ => {
+                        key.to_lowercase().contains(search.as_str())
+                            || keys::readable_storage_key(&key)
+                                .to_lowercase()
+                                .contains(search.as_str())
+                    }
+                };
+                if !found {
                     return Ok(Walk::Next);
                 }
             }

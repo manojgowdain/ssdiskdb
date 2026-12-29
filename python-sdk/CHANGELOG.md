@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- README: queues, topics, locks, leader election, `publish` and `request`. It said that publishing was not
+  possible. No code changes.
+
 ## 1.0.0
 
 - Job queues, event topics, locks and leader election: `db.queue(name)` (`add`, `process(handler, concurrency=4)`,

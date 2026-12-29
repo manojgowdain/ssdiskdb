@@ -1,7 +1,7 @@
 // Starts the real programs for the end-to-end tests: the Rust engine and the Go
 // dashboard, on free ports, with their data in a temporary folder.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -34,11 +34,13 @@ export function engineBinary(): string {
   return bin;
 }
 
-/** The dashboard binary: SSDB_DASHBOARD_BIN, or built here with `go build` (the React UI is built first when missing). */
+/** The dashboard binary: SSDB_DASHBOARD_BIN, or built here with `go build` (the React UI is built first when it is missing or older than its source). */
 export function dashboardBinary(out: string): string {
   if (process.env.SSDB_DASHBOARD_BIN) return process.env.SSDB_DASHBOARD_BIN;
   const web = join(root, "dashboard", "web");
-  if (!existsSync(join(web, "dist", "index.html"))) {
+  const index = join(web, "dist", "index.html");
+  const newest = Math.max(...readdirSync(join(web, "src"), { recursive: true }).map((file) => statSync(join(web, "src", String(file))).mtimeMs));
+  if (!existsSync(index) || statSync(index).mtimeMs < newest) {
     run("npm", ["ci", "--no-audit", "--no-fund"], web);
     run("npm", ["run", "build"], web);
   }

@@ -8,6 +8,8 @@ It is a remote client only: it talks to a running server over gRPC (port 8972 by
 
 ## Install
 
+It is **not on Maven Central yet**. Until then, build it from this repository and install it into your local Maven repository: `mvn -f java-sdk/pom.xml install -DskipTests`. Then:
+
 ```xml
 <dependency>
   <groupId>io.github.manojgowdain</groupId>
@@ -113,6 +115,7 @@ Things to know:
 - `ttl` returns `SSDiskDB.NO_EXPIRY` for a key that never expires.
 - `mset`, `mget`, `mdelete`, `batch`, `cas` and the keys of `atomic` work on string keys (and hash fields in `atomic`), not on lists, sets and so on.
 - `MULTI`/`EXEC` is not available to remote clients. Use `atomic`.
+- Job queues, topics, locks, leader election and Pub/Sub are not in this client yet. The other clients and the server's [HTTP API](https://ssdiskdb.manojgowda.in/docs/api/) have them.
 - `flush` and `flushall` delete your namespace only.
 
 ## Errors

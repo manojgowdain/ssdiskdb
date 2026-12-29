@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1
+
+- README: queues, topics, locks, leader election, `Publish` and `Request`. It said that publishing was not possible.
+  No code changes.
+
 ## 1.0.0
 
 - Job queues, event topics, locks and leader election: `Client.Queue` (`Add`, `Process`, ...), `Client.Topic`

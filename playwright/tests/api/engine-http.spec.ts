@@ -27,6 +27,14 @@ test("strings: set, get, incr, expire, ttl, del", async ({ request }) => {
   expect(await call(request, "get", ["e2e:str"])).toBeNull();
 });
 
+test("getAllKeysPage: search does not match the server ID in the stored key", async ({ request }) => {
+  await call(request, "set", ["e2e:searched", 1]);
+  const page = async (search: string) => (await call(request, "getAllKeysPage", [{ search }])).entries.map((e: { key: string }) => e.key);
+  expect(await page("E2E:SEARCHED")).toEqual(["s:e2e:searched"]);
+  expect(await page("client:")).toEqual([]);
+  await call(request, "del", ["e2e:searched"]);
+});
+
 test("GET form of a read: /v1/get/<key>", async ({ request }) => {
   await call(request, "set", ["e2e:get-form", "via-get"]);
   const response = await request.get("/v1/get/e2e:get-form", { headers: appHeaders() });

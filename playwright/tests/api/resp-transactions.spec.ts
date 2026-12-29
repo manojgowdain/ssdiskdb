@@ -26,6 +26,14 @@ async function redis() {
   return { send, until, close: () => socket.end() };
 }
 
+test("INFO says that this is not a cluster (Redis libraries ask before they connect)", async () => {
+  const c = await redis();
+  try {
+    c.send("INFO", "cluster");
+    await c.until("# Cluster\r\ncluster_enabled:0\r\n");
+  } finally { c.close(); }
+});
+
 test("EXEC runs the queue in order and each command sees the ones before", async () => {
   const c = await redis();
   const key = `e2e-tx-${Date.now()}`;

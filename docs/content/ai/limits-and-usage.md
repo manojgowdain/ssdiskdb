@@ -36,7 +36,7 @@ ok
 413: can never fit
 ```
 
-Send `retryAfter`, in seconds, as the `Retry-After` header.
+`retryAfter` is in milliseconds, and the `Retry-After` header is in seconds: send `Math.ceil(check.retryAfter / 1000)`.
 
 ## Count tokens once {#usage}
 

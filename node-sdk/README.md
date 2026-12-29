@@ -89,6 +89,30 @@ Redis libraries do not use this package or `ssdiskdb://`: they connect to the
 engine's Redis (RESP) listener with `redis://` (or `rediss://` with TLS), for
 example `redis://127.0.0.1:6379` when the engine runs with `--resp-port 6379`.
 
+## Queues, topics, locks and messages
+
+These need a 1.0 server. Times are milliseconds.
+
+```ts
+// A job queue: a returned value completes the job, an error fails the attempt
+const emails = db.queue("emails");
+await emails.add({ to: "asha" }, { attempts: 3, jobId: "welcome-asha" }); // an ID that exists adds nothing
+const worker = emails.process(async (job) => console.log(job.data.to), { concurrency: 4 });
+await worker.stop(); // when your program ends: finishes the work in hand
+
+// A lock, renewed until the function ends
+await db.withLock("invoice-42", async (lease) => console.log(lease.token), { wait: 5_000 });
+
+// Live messages
+const subscription = await db.subscribe("news.*", (message, subject) => console.log(subject, message));
+await db.publish("news.sport", "goal");
+subscription.unsubscribe();
+```
+
+`db.topic(name)` is an event topic with consumer groups, and `db.electLeader(group)` elects one
+leader. The [API reference](https://ssdiskdb.js.org/api/) has every method. `MULTI`/`EXEC` is
+not available to this client: use `atomic()`.
+
 ## Coming from 0.x
 
 0.x could open a database folder inside your process (`connect("./folder")`,

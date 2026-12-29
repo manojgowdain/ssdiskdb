@@ -953,7 +953,7 @@ impl Server {
             },
             "INFO" => {
                 let mut report = format!(
-                    "# Server\r\nredis_version:7.0.0\r\nredis_mode:standalone\r\nssdiskdb:1\r\nprocess_id:{}\r\n\r\n# Persistence\r\nloading:0\r\n",
+                    "# Server\r\nredis_version:7.0.0\r\nredis_mode:standalone\r\nssdiskdb:1\r\nprocess_id:{}\r\n\r\n# Persistence\r\nloading:0\r\n\r\n# Cluster\r\ncluster_enabled:0\r\n",
                     std::process::id()
                 );
                 if matches!(

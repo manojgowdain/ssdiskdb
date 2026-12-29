@@ -110,8 +110,38 @@ Things to know:
 - Integers beyond 2^53 - 1 raise `ValueError`, because the server would round them. Store them as strings.
 - A stored `None` and a missing key both read as `None`; `exists()` tells them apart.
 - `mset`, `mget`, `mdelete`, `batch`, `cas` and the keys of `atomic` work on string keys (and hash fields in `atomic`), not on lists, sets and so on.
-- Publish/subscribe and `MULTI`/`EXEC` are not available to remote clients. Use `atomic()`.
+- `MULTI`/`EXEC` is not available to remote clients. Use `atomic()`.
 - `flush()` and `flushall()` delete your namespace only.
+
+## Queues, topics, locks and messages
+
+These need a 1.0 server. Times are milliseconds.
+
+```python
+# A job queue: a returned value completes the job, an exception fails the attempt
+emails = db.queue("emails")
+emails.add({"to": "asha"}, attempts=3, job_id="welcome-asha")  # an ID that exists adds nothing
+worker = emails.process(lambda job: print(job["data"]["to"]), concurrency=4)
+worker.stop()                                   # when your program ends: finishes the work in hand
+
+# An event topic: every group gets every event
+orders = db.topic("orders")
+billing = orders.group("billing").consume(lambda entry: print(entry))
+orders.publish({"id": 1})
+billing.stop()
+
+# A lock, renewed until the block ends; LockTaken if it stays taken for `wait`
+with db.with_lock("invoice-42", wait=5_000) as lease:
+    print(lease["token"])                       # a fencing token: higher for every new holder
+
+leader = db.elect_leader("scheduler")           # leader.is_leader; leader.stop() steps down
+
+db.publish("news.sport", "goal")                # how many subscribers received it
+```
+
+`process`, `consume` and `elect_leader` work in background threads. `request(subject, message)` waits for one reply. This client can publish but not subscribe: subscribe with the Node.js client, a Redis library or `GET /v1/subscribe`.
+
+With `AsyncSSDiskDB`, `publish` and `request` are coroutines. `queue`, `topic`, `lock`, `with_lock` and `elect_leader` return the same blocking objects as the synchronous client: call their methods with `asyncio.to_thread`.
 
 ## Errors
 

@@ -12,12 +12,13 @@ A web **dashboard** and a **CLI** manage it.
 > [!IMPORTANT]
 > **SSDiskDB 1.0.0 is in its final stage.** The Rust engine, the Go
 > dashboard and CLI, and all five 1.0 clients are built and tested
-> (170 of 221 planned steps; 153 of the 164 steps needed for 1.0.0). What is
-> left before the release: packaging, benchmarks and the release itself (Phase 14). Live progress:
+> (185 of 237 planned steps; 161 of the 164 steps needed for 1.0.0). What is
+> left is the release itself (Phase 14). Live progress:
 > [`project-phases/STATUS.md`](project-phases/STATUS.md).
 >
-> Until 1.0.0 is released, the published version is **0.5** (npm/JSR, the
-> install scripts and the Docker image); see [Using 0.5 today](#using-05-today).
+> Until 1.0.0 is released, the install scripts give the **0.5** server; see
+> [Using 0.5 today](#using-05-today). Already published for 1.0: the Docker image
+> `manoj20002/ssdiskdb` (1.0.1, amd64) and the Node.js, Python and Go clients.
 > 1.0 opens 0.5 data folders, backups and API keys without conversion.
 
 - **Documentation:** <https://ssdiskdb.manojgowda.in/docs/> · **JavaScript:** <https://ssdiskdb.js.org> · **For AI agents:** <https://ssdiskdb.manojgowda.in/ai/>
@@ -183,7 +184,7 @@ A connection URI names the key, the address and the application's server ID:
 `ssdiskdb://<api-key>@<host>:<port>/<server-id>`. The 1.0 clients use gRPC
 (port 8972) by default; each can use HTTP instead.
 
-**Node.js, Bun, Deno** (`npm install @manojgowdain/ssdiskdb@0.5`):
+**Node.js, Bun, Deno** (`npm install @manojgowdain/ssdiskdb`):
 
 ```js
 import { connect } from "@manojgowdain/ssdiskdb";
@@ -208,13 +209,13 @@ with ssdiskdb.connect("ssdiskdb://<api-key>@localhost:8972/my-app") as db:
 db, err := ssdiskdb.Connect(ctx, "ssdiskdb://<api-key>@localhost:8972/my-app")
 ```
 
-**Rust** (crate `ssdiskdb`):
+**Rust** (crate `ssdiskdb`, [not on crates.io yet](rust-sdk/README.md#install)):
 
 ```rust
 let db = ssdiskdb::Client::connect("ssdiskdb://<api-key>@localhost:8972/my-app").await?;
 ```
 
-**Java** (`io.github.manojgowdain:ssdiskdb`):
+**Java** (`io.github.manojgowdain:ssdiskdb`, [not on Maven Central yet](java-sdk/README.md#install)):
 
 ```java
 try (SSDiskDB db = SSDiskDB.connect("ssdiskdb://<api-key>@localhost:8972/my-app")) { ... }
@@ -330,8 +331,8 @@ same results, byte for byte.
 | 7 Go dashboard · 8 Frontend · 9 Go CLI | ✅ done |
 | 10 Node.js SDK 1.0 · 11 Python, Go, Rust and Java SDKs | ✅ done |
 | 12 All-in-one modules: Pub/Sub ✅, blocking operations ✅, stream consumer groups ✅, event topics ✅, job queues ✅, locks ✅, keyspace events ✅, MULTI/EXEC ✅, SDK helpers and dashboard pages ✅ | ✅ done |
-| 13 Security: hashed API keys, scopes, encrypted secrets, per-key limits, audit, tracing | 🔄 5 of 6 |
-| 14 Release 1.0.0: packages, installers, benchmarks, docs | ⏳ |
+| 13 Security: hashed API keys, scopes, encrypted secrets, per-key limits, audit, tracing | ✅ done |
+| 14 Release 1.0.0: packages, installers, benchmarks, docs | 🔄 16 of 19 |
 | 15–17 Cluster (Raft), Backups 2.0, CLI 2.0 | ⏳ after 1.0 |
 
 Details: [`project-phases/STATUS.md`](project-phases/STATUS.md) (current step),
