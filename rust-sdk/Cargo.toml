@@ -20,7 +20,7 @@ default = ["http"]
 http = ["dep:http", "dep:http-body-util", "dep:hyper-rustls", "dep:hyper-util", "dep:rustls-pki-types", "dep:rustls"]
 
 [dependencies]
-base64 = "0.22"
+base64 = "0.23"
 prost = "0.14"
 serde = "1"
 serde_json = { version = "1", features = ["float_roundtrip"] }
